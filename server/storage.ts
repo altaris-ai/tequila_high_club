@@ -1,0 +1,233 @@
+import { 
+  users, 
+  tequilas, 
+  masterclasses, 
+  communityPosts,
+  type User, 
+  type InsertUser,
+  type Tequila,
+  type InsertTequila,
+  type Masterclass,
+  type InsertMasterclass,
+  type CommunityPost,
+  type InsertCommunityPost
+} from "@shared/schema";
+
+export interface IStorage {
+  // Users
+  getUser(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
+  // Tequilas
+  getTequilas(): Promise<Tequila[]>;
+  getFeaturedTequila(): Promise<Tequila | undefined>;
+  getTopTequilas(limit?: number): Promise<Tequila[]>;
+  createTequila(tequila: InsertTequila): Promise<Tequila>;
+
+  // Masterclasses
+  getMasterclasses(): Promise<Masterclass[]>;
+  createMasterclass(masterclass: InsertMasterclass): Promise<Masterclass>;
+
+  // Community Posts
+  getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]>;
+  createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
+}
+
+export class MemStorage implements IStorage {
+  private users: Map<number, User>;
+  private tequilas: Map<number, Tequila>;
+  private masterclasses: Map<number, Masterclass>;
+  private communityPosts: Map<number, CommunityPost>;
+  private currentUserId: number;
+  private currentTequilaId: number;
+  private currentMasterclassId: number;
+  private currentPostId: number;
+
+  constructor() {
+    this.users = new Map();
+    this.tequilas = new Map();
+    this.masterclasses = new Map();
+    this.communityPosts = new Map();
+    this.currentUserId = 1;
+    this.currentTequilaId = 1;
+    this.currentMasterclassId = 1;
+    this.currentPostId = 1;
+
+    this.seedData();
+  }
+
+  private seedData() {
+    // Seed sample user
+    const sampleUser: User = {
+      id: this.currentUserId++,
+      username: "tequila_mike",
+      password: "password123",
+      avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60",
+      subscriptionTier: "premium"
+    };
+    this.users.set(sampleUser.id, sampleUser);
+
+    // Seed tequilas
+    const sampleTequilas: Tequila[] = [
+      {
+        id: this.currentTequilaId++,
+        name: "Don Julio 1942",
+        type: "Añejo",
+        brand: "Don Julio",
+        description: "Aged añejo with notes of vanilla and caramel",
+        rating: 4.8,
+        priceRange: "$150 - $180",
+        imageUrl: "https://images.unsplash.com/photo-1613743983303-b3e89f8a2b80?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
+        isFeatured: true
+      },
+      {
+        id: this.currentTequilaId++,
+        name: "Clase Azul Reposado",
+        type: "Reposado",
+        brand: "Clase Azul",
+        description: "Premium Reposado",
+        rating: 4.9,
+        priceRange: "$180 - $220",
+        imageUrl: "https://pixabay.com/get/g4bd2d6f359f032a6f93f030e7913e8e214adcf8fa78bc9975d7bddf4e2c942a62ec72462a3d93e0e64a377ea08243ec45204cf464155677a590e8986acc38dc6_1280.jpg",
+        isFeatured: false
+      },
+      {
+        id: this.currentTequilaId++,
+        name: "Don Julio Real",
+        type: "Extra Añejo",
+        brand: "Don Julio",
+        description: "Extra Añejo",
+        rating: 4.8,
+        priceRange: "$400 - $450",
+        imageUrl: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80",
+        isFeatured: false
+      },
+      {
+        id: this.currentTequilaId++,
+        name: "Fortaleza Blanco",
+        type: "Blanco",
+        brand: "Fortaleza",
+        description: "100% Agave Blanco",
+        rating: 4.7,
+        priceRange: "$45 - $55",
+        imageUrl: "https://pixabay.com/get/ge011567b5cb4cb0738f66eae7d01e9d2cfb433c15dab0f00fb72d32a88c3908b808704c5019557244472fb4759c62fcd5393b5ecb1974c6f534bc6cae53141b8_1280.jpg",
+        isFeatured: false
+      }
+    ];
+
+    sampleTequilas.forEach(tequila => this.tequilas.set(tequila.id, tequila));
+
+    // Seed masterclasses
+    const sampleMasterclasses: Masterclass[] = [
+      {
+        id: this.currentMasterclassId++,
+        title: "Tequila Tasting Fundamentals",
+        instructor: "Carlos Mendoza",
+        duration: "45 min",
+        description: "Learn the basics of tequila tasting",
+        imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "premium"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "From Agave to Bottle",
+        instructor: "Maria Rodriguez",
+        duration: "60 min",
+        description: "The complete tequila production process",
+        imageUrl: "https://pixabay.com/get/gbb9a1e5c8ab6b2cb59d5f105c4424532b050214e8646c52c92360f9b803e918b919a935c680d4b9949a7cdc4a9cb1af561a052a1fbfd616a7c7f7d90d781c6ce_1280.jpg",
+        tier: "free"
+      }
+    ];
+
+    sampleMasterclasses.forEach(masterclass => this.masterclasses.set(masterclass.id, masterclass));
+
+    // Seed community post
+    const samplePost: CommunityPost = {
+      id: this.currentPostId++,
+      userId: sampleUser.id,
+      content: "Just tried the new Herradura Ultra - absolutely incredible! The smoothness is unmatched. Perfect for sipping neat. What's everyone else trying this week? 🥃",
+      imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?ixlib=rb-4.0.3&auto=format&fit=crop&w=350&h=200",
+      rating: 4.9,
+      likes: 24,
+      comments: 8,
+      createdAt: new Date()
+    };
+
+    this.communityPosts.set(samplePost.id, samplePost);
+  }
+
+  async getUser(id: number): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(user => user.username === username);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = this.currentUserId++;
+    const user: User = { ...insertUser, id };
+    this.users.set(id, user);
+    return user;
+  }
+
+  async getTequilas(): Promise<Tequila[]> {
+    return Array.from(this.tequilas.values());
+  }
+
+  async getFeaturedTequila(): Promise<Tequila | undefined> {
+    return Array.from(this.tequilas.values()).find(tequila => tequila.isFeatured);
+  }
+
+  async getTopTequilas(limit = 10): Promise<Tequila[]> {
+    return Array.from(this.tequilas.values())
+      .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+      .slice(0, limit);
+  }
+
+  async createTequila(insertTequila: InsertTequila): Promise<Tequila> {
+    const id = this.currentTequilaId++;
+    const tequila: Tequila = { ...insertTequila, id };
+    this.tequilas.set(id, tequila);
+    return tequila;
+  }
+
+  async getMasterclasses(): Promise<Masterclass[]> {
+    return Array.from(this.masterclasses.values());
+  }
+
+  async createMasterclass(insertMasterclass: InsertMasterclass): Promise<Masterclass> {
+    const id = this.currentMasterclassId++;
+    const masterclass: Masterclass = { ...insertMasterclass, id };
+    this.masterclasses.set(id, masterclass);
+    return masterclass;
+  }
+
+  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]> {
+    const posts = Array.from(this.communityPosts.values());
+    return posts.map(post => {
+      const user = this.users.get(post.userId);
+      return {
+        ...post,
+        username: user?.username || 'Unknown User',
+        avatar: user?.avatar
+      };
+    });
+  }
+
+  async createCommunityPost(insertPost: InsertCommunityPost): Promise<CommunityPost> {
+    const id = this.currentPostId++;
+    const post: CommunityPost = { 
+      ...insertPost, 
+      id,
+      likes: 0,
+      comments: 0,
+      createdAt: new Date()
+    };
+    this.communityPosts.set(id, post);
+    return post;
+  }
+}
+
+export const storage = new MemStorage();

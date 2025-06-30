@@ -1,0 +1,108 @@
+# Tequila High Club - Mobile Web Application
+
+## Overview
+
+Tequila High Club is a mobile-first web application built for tequila enthusiasts. It combines a React frontend with an Express.js backend, featuring a comprehensive tequila database, educational masterclasses, and a community platform. The application is designed with a modern mobile interface and uses PostgreSQL for data persistence through Drizzle ORM.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: TanStack Query (React Query) for server state management
+- **UI Framework**: Tailwind CSS with shadcn/ui component library
+- **Build Tool**: Vite for fast development and optimized production builds
+- **Mobile-First Design**: Responsive layout optimized for mobile devices
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Language**: TypeScript with ES modules
+- **API Design**: RESTful API endpoints
+- **Development**: Hot module replacement via Vite middleware integration
+- **Error Handling**: Centralized error handling middleware
+
+### Data Storage
+- **Database**: PostgreSQL (configured for Neon serverless)
+- **ORM**: Drizzle ORM for type-safe database operations
+- **Schema Management**: Drizzle migrations with schema co-location
+- **Development Storage**: In-memory storage implementation for development/testing
+
+## Key Components
+
+### Database Schema
+- **Users**: User accounts with subscription tiers (free, premium, pro)
+- **Tequilas**: Comprehensive tequila catalog with ratings, types, and metadata
+- **Masterclasses**: Educational content with tier-based access control
+- **Community Posts**: User-generated content with social features
+
+### Mobile Interface Components
+- **Bottom Navigation**: Five-tab navigation system (Home, Discover, Scan, Community, Profile)
+- **Featured Hero**: Prominent display of featured tequila with ratings
+- **Scan Integration**: Camera-based bottle scanning functionality (placeholder)
+- **Masterclass Carousel**: Horizontal scrolling educational content
+- **Community Feed**: Social posts with likes, comments, and user avatars
+- **Top Tequilas Ranking**: Leaderboard-style tequila listings
+
+### API Endpoints
+- `GET /api/tequila/featured` - Retrieve featured tequila
+- `GET /api/tequilas/top` - Get top-rated tequilas with optional limit
+- `GET /api/tequilas` - List all tequilas
+- `GET /api/masterclasses` - Retrieve available masterclasses
+- `GET /api/community/posts` - Fetch community posts with user data
+
+## Data Flow
+
+1. **Client Requests**: React components use TanStack Query hooks to fetch data
+2. **API Layer**: Express.js routes handle HTTP requests and validate parameters
+3. **Storage Layer**: Storage interface abstracts database operations
+4. **Database**: Drizzle ORM executes type-safe queries against PostgreSQL
+5. **Response**: JSON data flows back through the layers to update UI components
+
+The application supports both production (database-backed) and development (in-memory) storage implementations through a common interface pattern.
+
+## External Dependencies
+
+### Core Framework Dependencies
+- **@neondatabase/serverless**: PostgreSQL connection for serverless environments
+- **drizzle-orm & drizzle-kit**: Database ORM and migration tooling
+- **@tanstack/react-query**: Server state management and caching
+- **wouter**: Lightweight React router
+
+### UI and Styling
+- **@radix-ui/***: Headless UI primitives for accessibility
+- **tailwindcss**: Utility-first CSS framework
+- **class-variance-authority**: Component variant management
+- **lucide-react**: Icon library
+
+### Development Tools
+- **vite**: Build tool and development server
+- **typescript**: Type checking and compilation
+- **@replit/vite-plugin-***: Replit-specific development enhancements
+
+## Deployment Strategy
+
+### Development
+- **Server**: Express.js with Vite middleware for HMR
+- **Database**: In-memory storage or development PostgreSQL instance
+- **Port**: Configurable (typically 3000)
+- **Environment**: NODE_ENV=development
+
+### Production
+- **Build Process**: 
+  1. Vite builds client assets to `dist/public`
+  2. esbuild bundles server code to `dist/index.js`
+- **Static Assets**: Served directly by Express in production
+- **Database**: PostgreSQL via DATABASE_URL environment variable
+- **Environment**: NODE_ENV=production
+
+### Environment Configuration
+- `DATABASE_URL`: Required PostgreSQL connection string
+- `NODE_ENV`: Environment mode (development/production)
+- `REPL_ID`: Replit-specific identifier for development features
+
+## Changelog
+- June 30, 2025. Initial setup
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
