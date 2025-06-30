@@ -12,6 +12,8 @@ import {
   type CommunityPost,
   type InsertCommunityPost
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -230,4 +232,90 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// DatabaseStorage implementation
+export class DatabaseStorage implements IStorage {
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async getTequilas(): Promise<Tequila[]> {
+    return await db.select().from(tequilas);
+  }
+
+  async getFeaturedTequila(): Promise<Tequila | undefined> {
+    const [featured] = await db.select().from(tequilas).where(eq(tequilas.isFeatured, true));
+    return featured || undefined;
+  }
+
+  async getTopTequilas(limit = 10): Promise<Tequila[]> {
+    return await db.select().from(tequilas).orderBy(desc(tequilas.rating)).limit(limit);
+  }
+
+  async createTequila(insertTequila: InsertTequila): Promise<Tequila> {
+    const [tequila] = await db
+      .insert(tequilas)
+      .values(insertTequila)
+      .returning();
+    return tequila;
+  }
+
+  async getMasterclasses(): Promise<Masterclass[]> {
+    return await db.select().from(masterclasses);
+  }
+
+  async createMasterclass(insertMasterclass: InsertMasterclass): Promise<Masterclass> {
+    const [masterclass] = await db
+      .insert(masterclasses)
+      .values(insertMasterclass)
+      .returning();
+    return masterclass;
+  }
+
+  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]> {
+    const posts = await db
+      .select({
+        id: communityPosts.id,
+        userId: communityPosts.userId,
+        content: communityPosts.content,
+        imageUrl: communityPosts.imageUrl,
+        rating: communityPosts.rating,
+        likes: communityPosts.likes,
+        comments: communityPosts.comments,
+        createdAt: communityPosts.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      })
+      .from(communityPosts)
+      .leftJoin(users, eq(communityPosts.userId, users.id))
+      .orderBy(desc(communityPosts.createdAt));
+    
+    return posts.map(post => ({
+      ...post,
+      username: post.username || 'Unknown User'
+    }));
+  }
+
+  async createCommunityPost(insertPost: InsertCommunityPost): Promise<CommunityPost> {
+    const [post] = await db
+      .insert(communityPosts)
+      .values(insertPost)
+      .returning();
+    return post;
+  }
+}
+
+export const storage = new DatabaseStorage();
