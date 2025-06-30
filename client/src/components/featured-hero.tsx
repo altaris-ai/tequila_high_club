@@ -33,7 +33,7 @@ export default function FeaturedHero() {
 
   return (
     <section className="px-4 py-6">
-      <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl p-6 shadow-sm">
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
         <h2 className="text-sm font-semibold text-gray-600 mb-2">FEATURED THIS WEEK</h2>
         <div className="relative mb-4">
           <img 
