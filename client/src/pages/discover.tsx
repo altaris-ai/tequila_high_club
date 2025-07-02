@@ -55,7 +55,9 @@ export default function Discover() {
         <section className="px-4 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Premium Brands</h2>
-            <button className="text-brand-red font-medium text-sm">View All</button>
+            <Link href="/brands">
+              <button className="text-brand-red font-medium text-sm">View All</button>
+            </Link>
           </div>
           
           {brandsLoading ? (
@@ -116,7 +118,9 @@ export default function Discover() {
         <section className="px-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Featured Tequilas</h2>
-            <button className="text-brand-red font-medium text-sm">View All</button>
+            <Link href="/tequilas">
+              <button className="text-brand-red font-medium text-sm">View All</button>
+            </Link>
           </div>
           
           {tequilasLoading ? (

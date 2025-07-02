@@ -17,6 +17,8 @@ import Help from "@/pages/help";
 import BrandDetail from "@/pages/brand-detail";
 import TequilaDetail from "@/pages/tequila-detail";
 import FindStore from "@/pages/find-store";
+import Brands from "@/pages/brands";
+import Tequilas from "@/pages/tequilas";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -33,6 +35,8 @@ function Router() {
       <Route path="/subscription" component={Subscription} />
       <Route path="/settings" component={Settings} />
       <Route path="/help" component={Help} />
+      <Route path="/brands" component={Brands} />
+      <Route path="/tequilas" component={Tequilas} />
       <Route path="/brand/:brandId" component={BrandDetail} />
       <Route path="/tequila/:tequilaId" component={TequilaDetail} />
       <Route path="/find-store" component={FindStore} />
