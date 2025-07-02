@@ -30,6 +30,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tequilas = await storage.getTequilas();
       res.json(tequilas);
     } catch (error) {
+      console.error("Error fetching tequilas:", error);
       res.status(500).json({ message: "Failed to fetch tequilas" });
     }
   });

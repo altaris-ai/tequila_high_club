@@ -43,7 +43,7 @@ export default function TequilaDetail() {
   const { tequilaId } = useParams();
 
   const { data: tequila, isLoading } = useQuery<TequilaDetail>({
-    queryKey: ['/api/tequilas', tequilaId],
+    queryKey: [`/api/tequilas/${tequilaId}`],
   });
 
   if (isLoading) {

@@ -28,11 +28,11 @@ export default function BrandDetail() {
   const { brandId } = useParams();
 
   const { data: brand, isLoading: brandLoading } = useQuery<Brand>({
-    queryKey: ['/api/brands', brandId],
+    queryKey: [`/api/brands/${brandId}`],
   });
 
   const { data: tequilas, isLoading: tequilasLoading } = useQuery<BrandTequila[]>({
-    queryKey: ['/api/brands', brandId, 'tequilas'],
+    queryKey: [`/api/brands/${brandId}/tequilas`],
   });
 
   if (brandLoading || tequilasLoading) {

@@ -280,7 +280,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTequilas(): Promise<Tequila[]> {
-    return await db.select().from(tequilas).orderBy(brands.name, tequilas.name);
+    return await db.select().from(tequilas);
   }
 
   async getTequila(id: number): Promise<Tequila | undefined> {
