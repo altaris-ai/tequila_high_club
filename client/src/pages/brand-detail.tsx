@@ -42,8 +42,11 @@ export default function BrandDetail() {
     selectedType === "All" || tequila.type === selectedType
   ) || [];
 
-  // Get unique types for filter buttons
-  const tequilaTypes = allTequilas ? ["All", ...Array.from(new Set(allTequilas.map(t => t.type)))] : ["All"];
+  // Get unique types for filter buttons in correct order
+  const availableTypes = allTequilas ? Array.from(new Set(allTequilas.map(t => t.type))) : [];
+  const typeOrder = ['Blanco', 'Rosa', 'Reposado', 'Añejo', 'Extra Añejo'];
+  const orderedTypes = typeOrder.filter(type => availableTypes.includes(type));
+  const tequilaTypes = ["All", ...orderedTypes];
 
   if (brandLoading || tequilasLoading) {
     return (
@@ -120,7 +123,7 @@ export default function BrandDetail() {
           <div className="px-6 pb-6">
             <div className="grid grid-cols-3 gap-4 bg-gray-50 rounded-xl p-4">
               <div className="text-center">
-                <div className="text-lg font-bold text-gray-900">{tequilas?.length || 0}</div>
+                <div className="text-lg font-bold text-gray-900">{allTequilas?.length || 0}</div>
                 <div className="text-xs text-gray-500">Products</div>
               </div>
               <div className="text-center">
