@@ -1,0 +1,85 @@
+<svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Glass bottle gradient -->
+    <linearGradient id="bottleGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#2a2a2a;stop-opacity:0.9" />
+      <stop offset="10%" style="stop-color:#3a3a3a;stop-opacity:0.8" />
+      <stop offset="20%" style="stop-color:#4a4a4a;stop-opacity:0.7" />
+      <stop offset="30%" style="stop-color:#f0f0f0;stop-opacity:0.3" />
+      <stop offset="40%" style="stop-color:#ffffff;stop-opacity:0.5" />
+      <stop offset="50%" style="stop-color:#f0f0f0;stop-opacity:0.3" />
+      <stop offset="70%" style="stop-color:#3a3a3a;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:0.95" />
+    </linearGradient>
+    
+    <!-- Tequila liquid -->
+    <linearGradient id="tequilaLiquid" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#d4a574;stop-opacity:0.95" />
+      <stop offset="50%" style="stop-color:#f5deb3;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#c19660;stop-opacity:0.95" />
+    </linearGradient>
+    
+    <!-- Cork gradient -->
+    <linearGradient id="cork" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#8b7355;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#a0826d;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#705443;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Shadow -->
+    <filter id="dropshadow">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="2" dy="4" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.3"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Bottle shadow -->
+  <ellipse cx="200" cy="550" rx="70" ry="20" fill="#000000" opacity="0.2" />
+  
+  <!-- Main bottle body -->
+  <path d="M 140 180 Q 140 160 160 160 L 240 160 Q 260 160 260 180 L 260 480 Q 260 500 240 500 L 160 500 Q 140 500 140 480 Z" 
+        fill="url(#bottleGlass)" filter="url(#dropshadow)"/>
+  
+  <!-- Tequila inside -->
+  <path d="M 150 185 Q 150 170 165 170 L 235 170 Q 250 170 250 185 L 250 460 Q 250 475 235 475 L 165 475 Q 150 475 150 460 Z" 
+        fill="url(#tequilaLiquid)" opacity="0.85"/>
+  
+  <!-- Bottle neck -->
+  <rect x="170" y="100" width="60" height="70" rx="5" 
+        fill="url(#bottleGlass)" filter="url(#dropshadow)"/>
+  
+  <!-- Cork -->
+  <rect x="165" y="75" width="70" height="30" rx="3" 
+        fill="url(#cork)" filter="url(#dropshadow)"/>
+  
+  <!-- Label area with subtle white -->
+  <rect x="155" y="250" width="90" height="120" rx="5" 
+        fill="#ffffff" opacity="0.15"/>
+  
+  <!-- Main highlight -->
+  <rect x="155" y="180" width="12" height="280" rx="6" 
+        fill="#ffffff" opacity="0.4"/>
+  
+  <!-- Secondary highlight -->
+  <rect x="175" y="190" width="5" height="260" rx="2.5" 
+        fill="#ffffff" opacity="0.2"/>
+  
+  <!-- Neck highlight -->
+  <rect x="180" y="105" width="8" height="50" rx="4" 
+        fill="#ffffff" opacity="0.3"/>
+  
+  <!-- Cork texture lines -->
+  <line x1="165" y1="85" x2="235" y2="85" stroke="#604030" stroke-width="0.5" opacity="0.5"/>
+  <line x1="165" y1="90" x2="235" y2="90" stroke="#604030" stroke-width="0.5" opacity="0.5"/>
+  <line x1="165" y1="95" x2="235" y2="95" stroke="#604030" stroke-width="0.5" opacity="0.5"/>
+  
+  <!-- Subtle label text suggestion -->
+  <text x="200" y="300" text-anchor="middle" font-family="serif" font-size="14" fill="#000000" opacity="0.2">1942</text>
+</svg>
