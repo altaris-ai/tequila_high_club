@@ -1,0 +1,29 @@
+<svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
+  <!-- Bottle body -->
+  <rect x="120" y="150" width="160" height="380" rx="15" fill="#1a4d3a" stroke="#0f2a1f" stroke-width="2"/>
+  
+  <!-- Bottle neck -->
+  <rect x="160" y="80" width="80" height="80" rx="8" fill="#1a4d3a" stroke="#0f2a1f" stroke-width="2"/>
+  
+  <!-- Bottle cap -->
+  <rect x="155" y="60" width="90" height="30" rx="5" fill="#8b7355" stroke="#6b5742" stroke-width="2"/>
+  
+  <!-- Label background -->
+  <rect x="130" y="200" width="140" height="200" rx="8" fill="#f5f5dc" stroke="#d4d4aa" stroke-width="1"/>
+  
+  <!-- Label text -->
+  <text x="200" y="240" text-anchor="middle" font-family="serif" font-size="16" font-weight="bold" fill="#8b4513">DON JULIO</text>
+  <text x="200" y="270" text-anchor="middle" font-family="serif" font-size="24" font-weight="bold" fill="#8b4513">1942</text>
+  <text x="200" y="300" text-anchor="middle" font-family="serif" font-size="12" fill="#8b4513">AÑEJO</text>
+  <text x="200" y="320" text-anchor="middle" font-family="serif" font-size="12" fill="#8b4513">TEQUILA</text>
+  
+  <!-- Decorative elements -->
+  <circle cx="200" cy="350" r="20" fill="none" stroke="#8b4513" stroke-width="2"/>
+  <text x="200" y="356" text-anchor="middle" font-family="serif" font-size="10" fill="#8b4513">EST</text>
+  
+  <!-- Bottom label details -->
+  <text x="200" y="380" text-anchor="middle" font-family="serif" font-size="10" fill="#8b4513">40% ALC/VOL</text>
+  
+  <!-- Bottle reflection -->
+  <rect x="135" y="160" width="20" height="300" rx="10" fill="#ffffff" opacity="0.2"/>
+</svg>
