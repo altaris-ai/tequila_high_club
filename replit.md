@@ -102,6 +102,13 @@ The application supports both production (database-backed) and development (in-m
 
 ## Changelog
 - June 30, 2025. Initial setup
+- July 2, 2025. Connected all hamburger menu navigation with fully functional pages:
+  - Collection page with personal tequila tracking and stats
+  - Wishlist page with saved tequilas and price alerts
+  - My Masterclasses page with learning progress tracking
+  - Subscription page with tier management and upgrade options
+  - Settings page with app preferences and account controls
+  - Help & Support page with FAQ and contact options
 
 ## User Preferences
 
