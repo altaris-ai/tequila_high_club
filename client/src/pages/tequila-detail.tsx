@@ -196,8 +196,12 @@ export default function TequilaDetail() {
                   if (name.includes('citrus')) return 'bg-orange-500';
                   if (name.includes('vanilla')) return 'bg-yellow-100 border-2 border-yellow-300';
                   if (name.includes('alcohol')) return 'bg-gray-300';
-                  if (name.includes('berry') || name.includes('wine')) return 'bg-purple-600';
+                  if (name.includes('wine')) return 'bg-red-500';
+                  if (name.includes('berry') || name.includes('strawberry')) return 'bg-pink-500';
                   if (name.includes('floral')) return 'bg-pink-400';
+                  if (name.includes('caramel') || name.includes('oak')) return 'bg-amber-600';
+                  if (name.includes('coffee') || name.includes('chocolate')) return 'bg-amber-900';
+                  if (name.includes('mineral') || name.includes('herbal')) return 'bg-gray-600';
                   return 'bg-blue-500';
                 };
                 
@@ -233,17 +237,20 @@ export default function TequilaDetail() {
             
             <div className="flex space-x-4 overflow-x-auto pb-4 pt-4">
               {tequila.flavors.map((flavor, index) => {
-                // Color mapping for different flavors
+                // Color mapping for different flavors (matching aroma colors)
                 const getFlavorColor = (flavorName: string) => {
                   const name = flavorName.toLowerCase();
                   if (name.includes('agave') || name.includes('cooked')) return 'bg-amber-700';
                   if (name.includes('pepper') || name.includes('black')) return 'bg-gray-800';
-                  if (name.includes('mint')) return 'bg-green-400';
+                  if (name.includes('mint') || name.includes('vegetal')) return 'bg-green-400';
                   if (name.includes('citrus')) return 'bg-orange-500';
                   if (name.includes('vanilla')) return 'bg-yellow-100 border-2 border-yellow-300';
                   if (name.includes('alcohol')) return 'bg-gray-300';
-                  if (name.includes('strawberry') || name.includes('wine')) return 'bg-red-500';
+                  if (name.includes('wine')) return 'bg-red-500';
+                  if (name.includes('strawberry') || name.includes('berry')) return 'bg-pink-500';
                   if (name.includes('smooth') || name.includes('clean')) return 'bg-blue-100 border-2 border-blue-300';
+                  if (name.includes('caramel') || name.includes('oak')) return 'bg-amber-600';
+                  if (name.includes('coffee') || name.includes('chocolate')) return 'bg-amber-900';
                   return 'bg-green-600';
                 };
                 
