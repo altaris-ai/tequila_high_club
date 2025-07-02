@@ -7,8 +7,12 @@ import type { Tequila, Brand } from "@shared/schema";
 
 export default function Discover() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Brands");
   const [showFilter, setShowFilter] = useState(false);
+  const [selectedFilters, setSelectedFilters] = useState<{
+    type?: string;
+    priceRange?: string;
+    region?: string;
+  }>({});
 
   const { data: tequilas, isLoading: tequilasLoading } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas"],
@@ -23,13 +27,23 @@ export default function Discover() {
     t.name.includes("Clase Azul Reposado") || t.name.includes("Don Julio 1942")
   ) || [];
 
-  // Filter tequilas based on selected category and search
-  const filteredTequilas = tequilas?.filter(tequila => {
-    const matchesSearch = tequila.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         tequila.brand.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === "Brands" || tequila.type === selectedCategory;
-    return matchesSearch && matchesCategory;
+  // Filter brands based on selected type filter
+  const filteredBrands = brands?.filter(brand => {
+    if (!selectedFilters.type) return true;
+    
+    // Check if brand has any tequilas of the selected type
+    const brandTequilas = tequilas?.filter(t => t.brandId === brand.id) || [];
+    return brandTequilas.some(t => t.type === selectedFilters.type);
   }) || [];
+
+  const handleFilterApply = (filters: typeof selectedFilters) => {
+    setSelectedFilters(filters);
+    setShowFilter(false);
+  };
+
+  const clearFilters = () => {
+    setSelectedFilters({});
+  };
 
   return (
     <MobileLayout>
