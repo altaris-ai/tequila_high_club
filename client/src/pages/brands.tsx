@@ -10,8 +10,9 @@ export default function Brands() {
   const [showFilter, setShowFilter] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<{
     type?: string;
-    priceRange?: string;
+    priceRange?: number;
     region?: string;
+    panelRating?: number;
   }>({});
 
   const { data: brands, isLoading } = useQuery<Brand[]>({
@@ -37,8 +38,22 @@ export default function Brands() {
     // Region filter
     const matchesRegion = !selectedFilters.region || 
       brand.region.toLowerCase().includes(selectedFilters.region.toLowerCase());
+
+    // Panel Rating filter - check if brand has tequilas with rating >= selected rating
+    const matchesPanelRating = !selectedFilters.panelRating ||
+      tequilas?.some(t => t.brandId === brand.id && (t.panelRating || 0) >= selectedFilters.panelRating!);
+
+    // Price filter - check if brand has tequilas in the price range
+    const matchesPriceRange = !selectedFilters.priceRange ||
+      tequilas?.some(t => {
+        if (t.brandId !== brand.id) return false;
+        // Extract price from priceRange string (assuming format like "$25-50" or "$100+")
+        const priceStr = t.priceRange || "";
+        const minPrice = parseInt(priceStr.replace(/[^0-9]/g, '')) || 0;
+        return minPrice >= selectedFilters.priceRange!;
+      });
       
-    return matchesSearch && matchesType && matchesRegion;
+    return matchesSearch && matchesType && matchesRegion && matchesPanelRating && matchesPriceRange;
   }) || [];
 
   const handleFilterApply = (filters: typeof selectedFilters) => {
@@ -109,6 +124,28 @@ export default function Brands() {
                   <span>{selectedFilters.region}</span>
                   <button 
                     onClick={() => setSelectedFilters(prev => ({ ...prev, region: undefined }))}
+                    className="hover:bg-red-600 rounded-full p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              {selectedFilters.panelRating && (
+                <div className="flex items-center space-x-1 bg-brand-red text-white px-3 py-1 rounded-full text-xs">
+                  <span>{selectedFilters.panelRating}+ Rating</span>
+                  <button 
+                    onClick={() => setSelectedFilters(prev => ({ ...prev, panelRating: undefined }))}
+                    className="hover:bg-red-600 rounded-full p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              {selectedFilters.priceRange && (
+                <div className="flex items-center space-x-1 bg-brand-red text-white px-3 py-1 rounded-full text-xs">
+                  <span>${selectedFilters.priceRange}+</span>
+                  <button 
+                    onClick={() => setSelectedFilters(prev => ({ ...prev, priceRange: undefined }))}
                     className="hover:bg-red-600 rounded-full p-0.5"
                   >
                     <X className="w-3 h-3" />
@@ -244,6 +281,52 @@ export default function Brands() {
                       }`}
                     >
                       {region}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Panel Rating Filter */}
+              <div className="mb-6">
+                <h4 className="font-semibold text-gray-900 mb-3">Panel Rating</h4>
+                <div className="grid grid-cols-3 gap-2">
+                  {[60, 70, 80, 85, 90, 95].map((rating) => (
+                    <button
+                      key={rating}
+                      onClick={() => setSelectedFilters(prev => ({ 
+                        ...prev, 
+                        panelRating: prev.panelRating === rating ? undefined : rating 
+                      }))}
+                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                        selectedFilters.panelRating === rating
+                          ? 'bg-brand-red text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {rating}+
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Price Filter */}
+              <div className="mb-6">
+                <h4 className="font-semibold text-gray-900 mb-3">Price Range</h4>
+                <div className="grid grid-cols-3 gap-2">
+                  {[25, 50, 75, 100, 150, 200, 300, 500].map((price) => (
+                    <button
+                      key={price}
+                      onClick={() => setSelectedFilters(prev => ({ 
+                        ...prev, 
+                        priceRange: prev.priceRange === price ? undefined : price 
+                      }))}
+                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                        selectedFilters.priceRange === price
+                          ? 'bg-brand-red text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      ${price}+
                     </button>
                   ))}
                 </div>
