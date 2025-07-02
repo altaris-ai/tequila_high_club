@@ -94,11 +94,11 @@ export default function TequilaDetail() {
           {/* Product Hero */}
           <div className="p-6">
             <div className="text-center mb-6">
-              <div className="w-32 h-40 mx-auto mb-4 rounded-xl overflow-hidden bg-gray-100">
+              <div className="w-32 h-40 mx-auto mb-4 rounded-xl overflow-hidden bg-gray-50 flex items-center justify-center">
                 <img 
                   src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=400"}
                   alt={tequila.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-1">{tequila.name}</h2>
@@ -136,10 +136,12 @@ export default function TequilaDetail() {
                 <div className="text-sm text-gray-500">Average retail price</div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <button className="bg-brand-red hover:bg-brand-red-dark text-white rounded-xl py-3 font-semibold transition-colors flex items-center justify-center space-x-2">
-                  <ShoppingCart className="w-4 h-4" />
-                  <span>Find Store</span>
-                </button>
+                <Link href="/find-store">
+                  <button className="bg-brand-red hover:bg-brand-red-dark text-white rounded-xl py-3 font-semibold transition-colors flex items-center justify-center space-x-2 w-full">
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>Find Store</span>
+                  </button>
+                </Link>
                 <button className="bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
                   Add to Collection
                 </button>
@@ -181,20 +183,45 @@ export default function TequilaDetail() {
         {/* Aroma Profile */}
         {tequila.aromas && tequila.aromas.length > 0 && (
           <section className="bg-white mt-1 p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Eye className="w-5 h-5 brand-red" />
-              <h3 className="text-lg font-bold text-gray-900">Aroma Profile</h3>
-            </div>
+            <h3 className="text-lg font-bold text-gray-900 mb-1 text-center">AROMAS DETECTED</h3>
             
-            <div className="flex flex-wrap gap-2">
-              {tequila.aromas.map((aroma, index) => (
-                <span 
-                  key={index}
-                  className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                >
-                  {aroma}
-                </span>
-              ))}
+            <div className="flex space-x-4 overflow-x-auto pb-4 pt-4">
+              {tequila.aromas.map((aroma, index) => {
+                // Color mapping for different aromas
+                const getAromaColor = (aromaName: string) => {
+                  const name = aromaName.toLowerCase();
+                  if (name.includes('agave') || name.includes('cooked')) return 'bg-amber-700';
+                  if (name.includes('pepper') || name.includes('black')) return 'bg-gray-800';
+                  if (name.includes('mint') || name.includes('vegetal')) return 'bg-green-400';
+                  if (name.includes('citrus')) return 'bg-orange-500';
+                  if (name.includes('vanilla')) return 'bg-yellow-100 border-2 border-yellow-300';
+                  if (name.includes('alcohol')) return 'bg-gray-300';
+                  if (name.includes('berry') || name.includes('wine')) return 'bg-purple-600';
+                  if (name.includes('floral')) return 'bg-pink-400';
+                  return 'bg-blue-500';
+                };
+                
+                const getTextColor = (aromaName: string) => {
+                  const name = aromaName.toLowerCase();
+                  if (name.includes('vanilla')) return 'text-yellow-800';
+                  if (name.includes('alcohol')) return 'text-gray-800';
+                  return 'text-white';
+                };
+                
+                // Mock rating numbers for visual effect (these would come from community data)
+                const mockRating = Math.floor(Math.random() * 40) + 30;
+                
+                return (
+                  <div key={index} className="flex flex-col items-center flex-shrink-0">
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getAromaColor(aroma)} ${getTextColor(aroma)} font-bold text-lg`}>
+                      {mockRating}
+                    </div>
+                    <div className="text-xs text-gray-700 mt-2 text-center max-w-16 leading-tight">
+                      {aroma}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -202,20 +229,45 @@ export default function TequilaDetail() {
         {/* Flavor Profile */}
         {tequila.flavors && tequila.flavors.length > 0 && (
           <section className="bg-white mt-1 p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Palette className="w-5 h-5 brand-red" />
-              <h3 className="text-lg font-bold text-gray-900">Flavor Profile</h3>
-            </div>
+            <h3 className="text-lg font-bold text-gray-900 mb-1 text-center">FLAVORS DETECTED</h3>
             
-            <div className="flex flex-wrap gap-2">
-              {tequila.flavors.map((flavor, index) => (
-                <span 
-                  key={index}
-                  className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800"
-                >
-                  {flavor}
-                </span>
-              ))}
+            <div className="flex space-x-4 overflow-x-auto pb-4 pt-4">
+              {tequila.flavors.map((flavor, index) => {
+                // Color mapping for different flavors
+                const getFlavorColor = (flavorName: string) => {
+                  const name = flavorName.toLowerCase();
+                  if (name.includes('agave') || name.includes('cooked')) return 'bg-amber-700';
+                  if (name.includes('pepper') || name.includes('black')) return 'bg-gray-800';
+                  if (name.includes('mint')) return 'bg-green-400';
+                  if (name.includes('citrus')) return 'bg-orange-500';
+                  if (name.includes('vanilla')) return 'bg-yellow-100 border-2 border-yellow-300';
+                  if (name.includes('alcohol')) return 'bg-gray-300';
+                  if (name.includes('strawberry') || name.includes('wine')) return 'bg-red-500';
+                  if (name.includes('smooth') || name.includes('clean')) return 'bg-blue-100 border-2 border-blue-300';
+                  return 'bg-green-600';
+                };
+                
+                const getTextColor = (flavorName: string) => {
+                  const name = flavorName.toLowerCase();
+                  if (name.includes('vanilla') || name.includes('smooth') || name.includes('clean')) return 'text-gray-800';
+                  if (name.includes('alcohol')) return 'text-gray-800';
+                  return 'text-white';
+                };
+                
+                // Mock rating numbers for visual effect (these would come from community data)
+                const mockRating = Math.floor(Math.random() * 40) + 35;
+                
+                return (
+                  <div key={index} className="flex flex-col items-center flex-shrink-0">
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getFlavorColor(flavor)} ${getTextColor(flavor)} font-bold text-lg`}>
+                      {mockRating}
+                    </div>
+                    <div className="text-xs text-gray-700 mt-2 text-center max-w-16 leading-tight">
+                      {flavor}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}

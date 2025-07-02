@@ -1,5 +1,6 @@
 import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import { Star, ArrowLeft, Heart, MapPin, Award } from "lucide-react";
 
@@ -26,14 +27,23 @@ interface BrandTequila {
 
 export default function BrandDetail() {
   const { brandId } = useParams();
+  const [selectedType, setSelectedType] = useState<string>("All");
 
   const { data: brand, isLoading: brandLoading } = useQuery<Brand>({
     queryKey: [`/api/brands/${brandId}`],
   });
 
-  const { data: tequilas, isLoading: tequilasLoading } = useQuery<BrandTequila[]>({
+  const { data: allTequilas, isLoading: tequilasLoading } = useQuery<BrandTequila[]>({
     queryKey: [`/api/brands/${brandId}/tequilas`],
   });
+
+  // Filter tequilas based on selected type
+  const tequilas = allTequilas?.filter(tequila => 
+    selectedType === "All" || tequila.type === selectedType
+  ) || [];
+
+  // Get unique types for filter buttons
+  const tequilaTypes = allTequilas ? ["All", ...Array.from(new Set(allTequilas.map(t => t.type)))] : ["All"];
 
   if (brandLoading || tequilasLoading) {
     return (
@@ -138,11 +148,12 @@ export default function BrandDetail() {
         {/* Tequila Types Filter */}
         <section className="bg-white px-4 py-3 border-b border-gray-100 mt-1">
           <div className="flex space-x-3 overflow-x-auto scrollbar-hide">
-            {['All', 'Blanco', 'Reposado', 'Añejo', 'Extra Añejo', 'Rosa'].map((filter, index) => (
+            {tequilaTypes.map((filter) => (
               <button
                 key={filter}
+                onClick={() => setSelectedType(filter)}
                 className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap ${
-                  index === 0 
+                  filter === selectedType 
                     ? 'bg-brand-red text-white' 
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
@@ -168,11 +179,13 @@ export default function BrandDetail() {
                 <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
                   <div className="bg-white rounded-xl p-4 shadow-sm">
                     <div className="flex items-center space-x-4">
-                      <img 
-                        src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"}
-                        alt={tequila.name}
-                        className="w-16 h-16 object-cover rounded-lg"
-                      />
+                      <div className="w-16 h-20 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
+                        <img 
+                          src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=100"}
+                          alt={tequila.name}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
                       <div className="flex-1">
                         <h4 className="font-semibold text-gray-900">{tequila.name}</h4>
                         <p className="text-gray-600 text-sm">{tequila.type}</p>

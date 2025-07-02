@@ -16,6 +16,7 @@ import Settings from "@/pages/settings";
 import Help from "@/pages/help";
 import BrandDetail from "@/pages/brand-detail";
 import TequilaDetail from "@/pages/tequila-detail";
+import FindStore from "@/pages/find-store";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -34,6 +35,7 @@ function Router() {
       <Route path="/help" component={Help} />
       <Route path="/brand/:brandId" component={BrandDetail} />
       <Route path="/tequila/:tequilaId" component={TequilaDetail} />
+      <Route path="/find-store" component={FindStore} />
       <Route component={NotFound} />
     </Switch>
   );
