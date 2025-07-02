@@ -117,32 +117,32 @@
   .agave-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     border-radius: 0;
     background: transparent;
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg%3E%3C!-- Center core --%3E%3Ccircle cx='20' cy='20' r='3' fill='%23fbbf24'/%3E%3C!-- Main agave leaves radiating from center --%3E%3Cpath d='M20 3 L22 17 L20 20 L18 17 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M37 20 L23 22 L20 20 L23 18 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M20 37 L18 23 L20 20 L22 23 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M3 20 L17 18 L20 20 L17 22 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Diagonal leaves --%3E%3Cpath d='M30.5 9.5 L22 16 L20 20 L18 16 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M30.5 30.5 L22 24 L20 20 L24 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 30.5 L18 24 L20 20 L16 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 9.5 L18 16 L20 20 L16 18 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Inner shorter leaves --%3E%3Cpath d='M20 8 L21 16 L20 20 L19 16 Z' fill='%2365a30d'/%3E%3Cpath d='M32 20 L24 21 L20 20 L24 19 Z' fill='%2365a30d'/%3E%3Cpath d='M20 32 L19 24 L20 20 L21 24 Z' fill='%2365a30d'/%3E%3Cpath d='M8 20 L16 19 L20 20 L16 21 Z' fill='%2365a30d'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg%3E%3C!-- Bottle neck --%3E%3Crect x='15' y='2' width='6' height='12' fill='%23166534' stroke='%23052e16' stroke-width='0.5'/%3E%3C!-- Cork/cap --%3E%3Crect x='14' y='1' width='8' height='3' rx='1' fill='%23a16207' stroke='%23713f12' stroke-width='0.5'/%3E%3C!-- Main bottle body --%3E%3Cpath d='M12 14 L24 14 L24 32 Q24 33 23 33 L13 33 Q12 33 12 32 Z' fill='%23dcfce7' stroke='%23166534' stroke-width='1'/%3E%3C!-- Tequila liquid --%3E%3Cpath d='M13 15 L23 15 L23 30 Q23 31 22 31 L14 31 Q13 31 13 30 Z' fill='%23fbbf24' opacity='0.8'/%3E%3C!-- Bottle highlight --%3E%3Cpath d='M14 16 L15 16 L15 28 Q15 29 14 29 Z' fill='%23ffffff' opacity='0.6'/%3E%3C!-- Label area --%3E%3Crect x='14' y='18' width='8' height='8' fill='%23ffffff' opacity='0.9' stroke='%23e2664b' stroke-width='0.5'/%3E%3C!-- Label text lines --%3E%3Cline x1='15' y1='20' x2='21' y2='20' stroke='%23e2664b' stroke-width='0.5'/%3E%3Cline x1='15' y1='22' x2='21' y2='22' stroke='%23e2664b' stroke-width='0.5'/%3E%3Cline x1='15' y1='24' x2='21' y2='24' stroke='%23e2664b' stroke-width='0.5'/%3E%3C/g%3E%3C/svg%3E");
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
-    transform: translateY(-10px);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    transform: translateY(-8px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
   }
 
   /* Firefox */
   .agave-slider::-moz-range-thumb {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     border-radius: 0;
     background: transparent;
     cursor: pointer;
     border: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg%3E%3C!-- Center core --%3E%3Ccircle cx='20' cy='20' r='3' fill='%23fbbf24'/%3E%3C!-- Main agave leaves radiating from center --%3E%3Cpath d='M20 3 L22 17 L20 20 L18 17 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M37 20 L23 22 L20 20 L23 18 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M20 37 L18 23 L20 20 L22 23 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M3 20 L17 18 L20 20 L17 22 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Diagonal leaves --%3E%3Cpath d='M30.5 9.5 L22 16 L20 20 L18 16 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M30.5 30.5 L22 24 L20 20 L24 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 30.5 L18 24 L20 20 L16 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 9.5 L18 16 L20 20 L16 18 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Inner shorter leaves --%3E%3Cpath d='M20 8 L21 16 L20 20 L19 16 Z' fill='%2365a30d'/%3E%3Cpath d='M32 20 L24 21 L20 20 L24 19 Z' fill='%2365a30d'/%3E%3Cpath d='M20 32 L19 24 L20 20 L21 24 Z' fill='%2365a30d'/%3E%3Cpath d='M8 20 L16 19 L20 20 L16 21 Z' fill='%2365a30d'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg%3E%3C!-- Bottle neck --%3E%3Crect x='15' y='2' width='6' height='12' fill='%23166534' stroke='%23052e16' stroke-width='0.5'/%3E%3C!-- Cork/cap --%3E%3Crect x='14' y='1' width='8' height='3' rx='1' fill='%23a16207' stroke='%23713f12' stroke-width='0.5'/%3E%3C!-- Main bottle body --%3E%3Cpath d='M12 14 L24 14 L24 32 Q24 33 23 33 L13 33 Q12 33 12 32 Z' fill='%23dcfce7' stroke='%23166534' stroke-width='1'/%3E%3C!-- Tequila liquid --%3E%3Cpath d='M13 15 L23 15 L23 30 Q23 31 22 31 L14 31 Q13 31 13 30 Z' fill='%23fbbf24' opacity='0.8'/%3E%3C!-- Bottle highlight --%3E%3Cpath d='M14 16 L15 16 L15 28 Q15 29 14 29 Z' fill='%23ffffff' opacity='0.6'/%3E%3C!-- Label area --%3E%3Crect x='14' y='18' width='8' height='8' fill='%23ffffff' opacity='0.9' stroke='%23e2664b' stroke-width='0.5'/%3E%3C!-- Label text lines --%3E%3Cline x1='15' y1='20' x2='21' y2='20' stroke='%23e2664b' stroke-width='0.5'/%3E%3Cline x1='15' y1='22' x2='21' y2='22' stroke='%23e2664b' stroke-width='0.5'/%3E%3Cline x1='15' y1='24' x2='21' y2='24' stroke='%23e2664b' stroke-width='0.5'/%3E%3C/g%3E%3C/svg%3E");
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
   }
 
   /* Remove the track styling for Firefox */
