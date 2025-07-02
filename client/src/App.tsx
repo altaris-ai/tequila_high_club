@@ -8,6 +8,12 @@ import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
 import Community from "@/pages/community";
 import Profile from "@/pages/profile";
+import Collection from "@/pages/collection";
+import Wishlist from "@/pages/wishlist";
+import MyMasterclasses from "@/pages/my-masterclasses";
+import Subscription from "@/pages/subscription";
+import Settings from "@/pages/settings";
+import Help from "@/pages/help";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -18,6 +24,12 @@ function Router() {
       <Route path="/scan" component={Scan} />
       <Route path="/community" component={Community} />
       <Route path="/profile" component={Profile} />
+      <Route path="/collection" component={Collection} />
+      <Route path="/wishlist" component={Wishlist} />
+      <Route path="/my-masterclasses" component={MyMasterclasses} />
+      <Route path="/subscription" component={Subscription} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/help" component={Help} />
       <Route component={NotFound} />
     </Switch>
   );

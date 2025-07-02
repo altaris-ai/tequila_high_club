@@ -1,4 +1,5 @@
 import { X, Wine, Heart, GraduationCap, Crown, Settings, HelpCircle } from "lucide-react";
+import { Link } from "wouter";
 
 interface HamburgerMenuProps {
   isOpen: boolean;
