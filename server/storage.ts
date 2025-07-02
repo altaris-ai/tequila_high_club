@@ -19,6 +19,7 @@ import {
   type InsertTequilaReview
 } from "@shared/schema";
 import { db } from "./db";
+import { pool } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
@@ -52,6 +53,9 @@ export interface IStorage {
   createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview>;
   getTequilaReviews(tequilaId: number): Promise<(TequilaReview & { username: string; avatar?: string })[]>;
   getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined>;
+
+  // Tequila Likes
+  likeTequila(userId: number, tequilaId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -407,6 +411,21 @@ export class DatabaseStorage implements IStorage {
       .from(tequilaReviews)
       .where(and(eq(tequilaReviews.userId, userId), eq(tequilaReviews.tequilaId, tequilaId)));
     return review;
+  }
+
+  async likeTequila(userId: number, tequilaId: number): Promise<void> {
+    // Insert into tequila_likes with conflict handling
+    const query = `
+      INSERT INTO tequila_likes (user_id, tequila_id, created_at)
+      VALUES ($1, $2, NOW())
+      ON CONFLICT (user_id, tequila_id) DO NOTHING
+    `;
+    const client = await pool.connect();
+    try {
+      await client.query(query, [userId, tequilaId]);
+    } finally {
+      client.release();
+    }
   }
 }
 

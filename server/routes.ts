@@ -147,6 +147,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Like a tequila
+  app.post("/api/tequilas/:id/like", async (req, res) => {
+    try {
+      const tequilaId = parseInt(req.params.id);
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      await storage.likeTequila(userId, tequilaId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to like tequila" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

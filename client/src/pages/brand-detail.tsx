@@ -1,8 +1,10 @@
 import { useParams, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import { Star, ArrowLeft, Heart, MapPin, Award } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface Brand {
   id: number;
@@ -28,6 +30,8 @@ interface BrandTequila {
 export default function BrandDetail() {
   const { brandId } = useParams();
   const [selectedType, setSelectedType] = useState<string>("All");
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: brand, isLoading: brandLoading } = useQuery<Brand>({
     queryKey: [`/api/brands/${brandId}`],
@@ -36,6 +40,35 @@ export default function BrandDetail() {
   const { data: allTequilas, isLoading: tequilasLoading } = useQuery<BrandTequila[]>({
     queryKey: [`/api/brands/${brandId}/tequilas`],
   });
+
+  // Mutation to like a tequila (this will be for individual tequilas, but for now we'll use the first tequila as example)
+  const likeMutation = useMutation({
+    mutationFn: async (tequilaId: number) => {
+      return apiRequest("POST", `/api/tequilas/${tequilaId}/like`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Added to your liked tequilas!",
+      });
+      // Invalidate brand data to refresh likes count
+      queryClient.invalidateQueries({ queryKey: [`/api/brands/${brandId}`] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to like tequila. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLikeTequila = () => {
+    // For now, we'll like the first tequila from this brand
+    if (allTequilas && allTequilas.length > 0) {
+      likeMutation.mutate(allTequilas[0].id);
+    }
+  };
 
   // Filter and sort tequilas based on selected type
   const tequilas = useMemo(() => {
@@ -246,8 +279,12 @@ export default function BrandDetail() {
         {/* Action Buttons */}
         <section className="px-4 py-4">
           <div className="space-y-3">
-            <button className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-xl py-3 font-semibold transition-colors">
-              Follow Brand
+            <button 
+              onClick={handleLikeTequila}
+              disabled={likeMutation.isPending}
+              className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-xl py-3 font-semibold transition-colors disabled:opacity-50"
+            >
+              {likeMutation.isPending ? 'Adding...' : 'I Like This Tequila'}
             </button>
             <button className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
               View All Reviews

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, real, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, real, json, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -122,6 +122,17 @@ export const tequilaReviews = pgTable("tequila_reviews", {
   content: text("content"),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+// User likes for tequilas
+export const tequilaLikes = pgTable("tequila_likes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  // Ensure a user can only like a tequila once
+  userTequilaUnique: unique().on(table.userId, table.tequilaId),
+}));
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
