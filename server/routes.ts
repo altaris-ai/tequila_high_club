@@ -34,6 +34,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get individual tequila
+  app.get("/api/tequilas/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const tequila = await storage.getTequila(id);
+      if (!tequila) {
+        return res.status(404).json({ message: "Tequila not found" });
+      }
+      res.json(tequila);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tequila" });
+    }
+  });
+
+  // Get all brands
+  app.get("/api/brands", async (req, res) => {
+    try {
+      const brands = await storage.getBrands();
+      res.json(brands);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch brands" });
+    }
+  });
+
+  // Get individual brand
+  app.get("/api/brands/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const brand = await storage.getBrand(id);
+      if (!brand) {
+        return res.status(404).json({ message: "Brand not found" });
+      }
+      res.json(brand);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch brand" });
+    }
+  });
+
+  // Get tequilas by brand
+  app.get("/api/brands/:id/tequilas", async (req, res) => {
+    try {
+      const brandId = parseInt(req.params.id);
+      const tequilas = await storage.getTequilasByBrand(brandId);
+      res.json(tequilas);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch brand tequilas" });
+    }
+  });
+
   // Get masterclasses
   app.get("/api/masterclasses", async (req, res) => {
     try {

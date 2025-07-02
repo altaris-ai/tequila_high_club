@@ -1,10 +1,13 @@
 import { 
   users, 
+  brands,
   tequilas, 
   masterclasses, 
   communityPosts,
   type User, 
   type InsertUser,
+  type Brand,
+  type InsertBrand,
   type Tequila,
   type InsertTequila,
   type Masterclass,
@@ -21,8 +24,15 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 
+  // Brands
+  getBrands(): Promise<Brand[]>;
+  getBrand(id: number): Promise<Brand | undefined>;
+  createBrand(brand: InsertBrand): Promise<Brand>;
+
   // Tequilas
   getTequilas(): Promise<Tequila[]>;
+  getTequila(id: number): Promise<Tequila | undefined>;
+  getTequilasByBrand(brandId: number): Promise<Tequila[]>;
   getFeaturedTequila(): Promise<Tequila | undefined>;
   getTopTequilas(limit?: number): Promise<Tequila[]>;
   createTequila(tequila: InsertTequila): Promise<Tequila>;
@@ -252,8 +262,34 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getBrands(): Promise<Brand[]> {
+    return await db.select().from(brands).orderBy(brands.name);
+  }
+
+  async getBrand(id: number): Promise<Brand | undefined> {
+    const [brand] = await db.select().from(brands).where(eq(brands.id, id));
+    return brand || undefined;
+  }
+
+  async createBrand(insertBrand: InsertBrand): Promise<Brand> {
+    const [brand] = await db
+      .insert(brands)
+      .values(insertBrand)
+      .returning();
+    return brand;
+  }
+
   async getTequilas(): Promise<Tequila[]> {
-    return await db.select().from(tequilas);
+    return await db.select().from(tequilas).orderBy(brands.name, tequilas.name);
+  }
+
+  async getTequila(id: number): Promise<Tequila | undefined> {
+    const [tequila] = await db.select().from(tequilas).where(eq(tequilas.id, id));
+    return tequila || undefined;
+  }
+
+  async getTequilasByBrand(brandId: number): Promise<Tequila[]> {
+    return await db.select().from(tequilas).where(eq(tequilas.brandId, brandId)).orderBy(tequilas.type, tequilas.name);
   }
 
   async getFeaturedTequila(): Promise<Tequila | undefined> {

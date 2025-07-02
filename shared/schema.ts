@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, real, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -10,16 +10,76 @@ export const users = pgTable("users", {
   subscriptionTier: text("subscription_tier").notNull().default("free"), // free, premium, pro
 });
 
+// Brands table for organizing tequilas by brand
+export const brands = pgTable("brands", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  region: text("region").notNull(), // e.g., "Jalisco (Los Valles)"
+  nom: text("nom").notNull(), // Official Mexican Standard number
+  status: text("status").notNull().default("In Production"), // Production status
+  imageUrl: text("image_url"),
+  description: text("description"),
+  likes: integer("likes").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const tequilas = pgTable("tequilas", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  type: text("type").notNull(), // blanco, reposado, añejo, extra añejo
-  brand: text("brand").notNull(),
+  brandId: integer("brand_id").references(() => brands.id),
+  brand: text("brand").notNull(), // Keep for backward compatibility
+  type: text("type").notNull(), // Blanco, Reposado, Añejo, Extra Añejo, Rosa, Cristalino
+  category: text("category").notNull().default("Tequila"),
   description: text("description"),
-  rating: real("rating").notNull().default(0),
+  panelRating: real("panel_rating").default(0), // Expert panel rating
+  communityRating: real("community_rating").default(0), // Community average rating
+  rating: real("rating").notNull().default(0), // Keep for backward compatibility
+  totalRatings: integer("total_ratings").default(0),
   priceRange: text("price_range"),
   imageUrl: text("image_url"),
   isFeatured: boolean("is_featured").default(false),
+  
+  // Production details
+  nom: text("nom"),
+  agaveType: text("agave_type").default("Tequilana Weber"),
+  agaveRegion: text("agave_region"),
+  region: text("region"),
+  cooking: text("cooking"), // e.g., "Autoclave (low pressure)"
+  extraction: text("extraction"), // e.g., "Roller Mill"
+  waterSource: text("water_source"), // e.g., "Deep well water"
+  fermentation: text("fermentation"),
+  distillation: text("distillation"), // e.g., "2x distilled"
+  still: text("still"), // e.g., "Stainless Steel Pot"
+  aging: text("aging"),
+  abv: real("abv"), // Alcohol by volume
+  proof: integer("proof"),
+  other: text("other"), // Additional production notes
+  
+  // Aroma and flavor profiles (stored as JSON arrays)
+  aromas: json("aromas").$type<string[]>().default([]),
+  flavors: json("flavors").$type<string[]>().default([]),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User collections to track owned tequilas
+export const userCollections = pgTable("user_collections", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  userRating: integer("user_rating"), // Personal rating 1-100
+  notes: text("notes"),
+  purchasePrice: real("purchase_price"),
+  purchaseLocation: text("purchase_location"),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+
+// User wishlists
+export const userWishlists = pgTable("user_wishlists", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  addedAt: timestamp("added_at").defaultNow(),
 });
 
 export const masterclasses = pgTable("masterclasses", {
@@ -43,6 +103,20 @@ export const communityPosts = pgTable("community_posts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Tequila reviews/ratings from users
+export const tequilaReviews = pgTable("tequila_reviews", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  rating: integer("rating").notNull(), // 1-100 scale
+  title: text("title"),
+  content: text("content"),
+  aromas: json("aromas").$type<string[]>().default([]),
+  flavors: json("flavors").$type<string[]>().default([]),
+  recommend: boolean("recommend").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -50,15 +124,58 @@ export const insertUserSchema = createInsertSchema(users).pick({
   subscriptionTier: true,
 });
 
+export const insertBrandSchema = createInsertSchema(brands).pick({
+  name: true,
+  region: true,
+  nom: true,
+  status: true,
+  imageUrl: true,
+  description: true,
+});
+
 export const insertTequilaSchema = createInsertSchema(tequilas).pick({
   name: true,
-  type: true,
+  brandId: true,
   brand: true,
+  type: true,
+  category: true,
   description: true,
+  panelRating: true,
+  communityRating: true,
   rating: true,
   priceRange: true,
   imageUrl: true,
   isFeatured: true,
+  nom: true,
+  agaveType: true,
+  agaveRegion: true,
+  region: true,
+  cooking: true,
+  extraction: true,
+  waterSource: true,
+  fermentation: true,
+  distillation: true,
+  still: true,
+  aging: true,
+  abv: true,
+  proof: true,
+  other: true,
+  aromas: true,
+  flavors: true,
+});
+
+export const insertUserCollectionSchema = createInsertSchema(userCollections).pick({
+  userId: true,
+  tequilaId: true,
+  userRating: true,
+  notes: true,
+  purchasePrice: true,
+  purchaseLocation: true,
+});
+
+export const insertUserWishlistSchema = createInsertSchema(userWishlists).pick({
+  userId: true,
+  tequilaId: true,
 });
 
 export const insertMasterclassSchema = createInsertSchema(masterclasses).pick({
@@ -77,14 +194,37 @@ export const insertCommunityPostSchema = createInsertSchema(communityPosts).pick
   rating: true,
 });
 
+export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).pick({
+  userId: true,
+  tequilaId: true,
+  rating: true,
+  title: true,
+  content: true,
+  aromas: true,
+  flavors: true,
+  recommend: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
+export type InsertBrand = z.infer<typeof insertBrandSchema>;
+export type Brand = typeof brands.$inferSelect;
+
 export type InsertTequila = z.infer<typeof insertTequilaSchema>;
 export type Tequila = typeof tequilas.$inferSelect;
+
+export type InsertUserCollection = z.infer<typeof insertUserCollectionSchema>;
+export type UserCollection = typeof userCollections.$inferSelect;
+
+export type InsertUserWishlist = z.infer<typeof insertUserWishlistSchema>;
+export type UserWishlist = typeof userWishlists.$inferSelect;
 
 export type InsertMasterclass = z.infer<typeof insertMasterclassSchema>;
 export type Masterclass = typeof masterclasses.$inferSelect;
 
 export type InsertCommunityPost = z.infer<typeof insertCommunityPostSchema>;
 export type CommunityPost = typeof communityPosts.$inferSelect;
+
+export type InsertTequilaReview = z.infer<typeof insertTequilaReviewSchema>;
+export type TequilaReview = typeof tequilaReviews.$inferSelect;

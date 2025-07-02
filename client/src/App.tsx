@@ -14,6 +14,8 @@ import MyMasterclasses from "@/pages/my-masterclasses";
 import Subscription from "@/pages/subscription";
 import Settings from "@/pages/settings";
 import Help from "@/pages/help";
+import BrandDetail from "@/pages/brand-detail";
+import TequilaDetail from "@/pages/tequila-detail";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -30,6 +32,8 @@ function Router() {
       <Route path="/subscription" component={Subscription} />
       <Route path="/settings" component={Settings} />
       <Route path="/help" component={Help} />
+      <Route path="/brand/:brandId" component={BrandDetail} />
+      <Route path="/tequila/:tequilaId" component={TequilaDetail} />
       <Route component={NotFound} />
     </Switch>
   );
