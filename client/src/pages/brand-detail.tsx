@@ -1,6 +1,6 @@
 import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import { Star, ArrowLeft, Heart, MapPin, Award } from "lucide-react";
 
@@ -37,10 +37,36 @@ export default function BrandDetail() {
     queryKey: [`/api/brands/${brandId}/tequilas`],
   });
 
-  // Filter tequilas based on selected type
-  const tequilas = allTequilas?.filter(tequila => 
-    selectedType === "All" || tequila.type === selectedType
-  ) || [];
+  // Filter and sort tequilas based on selected type
+  const tequilas = useMemo(() => {
+    let filtered = allTequilas?.filter(tequila => 
+      selectedType === "All" || tequila.type === selectedType
+    ) || [];
+
+    // When "All" is selected, sort by price (highest to lowest)
+    if (selectedType === "All" && filtered.length > 0) {
+      filtered = [...filtered].sort((a, b) => {
+        // Extract numeric price from price range strings like "$110 - $165"
+        const getPriceValue = (priceRange: string) => {
+          const match = priceRange.match(/\$(\d+)/);
+          return match ? parseInt(match[1]) : 0;
+        };
+        
+        const priceA = getPriceValue(a.priceRange);
+        const priceB = getPriceValue(b.priceRange);
+        
+        return priceB - priceA; // Sort highest to lowest
+      });
+    } else {
+      // For specific type filters, maintain original order (by type hierarchy)
+      filtered = [...filtered].sort((a, b) => {
+        const typeOrder = ['Blanco', 'Rosa', 'Reposado', 'Añejo', 'Extra Añejo'];
+        return typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type);
+      });
+    }
+
+    return filtered;
+  }, [allTequilas, selectedType]);
 
   // Get unique types for filter buttons in correct order
   const availableTypes = allTequilas ? Array.from(new Set(allTequilas.map(t => t.type))) : [];
