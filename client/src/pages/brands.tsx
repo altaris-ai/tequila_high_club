@@ -229,21 +229,21 @@ export default function Brands() {
         {/* Filter Modal */}
         {showFilter && (
           <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-end">
-            <div className="bg-white w-full rounded-t-xl p-6 max-h-[80vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
+            <div className="bg-white w-full rounded-t-2xl p-4 max-h-[75vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-bold text-gray-900">Filter Brands</h3>
                 <button 
                   onClick={() => setShowFilter(false)}
-                  className="p-2 hover:bg-gray-100 rounded-lg"
+                  className="p-1.5 hover:bg-gray-100 rounded-lg"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Tequila Type Filter */}
-              <div className="mb-6">
-                <h4 className="font-semibold text-gray-900 mb-3">Tequila Type</h4>
-                <div className="grid grid-cols-2 gap-2">
+              <div className="mb-4">
+                <h4 className="font-semibold text-gray-900 mb-2 text-sm">Tequila Type</h4>
+                <div className="flex flex-wrap gap-2">
                   {['Blanco', 'Rosa', 'Reposado', 'Añejo', 'Extra Añejo'].map((type) => (
                     <button
                       key={type}
@@ -251,7 +251,7 @@ export default function Brands() {
                         ...prev, 
                         type: prev.type === type ? undefined : type 
                       }))}
-                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                         selectedFilters.type === type
                           ? 'bg-brand-red text-white'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -263,33 +263,10 @@ export default function Brands() {
                 </div>
               </div>
 
-              {/* Region Filter */}
-              <div className="mb-6">
-                <h4 className="font-semibold text-gray-900 mb-3">Region</h4>
-                <div className="grid grid-cols-2 gap-2">
-                  {['Jalisco', 'Michoacán', 'Nayarit', 'Guanajuato', 'Tamaulipas'].map((region) => (
-                    <button
-                      key={region}
-                      onClick={() => setSelectedFilters(prev => ({ 
-                        ...prev, 
-                        region: prev.region === region ? undefined : region 
-                      }))}
-                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
-                        selectedFilters.region === region
-                          ? 'bg-brand-red text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }`}
-                    >
-                      {region}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Panel Rating Filter */}
-              <div className="mb-6">
-                <h4 className="font-semibold text-gray-900 mb-3">Panel Rating</h4>
-                <div className="grid grid-cols-3 gap-2">
+              <div className="mb-4">
+                <h4 className="font-semibold text-gray-900 mb-2 text-sm">Panel Rating</h4>
+                <div className="flex flex-wrap gap-2">
                   {[60, 70, 80, 85, 90, 95].map((rating) => (
                     <button
                       key={rating}
@@ -297,7 +274,7 @@ export default function Brands() {
                         ...prev, 
                         panelRating: prev.panelRating === rating ? undefined : rating 
                       }))}
-                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                         selectedFilters.panelRating === rating
                           ? 'bg-brand-red text-white'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -310,9 +287,9 @@ export default function Brands() {
               </div>
 
               {/* Price Filter */}
-              <div className="mb-6">
-                <h4 className="font-semibold text-gray-900 mb-3">Price Range</h4>
-                <div className="grid grid-cols-3 gap-2">
+              <div className="mb-4">
+                <h4 className="font-semibold text-gray-900 mb-2 text-sm">Price Range</h4>
+                <div className="flex flex-wrap gap-2">
                   {[25, 50, 75, 100, 150, 200, 300, 500].map((price) => (
                     <button
                       key={price}
@@ -320,7 +297,7 @@ export default function Brands() {
                         ...prev, 
                         priceRange: prev.priceRange === price ? undefined : price 
                       }))}
-                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                         selectedFilters.priceRange === price
                           ? 'bg-brand-red text-white'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -332,17 +309,40 @@ export default function Brands() {
                 </div>
               </div>
 
+              {/* Region Filter */}
+              <div className="mb-4">
+                <h4 className="font-semibold text-gray-900 mb-2 text-sm">Region</h4>
+                <div className="flex flex-wrap gap-2">
+                  {['Jalisco', 'Michoacán', 'Nayarit', 'Guanajuato', 'Tamaulipas'].map((region) => (
+                    <button
+                      key={region}
+                      onClick={() => setSelectedFilters(prev => ({ 
+                        ...prev, 
+                        region: prev.region === region ? undefined : region 
+                      }))}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                        selectedFilters.region === region
+                          ? 'bg-brand-red text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {region}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Action Buttons */}
-              <div className="flex space-x-3">
+              <div className="flex space-x-3 pt-2">
                 <button
                   onClick={clearFilters}
-                  className="flex-1 py-3 px-4 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors"
+                  className="flex-1 py-2.5 px-4 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors"
                 >
                   Clear All
                 </button>
                 <button
                   onClick={() => setShowFilter(false)}
-                  className="flex-1 py-3 px-4 bg-brand-red text-white rounded-lg font-medium hover:bg-red-600 transition-colors"
+                  className="flex-1 py-2.5 px-4 bg-brand-red text-white rounded-lg text-sm font-medium hover:bg-red-600 transition-colors"
                 >
                   Apply Filters
                 </button>
