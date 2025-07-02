@@ -39,7 +39,7 @@ export default function FeaturedHero() {
           <img 
             src={featured.imageUrl || "https://images.unsplash.com/photo-1613743983303-b3e89f8a2b80?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300"} 
             alt={`Featured ${featured.name}`}
-            className="w-full h-48 object-cover rounded-xl"
+            className="w-full h-64 object-contain rounded-xl bg-gray-50"
           />
           <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
             <span className="text-sm font-bold brand-red">{featured.rating} ⭐</span>
