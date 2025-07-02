@@ -117,30 +117,32 @@
   .agave-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border-radius: 0;
     background: transparent;
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='%2316a34a'%3E%3Cpath d='M16 2c-2 0-3 2-3 4s1 4 3 4 3-2 3-4-1-4-3-4z'/%3E%3Cpath d='M10 8c-1.5 0-2.5 1.5-2.5 3s1 3 2.5 3 2.5-1.5 2.5-3-1-3-2.5-3z'/%3E%3Cpath d='M22 8c1.5 0 2.5 1.5 2.5 3s-1 3-2.5 3-2.5-1.5-2.5-3 1-3 2.5-3z'/%3E%3Cpath d='M7 16c-1 0-2 1-2 2.5s1 2.5 2 2.5 2-1 2-2.5-1-2.5-2-2.5z'/%3E%3Cpath d='M25 16c1 0 2 1 2 2.5s-1 2.5-2 2.5-2-1-2-2.5 1-2.5 2-2.5z'/%3E%3Cpath d='M13 20c-1 0-2 1-2 2.5s1 2.5 2 2.5 2-1 2-2.5-1-2.5-2-2.5z'/%3E%3Cpath d='M19 20c1 0 2 1 2 2.5s-1 2.5-2 2.5-2-1-2-2.5 1-2.5 2-2.5z'/%3E%3Cpath d='M12 26h8c1 0 2 1 2 2s-1 2-2 2h-8c-1 0-2-1-2-2s1-2 2-2z' fill='%236b7280'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg%3E%3C!-- Center core --%3E%3Ccircle cx='20' cy='20' r='3' fill='%23fbbf24'/%3E%3C!-- Main agave leaves radiating from center --%3E%3Cpath d='M20 3 L22 17 L20 20 L18 17 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M37 20 L23 22 L20 20 L23 18 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M20 37 L18 23 L20 20 L22 23 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M3 20 L17 18 L20 20 L17 22 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Diagonal leaves --%3E%3Cpath d='M30.5 9.5 L22 16 L20 20 L18 16 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M30.5 30.5 L22 24 L20 20 L24 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 30.5 L18 24 L20 20 L16 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 9.5 L18 16 L20 20 L16 18 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Inner shorter leaves --%3E%3Cpath d='M20 8 L21 16 L20 20 L19 16 Z' fill='%2365a30d'/%3E%3Cpath d='M32 20 L24 21 L20 20 L24 19 Z' fill='%2365a30d'/%3E%3Cpath d='M20 32 L19 24 L20 20 L21 24 Z' fill='%2365a30d'/%3E%3Cpath d='M8 20 L16 19 L20 20 L16 21 Z' fill='%2365a30d'/%3E%3C/g%3E%3C/svg%3E");
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
-    transform: translateY(-8px);
+    transform: translateY(-10px);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   }
 
   /* Firefox */
   .agave-slider::-moz-range-thumb {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border-radius: 0;
     background: transparent;
     cursor: pointer;
     border: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='%2316a34a'%3E%3Cpath d='M16 2c-2 0-3 2-3 4s1 4 3 4 3-2 3-4-1-4-3-4z'/%3E%3Cpath d='M10 8c-1.5 0-2.5 1.5-2.5 3s1 3 2.5 3 2.5-1.5 2.5-3-1-3-2.5-3z'/%3E%3Cpath d='M22 8c1.5 0 2.5 1.5 2.5 3s-1 3-2.5 3-2.5-1.5-2.5-3 1-3 2.5-3z'/%3E%3Cpath d='M7 16c-1 0-2 1-2 2.5s1 2.5 2 2.5 2-1 2-2.5-1-2.5-2-2.5z'/%3E%3Cpath d='M25 16c1 0 2 1 2 2.5s-1 2.5-2 2.5-2-1-2-2.5 1-2.5 2-2.5z'/%3E%3Cpath d='M13 20c-1 0-2 1-2 2.5s1 2.5 2 2.5 2-1 2-2.5-1-2.5-2-2.5z'/%3E%3Cpath d='M19 20c1 0 2 1 2 2.5s-1 2.5-2 2.5-2-1-2-2.5 1-2.5 2-2.5z'/%3E%3Cpath d='M12 26h8c1 0 2 1 2 2s-1 2-2 2h-8c-1 0-2-1-2-2s1-2 2-2z' fill='%236b7280'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg%3E%3C!-- Center core --%3E%3Ccircle cx='20' cy='20' r='3' fill='%23fbbf24'/%3E%3C!-- Main agave leaves radiating from center --%3E%3Cpath d='M20 3 L22 17 L20 20 L18 17 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M37 20 L23 22 L20 20 L23 18 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M20 37 L18 23 L20 20 L22 23 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M3 20 L17 18 L20 20 L17 22 Z' fill='%2316a34a' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Diagonal leaves --%3E%3Cpath d='M30.5 9.5 L22 16 L20 20 L18 16 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M30.5 30.5 L22 24 L20 20 L24 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 30.5 L18 24 L20 20 L16 22 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3Cpath d='M9.5 9.5 L18 16 L20 20 L16 18 Z' fill='%2322c55e' stroke='%230f5132' stroke-width='0.5'/%3E%3C!-- Inner shorter leaves --%3E%3Cpath d='M20 8 L21 16 L20 20 L19 16 Z' fill='%2365a30d'/%3E%3Cpath d='M32 20 L24 21 L20 20 L24 19 Z' fill='%2365a30d'/%3E%3Cpath d='M20 32 L19 24 L20 20 L21 24 Z' fill='%2365a30d'/%3E%3Cpath d='M8 20 L16 19 L20 20 L16 21 Z' fill='%2365a30d'/%3E%3C/g%3E%3C/svg%3E");
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   }
 
   /* Remove the track styling for Firefox */
