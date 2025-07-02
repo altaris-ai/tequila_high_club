@@ -1,29 +1,40 @@
 <svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
-  <!-- Bottle body -->
-  <rect x="120" y="150" width="160" height="380" rx="15" fill="#1a4d3a" stroke="#0f2a1f" stroke-width="2"/>
+  <!-- Realistic tequila bottle shape -->
+  <defs>
+    <linearGradient id="glassGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#f8f8f8;stop-opacity:0.8" />
+      <stop offset="30%" style="stop-color:#ffffff;stop-opacity:0.6" />
+      <stop offset="70%" style="stop-color:#e8e8e8;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#d8d8d8;stop-opacity:0.9" />
+    </linearGradient>
+    <linearGradient id="tequilaGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#d4af37;stop-opacity:0.9" />
+      <stop offset="50%" style="stop-color:#f4d03f;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#b8860b;stop-opacity:0.9" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Main bottle body -->
+  <path d="M140 180 Q140 160 160 160 L240 160 Q260 160 260 180 L260 500 Q260 520 240 520 L160 520 Q140 520 140 500 Z" 
+        fill="url(#glassGradient)" stroke="#c0c0c0" stroke-width="1"/>
+  
+  <!-- Tequila liquid inside -->
+  <path d="M148 185 Q148 170 165 170 L235 170 Q252 170 252 185 L252 480 Q252 495 235 495 L165 495 Q148 495 148 480 Z" 
+        fill="url(#tequilaGradient)" opacity="0.7"/>
   
   <!-- Bottle neck -->
-  <rect x="160" y="80" width="80" height="80" rx="8" fill="#1a4d3a" stroke="#0f2a1f" stroke-width="2"/>
+  <rect x="170" y="90" width="60" height="80" rx="8" 
+        fill="url(#glassGradient)" stroke="#c0c0c0" stroke-width="1"/>
   
-  <!-- Bottle cap -->
-  <rect x="155" y="60" width="90" height="30" rx="5" fill="#8b7355" stroke="#6b5742" stroke-width="2"/>
+  <!-- Cork/Cap -->
+  <rect x="165" y="70" width="70" height="25" rx="3" 
+        fill="#8B4513" stroke="#654321" stroke-width="1"/>
   
-  <!-- Label background -->
-  <rect x="130" y="200" width="140" height="200" rx="8" fill="#f5f5dc" stroke="#d4d4aa" stroke-width="1"/>
+  <!-- Highlight on bottle -->
+  <rect x="150" y="180" width="8" height="320" rx="4" 
+        fill="#ffffff" opacity="0.6"/>
   
-  <!-- Label text -->
-  <text x="200" y="240" text-anchor="middle" font-family="serif" font-size="16" font-weight="bold" fill="#8b4513">DON JULIO</text>
-  <text x="200" y="270" text-anchor="middle" font-family="serif" font-size="24" font-weight="bold" fill="#8b4513">1942</text>
-  <text x="200" y="300" text-anchor="middle" font-family="serif" font-size="12" fill="#8b4513">AÑEJO</text>
-  <text x="200" y="320" text-anchor="middle" font-family="serif" font-size="12" fill="#8b4513">TEQUILA</text>
-  
-  <!-- Decorative elements -->
-  <circle cx="200" cy="350" r="20" fill="none" stroke="#8b4513" stroke-width="2"/>
-  <text x="200" y="356" text-anchor="middle" font-family="serif" font-size="10" fill="#8b4513">EST</text>
-  
-  <!-- Bottom label details -->
-  <text x="200" y="380" text-anchor="middle" font-family="serif" font-size="10" fill="#8b4513">40% ALC/VOL</text>
-  
-  <!-- Bottle reflection -->
-  <rect x="135" y="160" width="20" height="300" rx="10" fill="#ffffff" opacity="0.2"/>
+  <!-- Subtle label area -->
+  <rect x="155" y="220" width="90" height="140" rx="5" 
+        fill="#ffffff" opacity="0.3" stroke="#cccccc" stroke-width="0.5"/>
 </svg>
