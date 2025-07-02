@@ -104,6 +104,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create tequila review/rating
+  app.post("/api/tequilas/:id/reviews", async (req, res) => {
+    try {
+      const tequilaId = parseInt(req.params.id);
+      
+      // For now, assume user ID is 1 (would come from authentication)
+      const reviewData = {
+        userId: 1,
+        tequilaId,
+        ...req.body
+      };
+
+      const review = await storage.createTequilaReview(reviewData);
+      res.json(review);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Get tequila reviews
+  app.get("/api/tequilas/:id/reviews", async (req, res) => {
+    try {
+      const tequilaId = parseInt(req.params.id);
+      const reviews = await storage.getTequilaReviews(tequilaId);
+      res.json(reviews);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  // Get user's review for a specific tequila
+  app.get("/api/tequilas/:id/user-review", async (req, res) => {
+    try {
+      const tequilaId = parseInt(req.params.id);
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      const review = await storage.getUserTequilaReview(userId, tequilaId);
+      res.json(review || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user review" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

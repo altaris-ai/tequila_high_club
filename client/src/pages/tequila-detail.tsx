@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useParams, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import MobileLayout from "@/components/mobile-layout";
+import TequilaRatingModal from "@/components/tequila-rating-modal";
 import { Star, ArrowLeft, Heart, ShoppingCart, Award, Beaker, Eye, Palette } from "lucide-react";
 
 interface TequilaDetail {
@@ -41,9 +44,21 @@ interface TequilaDetail {
 
 export default function TequilaDetail() {
   const { tequilaId } = useParams();
+  const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data: tequila, isLoading } = useQuery<TequilaDetail>({
     queryKey: [`/api/tequilas/${tequilaId}`],
+  });
+
+  const submitRatingMutation = useMutation({
+    mutationFn: async (ratings: { aroma: number; flavor: number; finish: number; recommend: number; value: number }) => {
+      return apiRequest(`/api/tequilas/${tequilaId}/reviews`, 'POST', ratings);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/tequilas/${tequilaId}/reviews`] });
+      setIsRatingModalOpen(false);
+    },
   });
 
   if (isLoading) {
@@ -142,8 +157,12 @@ export default function TequilaDetail() {
                     <span>Find Store</span>
                   </button>
                 </Link>
-                <button className="bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
-                  Add to Collection
+                <button 
+                  onClick={() => setIsRatingModalOpen(true)}
+                  className="bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl py-3 font-semibold transition-colors flex items-center justify-center space-x-2"
+                >
+                  <Star className="w-4 h-4" />
+                  <span>Rate Tequila</span>
                 </button>
               </div>
             </div>
@@ -299,18 +318,17 @@ export default function TequilaDetail() {
           </div>
         </section>
 
-        {/* Action Buttons */}
-        <section className="px-4 py-4">
-          <div className="space-y-3">
-            <button className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-xl py-3 font-semibold transition-colors">
-              Rate This Tequila
-            </button>
-            <button className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
-              Write a Review
-            </button>
-          </div>
-        </section>
       </main>
+
+      {/* Rating Modal */}
+      <TequilaRatingModal
+        isOpen={isRatingModalOpen}
+        onClose={() => setIsRatingModalOpen(false)}
+        tequilaName={tequila.name}
+        onSubmitRating={(ratings) => {
+          submitRatingMutation.mutate(ratings);
+        }}
+      />
     </MobileLayout>
   );
 }

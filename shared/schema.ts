@@ -108,12 +108,18 @@ export const tequilaReviews = pgTable("tequila_reviews", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => users.id).notNull(),
   tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
-  rating: integer("rating").notNull(), // 1-100 scale
+  
+  // 5-category rating system (total = 100 points)
+  aromaRating: integer("aroma_rating").notNull(), // max 20 points
+  flavorRating: integer("flavor_rating").notNull(), // max 25 points
+  finishRating: integer("finish_rating").notNull(), // max 20 points
+  recommendRating: integer("recommend_rating").notNull(), // max 20 points
+  valueRating: integer("value_rating").notNull(), // max 15 points
+  
+  totalRating: integer("total_rating").notNull(), // sum of all 5 categories (out of 100)
+  
   title: text("title"),
   content: text("content"),
-  aromas: json("aromas").$type<string[]>().default([]),
-  flavors: json("flavors").$type<string[]>().default([]),
-  recommend: boolean("recommend").default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -194,15 +200,9 @@ export const insertCommunityPostSchema = createInsertSchema(communityPosts).pick
   rating: true,
 });
 
-export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).pick({
-  userId: true,
-  tequilaId: true,
-  rating: true,
-  title: true,
-  content: true,
-  aromas: true,
-  flavors: true,
-  recommend: true,
+export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).omit({
+  id: true,
+  createdAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

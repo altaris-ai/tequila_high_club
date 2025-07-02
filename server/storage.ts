@@ -4,6 +4,7 @@ import {
   tequilas, 
   masterclasses, 
   communityPosts,
+  tequilaReviews,
   type User, 
   type InsertUser,
   type Brand,
@@ -13,10 +14,12 @@ import {
   type Masterclass,
   type InsertMasterclass,
   type CommunityPost,
-  type InsertCommunityPost
+  type InsertCommunityPost,
+  type TequilaReview,
+  type InsertTequilaReview
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -44,6 +47,11 @@ export interface IStorage {
   // Community Posts
   getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
+
+  // Tequila Reviews/Ratings
+  createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview>;
+  getTequilaReviews(tequilaId: number): Promise<TequilaReview[]>;
+  getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -351,6 +359,30 @@ export class DatabaseStorage implements IStorage {
       .values(insertPost)
       .returning();
     return post;
+  }
+
+  async createTequilaReview(insertReview: InsertTequilaReview): Promise<TequilaReview> {
+    const [review] = await db
+      .insert(tequilaReviews)
+      .values(insertReview)
+      .returning();
+    return review;
+  }
+
+  async getTequilaReviews(tequilaId: number): Promise<TequilaReview[]> {
+    return await db
+      .select()
+      .from(tequilaReviews)
+      .where(eq(tequilaReviews.tequilaId, tequilaId))
+      .orderBy(desc(tequilaReviews.createdAt));
+  }
+
+  async getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined> {
+    const [review] = await db
+      .select()
+      .from(tequilaReviews)
+      .where(and(eq(tequilaReviews.userId, userId), eq(tequilaReviews.tequilaId, tequilaId)));
+    return review;
   }
 }
 
