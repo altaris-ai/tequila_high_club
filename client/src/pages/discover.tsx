@@ -1,19 +1,10 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Search, Filter, Star, MapPin, Award } from "lucide-react";
+import { Star, MapPin, Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { useState } from "react";
 import type { Tequila, Brand } from "@shared/schema";
 
 export default function Discover() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showFilter, setShowFilter] = useState(false);
-  const [selectedFilters, setSelectedFilters] = useState<{
-    type?: string;
-    priceRange?: string;
-    region?: string;
-  }>({});
-
   const { data: tequilas, isLoading: tequilasLoading } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas"],
   });
@@ -27,67 +18,10 @@ export default function Discover() {
     t.name.includes("Clase Azul Reposado") || t.name.includes("Don Julio 1942")
   ) || [];
 
-  // Filter brands based on selected type filter
-  const filteredBrands = brands?.filter(brand => {
-    if (!selectedFilters.type) return true;
-    
-    // Check if brand has any tequilas of the selected type
-    const brandTequilas = tequilas?.filter(t => t.brandId === brand.id) || [];
-    return brandTequilas.some(t => t.type === selectedFilters.type);
-  }) || [];
-
-  const handleFilterApply = (filters: typeof selectedFilters) => {
-    setSelectedFilters(filters);
-    setShowFilter(false);
-  };
-
-  const clearFilters = () => {
-    setSelectedFilters({});
-  };
-
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
-        {/* Search Header */}
-        <section className="px-4 py-4">
-          <div className="flex items-center space-x-3">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Search tequilas..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
-              />
-            </div>
-            <button 
-              onClick={() => setShowFilter(!showFilter)}
-              className={`p-3 rounded-full transition-colors ${showFilter ? 'bg-brand-red text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
-            >
-              <Filter className="w-4 h-4" />
-            </button>
-          </div>
-        </section>
 
-        {/* Navigation Tabs - Correct Order: BRANDS BLANCO ROSA REPOSADO */}
-        <section className="px-4 mb-6">
-          <div className="flex space-x-3 overflow-x-auto scrollbar-hide">
-            {['Brands', 'Blanco', 'Rosa', 'Reposado'].map((category) => (
-              <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                  selectedCategory === category 
-                    ? 'bg-brand-red text-white' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-        </section>
 
         {/* Featured Tequilas - Only Clase Azul Reposado and Don Julio 1942 */}
         <section className="px-4 mb-6">

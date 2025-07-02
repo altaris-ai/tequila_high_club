@@ -1,14 +1,56 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Search, MapPin, Award, ChevronLeft } from "lucide-react";
+import { Search, MapPin, Award, ChevronLeft, Filter, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import type { Brand } from "@shared/schema";
+import { useState } from "react";
+import type { Brand, Tequila } from "@shared/schema";
 
 export default function Brands() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  const [selectedFilters, setSelectedFilters] = useState<{
+    type?: string;
+    priceRange?: string;
+    region?: string;
+  }>({});
+
   const { data: brands, isLoading } = useQuery<Brand[]>({
     queryKey: ["/api/brands"],
   });
+
+  const { data: tequilas } = useQuery<Tequila[]>({
+    queryKey: ["/api/tequilas"],
+  });
+
   const [, setLocation] = useLocation();
+
+  // Filter brands based on search and filters
+  const filteredBrands = brands?.filter(brand => {
+    // Search filter
+    const matchesSearch = brand.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         brand.region.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    // Type filter - check if brand has tequilas of selected type
+    const matchesType = !selectedFilters.type || 
+      tequilas?.some(t => t.brandId === brand.id && t.type === selectedFilters.type);
+                         
+    // Region filter
+    const matchesRegion = !selectedFilters.region || 
+      brand.region.toLowerCase().includes(selectedFilters.region.toLowerCase());
+      
+    return matchesSearch && matchesType && matchesRegion;
+  }) || [];
+
+  const handleFilterApply = (filters: typeof selectedFilters) => {
+    setSelectedFilters(filters);
+    setShowFilter(false);
+  };
+
+  const clearFilters = () => {
+    setSelectedFilters({});
+  };
+
+  const hasActiveFilters = Object.values(selectedFilters).some(Boolean);
 
   return (
     <MobileLayout>
@@ -26,23 +68,69 @@ export default function Brands() {
           </div>
         </section>
 
-        {/* Search */}
+        {/* Search and Filter */}
         <section className="px-4 py-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Search brands..."
-              className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
-            />
+          <div className="flex items-center space-x-3">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Search brands..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+              />
+            </div>
+            <button 
+              onClick={() => setShowFilter(!showFilter)}
+              className={`p-3 rounded-full transition-colors ${showFilter ? 'bg-brand-red text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
+            >
+              <Filter className="w-4 h-4" />
+            </button>
           </div>
+
+          {/* Active Filters */}
+          {hasActiveFilters && (
+            <div className="flex items-center space-x-2 mt-3">
+              <span className="text-sm text-gray-600">Filters:</span>
+              {selectedFilters.type && (
+                <div className="flex items-center space-x-1 bg-brand-red text-white px-3 py-1 rounded-full text-xs">
+                  <span>{selectedFilters.type}</span>
+                  <button 
+                    onClick={() => setSelectedFilters(prev => ({ ...prev, type: undefined }))}
+                    className="hover:bg-red-600 rounded-full p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              {selectedFilters.region && (
+                <div className="flex items-center space-x-1 bg-brand-red text-white px-3 py-1 rounded-full text-xs">
+                  <span>{selectedFilters.region}</span>
+                  <button 
+                    onClick={() => setSelectedFilters(prev => ({ ...prev, region: undefined }))}
+                    className="hover:bg-red-600 rounded-full p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              <button 
+                onClick={clearFilters}
+                className="text-brand-red text-xs hover:underline"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Brands List */}
         <section className="px-4">
           <div className="mb-4">
             <p className="text-sm text-gray-600">
-              {brands?.length || 0} Premium Tequila Brands
+              {filteredBrands?.length || 0} Premium Tequila Brands
+              {hasActiveFilters && ` (filtered from ${brands?.length || 0})`}
             </p>
           </div>
 
@@ -63,7 +151,7 @@ export default function Brands() {
             </div>
           ) : (
             <div className="space-y-4">
-              {brands?.map((brand) => (
+              {filteredBrands?.map((brand) => (
                 <Link key={brand.id} href={`/brand/${brand.id}`}>
                   <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
                     <div className="flex items-center space-x-4">
@@ -100,6 +188,85 @@ export default function Brands() {
             </div>
           )}
         </section>
+
+        {/* Filter Modal */}
+        {showFilter && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-end">
+            <div className="bg-white w-full rounded-t-xl p-6 max-h-[80vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-bold text-gray-900">Filter Brands</h3>
+                <button 
+                  onClick={() => setShowFilter(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Tequila Type Filter */}
+              <div className="mb-6">
+                <h4 className="font-semibold text-gray-900 mb-3">Tequila Type</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Blanco', 'Rosa', 'Reposado', 'Añejo', 'Extra Añejo'].map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => setSelectedFilters(prev => ({ 
+                        ...prev, 
+                        type: prev.type === type ? undefined : type 
+                      }))}
+                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                        selectedFilters.type === type
+                          ? 'bg-brand-red text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Region Filter */}
+              <div className="mb-6">
+                <h4 className="font-semibold text-gray-900 mb-3">Region</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Jalisco', 'Michoacán', 'Nayarit', 'Guanajuato', 'Tamaulipas'].map((region) => (
+                    <button
+                      key={region}
+                      onClick={() => setSelectedFilters(prev => ({ 
+                        ...prev, 
+                        region: prev.region === region ? undefined : region 
+                      }))}
+                      className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                        selectedFilters.region === region
+                          ? 'bg-brand-red text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {region}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex space-x-3">
+                <button
+                  onClick={clearFilters}
+                  className="flex-1 py-3 px-4 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors"
+                >
+                  Clear All
+                </button>
+                <button
+                  onClick={() => setShowFilter(false)}
+                  className="flex-1 py-3 px-4 bg-brand-red text-white rounded-lg font-medium hover:bg-red-600 transition-colors"
+                >
+                  Apply Filters
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </MobileLayout>
   );
