@@ -109,6 +109,11 @@ The application supports both production (database-backed) and development (in-m
   - Subscription page with tier management and upgrade options
   - Settings page with app preferences and account controls
   - Help & Support page with FAQ and contact options
+- July 2, 2025. Rating system improvements:
+  - Implemented functional 5-category tequila rating system (Aroma, Flavour, Finish, Recommend, Value)
+  - Added database integration for storing user ratings
+  - Used simple circular slider handles in brand red (#e2664b) for reliable mobile interaction
+  - Rating totals automatically calculate to 100 points maximum
 
 ## User Preferences
 
