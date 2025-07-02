@@ -392,10 +392,13 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tequilaReviews.tequilaId, tequilaId))
       .orderBy(desc(tequilaReviews.createdAt));
     
-    return reviews.map(review => ({
-      ...review,
-      avatar: review.avatar ?? undefined
-    }));
+    return reviews
+      .filter(review => review.username !== null)
+      .map(review => ({
+        ...review,
+        username: review.username!,
+        avatar: review.avatar ?? undefined
+      }));
   }
 
   async getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined> {
