@@ -50,7 +50,7 @@ export interface IStorage {
 
   // Tequila Reviews/Ratings
   createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview>;
-  getTequilaReviews(tequilaId: number): Promise<TequilaReview[]>;
+  getTequilaReviews(tequilaId: number): Promise<(TequilaReview & { username: string; avatar?: string })[]>;
   getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined>;
 }
 
@@ -369,12 +369,33 @@ export class DatabaseStorage implements IStorage {
     return review;
   }
 
-  async getTequilaReviews(tequilaId: number): Promise<TequilaReview[]> {
-    return await db
-      .select()
+  async getTequilaReviews(tequilaId: number): Promise<(TequilaReview & { username: string; avatar?: string })[]> {
+    const reviews = await db
+      .select({
+        id: tequilaReviews.id,
+        userId: tequilaReviews.userId,
+        tequilaId: tequilaReviews.tequilaId,
+        aromaRating: tequilaReviews.aromaRating,
+        flavorRating: tequilaReviews.flavorRating,
+        finishRating: tequilaReviews.finishRating,
+        recommendRating: tequilaReviews.recommendRating,
+        valueRating: tequilaReviews.valueRating,
+        totalRating: tequilaReviews.totalRating,
+        title: tequilaReviews.title,
+        content: tequilaReviews.content,
+        createdAt: tequilaReviews.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      })
       .from(tequilaReviews)
+      .leftJoin(users, eq(tequilaReviews.userId, users.id))
       .where(eq(tequilaReviews.tequilaId, tequilaId))
       .orderBy(desc(tequilaReviews.createdAt));
+    
+    return reviews.map(review => ({
+      ...review,
+      avatar: review.avatar ?? undefined
+    }));
   }
 
   async getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined> {

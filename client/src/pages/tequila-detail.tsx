@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import MobileLayout from "@/components/mobile-layout";
 import TequilaRatingModal from "@/components/tequila-rating-modal";
+import CommunityRatings from "@/components/community-ratings";
 import { Star, ArrowLeft, Heart, ShoppingCart, Award, Beaker, Eye, Palette } from "lucide-react";
 
 interface TequilaDetail {
@@ -306,16 +307,23 @@ export default function TequilaDetail() {
           </section>
         )}
 
-        {/* Similar Tequilas */}
+        {/* View All Brand Button */}
         <section className="bg-white mt-1 p-6">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">More from {tequila.brand}</h3>
-          <div className="text-center py-4">
+          <div className="text-center">
             <Link href={`/brand/${tequila.brandId}`}>
               <button className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-3 rounded-full font-medium transition-colors">
-                View All {tequila.brand} Tequilas
+                VIEW ALL {tequila.brand.toUpperCase()}
               </button>
             </Link>
           </div>
+        </section>
+
+        {/* Community Ratings */}
+        <section className="bg-white mt-1 p-6">
+          <h3 className="text-lg font-bold text-gray-900 mb-1 text-center">Ratings</h3>
+          <p className="text-sm text-gray-600 text-center mb-6">Personal Scores & Reviews From Our Community</p>
+          
+          <CommunityRatings tequilaId={tequila.id} />
         </section>
 
       </main>
