@@ -93,17 +93,19 @@ export default function TequilaRatingModal({ isOpen, onClose, tequilaName, onSub
                 </div>
                 
                 {/* Slider */}
-                <input
-                  type="range"
-                  min="0"
-                  max={maxValue}
-                  value={ratings[category as keyof TequilaRatings]}
-                  onChange={(e) => handleRatingChange(category as keyof TequilaRatings, parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
-                  style={{
-                    background: `linear-gradient(to right, #e2664b 0%, #e2664b ${(ratings[category as keyof TequilaRatings] / maxValue) * 100}%, #e5e7eb ${(ratings[category as keyof TequilaRatings] / maxValue) * 100}%, #e5e7eb 100%)`
-                  }}
-                />
+                <div className="relative">
+                  <input
+                    type="range"
+                    min="0"
+                    max={maxValue}
+                    value={ratings[category as keyof TequilaRatings]}
+                    onChange={(e) => handleRatingChange(category as keyof TequilaRatings, parseInt(e.target.value))}
+                    className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer agave-slider"
+                    style={{
+                      background: `linear-gradient(to right, #e2664b 0%, #e2664b ${(ratings[category as keyof TequilaRatings] / maxValue) * 100}%, #e5e7eb ${(ratings[category as keyof TequilaRatings] / maxValue) * 100}%, #e5e7eb 100%)`
+                    }}
+                  />
+                </div>
                 
                 {/* Points Display */}
                 <div className="flex justify-between text-xs text-gray-400">
