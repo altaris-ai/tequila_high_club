@@ -306,22 +306,7 @@ export class DatabaseStorage implements IStorage {
 
   async getFeaturedTequila(): Promise<Tequila | undefined> {
     const [featured] = await db.select().from(tequilas).where(eq(tequilas.isFeatured, true));
-    if (!featured) return undefined;
-    
-    // Map snake_case fields from database to camelCase for frontend
-    return {
-      ...featured,
-      imageUrl: featured.image_url,
-      isFeatured: featured.is_featured,
-      panelRating: featured.panel_rating,
-      communityRating: featured.community_rating,
-      totalRatings: featured.total_ratings,
-      priceRange: featured.price_range,
-      agaveType: featured.agave_type,
-      agaveRegion: featured.agave_region,
-      waterSource: featured.water_source,
-      createdAt: featured.created_at,
-    } as Tequila;
+    return featured || undefined;
   }
 
   async getTopTequilas(limit = 10): Promise<Tequila[]> {

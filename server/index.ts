@@ -11,6 +11,10 @@ app.use(express.urlencoded({ extended: false }));
 const publicPath = path.resolve(import.meta.dirname, "..", "client", "public");
 app.use(express.static(publicPath));
 
+// Serve attached assets
+const attachedAssetsPath = path.resolve(import.meta.dirname, "..", "attached_assets");
+app.use("/attached_assets", express.static(attachedAssetsPath));
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
