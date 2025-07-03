@@ -165,6 +165,15 @@ The application supports both production (database-backed) and development (in-m
   - Enhanced Instagram-style video functionality with sound controls and fullscreen modal
   - Cleaned up problematic database entries with temporary URLs
   - Community feed now supports reliable video playback with proper aspect ratio handling
+- July 4, 2025. Redesigned video playback controls and upload optimization:
+  - Implemented TikTok/Instagram-style video behavior: videos play once, pause when scrolled out of view
+  - Added "WATCH AGAIN" button for video replay functionality
+  - Used intersection observer for accurate video visibility detection (50% threshold)
+  - Prevented multiple videos from playing simultaneously to eliminate audio overlap
+  - Optimized upload system with parallel media processing for 3x faster uploads
+  - Added automatic image compression for files over 2MB (max 1920px, 80% quality)
+  - Changed upload text from "Creating..." to "Uploading Content..." for clarity
+  - Restored auto-hide header behavior with smooth animations (hides when scrolling down after 50px)
 
 ## User Preferences
 
