@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star } from "lucide-react";
 import type { CommunityPost } from "@shared/schema";
+import { Link } from "wouter";
 
 type CommunityPostWithUser = CommunityPost & { username: string; avatar?: string };
 
@@ -47,7 +48,9 @@ export default function CommunitySection() {
       <section className="px-4 mb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900">Community Highlights</h2>
-          <button className="brand-red font-semibold text-sm">Join Discussion</button>
+          <Link href="/community">
+            <button className="brand-red font-semibold text-sm">Join Discussion</button>
+          </Link>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
           <p className="text-gray-500">No community posts available</p>
@@ -64,7 +67,9 @@ export default function CommunitySection() {
     <section className="px-4 mb-6">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-bold text-gray-900">Community Highlights</h2>
-        <button className="brand-red font-semibold text-sm">Join Discussion</button>
+        <Link href="/community">
+          <button className="brand-red font-semibold text-sm">Join Discussion</button>
+        </Link>
       </div>
       
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">

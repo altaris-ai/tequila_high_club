@@ -1,5 +1,6 @@
 import MobileLayout from "@/components/mobile-layout";
 import { User, Settings, Crown, Wine, Heart, GraduationCap, HelpCircle } from "lucide-react";
+import { Link } from "wouter";
 
 export default function Profile() {
   return (
@@ -45,9 +46,11 @@ export default function Profile() {
                 <Crown className="w-5 h-5" />
                 <span className="font-semibold">Free Tier</span>
               </div>
-              <button className="bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-sm font-semibold">
-                Upgrade
-              </button>
+              <Link href="/subscription">
+                <button className="bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-sm font-semibold">
+                  Upgrade
+                </button>
+              </Link>
             </div>
             <p className="text-white/90 text-sm">Unlock premium features and exclusive content</p>
           </div>
@@ -56,34 +59,44 @@ export default function Profile() {
         {/* Menu Items */}
         <section className="px-4 space-y-4">
           <div className="bg-white rounded-xl p-1">
-            <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
-              <Wine className="brand-red w-5 h-5" />
-              <span className="flex-1 text-left font-medium text-gray-900">My Collection</span>
-              <span className="text-gray-400">›</span>
-            </button>
-            <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
-              <Heart className="brand-red w-5 h-5" />
-              <span className="flex-1 text-left font-medium text-gray-900">Wishlist</span>
-              <span className="text-gray-400">›</span>
-            </button>
-            <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
-              <GraduationCap className="brand-red w-5 h-5" />
-              <span className="flex-1 text-left font-medium text-gray-900">My Masterclasses</span>
-              <span className="text-gray-400">›</span>
-            </button>
+            <Link href="/collection">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <Wine className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">My Collection</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
+            <Link href="/wishlist">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <Heart className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">Wishlist</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
+            <Link href="/my-masterclasses">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <GraduationCap className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">My Masterclasses</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
           </div>
 
           <div className="bg-white rounded-xl p-1">
-            <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
-              <Settings className="brand-red w-5 h-5" />
-              <span className="flex-1 text-left font-medium text-gray-900">Settings</span>
-              <span className="text-gray-400">›</span>
-            </button>
-            <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
-              <HelpCircle className="brand-red w-5 h-5" />
-              <span className="flex-1 text-left font-medium text-gray-900">Help & Support</span>
-              <span className="text-gray-400">›</span>
-            </button>
+            <Link href="/settings">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <Settings className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">Settings</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
+            <Link href="/help">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <HelpCircle className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">Help & Support</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
           </div>
         </section>
 

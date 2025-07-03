@@ -3,6 +3,7 @@ import FeaturedHero from "@/components/featured-hero";
 import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
+import { Link } from "wouter";
 
 export default function Home() {
 
@@ -34,9 +35,11 @@ export default function Home() {
             </div>
             <h3 className="text-xl font-bold mb-2">30% Off Premium Tastings</h3>
             <p className="text-white/90 text-sm mb-4">Get exclusive access to limited edition bottles and masterclass content</p>
-            <button className="bg-white text-orange-600 px-6 py-3 rounded-full font-bold touch-manipulation touch-target">
-              Claim Offer
-            </button>
+            <Link href="/subscription">
+              <button className="bg-white text-orange-600 px-6 py-3 rounded-full font-bold touch-manipulation touch-target">
+                Claim Offer
+              </button>
+            </Link>
           </div>
         </section>
       </main>

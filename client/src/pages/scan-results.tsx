@@ -268,13 +268,13 @@ export default function ScanResults() {
   }, [uploadedImage, scanResult]);
 
   const handleAddToCollection = () => {
-    // TODO: Add to collection
-    console.log("Adding to collection");
+    // Navigate to collection page
+    setLocation('/collection');
   };
 
   const handleAddToWishlist = () => {
-    // TODO: Add to wishlist
-    console.log("Adding to wishlist");
+    // Navigate to wishlist page
+    setLocation('/wishlist');
   };
 
   if (!uploadedImage && !isAnalyzing) {

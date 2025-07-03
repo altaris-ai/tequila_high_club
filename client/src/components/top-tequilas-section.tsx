@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Star } from "lucide-react";
 import type { Tequila } from "@shared/schema";
 
@@ -53,31 +54,35 @@ export default function TopTequilasSection() {
       
       <div className="space-y-3">
         {topTequilas.slice(0, 3).map((tequila, index) => (
-          <div key={tequila.id} className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4">
-            <div className={`w-8 h-8 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0`}>
-              <span className="text-white font-bold text-sm">{index + 1}</span>
+          <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+            <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4 hover:shadow-md transition-shadow cursor-pointer">
+              <div className={`w-8 h-8 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0`}>
+                <span className="text-white font-bold text-sm">{index + 1}</span>
+              </div>
+              <img 
+                src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
+                alt={`${tequila.name} bottle`}
+                className="w-12 h-12 object-cover rounded-lg flex-shrink-0"
+              />
+              <div className="flex-grow min-w-0">
+                <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
+                <p className="text-gray-600 text-xs truncate">{tequila.type}</p>
+                <p className="text-gray-500 text-xs">{tequila.priceRange}</p>
+              </div>
+              <div className="flex items-center space-x-1 flex-shrink-0">
+                <span className="brand-red font-bold text-sm">{tequila.rating}</span>
+                <Star className="brand-red w-4 h-4 fill-current" />
+              </div>
             </div>
-            <img 
-              src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
-              alt={`${tequila.name} bottle`}
-              className="w-12 h-12 object-cover rounded-lg flex-shrink-0"
-            />
-            <div className="flex-grow min-w-0">
-              <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
-              <p className="text-gray-600 text-xs truncate">{tequila.type}</p>
-              <p className="text-gray-500 text-xs">{tequila.priceRange}</p>
-            </div>
-            <div className="flex items-center space-x-1 flex-shrink-0">
-              <span className="brand-red font-bold text-sm">{tequila.rating}</span>
-              <Star className="brand-red w-4 h-4 fill-current" />
-            </div>
-          </div>
+          </Link>
         ))}
       </div>
       
-      <button className="w-full mt-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold touch-manipulation touch-target transition-colors">
-        View Complete Rankings
-      </button>
+      <Link href="/tequilas">
+        <button className="w-full mt-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold touch-manipulation touch-target transition-colors">
+          View Complete Rankings
+        </button>
+      </Link>
     </section>
   );
 }

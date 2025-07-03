@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import type { Tequila } from "@shared/schema";
 
 export default function FeaturedHero() {
@@ -47,9 +48,11 @@ export default function FeaturedHero() {
         </div>
         <h3 className="text-xl font-bold text-gray-900 mb-1">{featured.name}</h3>
         <p className="text-gray-600 text-sm mb-3">{featured.description}</p>
-        <button className="bg-brand-red hover:bg-brand-red-dark text-white px-6 py-3 rounded-full font-semibold touch-manipulation touch-target transition-colors">
-          Learn More
-        </button>
+        <Link href={`/tequila/${featured.id}`}>
+          <button className="bg-brand-red hover:bg-brand-red-dark text-white px-6 py-3 rounded-full font-semibold touch-manipulation touch-target transition-colors">
+            Learn More
+          </button>
+        </Link>
       </div>
     </section>
   );

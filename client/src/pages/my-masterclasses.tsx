@@ -1,5 +1,6 @@
 import MobileLayout from "@/components/mobile-layout";
 import { Play, Clock, CheckCircle, Lock } from "lucide-react";
+import { Link } from "wouter";
 
 export default function MyMasterclasses() {
   // Mock user's masterclass progress
@@ -140,7 +141,9 @@ export default function MyMasterclasses() {
         <section className="px-4 py-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Discover More</h2>
-            <button className="brand-red font-semibold text-sm">View All</button>
+            <Link href="/subscription">
+              <button className="brand-red font-semibold text-sm">View All</button>
+            </Link>
           </div>
           
           <div className="space-y-4">

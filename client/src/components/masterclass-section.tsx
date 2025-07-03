@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import type { Masterclass } from "@shared/schema";
 
 export default function MasterclassSection() {
@@ -36,32 +37,36 @@ export default function MasterclassSection() {
     <section className="mb-6">
       <div className="flex items-center justify-between px-4 mb-4">
         <h2 className="text-lg font-bold text-gray-900">Masterclasses</h2>
-        <button className="brand-red font-semibold text-sm">See All</button>
+        <Link href="/my-masterclasses">
+          <button className="brand-red font-semibold text-sm">See All</button>
+        </Link>
       </div>
       
       <div className="flex space-x-4 px-4 overflow-x-auto scrollbar-hide">
         {masterclasses?.map((masterclass) => (
-          <div key={masterclass.id} className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100">
-            <img 
-              src={masterclass.imageUrl || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200"} 
-              alt={`${masterclass.title} instructor`}
-              className="w-full h-32 object-cover rounded-t-xl"
-            />
-            <div className="p-4">
-              <h3 className="font-bold text-gray-900 text-sm mb-1">{masterclass.title}</h3>
-              <p className="text-gray-600 text-xs mb-2">with {masterclass.instructor}</p>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500">{masterclass.duration}</span>
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  masterclass.tier === 'free' 
-                    ? 'bg-green-100 text-green-800' 
-                    : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {masterclass.tier === 'free' ? 'Free' : 'Premium'}
-                </span>
+          <Link key={masterclass.id} href="/my-masterclasses">
+            <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
+              <img 
+                src={masterclass.imageUrl || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200"} 
+                alt={`${masterclass.title} instructor`}
+                className="w-full h-32 object-cover rounded-t-xl"
+              />
+              <div className="p-4">
+                <h3 className="font-bold text-gray-900 text-sm mb-1">{masterclass.title}</h3>
+                <p className="text-gray-600 text-xs mb-2">with {masterclass.instructor}</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-gray-500">{masterclass.duration}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full ${
+                    masterclass.tier === 'free' 
+                      ? 'bg-green-100 text-green-800' 
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {masterclass.tier === 'free' ? 'Free' : 'Premium'}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>
