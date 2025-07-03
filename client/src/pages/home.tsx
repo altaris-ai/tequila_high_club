@@ -3,13 +3,8 @@ import FeaturedHero from "@/components/featured-hero";
 import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
-import { Camera } from "lucide-react";
 
 export default function Home() {
-  const handleScanBottle = () => {
-    // TODO: Implement camera scanning functionality
-    console.log("Opening camera for bottle scanning");
-  };
 
   return (
     <MobileLayout>
@@ -17,16 +12,7 @@ export default function Home() {
         {/* Featured Tequila Hero */}
         <FeaturedHero />
 
-        {/* Scan Bottle Section */}
-        <section className="px-4 mb-6">
-          <button 
-            onClick={handleScanBottle}
-            className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-2xl p-6 shadow-lg touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
-          >
-            <Camera className="w-6 h-6" />
-            <span className="text-lg font-bold">Scan Your Bottle</span>
-          </button>
-        </section>
+
 
         {/* Masterclass Section */}
         <MasterclassSection />
