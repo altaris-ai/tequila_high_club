@@ -117,8 +117,8 @@ export default function Community() {
                   </div>
                   {post.rating && (
                     <div className="flex items-center space-x-1">
-                      <span className="brand-red text-sm font-semibold">{post.rating}</span>
-                      <Star className="brand-red w-4 h-4 fill-current" />
+                      <span className="text-brand-red text-sm font-semibold">{post.rating}</span>
+                      <Star className="text-brand-red w-4 h-4 fill-current" />
                     </div>
                   )}
                 </div>
@@ -128,6 +128,7 @@ export default function Community() {
                   <MediaCarousel 
                     media={post.media}
                     className="mb-3"
+                    postId={post.id}
                     onMediaClick={(mediaItem) => {
                       const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
                       setFullscreenMedia({
