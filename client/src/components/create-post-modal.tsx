@@ -40,30 +40,37 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
       if (!postResponse.ok) throw new Error('Failed to create post');
       const post = await postResponse.json();
 
-      // Then create media records for each item - convert files to base64
-      for (let i = 0; i < data.mediaItems.length; i++) {
-        const mediaItem = data.mediaItems[i];
-        
-        // Convert file to base64 for proper storage
-        const base64Data = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.readAsDataURL(mediaItem.file);
-        });
-        
-        const mediaResponse = await fetch('/api/community/posts/media', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            postId: post.id,
-            mediaType: mediaItem.type,
-            mediaUrl: base64Data, // Use base64 data instead of blob URL
-            aspectRatio: mediaItem.aspectRatio,
-            orderIndex: i,
-          }),
+      // Upload all media items in parallel for faster processing
+      if (data.mediaItems.length > 0) {
+        const uploadPromises = data.mediaItems.map(async (mediaItem, index) => {
+          // Optimize file before conversion to reduce upload time
+          const optimizedFile = await optimizeMediaFile(mediaItem.file, mediaItem.type);
+          
+          // Convert optimized file to base64 for proper storage
+          const base64Data = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.readAsDataURL(optimizedFile);
+          });
+          
+          const mediaResponse = await fetch('/api/community/posts/media', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              postId: post.id,
+              mediaType: mediaItem.type,
+              mediaUrl: base64Data,
+              aspectRatio: mediaItem.aspectRatio,
+              orderIndex: index,
+            }),
+          });
+
+          if (!mediaResponse.ok) throw new Error(`Failed to upload media ${index + 1}`);
+          return mediaResponse.json();
         });
 
-        if (!mediaResponse.ok) throw new Error('Failed to upload media');
+        // Wait for all uploads to complete
+        await Promise.all(uploadPromises);
       }
 
       return post;
@@ -84,6 +91,47 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
       });
     },
   });
+
+  // Optimize media files to reduce upload time
+  const optimizeMediaFile = async (file: File, type: 'image' | 'video'): Promise<File> => {
+    if (type === 'image') {
+      // Compress images larger than 2MB
+      if (file.size > 2 * 1024 * 1024) {
+        return new Promise((resolve) => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d')!;
+          const img = new Image();
+          
+          img.onload = () => {
+            // Calculate new dimensions (max 1920x1920)
+            const maxSize = 1920;
+            let { width, height } = img;
+            
+            if (width > height && width > maxSize) {
+              height = (height * maxSize) / width;
+              width = maxSize;
+            } else if (height > maxSize) {
+              width = (width * maxSize) / height;
+              height = maxSize;
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            canvas.toBlob((blob) => {
+              resolve(new File([blob!], file.name, { type: 'image/jpeg' }));
+            }, 'image/jpeg', 0.8);
+          };
+          
+          img.src = URL.createObjectURL(file);
+        });
+      }
+    }
+    
+    // Return original file if no optimization needed
+    return file;
+  };
 
   const detectAspectRatio = (file: File): Promise<'1:1' | '4:5' | '16:9' | '9:16'> => {
     return new Promise((resolve) => {
@@ -294,7 +342,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
             disabled={!content.trim() || createPostMutation.isPending}
             className="w-full bg-brand-red text-white py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {createPostMutation.isPending ? 'Creating...' : 'Share Post'}
+            {createPostMutation.isPending ? 'Uploading Content...' : 'Share Post'}
           </button>
         </div>
 
