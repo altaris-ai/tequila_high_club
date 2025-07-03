@@ -40,9 +40,16 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
       if (!postResponse.ok) throw new Error('Failed to create post');
       const post = await postResponse.json();
 
-      // Then create media records for each item (simplified for demo)
+      // Then create media records for each item - convert files to base64
       for (let i = 0; i < data.mediaItems.length; i++) {
         const mediaItem = data.mediaItems[i];
+        
+        // Convert file to base64 for proper storage
+        const base64Data = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(mediaItem.file);
+        });
         
         const mediaResponse = await fetch('/api/community/posts/media', {
           method: 'POST',
@@ -50,7 +57,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           body: JSON.stringify({
             postId: post.id,
             mediaType: mediaItem.type,
-            mediaUrl: mediaItem.preview, // Use the blob URL for demo
+            mediaUrl: base64Data, // Use base64 data instead of blob URL
             aspectRatio: mediaItem.aspectRatio,
             orderIndex: i,
           }),
