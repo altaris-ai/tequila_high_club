@@ -99,48 +99,59 @@ export default function ScanResults() {
             
             // Analyze pixel distribution more precisely
             const lightRatio = lightPixels / totalPixels;
-            const bottleShapeScore = darkRatio > 0.25 ? 30 : 0; // Don Julio has distinctive round bottle
-            const liquidColorScore = brownRatio * 100;
-            const labelColorScore = creamRatio * 100;
             
-            // Don Julio Reposado pattern (PRIORITY: cream label is key identifier)
-            if (darkRatio > 0.25 && creamRatio > 0.08 && brownRatio > 0.04) {
-              const reposadoScore = bottleShapeScore + (creamRatio * 200) + (brownRatio * 80) + 50; // High priority
-              if (reposadoScore > matchScore) {
-                bestMatch = { id: 390, confidence: Math.min(97, 88 + reposadoScore * 0.12) }; // Don Julio Reposado
-                matchScore = reposadoScore;
+            // FORTALEZA PATTERN (HIGHEST PRIORITY - clear bottle, white/cream label, very distinctive)
+            if (lightRatio > 0.6 && creamRatio > 0.15 && darkRatio < 0.25) {
+              const fortalezaScore = (lightRatio * 250) + (creamRatio * 300) + 100; // Highest priority
+              if (fortalezaScore > matchScore) {
+                bestMatch = { id: 160, confidence: Math.min(98, 90 + fortalezaScore * 0.08) }; // Fortaleza Blanco
+                matchScore = fortalezaScore;
               }
             }
             
-            // Don Julio 1942 pattern (premium bottle, very dark, minimal cream label)
-            if (darkRatio > 0.4 && brownRatio > 0.12 && creamRatio < 0.06) {
-              const premiumScore = bottleShapeScore + (brownRatio * 120) + (darkRatio * 100);
-              if (premiumScore > matchScore) {
-                bestMatch = { id: 393, confidence: Math.min(98, 88 + premiumScore * 0.12) }; // Don Julio 1942
-                matchScore = premiumScore;
+            // Don Julio patterns (only if not clearly Fortaleza)
+            const isDonJulioBottle = darkRatio > 0.25;
+            
+            if (isDonJulioBottle) {
+              // Don Julio Reposado pattern (dark bottle, cream label)
+              if (creamRatio > 0.08 && brownRatio > 0.04 && brownRatio < 0.09) {
+                const reposadoScore = (creamRatio * 200) + (brownRatio * 80) + 50;
+                if (reposadoScore > matchScore) {
+                  bestMatch = { id: 390, confidence: Math.min(97, 88 + reposadoScore * 0.12) }; // Don Julio Reposado
+                  matchScore = reposadoScore;
+                }
+              }
+              
+              // Don Julio 1942 pattern (premium bottle, very dark, minimal cream label)
+              if (brownRatio > 0.12 && creamRatio < 0.06 && darkRatio > 0.4) {
+                const premiumScore = (brownRatio * 120) + (darkRatio * 100);
+                if (premiumScore > matchScore) {
+                  bestMatch = { id: 393, confidence: Math.min(98, 88 + premiumScore * 0.12) }; // Don Julio 1942
+                  matchScore = premiumScore;
+                }
+              }
+              
+              // Don Julio Añejo pattern (dark bottle, amber liquid, less cream than Reposado)
+              if (brownRatio > 0.09 && creamRatio > 0.03 && creamRatio < 0.08) {
+                const anejoScore = (brownRatio * 140) + (darkRatio * 85);
+                if (anejoScore > matchScore) {
+                  bestMatch = { id: 392, confidence: Math.min(96, 85 + anejoScore * 0.15) }; // Don Julio Añejo
+                  matchScore = anejoScore;
+                }
+              }
+              
+              // Don Julio Blanco pattern (dark bottle, clear liquid)
+              if (lightRatio > 0.3 && brownRatio < 0.04) {
+                const blancoScore = (lightRatio * 100) + (creamRatio * 80);
+                if (blancoScore > matchScore) {
+                  bestMatch = { id: 388, confidence: Math.min(93, 84 + blancoScore * 0.12) }; // Don Julio Blanco
+                  matchScore = blancoScore;
+                }
               }
             }
             
-            // Don Julio Añejo pattern (dark bottle, amber/brown liquid, less cream than Reposado)
-            if (darkRatio > 0.35 && brownRatio > 0.09 && creamRatio > 0.03 && creamRatio < 0.08) {
-              const anejoScore = bottleShapeScore + (brownRatio * 140) + (darkRatio * 85);
-              if (anejoScore > matchScore) {
-                bestMatch = { id: 392, confidence: Math.min(96, 85 + anejoScore * 0.15) }; // Don Julio Añejo
-                matchScore = anejoScore;
-              }
-            }
-            
-            // Don Julio Blanco pattern (dark bottle, clear liquid, white/cream label)
-            if (darkRatio > 0.25 && lightRatio > 0.3 && brownRatio < 0.04) {
-              const blancoScore = bottleShapeScore + (lightRatio * 100) + (creamRatio * 80);
-              if (blancoScore > matchScore) {
-                bestMatch = { id: 388, confidence: Math.min(93, 84 + blancoScore * 0.12) }; // Don Julio Blanco
-                matchScore = blancoScore;
-              }
-            }
-            
-            // Clase Azul pattern (ceramic bottle, distinctive shape)
-            if (lightRatio > 0.4 && creamRatio > 0.2 && darkRatio < 0.3) {
+            // Clase Azul pattern (ceramic bottle, blue/cream accents)
+            if (lightRatio > 0.4 && creamRatio > 0.2 && darkRatio < 0.3 && !isDonJulioBottle) {
               const claseScore = (lightRatio * 120) + (creamRatio * 100);
               if (claseScore > matchScore) {
                 bestMatch = { id: 279, confidence: Math.min(97, 89 + claseScore * 0.10) }; // Clase Azul Reposado
@@ -148,8 +159,8 @@ export default function ScanResults() {
               }
             }
             
-            // Codigo 1530 pattern (tall clear bottle, minimal dark areas)
-            if (lightRatio > 0.5 && darkRatio < 0.2 && brownRatio < 0.03) {
+            // Codigo 1530 pattern (tall clear bottle, minimal colors)
+            if (lightRatio > 0.5 && darkRatio < 0.2 && brownRatio < 0.03 && creamRatio < 0.1) {
               const codigoScore = (lightRatio * 100) - (darkRatio * 50);
               if (codigoScore > matchScore) {
                 bestMatch = { id: 12, confidence: Math.min(91, 82 + codigoScore * 0.08) }; // Codigo 1530 Blanco
@@ -187,10 +198,12 @@ export default function ScanResults() {
       setIsAnalyzing(false);
     };
 
-    if (uploadedImage) {
+    if (uploadedImage && !scanResult) {
       analyzeImage();
+    } else if (!uploadedImage) {
+      setIsAnalyzing(false);
     }
-  }, [uploadedImage]);
+  }, [uploadedImage, scanResult]);
 
   const handleAddToCollection = () => {
     // TODO: Add to collection
@@ -202,7 +215,7 @@ export default function ScanResults() {
     console.log("Adding to wishlist");
   };
 
-  if (!uploadedImage) {
+  if (!uploadedImage && !isAnalyzing) {
     setLocation('/scan');
     return null;
   }
@@ -360,7 +373,10 @@ export default function ScanResults() {
               </Link>
             </section>
           </>
-        ) : !isAnalyzing ? (
+        ) : null}
+        
+        {/* No Match Found - only show if analysis complete and no results */}
+        {!isAnalyzing && !scanResult && uploadedImage && (
           <section className="px-4">
             <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
               <h3 className="font-bold text-red-900 mb-2">No Match Found</h3>
@@ -373,7 +389,7 @@ export default function ScanResults() {
               </button>
             </div>
           </section>
-        ) : null}
+        )}
 
         {/* Try Another Scan */}
         {!isAnalyzing && (
