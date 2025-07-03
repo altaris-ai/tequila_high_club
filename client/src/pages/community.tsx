@@ -1,11 +1,14 @@
 import MobileLayout from "@/components/mobile-layout";
+import CreatePostModal from "@/components/create-post-modal";
 import { useQuery } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Plus } from "lucide-react";
+import { useState } from "react";
 import type { CommunityPost } from "@shared/schema";
 
 type CommunityPostWithUser = CommunityPost & { username: string; avatar?: string };
 
 export default function Community() {
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const { data: posts, isLoading } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/community/posts"],
   });
@@ -26,7 +29,10 @@ export default function Community() {
         <section className="bg-white px-4 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-bold text-gray-900">Community</h1>
-            <button className="bg-brand-red text-white p-2 rounded-full">
+            <button 
+              onClick={() => setIsCreateModalOpen(true)}
+              className="bg-brand-red text-white p-2 rounded-full hover:bg-red-600 transition-colors"
+            >
               <Plus className="w-5 h-5" />
             </button>
           </div>
@@ -141,6 +147,12 @@ export default function Community() {
           )}
         </section>
       </main>
+      
+      {/* Create Post Modal */}
+      <CreatePostModal 
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+      />
     </MobileLayout>
   );
 }

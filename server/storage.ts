@@ -4,6 +4,7 @@ import {
   tequilas, 
   masterclasses, 
   communityPosts,
+  communityPostMedia,
   tequilaReviews,
   type User, 
   type InsertUser,
@@ -15,6 +16,8 @@ import {
   type InsertMasterclass,
   type CommunityPost,
   type InsertCommunityPost,
+  type CommunityPostMedia,
+  type InsertCommunityPostMedia,
   type TequilaReview,
   type InsertTequilaReview
 } from "@shared/schema";
@@ -46,8 +49,12 @@ export interface IStorage {
   createMasterclass(masterclass: InsertMasterclass): Promise<Masterclass>;
 
   // Community Posts
-  getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]>;
+  getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
+  
+  // Community Post Media
+  createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia>;
+  getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]>;
 
   // Tequila Reviews/Ratings
   createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview>;
@@ -363,6 +370,22 @@ export class DatabaseStorage implements IStorage {
       .values(insertPost)
       .returning();
     return post;
+  }
+
+  async createCommunityPostMedia(insertMedia: InsertCommunityPostMedia): Promise<CommunityPostMedia> {
+    const [media] = await db
+      .insert(communityPostMedia)
+      .values(insertMedia)
+      .returning();
+    return media;
+  }
+
+  async getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]> {
+    return await db
+      .select()
+      .from(communityPostMedia)
+      .where(eq(communityPostMedia.postId, postId))
+      .orderBy(communityPostMedia.orderIndex);
   }
 
   async createTequilaReview(insertReview: InsertTequilaReview): Promise<TequilaReview> {

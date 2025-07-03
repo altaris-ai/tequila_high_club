@@ -104,6 +104,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create community post
+  app.post("/api/community/posts", async (req, res) => {
+    try {
+      const postData = {
+        userId: req.body.userId || 1, // Default to user 1 for now
+        content: req.body.content,
+        imageUrl: req.body.imageUrl || null,
+        rating: req.body.rating || null,
+        likes: 0,
+        comments: 0,
+        createdAt: new Date()
+      };
+
+      const post = await storage.createCommunityPost(postData);
+      res.json(post);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create community post" });
+    }
+  });
+
+  // Upload media for community post
+  app.post("/api/community/posts/media", async (req, res) => {
+    try {
+      // This is a simplified implementation - in production you'd use multer for file uploads
+      const mediaData = {
+        postId: parseInt(req.body.postId),
+        mediaType: req.body.mediaType as 'image' | 'video',
+        mediaUrl: req.body.mediaUrl || '/placeholder-media.jpg', // Placeholder URL
+        aspectRatio: req.body.aspectRatio as '1:1' | '4:5' | '16:9' | '9:16',
+        orderIndex: parseInt(req.body.orderIndex) || 0,
+        createdAt: new Date()
+      };
+
+      const media = await storage.createCommunityPostMedia(mediaData);
+      res.json(media);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to upload media" });
+    }
+  });
+
   // Create tequila review/rating
   app.post("/api/tequilas/:id/reviews", async (req, res) => {
     try {

@@ -96,10 +96,23 @@ export const communityPosts = pgTable("community_posts", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => users.id).notNull(),
   content: text("content").notNull(),
-  imageUrl: text("image_url"),
+  imageUrl: text("image_url"), // Keep for backward compatibility
   rating: real("rating"),
   likes: integer("likes").default(0),
   comments: integer("comments").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Media items for community posts (supports carousel)
+export const communityPostMedia = pgTable("community_post_media", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").references(() => communityPosts.id).notNull(),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: text("media_type").notNull(), // "image" or "video"
+  aspectRatio: text("aspect_ratio").notNull(), // "1:1", "4:5", "16:9", "9:16"
+  width: integer("width"), // Original width for responsive display
+  height: integer("height"), // Original height for responsive display
+  orderIndex: integer("order_index").default(0), // For carousel ordering
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -211,6 +224,16 @@ export const insertCommunityPostSchema = createInsertSchema(communityPosts).pick
   rating: true,
 });
 
+export const insertCommunityPostMediaSchema = createInsertSchema(communityPostMedia).pick({
+  postId: true,
+  mediaUrl: true,
+  mediaType: true,
+  aspectRatio: true,
+  width: true,
+  height: true,
+  orderIndex: true,
+});
+
 export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).omit({
   id: true,
   createdAt: true,
@@ -236,6 +259,9 @@ export type Masterclass = typeof masterclasses.$inferSelect;
 
 export type InsertCommunityPost = z.infer<typeof insertCommunityPostSchema>;
 export type CommunityPost = typeof communityPosts.$inferSelect;
+
+export type InsertCommunityPostMedia = z.infer<typeof insertCommunityPostMediaSchema>;
+export type CommunityPostMedia = typeof communityPostMedia.$inferSelect;
 
 export type InsertTequilaReview = z.infer<typeof insertTequilaReviewSchema>;
 export type TequilaReview = typeof tequilaReviews.$inferSelect;
