@@ -13,17 +13,15 @@ export default function Discover() {
     queryKey: ["/api/brands"],
   });
 
-  // Featured tequilas - only Clase Azul Reposado and Don Julio 1942
-  const featuredTequilas = tequilas?.filter(t => 
-    t.name.includes("Clase Azul Reposado") || t.name.includes("Don Julio 1942")
-  ) || [];
+  // Featured tequilas - show all tequilas marked as featured
+  const featuredTequilas = tequilas?.filter(t => t.isFeatured) || [];
 
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
 
 
-        {/* Featured Tequilas - Only Clase Azul Reposado and Don Julio 1942 */}
+        {/* Featured Tequilas */}
         <section className="px-4 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Featured Tequilas</h2>
