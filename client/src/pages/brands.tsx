@@ -2,8 +2,9 @@ import MobileLayout from "@/components/mobile-layout";
 import { Search, MapPin, Award, ChevronLeft, Filter, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Brand, Tequila } from "@shared/schema";
+import { queryClient } from "@/lib/queryClient";
 
 export default function Brands() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -15,12 +16,22 @@ export default function Brands() {
     panelRating?: number;
   }>({});
 
-  const { data: brands, isLoading } = useQuery<Brand[]>({
+  // Force refetch on mount to get fresh data
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
+  }, []);
+
+  const { data: brands, isLoading, refetch: refetchBrands } = useQuery<Brand[]>({
     queryKey: ["/api/brands"],
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
-  const { data: tequilas } = useQuery<Tequila[]>({
+  const { data: tequilas, refetch: refetchTequilas } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas"],
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const [, setLocation] = useLocation();
