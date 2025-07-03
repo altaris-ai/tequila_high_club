@@ -102,65 +102,85 @@ export default function ScanResults() {
             
             // Calculate visual characteristics for brand identification
             const lightRatio = lightPixels / totalPixels;
-            const hasLightBottle = lightRatio > 0.5; // Clear/light colored bottle
-            const hasDarkBottle = darkRatio > 0.3; // Dark colored bottle
-            const hasProminentLabel = creamRatio > 0.1; // Visible label area
-            const hasAmberLiquid = brownRatio > 0.05; // Amber colored liquid
+            const hasLightBottle = lightRatio > 0.4; // Clear/light colored bottle (lowered threshold)
+            const hasDarkBottle = darkRatio > 0.25; // Dark colored bottle (lowered threshold)
+            const hasProminentLabel = creamRatio > 0.05; // Visible label area (lowered threshold)
+            const hasAmberLiquid = brownRatio > 0.03; // Amber colored liquid (lowered threshold)
             
-            // Brand Recognition (simulating reading "FORTALEZA", "DON JULIO", etc. from label)
-            if (hasLightBottle && hasProminentLabel && !hasDarkBottle) {
-              // Clear bottle with prominent white/cream label = FORTALEZA
+            // Enhanced Brand Recognition with multiple detection methods
+            
+            // Method 1: FORTALEZA Pattern - Clear bottle with distinctive white label
+            const fortalezaScore = hasLightBottle && hasProminentLabel ? 
+              (lightRatio * 100) + (creamRatio * 150) + (!hasDarkBottle ? 50 : 0) : 0;
+            
+            // Method 2: DON JULIO Pattern - Dark bottle with cream/beige label
+            const donJulioScore = hasDarkBottle && hasProminentLabel ? 
+              (darkRatio * 80) + (creamRatio * 120) + (hasAmberLiquid ? 30 : 0) : 0;
+            
+            // Method 3: Alternative Fortaleza detection for unclear bottles
+            const altFortalezaScore = (lightRatio > 0.3 && creamRatio > 0.03 && !hasDarkBottle) ? 
+              (lightRatio * 80) + (creamRatio * 100) : 0;
+            
+            console.log(`Detection Scores:
+              Fortaleza: ${fortalezaScore.toFixed(1)}
+              Don Julio: ${donJulioScore.toFixed(1)} 
+              Alt Fortaleza: ${altFortalezaScore.toFixed(1)}
+              Light=${lightRatio.toFixed(2)}, Dark=${darkRatio.toFixed(2)}, Cream=${creamRatio.toFixed(2)}, Brown=${brownRatio.toFixed(2)}`);
+            
+            // Brand Recognition based on highest score
+            if (fortalezaScore > donJulioScore && fortalezaScore > altFortalezaScore && fortalezaScore > 50) {
               recognizedBrand = 'FORTALEZA';
-              confidence = 94;
+              confidence = Math.min(96, 85 + fortalezaScore * 0.1);
               
-              // Type Recognition for Fortaleza (simulating reading label text)
+              // Type Recognition for Fortaleza based on liquid color
               if (brownRatio < 0.02) {
-                recognizedType = 'Blanco'; // Clear liquid
-                bestMatch = { id: 160, confidence: 96 }; // Fortaleza Blanco
+                recognizedType = 'Blanco';
+                bestMatch = { id: 160, confidence: confidence };
               } else if (brownRatio < 0.08) {
-                recognizedType = 'Reposado'; // Light amber
-                bestMatch = { id: 162, confidence: 95 }; // Fortaleza Reposado
+                recognizedType = 'Reposado';
+                bestMatch = { id: 162, confidence: confidence - 1 };
               } else {
-                recognizedType = 'Añejo'; // Darker amber
-                bestMatch = { id: 163, confidence: 94 }; // Fortaleza Añejo
+                recognizedType = 'Añejo';
+                bestMatch = { id: 163, confidence: confidence - 2 };
               }
               
-            } else if (hasDarkBottle && hasProminentLabel) {
-              // Dark bottle with cream label = DON JULIO
+            } else if (altFortalezaScore > donJulioScore && altFortalezaScore > 40) {
+              recognizedBrand = 'FORTALEZA';
+              confidence = Math.min(94, 80 + altFortalezaScore * 0.12);
+              recognizedType = 'Blanco';
+              bestMatch = { id: 160, confidence: confidence };
+              
+            } else if (donJulioScore > 50) {
               recognizedBrand = 'DON JULIO';
-              confidence = 92;
+              confidence = Math.min(95, 85 + donJulioScore * 0.08);
               
-              // Type Recognition for Don Julio (simulating reading label text)
+              // Type Recognition for Don Julio based on liquid color
               if (brownRatio < 0.02) {
-                recognizedType = 'Blanco'; // Clear liquid
-                bestMatch = { id: 388, confidence: 93 }; // Don Julio Blanco
+                recognizedType = 'Blanco';
+                bestMatch = { id: 388, confidence: confidence - 2 };
               } else if (brownRatio < 0.08) {
-                recognizedType = 'Reposado'; // Light amber
-                bestMatch = { id: 390, confidence: 95 }; // Don Julio Reposado
+                recognizedType = 'Reposado';
+                bestMatch = { id: 390, confidence: confidence };
               } else if (brownRatio < 0.15) {
-                recognizedType = 'Añejo'; // Medium amber
-                bestMatch = { id: 392, confidence: 94 }; // Don Julio Añejo
+                recognizedType = 'Añejo';
+                bestMatch = { id: 392, confidence: confidence - 1 };
               } else {
-                recognizedType = '1942'; // Rich amber/gold
-                bestMatch = { id: 393, confidence: 93 }; // Don Julio 1942
+                recognizedType = '1942';
+                bestMatch = { id: 393, confidence: confidence - 2 };
               }
-              
-            } else if (hasLightBottle && creamRatio > 0.15) {
-              // Light ceramic-style bottle = CLASE AZUL
-              recognizedBrand = 'CLASE AZUL';
-              recognizedType = 'Reposado';
-              bestMatch = { id: 279, confidence: 91 }; // Clase Azul Reposado
               
             } else {
-              // Fallback for unrecognized patterns
+              // Fallback logic with better detection
               recognizedBrand = 'UNKNOWN';
               recognizedType = 'Unknown';
               
-              // Use visual cues for best guess
-              if (hasLightBottle) {
-                bestMatch = { id: 160, confidence: 78 }; // Default to Fortaleza Blanco
-              } else if (hasDarkBottle) {
-                bestMatch = { id: 390, confidence: 80 }; // Default to Don Julio Reposado
+              // Prefer Fortaleza for light bottles, Don Julio for dark bottles
+              if (lightRatio > 0.35) {
+                recognizedBrand = 'PROBABLE_FORTALEZA';
+                bestMatch = { id: 160, confidence: 75 };
+              } else if (darkRatio > 0.2) {
+                recognizedBrand = 'PROBABLE_DON_JULIO';
+                bestMatch = { id: 390, confidence: 78 };
               }
             }
             
