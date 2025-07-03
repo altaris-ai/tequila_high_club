@@ -5,7 +5,7 @@ import type { Tequila } from "@shared/schema";
 
 export default function TopTequilasSection() {
   const { data: topTequilas, isLoading } = useQuery<Tequila[]>({
-    queryKey: ["/api/tequilas/top"],
+    queryKey: ["/api/tequilas/top", 10],
   });
 
   if (isLoading) {
@@ -13,7 +13,7 @@ export default function TopTequilasSection() {
       <section className="px-4 mb-6">
         <div className="h-6 bg-gray-200 rounded w-48 mb-4 animate-pulse"></div>
         <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
             <div key={i} className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4 animate-pulse">
               <div className="w-8 h-8 bg-gray-200 rounded-full flex-shrink-0"></div>
               <div className="w-12 h-12 bg-gray-200 rounded-lg flex-shrink-0"></div>
@@ -53,7 +53,7 @@ export default function TopTequilasSection() {
       <h2 className="text-lg font-bold text-gray-900 mb-4">This Week's Top 10</h2>
       
       <div className="space-y-3">
-        {topTequilas.slice(0, 3).map((tequila, index) => (
+        {topTequilas.slice(0, 10).map((tequila, index) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
             <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4 hover:shadow-md transition-shadow cursor-pointer">
               <div className={`w-8 h-8 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0`}>
@@ -77,12 +77,6 @@ export default function TopTequilasSection() {
           </Link>
         ))}
       </div>
-      
-      <Link href="/tequilas">
-        <button className="w-full mt-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold touch-manipulation touch-target transition-colors">
-          View Complete Rankings
-        </button>
-      </Link>
     </section>
   );
 }
