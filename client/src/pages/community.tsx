@@ -1,14 +1,25 @@
 import MobileLayout from "@/components/mobile-layout";
 import CreatePostModal from "@/components/create-post-modal";
+import MediaCarousel from "@/components/media-carousel";
+import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { useQuery } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Plus } from "lucide-react";
 import { useState } from "react";
-import type { CommunityPost } from "@shared/schema";
+import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
 
-type CommunityPostWithUser = CommunityPost & { username: string; avatar?: string };
+type CommunityPostWithUser = CommunityPost & { 
+  username: string; 
+  avatar?: string; 
+  media?: CommunityPostMedia[];
+};
 
 export default function Community() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [fullscreenMedia, setFullscreenMedia] = useState<{
+    media: CommunityPostMedia[];
+    initialIndex: number;
+  } | null>(null);
+  
   const { data: posts, isLoading } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/community/posts"],
   });
@@ -112,14 +123,26 @@ export default function Community() {
                   )}
                 </div>
                 
-                {/* Post Image */}
-                {post.imageUrl && (
+                {/* Post Media */}
+                {post.media && post.media.length > 0 ? (
+                  <MediaCarousel 
+                    media={post.media}
+                    className="mb-3"
+                    onMediaClick={(mediaItem) => {
+                      const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
+                      setFullscreenMedia({
+                        media: post.media || [],
+                        initialIndex: mediaIndex
+                      });
+                    }}
+                  />
+                ) : post.imageUrl ? (
                   <img 
                     src={post.imageUrl}
                     alt="Post content"
-                    className="w-full h-48 object-cover rounded-lg mb-3"
+                    className="w-full aspect-[4/5] object-cover rounded-lg mb-3"
                   />
-                )}
+                ) : null}
                 
                 {/* Post Content */}
                 <p className="text-gray-800 text-sm mb-3">{post.content}</p>
@@ -152,6 +175,14 @@ export default function Community() {
       <CreatePostModal 
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
+      />
+      
+      {/* Fullscreen Media Modal */}
+      <MediaFullscreenModal
+        isOpen={!!fullscreenMedia}
+        onClose={() => setFullscreenMedia(null)}
+        media={fullscreenMedia?.media || []}
+        initialIndex={fullscreenMedia?.initialIndex || 0}
       />
     </MobileLayout>
   );

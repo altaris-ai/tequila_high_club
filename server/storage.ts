@@ -340,7 +340,7 @@ export class DatabaseStorage implements IStorage {
     return masterclass;
   }
 
-  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]> {
+  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]> {
     const posts = await db
       .select({
         id: communityPosts.id,
@@ -358,10 +358,19 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(users, eq(communityPosts.userId, users.id))
       .orderBy(desc(communityPosts.createdAt));
     
-    return posts.map(post => ({
-      ...post,
-      username: post.username || 'Unknown User'
-    }));
+    // Fetch media for each post
+    const postsWithMedia = await Promise.all(
+      posts.map(async (post) => {
+        const media = await this.getCommunityPostMedia(post.id);
+        return {
+          ...post,
+          username: post.username || 'Unknown User',
+          media: media.length > 0 ? media : undefined
+        };
+      })
+    );
+    
+    return postsWithMedia;
   }
 
   async createCommunityPost(insertPost: InsertCommunityPost): Promise<CommunityPost> {
