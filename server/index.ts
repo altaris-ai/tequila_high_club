@@ -15,6 +15,10 @@ app.use(express.static(publicPath));
 const attachedAssetsPath = path.resolve(import.meta.dirname, "..", "attached_assets");
 app.use("/attached_assets", express.static(attachedAssetsPath));
 
+// Serve media files
+const mediaPath = path.resolve(import.meta.dirname, "..", "media");
+app.use("/media", express.static(mediaPath));
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;

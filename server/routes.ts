@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { saveMediaFile } from "./media";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Get featured tequila
@@ -107,10 +108,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create community post
   app.post("/api/community/posts", async (req, res) => {
     try {
+      let imageUrl = req.body.imageUrl || null;
+      
+      // If the imageUrl is base64 data, save it as a proper file
+      if (imageUrl && imageUrl.startsWith('data:')) {
+        imageUrl = await saveMediaFile(imageUrl, 'image');
+      }
+
       const postData = {
         userId: req.body.userId || 1, // Default to user 1 for now
         content: req.body.content,
-        imageUrl: req.body.imageUrl || null,
+        imageUrl: imageUrl,
         rating: req.body.rating || null,
         likes: 0,
         comments: 0,
@@ -120,6 +128,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const post = await storage.createCommunityPost(postData);
       res.json(post);
     } catch (error) {
+      console.error('Community post creation error:', error);
       res.status(500).json({ message: "Failed to create community post" });
     }
   });
@@ -127,19 +136,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Upload media for community post
   app.post("/api/community/posts/media", async (req, res) => {
     try {
-      // This is a simplified implementation - in production you'd use multer for file uploads
+      const { postId, mediaType, mediaUrl, aspectRatio, orderIndex, width, height } = req.body;
+      
+      // If the mediaUrl is base64 data, save it as a proper file
+      let finalMediaUrl = mediaUrl;
+      if (mediaUrl && mediaUrl.startsWith('data:')) {
+        finalMediaUrl = await saveMediaFile(mediaUrl, mediaType);
+      }
+
       const mediaData = {
-        postId: parseInt(req.body.postId),
-        mediaType: req.body.mediaType as 'image' | 'video',
-        mediaUrl: req.body.mediaUrl || '/placeholder-media.jpg', // Placeholder URL
-        aspectRatio: req.body.aspectRatio as '1:1' | '4:5' | '16:9' | '9:16',
-        orderIndex: parseInt(req.body.orderIndex) || 0,
+        postId: parseInt(postId),
+        mediaType: mediaType as 'image' | 'video',
+        mediaUrl: finalMediaUrl,
+        aspectRatio: aspectRatio as '1:1' | '4:5' | '16:9' | '9:16',
+        width: width ? parseInt(width) : null,
+        height: height ? parseInt(height) : null,
+        orderIndex: parseInt(orderIndex) || 0,
         createdAt: new Date()
       };
 
       const media = await storage.createCommunityPostMedia(mediaData);
       res.json(media);
     } catch (error) {
+      console.error('Media upload error:', error);
       res.status(500).json({ message: "Failed to upload media" });
     }
   });
