@@ -13,19 +13,27 @@ export default function MobileLayout({ children }: MobileLayoutProps) {
   const [lastScrollY, setLastScrollY] = useState(0);
 
   useEffect(() => {
+    let ticking = false;
+    
     const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      
-      // Show header when scrolling up or at the top
-      if (currentScrollY < lastScrollY || currentScrollY < 10) {
-        setIsHeaderVisible(true);
-      } 
-      // Hide header when scrolling down (after scrolling past 10px)
-      else if (currentScrollY > lastScrollY && currentScrollY > 10) {
-        setIsHeaderVisible(false);
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY;
+          
+          // Show header when scrolling up or at the top
+          if (currentScrollY < lastScrollY || currentScrollY < 10) {
+            setIsHeaderVisible(true);
+          } 
+          // Hide header when scrolling down (after scrolling past 10px)
+          else if (currentScrollY > lastScrollY && currentScrollY > 10) {
+            setIsHeaderVisible(false);
+          }
+          
+          setLastScrollY(currentScrollY);
+          ticking = false;
+        });
+        ticking = true;
       }
-      
-      setLastScrollY(currentScrollY);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -34,10 +42,8 @@ export default function MobileLayout({ children }: MobileLayoutProps) {
 
   return (
     <div className="mobile-container mx-auto bg-white min-h-screen relative">
-      {/* Status Bar */}
-      <div className="h-6 bg-white"></div>
-      {/* App Header */}
-      <header className={`border-b border-gray-100 px-4 py-3 flex items-center justify-between fixed top-6 left-0 right-0 z-40 bg-[#e1573f] transition-transform duration-300 ease-in-out ${
+      {/* App Header - stays at top but hides when scrolling down */}
+      <header className={`border-b border-gray-100 px-4 py-3 flex items-center justify-between sticky top-0 z-40 bg-[#e1573f] transition-transform duration-300 ease-in-out ${
         isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
       }`}>
         <button 
@@ -55,12 +61,8 @@ export default function MobileLayout({ children }: MobileLayoutProps) {
           <Bell className="text-[#eee9de] w-5 h-5" />
         </button>
       </header>
-      {/* Main Content with top padding to account for fixed header */}
-      <div className={`transition-all duration-300 ease-in-out ${
-        isHeaderVisible ? 'pt-[72px]' : 'pt-0'
-      }`}>
-        {children}
-      </div>
+      {/* Main Content */}
+      {children}
       {/* Bottom Navigation */}
       <BottomNavigation />
       {/* Hamburger Menu */}
