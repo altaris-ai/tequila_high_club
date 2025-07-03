@@ -31,7 +31,7 @@ export default function ScanResults() {
       await new Promise(resolve => setTimeout(resolve, 2000));
       
       // For demo, randomly match to one of our top tequilas
-      const topTequilaIds = [1, 18, 59, 77, 189, 44, 9]; // Don Julio 1942, Codigo 1530, etc.
+      const topTequilaIds = [1, 3, 12, 15, 17, 18, 51, 60, 81, 82]; // Don Julio 1942, Codigo 1530, Arette, El Tequileño, Patrón, etc.
       const randomId = topTequilaIds[Math.floor(Math.random() * topTequilaIds.length)];
       const confidence = 85 + Math.floor(Math.random() * 15); // 85-99% confidence
       
