@@ -24,23 +24,25 @@ export default function CommunitySection() {
         
         <div className="flex space-x-3 pl-4 overflow-x-auto scrollbar-hide">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 p-4 animate-pulse">
-              <div className="flex items-center space-x-3 mb-3">
-                <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
-                <div className="flex-1">
-                  <div className="h-4 bg-gray-200 rounded w-24 mb-1"></div>
-                  <div className="h-3 bg-gray-200 rounded w-16"></div>
+            <div key={i} className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 animate-pulse">
+              <div className="p-3">
+                <div className="flex items-center space-x-2 mb-3">
+                  <div className="w-7 h-7 bg-gray-200 rounded-full"></div>
+                  <div className="flex-1">
+                    <div className="h-3 bg-gray-200 rounded w-24 mb-1"></div>
+                    <div className="h-3 bg-gray-200 rounded w-16"></div>
+                  </div>
                 </div>
-              </div>
-              <div className="w-full h-32 bg-gray-200 rounded-lg mb-3"></div>
-              <div className="h-4 bg-gray-200 rounded mb-2"></div>
-              <div className="h-4 bg-gray-200 rounded w-3/4 mb-3"></div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="h-4 bg-gray-200 rounded w-8"></div>
-                  <div className="h-4 bg-gray-200 rounded w-8"></div>
+                <div className="w-full h-32 bg-gray-200 rounded-lg mb-3"></div>
+                <div className="h-3 bg-gray-200 rounded mb-2"></div>
+                <div className="h-3 bg-gray-200 rounded w-3/4 mb-3"></div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="h-3 bg-gray-200 rounded w-8"></div>
+                    <div className="h-3 bg-gray-200 rounded w-8"></div>
+                  </div>
+                  <div className="h-3 bg-gray-200 rounded w-12"></div>
                 </div>
-                <div className="h-4 bg-gray-200 rounded w-12"></div>
               </div>
             </div>
           ))}
@@ -87,53 +89,70 @@ export default function CommunitySection() {
             '2h ago';
 
           // Get the first media item or fallback to imageUrl
-          const mediaUrl = post.media?.[0]?.mediaUrl || post.imageUrl;
+          const mediaItem = post.media?.[0];
+          const mediaUrl = mediaItem?.mediaUrl || post.imageUrl;
+          const isVideo = mediaItem?.mediaType === 'video' || mediaUrl?.includes('.mp4') || mediaUrl?.includes('.mov');
           
           return (
             <Link key={post.id} href="/community">
               <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
-                <div className="p-4">
-                  <div className="flex items-center space-x-3 mb-3">
+                <div className="p-3">
+                  <div className="flex items-center space-x-2 mb-3">
                     <img 
                       src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
                       alt="Community member avatar"
-                      className="w-8 h-8 rounded-full object-cover"
+                      className="w-7 h-7 rounded-full object-cover"
                     />
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-gray-900 text-sm truncate">@{post.username}</h4>
+                      <h4 className="font-semibold text-gray-900 text-xs truncate">@{post.username}</h4>
                       <p className="text-gray-500 text-xs">{timeAgo}</p>
                     </div>
                   </div>
                   
                   {mediaUrl && (
                     <div className="relative mb-3">
-                      <img 
-                        src={mediaUrl}
-                        alt="Community post"
-                        className="w-full h-32 object-cover rounded-lg"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
+                      {isVideo ? (
+                        <video 
+                          src={mediaUrl}
+                          className="w-full h-32 object-cover rounded-lg bg-gray-100"
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        >
+                          <source src={mediaUrl} type="video/mp4" />
+                        </video>
+                      ) : (
+                        <img 
+                          src={mediaUrl}
+                          alt="Community post"
+                          className="w-full h-32 object-cover rounded-lg"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      )}
                     </div>
                   )}
                   
-                  <p className="text-gray-800 text-sm mb-3 line-clamp-2">{post.content}</p>
+                  <p className="text-gray-800 text-xs mb-3 line-clamp-2 leading-relaxed">{post.content}</p>
                   
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="flex items-center space-x-1 text-gray-500">
-                        <Heart className="w-4 h-4" />
+                        <Heart className="w-3 h-3" />
                         <span className="text-xs">{post.likes || 0}</span>
                       </div>
                       <div className="flex items-center space-x-1 text-gray-500">
-                        <MessageCircle className="w-4 h-4" />
+                        <MessageCircle className="w-3 h-3" />
                         <span className="text-xs">{post.comments || 0}</span>
                       </div>
                     </div>
                     {post.rating && (
                       <div className="flex items-center space-x-1">
-                        <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                        <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
                         <span className="text-xs font-medium">{post.rating}</span>
                       </div>
                     )}
