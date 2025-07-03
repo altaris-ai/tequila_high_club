@@ -66,7 +66,13 @@ export default function MediaCarousel({ media, className = "", onMediaClick }: M
               loop
               autoPlay
               playsInline
-              onError={(e) => console.error('Video load error:', e)}
+              onError={(e) => {
+                console.error('Video load error:', e);
+                // Hide video controls if video fails to load
+                if (videoRef.current) {
+                  videoRef.current.style.display = 'none';
+                }
+              }}
             />
             
             {/* Video Controls */}
