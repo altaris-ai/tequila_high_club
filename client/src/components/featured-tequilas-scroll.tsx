@@ -48,23 +48,23 @@ export default function FeaturedTequilasScroll() {
         <h2 className="text-lg font-bold text-gray-900">Featured Tequilas</h2>
       </div>
       
-      <div className="flex space-x-4 px-4 overflow-x-auto scrollbar-hide">
+      <div className="flex space-x-3 pl-4 overflow-x-auto scrollbar-hide">
         {tequilas.map((tequila) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-            <div className="flex-shrink-0 w-48 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
+            <div className="flex-shrink-0 w-36 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
               <div className="relative">
                 <img 
                   src={tequila.imageUrl || "https://images.unsplash.com/photo-1613743983303-b3e89f8a2b80?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300"} 
                   alt={tequila.name}
-                  className="w-full h-48 object-contain rounded-t-xl bg-gray-50"
+                  className="w-full h-52 object-contain rounded-t-xl bg-gray-50"
                 />
-                <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1">
+                <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1">
                   <span className="text-sm font-bold brand-red">{tequila.rating} ⭐</span>
                 </div>
               </div>
-              <div className="p-4">
+              <div className="p-3">
                 <h3 className="font-bold text-gray-900 text-sm mb-1 line-clamp-1">{tequila.name}</h3>
-                <p className="text-gray-600 text-xs mb-2 line-clamp-2">{tequila.brand}</p>
+                <p className="text-gray-600 text-xs mb-1 line-clamp-1">{tequila.brand}</p>
                 <span className="text-xs text-gray-500">{tequila.type}</span>
               </div>
             </div>
