@@ -156,6 +156,8 @@ The application supports both production (database-backed) and development (in-m
   - Completely replaced discover page with all brands functionality including search and filters
   - Simplified user flow by removing featured tequilas and premium brands sections from discover
   - Maintained full search and filtering capabilities for brands discovery
+  - Updated top tequilas section to display all 10 rankings instead of just 3
+  - Removed "View Complete Rankings" button to streamline the interface
 
 ## User Preferences
 
