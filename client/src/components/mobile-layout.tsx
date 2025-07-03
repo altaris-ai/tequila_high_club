@@ -25,7 +25,7 @@ export default function MobileLayout({ children }: MobileLayoutProps) {
         <img 
           src="/attached_assets/Crop THC_1751565329757.png" 
           alt="Tequila High Club" 
-          className="h-8 w-auto"
+          className="h-12 w-auto"
         />
         <button className="p-2 touch-manipulation touch-target flex items-center justify-center">
           <Bell className="text-gray-700 w-5 h-5" />
