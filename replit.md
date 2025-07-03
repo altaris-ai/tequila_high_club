@@ -150,6 +150,11 @@ The application supports both production (database-backed) and development (in-m
   - Updated existing products with authentic ratings and descriptions
   - Fixed CardContent import error in not-found.tsx component
   - All Fortaleza products now display with proper images and production details
+- July 3, 2025. Home page and discover page redesign:
+  - Created horizontal scrolling featured tequilas section for home page (shows 5 tequilas, 2.5 visible initially)
+  - Completely replaced discover page with all brands functionality including search and filters
+  - Simplified user flow by removing featured tequilas and premium brands sections from discover
+  - Maintained full search and filtering capabilities for brands discovery
 
 ## User Preferences
 

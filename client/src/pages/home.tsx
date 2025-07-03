@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import FeaturedHero from "@/components/featured-hero";
+import FeaturedTequilasScroll from "@/components/featured-tequilas-scroll";
 import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
@@ -10,8 +10,8 @@ export default function Home() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
-        {/* Featured Tequila Hero */}
-        <FeaturedHero />
+        {/* Featured Tequilas Scroll */}
+        <FeaturedTequilasScroll />
 
 
 
