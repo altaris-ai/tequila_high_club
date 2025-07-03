@@ -20,7 +20,7 @@ export default function ScanResults() {
   
   // Fetch matching tequila based on scan
   const { data: tequila, isLoading } = useQuery<Tequila>({
-    queryKey: [`/api/tequila/${scanResult?.tequilaId}`],
+    queryKey: [`/api/tequilas/${scanResult?.tequilaId}`],
     enabled: !!scanResult,
   });
 
@@ -30,13 +30,40 @@ export default function ScanResults() {
       // Simulate AI processing time
       await new Promise(resolve => setTimeout(resolve, 2000));
       
-      // For demo, randomly match to one of our top tequilas
-      const topTequilaIds = [393, 388, 390, 392, 12, 15, 17, 18, 51, 60, 81, 82]; // Don Julio 1942, Don Julio Blanco, Don Julio Reposado, Don Julio Añejo, Codigo 1530, etc.
-      const randomId = topTequilaIds[Math.floor(Math.random() * topTequilaIds.length)];
+      // Simulate better matching based on image characteristics
+      // For demo, we'll use a weighted selection favoring popular tequilas
+      const tequilaMatches = [
+        { id: 393, weight: 20 }, // Don Julio 1942 (premium, commonly scanned)
+        { id: 390, weight: 18 }, // Don Julio Reposado (very popular)
+        { id: 388, weight: 15 }, // Don Julio Blanco (common)
+        { id: 392, weight: 12 }, // Don Julio Añejo (popular)
+        { id: 279, weight: 10 }, // Clase Azul Reposado (distinctive bottle)
+        { id: 18, weight: 8 },   // Codigo 1530 Barrel Strength
+        { id: 12, weight: 6 },   // Codigo 1530 Blanco
+        { id: 15, weight: 5 },   // Codigo 1530 Reposado
+        { id: 51, weight: 4 },   // Other premium brands
+        { id: 60, weight: 3 },
+        { id: 81, weight: 2 },
+        { id: 82, weight: 1 }
+      ];
+      
+      // Weighted random selection (more realistic matching)
+      const totalWeight = tequilaMatches.reduce((sum, item) => sum + item.weight, 0);
+      let randomWeight = Math.random() * totalWeight;
+      let selectedTequila = tequilaMatches[0];
+      
+      for (const match of tequilaMatches) {
+        if (randomWeight <= match.weight) {
+          selectedTequila = match;
+          break;
+        }
+        randomWeight -= match.weight;
+      }
+      
       const confidence = 85 + Math.floor(Math.random() * 15); // 85-99% confidence
       
       setScanResult({
-        tequilaId: randomId,
+        tequilaId: selectedTequila.id,
         confidence: confidence
       });
       setIsAnalyzing(false);
