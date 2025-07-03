@@ -49,7 +49,7 @@ export default function FeaturedTequilasScroll() {
       </div>
       
       <div className="flex space-x-3 pl-4 overflow-x-auto scrollbar-hide">
-        {tequilas.map((tequila) => (
+        {tequilas.slice(0, 5).map((tequila) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
             <div className="flex-shrink-0 w-36 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
               <div className="relative">
