@@ -67,7 +67,7 @@ export default function Community() {
 
         {/* Filter Tabs */}
         <section className="bg-white px-4 py-3 border-b border-gray-100">
-          <div className="flex space-x-4">
+          <div className="flex justify-center space-x-4">
             {['Latest', 'Popular', 'Reviews'].map((tab, index) => (
               <button
                 key={tab}
