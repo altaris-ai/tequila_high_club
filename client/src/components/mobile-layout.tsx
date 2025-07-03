@@ -54,7 +54,7 @@ export default function MobileLayout({ children }: MobileLayoutProps) {
         </button>
       </header>
       {/* Main Content - Add padding-top to account for fixed header */}
-      <div className="pt-16">
+      <div className="pt-20">
         {children}
       </div>
       {/* Bottom Navigation */}
