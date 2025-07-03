@@ -1,20 +1,96 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Camera, Upload, Search } from "lucide-react";
+import { Camera, Upload, Search, Loader2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Scan() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+
+  const processImage = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Invalid file",
+        description: "Please select an image file",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Convert image to base64
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64Image = e.target?.result as string;
+        
+        // Save image to localStorage
+        localStorage.setItem('scannedImage', base64Image);
+        
+        // Navigate to results page
+        setLocation('/scan-results');
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      toast({
+        title: "Error processing image",
+        description: "Please try again",
+        variant: "destructive",
+      });
+      setIsProcessing(false);
+    }
+  };
+
   const handleCameraCapture = () => {
-    // TODO: Implement camera capture functionality
-    console.log("Opening camera for bottle scanning");
+    cameraInputRef.current?.click();
   };
 
   const handleUploadPhoto = () => {
-    // TODO: Implement photo upload functionality
-    console.log("Opening photo library");
+    uploadInputRef.current?.click();
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      processImage(file);
+    }
+  };
+
+  const handleManualSearch = () => {
+    if (searchQuery.trim()) {
+      // For manual search, we'll simulate finding a tequila by searching our database
+      // In a real app, this would call an API to search by name
+      localStorage.setItem('searchQuery', searchQuery);
+      setLocation('/tequilas?search=' + encodeURIComponent(searchQuery));
+    }
   };
 
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
+        {/* Hidden file inputs */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileSelect}
+          className="hidden"
+        />
+        <input
+          ref={uploadInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileSelect}
+          className="hidden"
+        />
+
         {/* Scan Header */}
         <section className="px-4 py-6 text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Scan Your Bottle</h1>
@@ -23,17 +99,25 @@ export default function Scan() {
 
         {/* Camera Section */}
         <section className="px-4 mb-8">
-          <div className="bg-gray-100 rounded-2xl aspect-square flex items-center justify-center mb-6">
-            <div className="text-center">
-              <Camera className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500 text-sm">Position bottle in frame</p>
-            </div>
+          <div className="bg-gray-100 rounded-2xl aspect-square flex items-center justify-center mb-6 relative overflow-hidden">
+            {isProcessing ? (
+              <div className="text-center">
+                <Loader2 className="w-16 h-16 text-brand-red mx-auto mb-4 animate-spin" />
+                <p className="text-gray-600 text-sm font-medium">Processing image...</p>
+              </div>
+            ) : (
+              <div className="text-center">
+                <Camera className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-500 text-sm">Position bottle in frame</p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4">
             <button 
               onClick={handleCameraCapture}
-              className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-2xl p-4 shadow-lg touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
+              disabled={isProcessing}
+              className="w-full bg-brand-red hover:bg-red-600 disabled:bg-gray-300 text-white rounded-2xl p-4 shadow-lg touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
             >
               <Camera className="w-6 h-6" />
               <span className="text-lg font-bold">Take Photo</span>
@@ -41,7 +125,8 @@ export default function Scan() {
 
             <button 
               onClick={handleUploadPhoto}
-              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-2xl p-4 touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
+              disabled={isProcessing}
+              className="w-full bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 text-gray-700 rounded-2xl p-4 touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
             >
               <Upload className="w-6 h-6" />
               <span className="text-lg font-semibold">Upload from Gallery</span>
@@ -78,9 +163,20 @@ export default function Scan() {
               <input
                 type="text"
                 placeholder="e.g. Don Julio 1942"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleManualSearch()}
                 className="w-full pl-10 pr-4 py-3 bg-white rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
               />
             </div>
+            {searchQuery && (
+              <button
+                onClick={handleManualSearch}
+                className="mt-3 w-full bg-brand-red text-white rounded-lg py-2 px-4 font-medium text-sm hover:bg-red-600 transition-colors"
+              >
+                Search for "{searchQuery}"
+              </button>
+            )}
           </div>
         </section>
       </main>

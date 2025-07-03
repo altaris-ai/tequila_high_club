@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
+import ScanResults from "@/pages/scan-results";
 import Community from "@/pages/community";
 import Profile from "@/pages/profile";
 import Collection from "@/pages/collection";
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/discover" component={Discover} />
       <Route path="/scan" component={Scan} />
+      <Route path="/scan-results" component={ScanResults} />
       <Route path="/community" component={Community} />
       <Route path="/profile" component={Profile} />
       <Route path="/collection" component={Collection} />
