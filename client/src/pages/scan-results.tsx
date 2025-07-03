@@ -100,12 +100,12 @@ export default function ScanResults() {
             let recognizedType = '';
             let confidence = 85;
             
-            // Calculate visual characteristics for brand identification
+            // Calculate visual characteristics for brand identification  
             const lightRatio = lightPixels / totalPixels;
-            const hasLightBottle = lightRatio > 0.4; // Clear/light colored bottle (lowered threshold)
-            const hasDarkBottle = darkRatio > 0.25; // Dark colored bottle (lowered threshold)
-            const hasProminentLabel = creamRatio > 0.05; // Visible label area (lowered threshold)
-            const hasAmberLiquid = brownRatio > 0.03; // Amber colored liquid (lowered threshold)
+            const hasLightBottle = lightRatio > 0.35; // Clear/light colored bottle
+            const hasDarkBottle = darkRatio > 0.2; // Dark colored bottle  
+            const hasProminentLabel = creamRatio > 0.02; // Visible label area (much lower threshold)
+            const hasAmberLiquid = brownRatio > 0.02; // Amber colored liquid
             
             // Enhanced Brand Recognition with multiple detection methods
             
@@ -118,7 +118,7 @@ export default function ScanResults() {
               (darkRatio * 80) + (creamRatio * 120) + (hasAmberLiquid ? 30 : 0) : 0;
             
             // Method 3: Alternative Fortaleza detection for unclear bottles
-            const altFortalezaScore = (lightRatio > 0.3 && creamRatio > 0.03 && !hasDarkBottle) ? 
+            const altFortalezaScore = (lightRatio > 0.02 && creamRatio > 0.01 && !hasDarkBottle) ? 
               (lightRatio * 80) + (creamRatio * 100) : 0;
             
             console.log(`Detection Scores:
