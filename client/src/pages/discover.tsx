@@ -46,7 +46,7 @@ export default function Discover() {
                     <img 
                       src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200"} 
                       alt={tequila.name}
-                      className="w-full h-32 object-cover rounded-lg mb-3"
+                      className="w-full h-32 object-contain rounded-lg mb-3"
                     />
                     <h3 className="font-semibold text-gray-900 text-sm mb-1 truncate">{tequila.name}</h3>
                     <p className="text-gray-600 text-xs mb-1 truncate">{tequila.brand}</p>
