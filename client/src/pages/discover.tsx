@@ -36,9 +36,10 @@ export default function Discover() {
 
   // Filter brands based on search and filters
   const filteredBrands = brands?.filter(brand => {
-    // Search filter
+    // Search filter - includes brand name, region, and NOM
     const matchesSearch = brand.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         brand.region.toLowerCase().includes(searchQuery.toLowerCase());
+                         brand.region.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         brand.nom.toLowerCase().includes(searchQuery.toLowerCase());
     
     // Type filter - check if brand has tequilas of selected type
     const matchesType = !selectedFilters.type || 
@@ -94,7 +95,7 @@ export default function Discover() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
-                placeholder="Search brands..."
+                placeholder="Search brands or NOM..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
