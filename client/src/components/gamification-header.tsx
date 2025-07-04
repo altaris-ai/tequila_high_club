@@ -51,36 +51,36 @@ export default function GamificationHeader({ userId = 1 }: { userId?: number }) 
     new Date().getTime() - new Date(stats.lastCheckIn).getTime() >= 24 * 60 * 60 * 1000;
 
   return (
-    <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-4 rounded-lg shadow-lg">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center space-x-4">
+    <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-3 rounded-lg shadow-lg">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center space-x-3">
           {/* Level Badge */}
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-              <Star className="w-8 h-8 text-yellow-300" />
+            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+              <Star className="w-5 h-5 text-yellow-300" />
             </div>
-            <span className="text-xs mt-1">Level {stats.level}</span>
+            <span className="text-[10px] mt-0.5">Level {stats.level}</span>
           </div>
 
           {/* Streak */}
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3 relative">
-              <Flame className="w-8 h-8 text-orange-300" />
+            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2 relative">
+              <Flame className="w-5 h-5 text-orange-300" />
               {stats.streakDays > 0 && (
-                <span className="absolute -top-1 -right-1 bg-orange-500 text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                <span className="absolute -top-1 -right-1 bg-orange-500 text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
                   {stats.streakDays}
                 </span>
               )}
             </div>
-            <span className="text-xs mt-1">{stats.streakDays} Day{stats.streakDays !== 1 ? 's' : ''}</span>
+            <span className="text-[10px] mt-0.5">{stats.streakDays} Day{stats.streakDays !== 1 ? 's' : ''}</span>
           </div>
 
           {/* Achievements */}
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-              <Trophy className="w-8 h-8 text-amber-300" />
+            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+              <Trophy className="w-5 h-5 text-amber-300" />
             </div>
-            <span className="text-xs mt-1">{stats.achievementsUnlocked}/{stats.totalAchievements}</span>
+            <span className="text-[10px] mt-0.5">{stats.achievementsUnlocked}/{stats.totalAchievements}</span>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export default function GamificationHeader({ userId = 1 }: { userId?: number }) 
         {canCheckIn && (
           <button
             onClick={() => checkInMutation.mutate()}
-            className="bg-white/20 backdrop-blur-sm hover:bg-white/30 px-4 py-2 rounded-full text-sm font-medium transition-colors"
+            className="bg-white/20 backdrop-blur-sm hover:bg-white/30 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
           >
             Check In
           </button>
@@ -97,11 +97,11 @@ export default function GamificationHeader({ userId = 1 }: { userId?: number }) 
 
       {/* XP Progress Bar */}
       <div>
-        <div className="flex justify-between text-xs mb-1">
+        <div className="flex justify-between text-[10px] mb-0.5">
           <span>{stats.xp} XP</span>
           <span>Next Level: {nextLevelXP} XP</span>
         </div>
-        <div className="w-full bg-white/20 rounded-full h-2 overflow-hidden">
+        <div className="w-full bg-white/20 rounded-full h-1.5 overflow-hidden">
           <div
             className="h-full bg-gradient-to-r from-yellow-300 to-yellow-500 transition-all duration-500"
             style={{ width: `${progressPercentage}%` }}
