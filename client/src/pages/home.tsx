@@ -3,6 +3,7 @@ import FeaturedTequilasScroll from "@/components/featured-tequilas-scroll";
 import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
+import GamificationHeader from "@/components/gamification-header";
 import { Link } from "wouter";
 
 export default function Home() {
@@ -10,6 +11,11 @@ export default function Home() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
+        {/* Gamification Header */}
+        <section className="px-4 pt-4 pb-2">
+          <GamificationHeader userId={1} />
+        </section>
+
         {/* Featured Tequilas Scroll */}
         <FeaturedTequilasScroll />
 
