@@ -47,7 +47,7 @@ export default function MasterclassSection() {
           <Link key={masterclass.id} href="/my-masterclasses">
             <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
               <img 
-                src={masterclass.imageUrl || "/assets/clear-bottle-and-brown-cups-on-the-table-7601302-scaled_1751596372454.jpg"} 
+                src={masterclass.imageUrl || "/assets/role-of-terroir-on-tequila-taste_1751596468720.jpg"} 
                 alt={`${masterclass.title} instructor`}
                 className="w-full h-32 object-cover rounded-t-xl"
               />
