@@ -16,7 +16,7 @@ export default function TopTequilasSection() {
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
             <div key={i} className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4 animate-pulse">
               <div className="w-8 h-8 bg-gray-200 rounded-full flex-shrink-0"></div>
-              <div className="w-12 h-12 bg-gray-200 rounded-lg flex-shrink-0"></div>
+              <div className="w-16 h-16 bg-gray-200 rounded-lg flex-shrink-0"></div>
               <div className="flex-grow min-w-0">
                 <div className="h-4 bg-gray-200 rounded mb-1"></div>
                 <div className="h-3 bg-gray-200 rounded mb-1 w-24"></div>
@@ -62,7 +62,7 @@ export default function TopTequilasSection() {
               <img 
                 src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
                 alt={`${tequila.name} bottle`}
-                className="w-12 h-12 object-cover rounded-lg flex-shrink-0"
+                className="w-16 h-16 object-contain rounded-lg flex-shrink-0 bg-gray-50"
               />
               <div className="flex-grow min-w-0">
                 <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
