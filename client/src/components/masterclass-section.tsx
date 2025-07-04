@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import type { Masterclass } from "@shared/schema";
+import tequilaTerroir from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 
 export default function MasterclassSection() {
   const { data: masterclasses, isLoading } = useQuery<Masterclass[]>({
@@ -47,7 +48,7 @@ export default function MasterclassSection() {
           <Link key={masterclass.id} href="/my-masterclasses">
             <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
               <img 
-                src={masterclass.imageUrl || "/assets/role-of-terroir-on-tequila-taste_1751596468720.jpg"} 
+                src={masterclass.imageUrl || tequilaTerroir} 
                 alt={`${masterclass.title} instructor`}
                 className="w-full h-32 object-cover rounded-t-xl"
               />
