@@ -167,10 +167,12 @@ export default function BrandDetail() {
                 <MapPin className="w-4 h-4" />
                 <span>{brand.region}</span>
               </div>
-              <div className="flex items-center space-x-1">
-                <Award className="w-4 h-4" />
-                <span>NOM {brand.nom}</span>
-              </div>
+              <Link href={`/nom/${brand.nom}`}>
+                <div className="flex items-center space-x-1 hover:text-brand-red transition-colors cursor-pointer">
+                  <Award className="w-4 h-4" />
+                  <span>NOM {brand.nom}</span>
+                </div>
+              </Link>
             </div>
             <div className="inline-flex items-center space-x-2 bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm">
               <div className="w-2 h-2 bg-green-500 rounded-full"></div>

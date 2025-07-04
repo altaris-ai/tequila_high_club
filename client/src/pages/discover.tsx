@@ -260,10 +260,12 @@ export default function Discover() {
                           <span>{brand.region}</span>
                         </div>
                         <div className="flex items-center space-x-4 text-sm text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <Award className="w-3 h-3" />
-                            <span>NOM {brand.nom}</span>
-                          </div>
+                          <Link href={`/nom/${brand.nom}`}>
+                            <div className="flex items-center space-x-1 hover:text-brand-red transition-colors cursor-pointer" onClick={(e) => e.stopPropagation()}>
+                              <Award className="w-3 h-3" />
+                              <span>NOM {brand.nom}</span>
+                            </div>
+                          </Link>
                           <div className="flex items-center space-x-1">
                             <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                             <span>{brand.status}</span>

@@ -182,6 +182,14 @@ The application supports both production (database-backed) and development (in-m
   - Integrated gamification header as first element on home page for immediate user engagement
   - Added API routes for user stats, achievements, and check-in functionality
   - XP rewards: Scanning +50, Rating +25, Masterclasses +100, Daily streak bonus (5-50 XP)
+- July 4, 2025. Implemented NOM lookup and educational system:
+  - Added "Look Up NOM" menu item in hamburger navigation
+  - Created dedicated NOM search page that groups brands by distillery
+  - Built NOM detail pages showing all brands from specific distilleries
+  - Made NOM numbers clickable throughout the app (brand pages, discover page)
+  - Added educational content about NOM certification and its importance
+  - Enhanced search functionality to include NOM numbers in addition to brand names
+  - Allows users to explore distilleries and understand tequila production relationships
 
 ## User Preferences
 

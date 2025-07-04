@@ -1,4 +1,4 @@
-import { X, Wine, Heart, GraduationCap, Crown, Settings, HelpCircle } from "lucide-react";
+import { X, Wine, Heart, GraduationCap, Crown, Settings, HelpCircle, Search } from "lucide-react";
 import { Link } from "wouter";
 
 interface HamburgerMenuProps {
@@ -45,6 +45,12 @@ export default function HamburgerMenu({ isOpen, onClose }: HamburgerMenuProps) {
               <div className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50" onClick={onClose}>
                 <GraduationCap className="brand-red w-5 h-5" />
                 <span className="font-medium text-gray-900">My Masterclasses</span>
+              </div>
+            </Link>
+            <Link href="/nom-lookup">
+              <div className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50" onClick={onClose}>
+                <Search className="brand-red w-5 h-5" />
+                <span className="font-medium text-gray-900">Look Up NOM</span>
               </div>
             </Link>
             <Link href="/subscription">
