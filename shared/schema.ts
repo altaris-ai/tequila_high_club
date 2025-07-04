@@ -8,6 +8,36 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   avatar: text("avatar"),
   subscriptionTier: text("subscription_tier").notNull().default("free"), // free, premium, pro
+  // Gamification fields
+  xp: integer("xp").notNull().default(0),
+  level: integer("level").notNull().default(1),
+  streakDays: integer("streak_days").notNull().default(0),
+  lastCheckIn: timestamp("last_check_in"),
+});
+
+// Achievements table for gamification badges
+export const achievements = pgTable("achievements", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(), // Icon name or emoji
+  xpReward: integer("xp_reward").notNull().default(0),
+  category: text("category").notNull(), // scanning, rating, social, collection, etc.
+  requirement: integer("requirement").default(1), // Number needed to unlock
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User achievements tracking
+export const userAchievements = pgTable("user_achievements", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  achievementId: integer("achievement_id").notNull().references(() => achievements.id),
+  unlockedAt: timestamp("unlocked_at").defaultNow(),
+  progress: integer("progress").notNull().default(0), // Progress towards achievement
+}, (table) => {
+  return {
+    userAchievementUnique: unique().on(table.userId, table.achievementId),
+  };
 });
 
 // Brands table for organizing tequilas by brand
@@ -239,6 +269,21 @@ export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).omit
   createdAt: true,
 });
 
+export const insertAchievementSchema = createInsertSchema(achievements).pick({
+  name: true,
+  description: true,
+  icon: true,
+  xpReward: true,
+  category: true,
+  requirement: true,
+});
+
+export const insertUserAchievementSchema = createInsertSchema(userAchievements).pick({
+  userId: true,
+  achievementId: true,
+  progress: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -265,3 +310,9 @@ export type CommunityPostMedia = typeof communityPostMedia.$inferSelect;
 
 export type InsertTequilaReview = z.infer<typeof insertTequilaReviewSchema>;
 export type TequilaReview = typeof tequilaReviews.$inferSelect;
+
+export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+export type Achievement = typeof achievements.$inferSelect;
+
+export type InsertUserAchievement = z.infer<typeof insertUserAchievementSchema>;
+export type UserAchievement = typeof userAchievements.$inferSelect;

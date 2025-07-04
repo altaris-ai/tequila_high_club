@@ -1,6 +1,7 @@
 import MobileLayout from "@/components/mobile-layout";
 import { User, Settings, Crown, Wine, Heart, GraduationCap, HelpCircle } from "lucide-react";
 import { Link } from "wouter";
+import GamificationHeader from "@/components/gamification-header";
 
 export default function Profile() {
   return (
@@ -21,21 +22,12 @@ export default function Profile() {
             </button>
           </div>
           
-          {/* Quick Stats */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">12</div>
-              <div className="text-xs text-gray-500">Tequilas Tried</div>
-            </div>
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">4.2</div>
-              <div className="text-xs text-gray-500">Avg Rating</div>
-            </div>
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">3</div>
-              <div className="text-xs text-gray-500">Reviews</div>
-            </div>
-          </div>
+
+        </section>
+
+        {/* Gamification Header */}
+        <section className="px-4 py-4">
+          <GamificationHeader userId={1} />
         </section>
 
         {/* Subscription Status */}

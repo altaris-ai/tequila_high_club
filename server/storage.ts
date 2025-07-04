@@ -6,6 +6,8 @@ import {
   communityPosts,
   communityPostMedia,
   tequilaReviews,
+  achievements,
+  userAchievements,
   type User, 
   type InsertUser,
   type Brand,
@@ -19,11 +21,15 @@ import {
   type CommunityPostMedia,
   type InsertCommunityPostMedia,
   type TequilaReview,
-  type InsertTequilaReview
+  type InsertTequilaReview,
+  type Achievement,
+  type InsertAchievement,
+  type UserAchievement,
+  type InsertUserAchievement
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -63,6 +69,15 @@ export interface IStorage {
 
   // Tequila Likes
   likeTequila(userId: number, tequilaId: number): Promise<void>;
+
+  // Gamification
+  addUserXP(userId: number, xp: number): Promise<User>;
+  getUserLevel(xp: number): number;
+  checkAndUpdateStreak(userId: number): Promise<User>;
+  getAchievements(): Promise<Achievement[]>;
+  getUserAchievements(userId: number): Promise<(UserAchievement & { achievement: Achievement })[]>;
+  updateAchievementProgress(userId: number, category: string, increment?: number): Promise<void>;
+  unlockAchievement(userId: number, achievementId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -458,6 +473,189 @@ export class DatabaseStorage implements IStorage {
     } finally {
       client.release();
     }
+  }
+
+  // Gamification methods
+  async addUserXP(userId: number, xp: number): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ 
+        xp: sql`${users.xp} + ${xp}`,
+        level: sql`GREATEST(1, FLOOR((${users.xp} + ${xp}) / 100) + 1)`
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  getUserLevel(xp: number): number {
+    // Every 100 XP = 1 level
+    return Math.max(1, Math.floor(xp / 100) + 1);
+  }
+
+  async checkAndUpdateStreak(userId: number): Promise<User> {
+    const [user] = await db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new Error("User not found");
+
+    const now = new Date();
+    const lastCheckIn = user.lastCheckIn ? new Date(user.lastCheckIn) : null;
+    
+    let streakDays = user.streakDays || 0;
+    let shouldUpdate = false;
+
+    if (!lastCheckIn) {
+      // First check-in
+      streakDays = 1;
+      shouldUpdate = true;
+    } else {
+      const hoursSinceLastCheckIn = (now.getTime() - lastCheckIn.getTime()) / (1000 * 60 * 60);
+      
+      if (hoursSinceLastCheckIn >= 24 && hoursSinceLastCheckIn < 48) {
+        // Checked in within 24-48 hours, continue streak
+        streakDays += 1;
+        shouldUpdate = true;
+      } else if (hoursSinceLastCheckIn >= 48) {
+        // Streak broken, reset to 1
+        streakDays = 1;
+        shouldUpdate = true;
+      }
+      // If less than 24 hours, don't update (already checked in today)
+    }
+
+    if (shouldUpdate) {
+      const [updatedUser] = await db
+        .update(users)
+        .set({ 
+          streakDays,
+          lastCheckIn: now,
+          xp: sql`${users.xp} + ${Math.min(streakDays * 5, 50)}` // Bonus XP for streaks
+        })
+        .where(eq(users.id, userId))
+        .returning();
+      return updatedUser;
+    }
+
+    return user;
+  }
+
+  async getAchievements(): Promise<Achievement[]> {
+    return await db.select().from(achievements);
+  }
+
+  async getUserAchievements(userId: number): Promise<(UserAchievement & { achievement: Achievement })[]> {
+    const results = await db
+      .select({
+        userAchievement: userAchievements,
+        achievement: achievements,
+      })
+      .from(userAchievements)
+      .innerJoin(achievements, eq(userAchievements.achievementId, achievements.id))
+      .where(eq(userAchievements.userId, userId));
+
+    return results.map(r => ({
+      ...r.userAchievement,
+      achievement: r.achievement,
+    }));
+  }
+
+  async updateAchievementProgress(userId: number, category: string, increment: number = 1): Promise<void> {
+    // Get all achievements in this category
+    const categoryAchievements = await db
+      .select()
+      .from(achievements)
+      .where(eq(achievements.category, category));
+
+    for (const achievement of categoryAchievements) {
+      // Check if user already has this achievement
+      const [existing] = await db
+        .select()
+        .from(userAchievements)
+        .where(
+          and(
+            eq(userAchievements.userId, userId),
+            eq(userAchievements.achievementId, achievement.id)
+          )
+        );
+
+      if (existing && existing.unlockedAt) {
+        // Already unlocked, skip
+        continue;
+      }
+
+      const newProgress = (existing?.progress || 0) + increment;
+
+      if (existing) {
+        // Update progress
+        if (newProgress >= (achievement.requirement || 1)) {
+          // Achievement unlocked!
+          await db
+            .update(userAchievements)
+            .set({ 
+              progress: newProgress,
+              unlockedAt: new Date()
+            })
+            .where(eq(userAchievements.id, existing.id));
+
+          // Add XP reward
+          await this.addUserXP(userId, achievement.xpReward || 0);
+        } else {
+          // Just update progress
+          await db
+            .update(userAchievements)
+            .set({ progress: newProgress })
+            .where(eq(userAchievements.id, existing.id));
+        }
+      } else {
+        // Create new user achievement record
+        if (newProgress >= (achievement.requirement || 1)) {
+          // Instantly unlocked
+          await db.insert(userAchievements).values({
+            userId,
+            achievementId: achievement.id,
+            progress: newProgress,
+            unlockedAt: new Date(),
+          });
+
+          // Add XP reward
+          await this.addUserXP(userId, achievement.xpReward || 0);
+        } else {
+          // Create with progress
+          await db.insert(userAchievements).values({
+            userId,
+            achievementId: achievement.id,
+            progress: newProgress,
+          });
+        }
+      }
+    }
+  }
+
+  async unlockAchievement(userId: number, achievementId: number): Promise<void> {
+    const [achievement] = await db
+      .select()
+      .from(achievements)
+      .where(eq(achievements.id, achievementId));
+
+    if (!achievement) return;
+
+    await db
+      .insert(userAchievements)
+      .values({
+        userId,
+        achievementId,
+        progress: achievement.requirement || 1,
+        unlockedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [userAchievements.userId, userAchievements.achievementId],
+        set: {
+          progress: achievement.requirement || 1,
+          unlockedAt: new Date(),
+        },
+      });
+
+    // Add XP reward
+    await this.addUserXP(userId, achievement.xpReward || 0);
   }
 }
 

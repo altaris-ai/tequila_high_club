@@ -220,6 +220,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Gamification routes
+  app.get("/api/user/:userId/stats", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const userAchievements = await storage.getUserAchievements(userId);
+      
+      res.json({
+        xp: user.xp || 0,
+        level: user.level || 1,
+        streakDays: user.streakDays || 0,
+        lastCheckIn: user.lastCheckIn,
+        achievementsUnlocked: userAchievements.filter(a => a.unlockedAt).length,
+        totalAchievements: (await storage.getAchievements()).length,
+      });
+    } catch (error) {
+      console.error("Error fetching user stats:", error);
+      res.status(500).json({ error: "Failed to fetch user stats" });
+    }
+  });
+
+  app.post("/api/user/:userId/check-in", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const updatedUser = await storage.checkAndUpdateStreak(userId);
+      
+      res.json({
+        success: true,
+        user: updatedUser,
+        streakBonus: Math.min(updatedUser.streakDays * 5, 50),
+      });
+    } catch (error) {
+      console.error("Error checking in:", error);
+      res.status(500).json({ error: "Failed to check in" });
+    }
+  });
+
+  app.get("/api/achievements", async (req, res) => {
+    try {
+      const achievements = await storage.getAchievements();
+      res.json(achievements);
+    } catch (error) {
+      console.error("Error fetching achievements:", error);
+      res.status(500).json({ error: "Failed to fetch achievements" });
+    }
+  });
+
+  app.get("/api/user/:userId/achievements", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const userAchievements = await storage.getUserAchievements(userId);
+      const allAchievements = await storage.getAchievements();
+      
+      // Combine achievements with user progress
+      const achievementsWithProgress = allAchievements.map(achievement => {
+        const userAchievement = userAchievements.find(ua => ua.achievementId === achievement.id);
+        return {
+          ...achievement,
+          progress: userAchievement?.progress || 0,
+          unlockedAt: userAchievement?.unlockedAt || null,
+          isUnlocked: !!userAchievement?.unlockedAt,
+        };
+      });
+      
+      res.json(achievementsWithProgress);
+    } catch (error) {
+      console.error("Error fetching user achievements:", error);
+      res.status(500).json({ error: "Failed to fetch user achievements" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
