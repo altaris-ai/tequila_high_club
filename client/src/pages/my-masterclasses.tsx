@@ -1,8 +1,10 @@
 import MobileLayout from "@/components/mobile-layout";
 import { Play, Clock, CheckCircle, Lock } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import tequilaTerroir from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 
 export default function MyMasterclasses() {
+  const [, setLocation] = useLocation();
   // Mock user's masterclass progress
   const userMasterclasses = [
     {
@@ -12,7 +14,7 @@ export default function MyMasterclasses() {
       duration: "45 min",
       progress: 75,
       status: "in-progress",
-      imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+      imageUrl: tequilaTerroir,
       tier: "premium"
     },
     {
@@ -22,7 +24,7 @@ export default function MyMasterclasses() {
       duration: "60 min",
       progress: 100,
       status: "completed",
-      imageUrl: "https://pixabay.com/get/gbb9a1e5c8ab6b2cb59d5f105c4424532b050214e8646c52c92360f9b803e918b919a935c680d4b9949a7cdc4a9cb1af561a052a1fbfd616a7c7f7d90d781c6ce_1280.jpg",
+      imageUrl: tequilaTerroir,
       tier: "free"
     }
   ];
@@ -33,7 +35,7 @@ export default function MyMasterclasses() {
       title: "Advanced Tequila Pairing",
       instructor: "Chef Isabella",
       duration: "90 min",
-      imageUrl: "https://images.unsplash.com/photo-1551024601-bec78aea704b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+      imageUrl: tequilaTerroir,
       tier: "pro"
     },
     {
@@ -41,7 +43,7 @@ export default function MyMasterclasses() {
       title: "Understanding Terroir",
       instructor: "Miguel Santos",
       duration: "75 min",
-      imageUrl: "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+      imageUrl: tequilaTerroir,
       tier: "premium"
     }
   ];
@@ -128,7 +130,10 @@ export default function MyMasterclasses() {
                     )}
                   </div>
                   
-                  <button className="w-full mt-3 bg-brand-red hover:bg-brand-red-dark text-white rounded-lg py-2 font-medium transition-colors">
+                  <button 
+                    onClick={() => setLocation(`/masterclass/${masterclass.id}`)}
+                    className="w-full mt-3 bg-brand-red hover:bg-brand-red-dark text-white rounded-lg py-2 font-medium transition-colors"
+                  >
                     {masterclass.status === "completed" ? "Rewatch" : "Continue"}
                   </button>
                 </div>
@@ -183,11 +188,20 @@ export default function MyMasterclasses() {
                     <span className="text-gray-500 text-sm">{masterclass.duration}</span>
                   </div>
                   
-                  <button className={`w-full rounded-lg py-2 font-medium transition-colors ${
-                    masterclass.tier === "pro" 
-                      ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
-                      : "bg-brand-red hover:bg-brand-red-dark text-white"
-                  }`}>
+                  <button 
+                    onClick={() => {
+                      if (masterclass.tier === "pro") {
+                        setLocation('/subscription');
+                      } else {
+                        setLocation(`/masterclass/${masterclass.id}`);
+                      }
+                    }}
+                    className={`w-full rounded-lg py-2 font-medium transition-colors ${
+                      masterclass.tier === "pro" 
+                        ? "bg-gray-100 text-gray-500" 
+                        : "bg-brand-red hover:bg-brand-red-dark text-white"
+                    }`}
+                  >
                     {masterclass.tier === "pro" ? "Upgrade to Pro" : "Start Learning"}
                   </button>
                 </div>
