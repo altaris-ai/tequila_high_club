@@ -46,8 +46,19 @@ export const distilleries = pgTable("distilleries", {
   nom: text("nom").notNull().unique(), // Official Mexican Standard number
   name: text("name").notNull(),
   region: text("region").notNull(),
+  city: text("city").default("Tequila"),
+  state: text("state").default("Jalisco"),
   activeBrands: integer("active_brands").notNull().default(0),
   status: text("status").notNull().default("Active"), // Active or Non Active
+  ranking: integer("ranking"), // e.g., 121 of top 139 distilleries
+  cookingMethods: text("cooking_methods").array().default([]), // Stone/Brick Ovens, etc.
+  extractionMethods: text("extraction_methods").array().default([]), // Tahona, Roller Mill, etc.
+  fermentationMethods: text("fermentation_methods").array().default([]), // Stainless steel tanks, etc.
+  distillationMethods: text("distillation_methods").array().default([]), // Copper Pot, etc.
+  agingMethods: text("aging_methods").array().default([]), // French Oak, etc.
+  waterSource: text("water_source").default("Deep well water"),
+  privateLabelsAvailable: boolean("private_labels_available").default(false),
+  toursAvailable: boolean("tours_available").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -200,8 +211,19 @@ export const insertDistillerySchema = createInsertSchema(distilleries).pick({
   nom: true,
   name: true,
   region: true,
+  city: true,
+  state: true,
   activeBrands: true,
   status: true,
+  ranking: true,
+  cookingMethods: true,
+  extractionMethods: true,
+  fermentationMethods: true,
+  distillationMethods: true,
+  agingMethods: true,
+  waterSource: true,
+  privateLabelsAvailable: true,
+  toursAvailable: true,
 });
 
 export const insertBrandSchema = createInsertSchema(brands).pick({
