@@ -40,24 +40,12 @@ export const userAchievements = pgTable("user_achievements", {
   };
 });
 
-// Distilleries table for NOM lookup
-export const distilleries = pgTable("distilleries", {
-  id: serial("id").primaryKey(),
-  nom: text("nom").notNull().unique(), // Official Mexican Standard number
-  name: text("name").notNull(), // Distillery name
-  region: text("region").notNull(), // e.g., "Jalisco (Los Valles)"
-  activeBrands: integer("active_brands").default(0), // Number of active brands
-  status: text("status").notNull(), // "Active" or "Non Active"
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
 // Brands table for organizing tequilas by brand
 export const brands = pgTable("brands", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   region: text("region").notNull(), // e.g., "Jalisco (Los Valles)"
   nom: text("nom").notNull(), // Official Mexican Standard number
-  distilleryId: integer("distillery_id").references(() => distilleries.id), // Link to distillery
   status: text("status").notNull().default("In Production"), // Production status
   imageUrl: text("image_url"),
   description: text("description"),
@@ -196,19 +184,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
   subscriptionTier: true,
 });
 
-export const insertDistillerySchema = createInsertSchema(distilleries).pick({
-  nom: true,
-  name: true,
-  region: true,
-  activeBrands: true,
-  status: true,
-});
-
 export const insertBrandSchema = createInsertSchema(brands).pick({
   name: true,
   region: true,
   nom: true,
-  distilleryId: true,
   status: true,
   imageUrl: true,
   description: true,
@@ -307,9 +286,6 @@ export const insertUserAchievementSchema = createInsertSchema(userAchievements).
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
-
-export type InsertDistillery = z.infer<typeof insertDistillerySchema>;
-export type Distillery = typeof distilleries.$inferSelect;
 
 export type InsertBrand = z.infer<typeof insertBrandSchema>;
 export type Brand = typeof brands.$inferSelect;
