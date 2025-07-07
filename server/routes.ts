@@ -95,11 +95,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get individual distillery by ID
-  app.get("/api/distilleries/:id", async (req, res) => {
+  // Get distillery by NOM (must come before :id route)
+  app.get("/api/distilleries/nom/:nom", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
-      const distillery = await storage.getDistillery(id);
+      const distillery = await storage.getDistilleryByNom(req.params.nom);
       if (!distillery) {
         return res.status(404).json({ message: "Distillery not found" });
       }
@@ -109,10 +108,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get distillery by NOM
-  app.get("/api/distilleries/nom/:nom", async (req, res) => {
+  // Get individual distillery by ID
+  app.get("/api/distilleries/:id", async (req, res) => {
     try {
-      const distillery = await storage.getDistilleryByNom(req.params.nom);
+      const id = parseInt(req.params.id);
+      const distillery = await storage.getDistillery(id);
       if (!distillery) {
         return res.status(404).json({ message: "Distillery not found" });
       }

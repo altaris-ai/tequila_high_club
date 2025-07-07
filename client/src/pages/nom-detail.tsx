@@ -2,21 +2,23 @@ import MobileLayout from "@/components/mobile-layout";
 import { MapPin, Wine, ChevronLeft, Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
-import type { Brand } from "@shared/schema";
+import type { Brand, Distillery } from "@shared/schema";
 
 export default function NomDetail() {
   const [match, params] = useRoute("/nom/:nom");
   const nom = params?.nom;
 
-  const { data: brands, isLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands"],
+  const { data: distillery, isLoading: isLoadingDistillery } = useQuery<Distillery>({
+    queryKey: [`/api/distilleries/nom/${nom}`],
+    enabled: !!nom,
   });
 
-  // Filter brands for this NOM
-  const nomBrands = brands?.filter(brand => brand.nom === nom) || [];
+  const { data: brands, isLoading: isLoadingBrands } = useQuery<Brand[]>({
+    queryKey: [`/api/distilleries/${distillery?.id}/brands`],
+    enabled: !!distillery?.id,
+  });
 
-  // Get region from first brand (all brands with same NOM should have same region)
-  const region = nomBrands[0]?.region || "Unknown";
+  const isLoading = isLoadingDistillery || isLoadingBrands;
 
   return (
     <MobileLayout>
@@ -33,7 +35,7 @@ export default function NomDetail() {
               <h1 className="text-xl font-bold text-gray-900">NOM {nom}</h1>
               <div className="flex items-center space-x-2 text-sm text-gray-600">
                 <MapPin className="w-3 h-3" />
-                <span>{region}</span>
+                <span>{distillery?.region || "Loading..."}</span>
               </div>
             </div>
           </div>
@@ -44,10 +46,10 @@ export default function NomDetail() {
           <div className="bg-gradient-to-r from-brand-red to-orange-500 text-white rounded-xl p-6">
             <div className="flex items-center space-x-3 mb-4">
               <Award className="w-8 h-8" />
-              <h2 className="text-lg font-bold">Distillery NOM {nom}</h2>
+              <h2 className="text-lg font-bold">{distillery?.name || `Distillery NOM ${nom}`}</h2>
             </div>
             <p className="text-white/90 text-sm mb-2">
-              This distillery produces {nomBrands.length} different tequila brand{nomBrands.length !== 1 ? 's' : ''}.
+              This distillery {distillery?.status === 'Active' ? 'produces' : 'produced'} {distillery?.activeBrands || 0} different tequila brand{distillery?.activeBrands !== 1 ? 's' : ''}.
             </p>
             <p className="text-white/80 text-xs">
               NOM (Norma Oficial Mexicana) is the official standard that regulates tequila production in Mexico. 
@@ -74,9 +76,9 @@ export default function NomDetail() {
                 </div>
               ))}
             </div>
-          ) : (
+          ) : brands && brands.length > 0 ? (
             <div className="space-y-4">
-              {nomBrands.map((brand) => (
+              {brands.map((brand) => (
                 <Link key={brand.id} href={`/brand/${brand.id}`}>
                   <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
                     <div className="flex items-center space-x-4">
@@ -103,6 +105,19 @@ export default function NomDetail() {
                   </div>
                 </Link>
               ))}
+            </div>
+          ) : (
+            <div className="bg-gray-50 rounded-xl p-6 text-center">
+              <Wine className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+              <p className="text-gray-600 font-medium mb-2">No Brands Currently Listed</p>
+              <p className="text-sm text-gray-500">
+                {distillery?.status === 'Active' 
+                  ? "This distillery is active but we haven't catalogued their brands yet."
+                  : "This distillery is no longer actively producing tequila."}
+              </p>
+              <p className="text-sm text-gray-500 mt-4">
+                The distillery records show {distillery?.activeBrands || 0} active brand{distillery?.activeBrands !== 1 ? 's' : ''}.
+              </p>
             </div>
           )}
         </section>
