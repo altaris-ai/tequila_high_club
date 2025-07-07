@@ -190,6 +190,12 @@ The application supports both production (database-backed) and development (in-m
   - Added educational content about NOM certification and its importance
   - Enhanced search functionality to include NOM numbers in addition to brand names
   - Allows users to explore distilleries and understand tequila production relationships
+- July 7, 2025. Enhanced distillery database and API:
+  - Added all 259 distilleries from TequilaMatchmaker.com to database
+  - Created distilleries table with proper foreign key relationships to brands
+  - Implemented distillery API endpoints (/api/distilleries) in storage layer
+  - Fixed NOM lookup page to fetch directly from distilleries table instead of grouping brands
+  - Now displays all 259 distilleries with active brand counts and status indicators
 
 ## User Preferences
 

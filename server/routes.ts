@@ -85,6 +85,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all distilleries
+  app.get("/api/distilleries", async (req, res) => {
+    try {
+      const distilleries = await storage.getDistilleries();
+      res.json(distilleries);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch distilleries" });
+    }
+  });
+
+  // Get individual distillery by ID
+  app.get("/api/distilleries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const distillery = await storage.getDistillery(id);
+      if (!distillery) {
+        return res.status(404).json({ message: "Distillery not found" });
+      }
+      res.json(distillery);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch distillery" });
+    }
+  });
+
+  // Get distillery by NOM
+  app.get("/api/distilleries/nom/:nom", async (req, res) => {
+    try {
+      const distillery = await storage.getDistilleryByNom(req.params.nom);
+      if (!distillery) {
+        return res.status(404).json({ message: "Distillery not found" });
+      }
+      res.json(distillery);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch distillery" });
+    }
+  });
+
+  // Get brands by distillery
+  app.get("/api/distilleries/:id/brands", async (req, res) => {
+    try {
+      const distilleryId = parseInt(req.params.id);
+      const brands = await storage.getBrandsByDistillery(distilleryId);
+      res.json(brands);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch distillery brands" });
+    }
+  });
+
   // Get masterclasses
   app.get("/api/masterclasses", async (req, res) => {
     try {

@@ -3,7 +3,7 @@ import { Search, MapPin, Wine, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useState, useEffect } from "react";
-import type { Brand } from "@shared/schema";
+import type { Distillery } from "@shared/schema";
 import { queryClient } from "@/lib/queryClient";
 
 export default function NomLookup() {
@@ -11,39 +11,23 @@ export default function NomLookup() {
 
   // Force refetch on mount to get fresh data
   useEffect(() => {
-    queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/distilleries"] });
   }, []);
 
-  const { data: brands, isLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands"],
+  const { data: distilleries, isLoading } = useQuery<Distillery[]>({
+    queryKey: ["/api/distilleries"],
     staleTime: 0,
     refetchOnMount: 'always',
   });
 
-  // Group brands by NOM and filter by search
-  const nomGroups = brands?.reduce((groups, brand) => {
-    const nom = brand.nom;
-    if (!groups[nom]) {
-      groups[nom] = {
-        nom,
-        brands: [],
-        region: brand.region,
-        totalBrands: 0
-      };
-    }
-    groups[nom].brands.push(brand);
-    groups[nom].totalBrands++;
-    return groups;
-  }, {} as Record<string, { nom: string; brands: Brand[]; region: string; totalBrands: number }>);
-
-  // Filter NOMs based on search
-  const filteredNoms = Object.values(nomGroups || {}).filter(nomGroup => {
-    return nomGroup.nom.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           nomGroup.brands.some(brand => brand.name.toLowerCase().includes(searchQuery.toLowerCase()));
+  // Filter distilleries based on search
+  const filteredDistilleries = distilleries?.filter(distillery => {
+    return distillery.nom.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           distillery.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
   // Sort by NOM number
-  const sortedNoms = filteredNoms.sort((a, b) => a.nom.localeCompare(b.nom));
+  const sortedDistilleries = filteredDistilleries?.sort((a, b) => a.nom.localeCompare(b.nom)) || [];
 
   return (
     <MobileLayout>
@@ -72,7 +56,7 @@ export default function NomLookup() {
         <section className="px-4">
           <div className="mb-4">
             <p className="text-sm text-gray-600">
-              {sortedNoms.length} Distilleries Found
+              {sortedDistilleries.length} Distilleries Found
             </p>
           </div>
 
@@ -93,25 +77,27 @@ export default function NomLookup() {
             </div>
           ) : (
             <div className="space-y-4">
-              {sortedNoms.map((nomGroup) => (
-                <Link key={nomGroup.nom} href={`/nom/${nomGroup.nom}`}>
+              {sortedDistilleries.map((distillery) => (
+                <Link key={distillery.nom} href={`/nom/${distillery.nom}`}>
                   <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <h3 className="font-bold text-lg text-gray-900">NOM {nomGroup.nom}</h3>
-                        <div className="flex items-center space-x-2 text-sm text-gray-600 mt-1">
+                        <h3 className="font-bold text-lg text-gray-900">NOM {distillery.nom}</h3>
+                        <p className="text-sm text-gray-700 mt-1">{distillery.name}</p>
+                        <div className="flex items-center space-x-2 text-sm text-gray-600 mt-2">
                           <MapPin className="w-3 h-3" />
-                          <span>{nomGroup.region}</span>
+                          <span>{distillery.region}</span>
                         </div>
-                        <div className="flex items-center space-x-2 text-sm text-gray-500 mt-2">
-                          <Wine className="w-3 h-3" />
-                          <span>{nomGroup.totalBrands} Brand{nomGroup.totalBrands !== 1 ? 's' : ''}</span>
-                        </div>
-                        <div className="mt-2">
-                          <p className="text-xs text-gray-600">
-                            {nomGroup.brands.slice(0, 3).map(b => b.name).join(', ')}
-                            {nomGroup.brands.length > 3 && `, +${nomGroup.brands.length - 3} more`}
-                          </p>
+                        <div className="flex items-center justify-between mt-2">
+                          <div className="flex items-center space-x-2 text-sm text-gray-500">
+                            <Wine className="w-3 h-3" />
+                            <span>{distillery.activeBrands} Active Brand{distillery.activeBrands !== 1 ? 's' : ''}</span>
+                          </div>
+                          <span className={`text-xs px-2 py-1 rounded-full ${
+                            distillery.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {distillery.status}
+                          </span>
                         </div>
                       </div>
                       <ChevronRight className="w-5 h-5 text-gray-400" />

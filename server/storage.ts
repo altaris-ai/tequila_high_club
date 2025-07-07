@@ -8,6 +8,7 @@ import {
   tequilaReviews,
   achievements,
   userAchievements,
+  distilleries,
   type User, 
   type InsertUser,
   type Brand,
@@ -25,7 +26,9 @@ import {
   type Achievement,
   type InsertAchievement,
   type UserAchievement,
-  type InsertUserAchievement
+  type InsertUserAchievement,
+  type Distillery,
+  type InsertDistillery
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -41,6 +44,12 @@ export interface IStorage {
   getBrands(): Promise<Brand[]>;
   getBrand(id: number): Promise<Brand | undefined>;
   createBrand(brand: InsertBrand): Promise<Brand>;
+
+  // Distilleries
+  getDistilleries(): Promise<Distillery[]>;
+  getDistillery(id: number): Promise<Distillery | undefined>;
+  getDistilleryByNom(nom: string): Promise<Distillery | undefined>;
+  getBrandsByDistillery(distilleryId: number): Promise<Brand[]>;
 
   // Tequilas
   getTequilas(): Promise<Tequila[]>;
@@ -311,6 +320,24 @@ export class DatabaseStorage implements IStorage {
       .values(insertBrand)
       .returning();
     return brand;
+  }
+
+  async getDistilleries(): Promise<Distillery[]> {
+    return await db.select().from(distilleries).orderBy(distilleries.nom);
+  }
+
+  async getDistillery(id: number): Promise<Distillery | undefined> {
+    const [distillery] = await db.select().from(distilleries).where(eq(distilleries.id, id));
+    return distillery || undefined;
+  }
+
+  async getDistilleryByNom(nom: string): Promise<Distillery | undefined> {
+    const [distillery] = await db.select().from(distilleries).where(eq(distilleries.nom, nom));
+    return distillery || undefined;
+  }
+
+  async getBrandsByDistillery(distilleryId: number): Promise<Brand[]> {
+    return await db.select().from(brands).where(eq(brands.distilleryId, distilleryId)).orderBy(brands.name);
   }
 
   async getTequilas(): Promise<Tequila[]> {
