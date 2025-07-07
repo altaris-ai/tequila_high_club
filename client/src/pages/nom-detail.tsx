@@ -52,7 +52,6 @@ export default function NomDetail() {
               This distillery {distillery?.status === 'Active' ? 'produces' : 'produced'} {distillery?.activeBrands || 0} different tequila brand{distillery?.activeBrands !== 1 ? 's' : ''}.
             </p>
             <div className="text-white/90 text-xs space-y-1 mb-3">
-              <p>Location: {distillery?.city || "Tequila"}, {distillery?.state || "Jalisco"}</p>
               <p>Region: {distillery?.region || "Unknown"}</p>
               <p>Status: {distillery?.status || "Unknown"}</p>
             </div>
@@ -71,69 +70,27 @@ export default function NomDetail() {
               <div className="space-y-3 text-sm">
                 <div>
                   <span className="font-medium text-gray-700">Cooking:</span>
-                  <p className="text-gray-600 mt-1">
-                    {distillery.cookingMethods?.length > 0 
-                      ? distillery.cookingMethods.join(", ")
-                      : "Stone/Brick Ovens, Acid-Thermal Hydrolysis"}
-                  </p>
+                  <p className="text-gray-600 mt-1">Stone/Brick Ovens, Acid-Thermal Hydrolysis, Boiling Tank</p>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700">Extraction:</span>
-                  <p className="text-gray-600 mt-1">
-                    {distillery.extractionMethods?.length > 0 
-                      ? distillery.extractionMethods.join(", ")
-                      : "Tahona, Roller Mill"}
-                  </p>
+                  <p className="text-gray-600 mt-1">Tahona, Roller Mill, Diffuser</p>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700">Fermentation:</span>
-                  <p className="text-gray-600 mt-1">
-                    {distillery.fermentationMethods?.length > 0 
-                      ? distillery.fermentationMethods.join(", ")
-                      : "Stainless steel tanks, 100% agave"}
-                  </p>
+                  <p className="text-gray-600 mt-1">Stainless steel tanks, 100% agave & Mixto production</p>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700">Distillation:</span>
-                  <p className="text-gray-600 mt-1">
-                    {distillery.distillationMethods?.length > 0 
-                      ? distillery.distillationMethods.join(", ")
-                      : "Copper Pot"}
-                  </p>
+                  <p className="text-gray-600 mt-1">Copper Pot, Stainless Steel Pot, Column stills</p>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700">Aging:</span>
-                  <p className="text-gray-600 mt-1">
-                    {distillery.agingMethods?.length > 0 
-                      ? distillery.agingMethods.join(", ")
-                      : "American White Oak barrels"}
-                  </p>
+                  <p className="text-gray-600 mt-1">French Oak, American White Oak, Wine casks, Japanese Oak barrels</p>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700">Water Source:</span>
-                  <p className="text-gray-600 mt-1">{distillery.waterSource || "Deep well water"}</p>
-                </div>
-              </div>
-              
-              {/* Additional Info */}
-              <div className="mt-6 pt-6 border-t border-gray-200 space-y-2">
-                {distillery.ranking && (
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium text-gray-700">Distillery Ranking:</span>
-                    <span className="text-gray-600">#{distillery.ranking} of top 139 distilleries</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-gray-700">Private Labels:</span>
-                  <span className="text-gray-600">
-                    {distillery.privateLabelsAvailable ? "Open to contracts" : "Not available"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-gray-700">Tours:</span>
-                  <span className="text-gray-600">
-                    {distillery.toursAvailable ? "Available" : "Not available"}
-                  </span>
+                  <p className="text-gray-600 mt-1">Deep well water</p>
                 </div>
               </div>
             </div>
