@@ -46,8 +46,18 @@ export const distilleries = pgTable("distilleries", {
   nom: text("nom").notNull().unique(), // Official Mexican Standard number
   name: text("name").notNull(),
   region: text("region").notNull(),
+  city: text("city").default("Tequila"),
+  state: text("state").default("Jalisco"),
   activeBrands: integer("active_brands").notNull().default(0),
   status: text("status").notNull().default("Active"), // Active or Non Active
+  ranking: integer("ranking"), // e.g., 50 of top 139 distilleries
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  heroImageUrl: text("hero_image_url"),
+  galleryImages: text("gallery_images").array().default([]),
+  privateLabelsAvailable: boolean("private_labels_available").default(false),
+  toursAvailable: boolean("tours_available").default(false),
+  favorites: integer("favorites").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -200,8 +210,18 @@ export const insertDistillerySchema = createInsertSchema(distilleries).pick({
   nom: true,
   name: true,
   region: true,
+  city: true,
+  state: true,
   activeBrands: true,
   status: true,
+  ranking: true,
+  latitude: true,
+  longitude: true,
+  heroImageUrl: true,
+  galleryImages: true,
+  privateLabelsAvailable: true,
+  toursAvailable: true,
+  favorites: true,
 });
 
 export const insertBrandSchema = createInsertSchema(brands).pick({
