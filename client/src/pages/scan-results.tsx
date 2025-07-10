@@ -38,11 +38,17 @@ export default function ScanResults() {
         const result = await scanTequilaImage(uploadedImage, allTequilas);
         
         if (result) {
+          console.log('Scan successful! Result:', result);
           setScanResult(result);
         } else {
-          // No match found - use fallback
+          console.log('No match found, using fallback');
+          // Try to find Don Julio Reposado in the database
+          const donJulioReposado = allTequilas.find(t => 
+            t.brand === 'Don Julio' && t.type === 'Reposado'
+          );
+          
           setScanResult({
-            tequilaId: 390, // Don Julio Reposado as fallback
+            tequilaId: donJulioReposado?.id || 390,
             confidence: 50,
             matchType: 'fuzzy',
             detectionMethod: ['FALLBACK'],
@@ -52,9 +58,13 @@ export default function ScanResults() {
         }
       } catch (error) {
         console.error('Scan error:', error);
-        // Fallback on error
+        // Try to find Don Julio Reposado in the database
+        const donJulioReposado = allTequilas.find(t => 
+          t.brand === 'Don Julio' && t.type === 'Reposado'
+        );
+        
         setScanResult({
-          tequilaId: 390,
+          tequilaId: donJulioReposado?.id || 390,
           confidence: 50,
           matchType: 'fuzzy',
           detectionMethod: ['ERROR_FALLBACK'],

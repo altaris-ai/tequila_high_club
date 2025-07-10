@@ -219,6 +219,14 @@ The application supports both production (database-backed) and development (in-m
   - Added 8 sample masterclasses across different tiers and categories
   - Premium tier icons: Sparkles for Premium, Crown for Pro content
   - Integrated database schema for user masterclass progress tracking
+- July 10, 2025. Implemented tier-based messenger service with access control:
+  - Added real-time messaging functionality with tier-based restrictions
+  - Created database schema for conversations, messages, and participants
+  - Implemented access control: Free tier can only message free users, Basic ($9) can message basic and free, Premium ($99) can message all except Pro, Pro ($999) can message everyone
+  - Built conversation list and message detail views with unread counts
+  - Added user search functionality with tier badges and lock indicators
+  - Integrated messaging into Community section with dedicated Messages button
+  - Allows higher tier users to initiate conversations with lower tiers, and lower tiers can reply once contacted
 
 ## User Preferences
 

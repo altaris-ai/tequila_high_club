@@ -95,6 +95,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Users
+  app.get("/api/user/:id", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  app.get("/api/users", async (req, res) => {
+    try {
+      // For now, return sample users with different tiers
+      const users = [
+        { id: 1, username: "current_user", subscriptionTier: "free", avatar: null },
+        { id: 2, username: "free_user", subscriptionTier: "free", avatar: null },
+        { id: 3, username: "basic_member", subscriptionTier: "basic", avatar: null },
+        { id: 4, username: "premium_member", subscriptionTier: "premium", avatar: null },
+        { id: 5, username: "pro_member", subscriptionTier: "pro", avatar: null },
+      ];
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
   // Get distillery by NOM (must come before :id route)
   app.get("/api/distilleries/nom/:nom", async (req, res) => {
     try {
@@ -340,6 +372,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user achievements:", error);
       res.status(500).json({ error: "Failed to fetch user achievements" });
+    }
+  });
+
+  // Messaging routes
+  app.get("/api/messages/conversations", async (req, res) => {
+    try {
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      const conversations = await storage.getConversations(userId);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  app.post("/api/messages/conversations", async (req, res) => {
+    try {
+      const { recipientId } = req.body;
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      // Check if user can message recipient
+      const canMessage = await storage.canUserMessage(userId, recipientId);
+      if (!canMessage) {
+        return res.status(403).json({ 
+          error: "You cannot message this user. Upgrade your subscription to message higher tier members." 
+        });
+      }
+      
+      const conversation = await storage.getOrCreateConversation(userId, recipientId);
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ error: "Failed to create conversation" });
+    }
+  });
+
+  app.get("/api/messages/conversations/:conversationId", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      const messages = await storage.getMessages(conversationId, userId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/messages/send", async (req, res) => {
+    try {
+      const { conversationId, content, imageUrl } = req.body;
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      const message = await storage.sendMessage({
+        conversationId,
+        senderId: userId,
+        content,
+        imageUrl
+      });
+      
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  app.post("/api/messages/conversations/:conversationId/read", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      await storage.markMessagesAsRead(conversationId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking messages as read:", error);
+      res.status(500).json({ error: "Failed to mark messages as read" });
+    }
+  });
+
+  app.get("/api/messages/can-message/:recipientId", async (req, res) => {
+    try {
+      const recipientId = parseInt(req.params.recipientId);
+      // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
+      
+      const canMessage = await storage.canUserMessage(userId, recipientId);
+      res.json({ canMessage });
+    } catch (error) {
+      console.error("Error checking message permissions:", error);
+      res.status(500).json({ error: "Failed to check message permissions" });
     }
   });
 

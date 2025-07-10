@@ -10,6 +10,9 @@ import {
   achievements,
   userAchievements,
   distilleries,
+  conversations,
+  conversationParticipants,
+  messages,
   type User, 
   type InsertUser,
   type Brand,
@@ -31,7 +34,13 @@ import {
   type UserAchievement,
   type InsertUserAchievement,
   type Distillery,
-  type InsertDistillery
+  type InsertDistillery,
+  type Conversation,
+  type InsertConversation,
+  type ConversationParticipant,
+  type InsertConversationParticipant,
+  type Message,
+  type InsertMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -92,6 +101,18 @@ export interface IStorage {
   getUserAchievements(userId: number): Promise<(UserAchievement & { achievement: Achievement })[]>;
   updateAchievementProgress(userId: number, category: string, increment?: number): Promise<void>;
   unlockAchievement(userId: number, achievementId: number): Promise<void>;
+
+  // Messages
+  canUserMessage(senderId: number, recipientId: number): Promise<boolean>;
+  getConversations(userId: number): Promise<(Conversation & { 
+    participants: (ConversationParticipant & { user: User })[];
+    lastMessage?: Message;
+    unreadCount: number;
+  })[]>;
+  getOrCreateConversation(userId1: number, userId2: number): Promise<Conversation>;
+  getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]>;
+  sendMessage(message: InsertMessage): Promise<Message>;
+  markMessagesAsRead(conversationId: number, userId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -327,6 +348,20 @@ export class MemStorage implements IStorage {
   async getUserAchievements(userId: number): Promise<(UserAchievement & { achievement: Achievement })[]> { return []; }
   async updateAchievementProgress(userId: number, category: string, increment?: number): Promise<void> {}
   async unlockAchievement(userId: number, achievementId: number): Promise<void> {}
+  
+  // Messages methods (stub implementations)
+  async canUserMessage(senderId: number, recipientId: number): Promise<boolean> { return false; }
+  async getConversations(userId: number): Promise<(Conversation & { 
+    participants: (ConversationParticipant & { user: User })[];
+    lastMessage?: Message;
+    unreadCount: number;
+  })[]> { return []; }
+  async getOrCreateConversation(userId1: number, userId2: number): Promise<Conversation> { 
+    throw new Error("Not implemented"); 
+  }
+  async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> { return []; }
+  async sendMessage(message: InsertMessage): Promise<Message> { throw new Error("Not implemented"); }
+  async markMessagesAsRead(conversationId: number, userId: number): Promise<void> {}
 }
 
 // DatabaseStorage implementation
@@ -768,6 +803,216 @@ export class DatabaseStorage implements IStorage {
 
     // Add XP reward
     await this.addUserXP(userId, achievement.xpReward || 0);
+  }
+
+  // Messages methods
+  async canUserMessage(senderId: number, recipientId: number): Promise<boolean> {
+    const [sender] = await db.select().from(users).where(eq(users.id, senderId));
+    const [recipient] = await db.select().from(users).where(eq(users.id, recipientId));
+    
+    if (!sender || !recipient) return false;
+    
+    const senderTier = sender.subscriptionTier || 'free';
+    const recipientTier = recipient.subscriptionTier || 'free';
+    
+    // Tier 3 ($999) can message everyone
+    if (senderTier === 'pro') return true;
+    
+    // Check if recipient has previously messaged sender (allowing reply)
+    const existingConversation = await db
+      .select()
+      .from(messages)
+      .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+      .innerJoin(conversationParticipants, eq(conversationParticipants.conversationId, conversations.id))
+      .where(
+        and(
+          eq(messages.senderId, recipientId),
+          eq(conversationParticipants.userId, senderId)
+        )
+      )
+      .limit(1);
+    
+    if (existingConversation.length > 0) return true;
+    
+    // Tier 2 ($99) can message Tier 2 and below
+    if (senderTier === 'premium') {
+      return recipientTier !== 'pro';
+    }
+    
+    // Tier 1 ($9) can message Tier 1 and free
+    if (senderTier === 'basic') {
+      return recipientTier === 'free' || recipientTier === 'basic';
+    }
+    
+    // Free tier can only message other free tier users
+    return recipientTier === 'free';
+  }
+  
+  async getConversations(userId: number): Promise<(Conversation & { 
+    participants: (ConversationParticipant & { user: User })[];
+    lastMessage?: Message;
+    unreadCount: number;
+  })[]> {
+    // Get all conversations for the user
+    const userConversations = await db
+      .select({
+        conversation: conversations,
+        participant: conversationParticipants,
+      })
+      .from(conversationParticipants)
+      .innerJoin(conversations, eq(conversationParticipants.conversationId, conversations.id))
+      .where(eq(conversationParticipants.userId, userId));
+    
+    const results = [];
+    
+    for (const { conversation } of userConversations) {
+      // Get all participants
+      const participants = await db
+        .select({
+          participant: conversationParticipants,
+          user: users,
+        })
+        .from(conversationParticipants)
+        .innerJoin(users, eq(conversationParticipants.userId, users.id))
+        .where(eq(conversationParticipants.conversationId, conversation.id));
+      
+      // Get last message
+      const [lastMessage] = await db
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, conversation.id))
+        .orderBy(desc(messages.createdAt))
+        .limit(1);
+      
+      // Get unread count
+      const userParticipant = participants.find(p => p.participant.userId === userId);
+      const unreadMessages = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, conversation.id),
+            eq(messages.isRead, false),
+            sql`${messages.senderId} != ${userId}`,
+            userParticipant?.participant.lastReadAt 
+              ? sql`${messages.createdAt} > ${userParticipant.participant.lastReadAt}`
+              : sql`true`
+          )
+        );
+      
+      results.push({
+        ...conversation,
+        participants: participants.map(p => ({
+          ...p.participant,
+          user: p.user,
+        })),
+        lastMessage,
+        unreadCount: Number(unreadMessages[0]?.count || 0),
+      });
+    }
+    
+    // Sort by last message date
+    return results.sort((a, b) => {
+      const aDate = a.lastMessage?.createdAt || a.createdAt;
+      const bDate = b.lastMessage?.createdAt || b.createdAt;
+      return bDate.getTime() - aDate.getTime();
+    });
+  }
+  
+  async getOrCreateConversation(userId1: number, userId2: number): Promise<Conversation> {
+    // Check if conversation already exists
+    const existing = await db
+      .select({
+        conversation: conversations,
+      })
+      .from(conversations)
+      .innerJoin(conversationParticipants as any, sql`${conversationParticipants.conversationId} = ${conversations.id}`)
+      .where(sql`
+        ${conversations.id} IN (
+          SELECT conversation_id 
+          FROM ${conversationParticipants} p1
+          INNER JOIN ${conversationParticipants} p2 ON p1.conversation_id = p2.conversation_id
+          WHERE p1.user_id = ${userId1} AND p2.user_id = ${userId2}
+        )
+      `)
+      .limit(1);
+    
+    if (existing.length > 0) {
+      return existing[0].conversation;
+    }
+    
+    // Create new conversation
+    const [conversation] = await db
+      .insert(conversations)
+      .values({})
+      .returning();
+    
+    // Add participants
+    await db.insert(conversationParticipants).values([
+      { conversationId: conversation.id, userId: userId1 },
+      { conversationId: conversation.id, userId: userId2 },
+    ]);
+    
+    return conversation;
+  }
+  
+  async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> {
+    // Mark messages as read
+    await this.markMessagesAsRead(conversationId, userId);
+    
+    const results = await db
+      .select({
+        message: messages,
+        sender: users,
+      })
+      .from(messages)
+      .innerJoin(users, eq(messages.senderId, users.id))
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(messages.createdAt);
+    
+    return results.map(r => ({
+      ...r.message,
+      sender: r.sender,
+    }));
+  }
+  
+  async sendMessage(insertMessage: InsertMessage): Promise<Message> {
+    const [message] = await db
+      .insert(messages)
+      .values(insertMessage)
+      .returning();
+    
+    // Update conversation timestamp
+    await db
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(conversations.id, insertMessage.conversationId));
+    
+    return message;
+  }
+  
+  async markMessagesAsRead(conversationId: number, userId: number): Promise<void> {
+    // Mark all messages in conversation as read (except own messages)
+    await db
+      .update(messages)
+      .set({ isRead: true })
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          sql`${messages.senderId} != ${userId}`
+        )
+      );
+    
+    // Update last read timestamp
+    await db
+      .update(conversationParticipants)
+      .set({ lastReadAt: new Date() })
+      .where(
+        and(
+          eq(conversationParticipants.conversationId, conversationId),
+          eq(conversationParticipants.userId, userId)
+        )
+      );
   }
 }
 

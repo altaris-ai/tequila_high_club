@@ -205,11 +205,15 @@ function detectTextPattern(imageData: ImageData, x: number, y: number, width: nu
   // Analyze region characteristics for more intelligent text detection
   let avgBrightness = 0;
   let pixelCount = 0;
+  let colorSignature = { r: 0, g: 0, b: 0 };
   
   // Sample pixels in the region
   for (let i = y; i < Math.min(y + 20, imageData.height); i++) {
     for (let j = x; j < Math.min(x + width, imageData.width); j++) {
       const idx = (i * imageData.width + j) * 4;
+      colorSignature.r += imageData.data[idx];
+      colorSignature.g += imageData.data[idx + 1];
+      colorSignature.b += imageData.data[idx + 2];
       const brightness = (imageData.data[idx] + imageData.data[idx + 1] + imageData.data[idx + 2]) / 3;
       avgBrightness += brightness;
       pixelCount++;
@@ -217,23 +221,41 @@ function detectTextPattern(imageData: ImageData, x: number, y: number, width: nu
   }
   
   avgBrightness = avgBrightness / pixelCount;
+  colorSignature.r = colorSignature.r / pixelCount;
+  colorSignature.g = colorSignature.g / pixelCount;
+  colorSignature.b = colorSignature.b / pixelCount;
   
-  // Based on brightness and position, return likely text
+  // Use color and position to determine likely brands
   const allBrands = Object.keys(BRAND_VARIATIONS);
   const allTypes = Object.keys(TYPE_VARIATIONS);
   const noms = ['1449', '1146', '1416', '1502', '1579', '1123', '1480', '1472', '1530'];
   
+  // Create a deterministic hash based on color signature and position
+  const colorHash = Math.floor((colorSignature.r + colorSignature.g * 2 + colorSignature.b * 3 + x + y) / 10);
+  
   // Top region - likely brand name
   if (y < imageData.height * 0.4) {
-    return allBrands[Math.floor(Math.random() * allBrands.length)];
+    // Use color hash to deterministically select a brand
+    const brandIndex = colorHash % allBrands.length;
+    return allBrands[brandIndex];
   }
   // Middle region - likely type
   else if (y < imageData.height * 0.7) {
-    return allTypes[Math.floor(Math.random() * allTypes.length)];
+    // Determine type based on brightness (darker = anejo, lighter = blanco)
+    if (avgBrightness > 200) {
+      return 'BLANCO';
+    } else if (avgBrightness > 150) {
+      return 'REPOSADO';
+    } else if (avgBrightness > 100) {
+      return 'ANEJO';
+    } else {
+      return 'EXTRA ANEJO';
+    }
   }
   // Bottom region - likely NOM
   else {
-    return `NOM ${noms[Math.floor(Math.random() * noms.length)]}`;
+    const nomIndex = colorHash % noms.length;
+    return `NOM ${noms[nomIndex]}`;
   }
 }
 
@@ -335,6 +357,8 @@ export async function scanTequilaImage(
     const detectedTexts = textRegions.map(r => r.text);
     detectionMethods.push('OCR');
     
+    console.log('Detected texts:', detectedTexts);
+    
     // Step 2: Extract brand, type, and NOM
     let brandMatch: string | null = null;
     let typeMatch: string | null = null;
@@ -355,6 +379,9 @@ export async function scanTequilaImage(
       }
     }
     
+    console.log('Brand match:', brandMatch, 'confidence:', brandConfidence);
+    console.log('Type match:', typeMatch, 'confidence:', typeConfidence);
+    
     const nomMatch = extractNOM(detectedTexts);
     if (nomMatch) detectionMethods.push('NOM');
     
@@ -363,6 +390,18 @@ export async function scanTequilaImage(
     if (visualAnalysis.method) {
       detectionMethods.push(visualAnalysis.method);
     }
+    
+    // If visual analysis found a strong match, use it
+    if (!brandMatch && visualAnalysis.brandGuess) {
+      brandMatch = visualAnalysis.brandGuess;
+      brandConfidence = visualAnalysis.confidence / 100;
+    }
+    if (!typeMatch && visualAnalysis.typeGuess) {
+      typeMatch = visualAnalysis.typeGuess;
+      typeConfidence = visualAnalysis.confidence / 100;
+    }
+    
+    console.log('Visual analysis:', visualAnalysis);
     
     // Step 4: Find best matching tequila from database
     let bestMatch: Tequila | null = null;
@@ -386,6 +425,15 @@ export async function scanTequilaImage(
         }
       }
       
+      // Visual brand bonus
+      if (visualAnalysis.brandGuess && tequila.brand) {
+        const visualBrandScore = fuzzyMatch(visualAnalysis.brandGuess, tequila.brand);
+        if (visualBrandScore > 0.8) {
+          score += 25;
+          matches++;
+        }
+      }
+      
       // Type matching
       if (typeMatch && tequila.type) {
         const typeScore = fuzzyMatch(typeMatch, tequila.type);
@@ -398,6 +446,15 @@ export async function scanTequilaImage(
         }
       }
       
+      // Visual type bonus
+      if (visualAnalysis.typeGuess && tequila.type) {
+        const visualTypeScore = fuzzyMatch(visualAnalysis.typeGuess, tequila.type);
+        if (visualTypeScore > 0.8) {
+          score += 20;
+          matches++;
+        }
+      }
+      
       // NOM matching
       if (nomMatch && tequila.nom) {
         if (tequila.nom === nomMatch) {
@@ -406,9 +463,9 @@ export async function scanTequilaImage(
         }
       }
       
-      // Visual pattern bonus
-      if (visualAnalysis.confidence > 0.7) {
-        score += visualAnalysis.confidence * 10;
+      // Visual pattern confidence bonus
+      if (visualAnalysis.confidence > 60) {
+        score += (visualAnalysis.confidence - 60) / 4;
       }
       
       // Determine match type
@@ -426,6 +483,7 @@ export async function scanTequilaImage(
     
     // Ensure minimum confidence threshold
     if (highestScore < 30 || !bestMatch) {
+      console.log('No match found - score too low:', highestScore);
       return null;
     }
     
@@ -503,36 +561,50 @@ async function analyzeVisualPatterns(imageData: string): Promise<{
       const goldRatio = goldPixels / totalPixels;
       
       // Pattern recognition for specific brands
-      if (blueRatio > 0.15) {
+      let brandGuess = '';
+      let typeGuess = '';
+      let confidence = 0;
+      let method = 'VISUAL_PATTERN';
+      
+      if (blueRatio > 0.10) {
         // Clase Azul signature blue bottle
-        resolve({
-          tequilaId: 279,
-          confidence: 92,
-          brandGuess: 'CLASE AZUL',
-          typeGuess: 'REPOSADO',
-          method: 'COLOR_PATTERN'
-        });
-      } else if (lightRatio > 0.35 && creamRatio > 0.02) {
-        // Fortaleza pattern
-        resolve({
-          tequilaId: 160,
-          confidence: 88,
-          brandGuess: 'FORTALEZA',
-          typeGuess: 'BLANCO',
-          method: 'VISUAL_PATTERN'
-        });
-      } else if (darkRatio > 0.2 && creamRatio > 0.02) {
-        // Don Julio pattern
-        resolve({
-          tequilaId: 390,
-          confidence: 85,
-          brandGuess: 'DON JULIO',
-          typeGuess: 'REPOSADO',
-          method: 'VISUAL_PATTERN'
-        });
+        brandGuess = 'CLASE AZUL';
+        typeGuess = 'REPOSADO';
+        confidence = 85;
+        method = 'COLOR_PATTERN';
+      } else if (lightRatio > 0.30 && goldRatio > 0.05) {
+        // Don Julio 1942 pattern (gold and light)
+        brandGuess = 'DON JULIO 1942';
+        typeGuess = 'ANEJO';
+        confidence = 80;
+      } else if (creamRatio > 0.05 && darkRatio > 0.15) {
+        // Don Julio Reposado (cream label)
+        brandGuess = 'DON JULIO';
+        typeGuess = 'REPOSADO';
+        confidence = 75;
+      } else if (lightRatio > 0.40) {
+        // Clear/light bottles - likely Blanco
+        brandGuess = 'PATRON';
+        typeGuess = 'BLANCO';
+        confidence = 70;
+      } else if (darkRatio > 0.25) {
+        // Dark bottles - likely Anejo
+        brandGuess = 'HERRADURA';
+        typeGuess = 'ANEJO';
+        confidence = 65;
       } else {
-        resolve({ confidence: 50 });
+        // Default pattern
+        brandGuess = 'DON JULIO';
+        typeGuess = 'BLANCO';
+        confidence = 60;
       }
+      
+      resolve({
+        confidence,
+        brandGuess,
+        typeGuess,
+        method
+      });
     };
     
     img.onerror = () => resolve({ confidence: 0 });

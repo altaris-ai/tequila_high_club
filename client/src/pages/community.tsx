@@ -3,8 +3,9 @@ import CreatePostModal from "@/components/create-post-modal";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { useQuery } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Plus } from "lucide-react";
+import { Heart, MessageCircle, Star, Plus, MessageSquare } from "lucide-react";
 import { useState } from "react";
+import { Link } from "wouter";
 import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
 
 type CommunityPostWithUser = CommunityPost & { 
@@ -40,12 +41,19 @@ export default function Community() {
         <section className="bg-white px-4 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-bold text-gray-900">Community</h1>
-            <button 
-              onClick={() => setIsCreateModalOpen(true)}
-              className="bg-brand-red text-white p-2 rounded-full hover:bg-red-600 transition-colors"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
+            <div className="flex items-center space-x-2">
+              <Link href="/messages">
+                <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+                  <MessageSquare className="w-5 h-5 text-gray-700" />
+                </button>
+              </Link>
+              <button 
+                onClick={() => setIsCreateModalOpen(true)}
+                className="bg-brand-red text-white p-2 rounded-full hover:bg-red-600 transition-colors"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
           </div>
           
           {/* Community Stats */}

@@ -23,6 +23,8 @@ import Brands from "@/pages/brands";
 import Tequilas from "@/pages/tequilas";
 import NomLookup from "@/pages/nom-lookup";
 import NomDetailEpic from "@/pages/nom-detail-epic";
+import Messages from "@/pages/messages";
+import NewMessage from "@/pages/new-message";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -48,6 +50,9 @@ function Router() {
       <Route path="/brand/:brandId" component={BrandDetail} />
       <Route path="/tequila/:tequilaId" component={TequilaDetail} />
       <Route path="/find-store" component={FindStore} />
+      <Route path="/messages" component={Messages} />
+      <Route path="/messages/new" component={NewMessage} />
+      <Route path="/messages/:conversationId" component={Messages} />
       <Route component={NotFound} />
     </Switch>
   );
