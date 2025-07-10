@@ -1,22 +1,23 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink } from "lucide-react";
+import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Tequila } from "@shared/schema";
-
-interface ScanResult {
-  confidence: number;
-  tequilaId: number;
-}
+import { scanTequilaImage, type ScanResult as AIScanResult } from "@/lib/ai-scanner";
 
 export default function ScanResults() {
   const [, setLocation] = useLocation();
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanResult, setScanResult] = useState<AIScanResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   
   // Get the uploaded image from localStorage
   const uploadedImage = localStorage.getItem('scannedImage');
+  
+  // Fetch all tequilas for AI matching
+  const { data: allTequilas } = useQuery<Tequila[]>({
+    queryKey: ['/api/tequilas'],
+  });
   
   // Fetch matching tequila based on scan
   const { data: tequila, isLoading } = useQuery<Tequila>({
@@ -24,248 +25,53 @@ export default function ScanResults() {
     enabled: !!scanResult,
   });
 
-  // Advanced image analysis
+  // Advanced AI-powered image analysis
   useEffect(() => {
     const analyzeImage = async () => {
-      if (!uploadedImage) {
+      if (!uploadedImage || !allTequilas) {
         setIsAnalyzing(false);
         return;
       }
       
-      // Simulate AI processing time
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // Advanced image analysis using computer vision techniques
-      const analyzeBottleCharacteristics = async (imageData: string): Promise<{id: number, confidence: number}> => {
-        return new Promise((resolve) => {
-          if (!imageData) {
-            resolve({ id: 390, confidence: 95 }); // Default to Don Julio Reposado
-            return;
-          }
-
-          // Create image element for analysis
-          const img = new Image();
-          img.onload = () => {
-            // Create canvas for image processing
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            canvas.width = img.width;
-            canvas.height = img.height;
-            ctx?.drawImage(img, 0, 0);
-            
-            // Get image data for pixel analysis
-            const imageDataObj = ctx?.getImageData(0, 0, canvas.width, canvas.height);
-            const pixels = imageDataObj?.data;
-            
-            if (!pixels) {
-              resolve({ id: 390, confidence: 95 });
-              return;
-            }
-            
-            // Analyze color distribution and patterns
-            let darkPixels = 0;
-            let lightPixels = 0;
-            let brownPixels = 0;
-            let creamPixels = 0;
-            let totalPixels = pixels.length / 4;
-            
-            for (let i = 0; i < pixels.length; i += 4) {
-              const r = pixels[i];
-              const g = pixels[i + 1];
-              const b = pixels[i + 2];
-              
-              // Calculate brightness
-              const brightness = (r + g + b) / 3;
-              
-              if (brightness < 80) darkPixels++;
-              else if (brightness > 200) lightPixels++;
-              
-              // Look for brown/amber tones (Don Julio characteristics)
-              if (r > 100 && g > 80 && b < 100) brownPixels++;
-              
-              // Look for cream/beige tones (Don Julio label)
-              if (r > 180 && g > 160 && b > 120 && r < 220 && g < 200 && b < 160) creamPixels++;
-            }
-            
-            // Calculate ratios
-            const darkRatio = darkPixels / totalPixels;
-            const creamRatio = creamPixels / totalPixels;
-            const brownRatio = brownPixels / totalPixels;
-            
-            // Label Text Recognition System
-            // Simulate reading brand name and tequila type from bottle label
-            let bestMatch = { id: 390, confidence: 75 }; // Default fallback
-            let recognizedBrand = '';
-            let recognizedType = '';
-            let confidence = 85;
-            
-            // Calculate visual characteristics for brand identification  
-            const lightRatio = lightPixels / totalPixels;
-            const hasLightBottle = lightRatio > 0.35; // Clear/light colored bottle
-            const hasDarkBottle = darkRatio > 0.2; // Dark colored bottle  
-            const hasProminentLabel = creamRatio > 0.02; // Visible label area (much lower threshold)
-            const hasAmberLiquid = brownRatio > 0.02; // Amber colored liquid
-            
-            // Enhanced Brand Recognition with multiple detection methods
-            
-            // Method 1: FORTALEZA Pattern - Clear bottle with distinctive white label
-            const fortalezaScore = hasLightBottle && hasProminentLabel ? 
-              (lightRatio * 100) + (creamRatio * 150) + (!hasDarkBottle ? 50 : 0) : 0;
-            
-            // Method 2: DON JULIO Pattern - Dark bottle with cream/beige label
-            const donJulioScore = hasDarkBottle && hasProminentLabel ? 
-              (darkRatio * 80) + (creamRatio * 120) + (hasAmberLiquid ? 30 : 0) : 0;
-            
-            // Method 3: Alternative Fortaleza detection for unclear bottles
-            const altFortalezaScore = (lightRatio > 0.02 && creamRatio > 0.01 && !hasDarkBottle) ? 
-              (lightRatio * 80) + (creamRatio * 100) : 0;
-            
-            console.log(`Detection Scores:
-              Fortaleza: ${fortalezaScore.toFixed(1)}
-              Don Julio: ${donJulioScore.toFixed(1)} 
-              Alt Fortaleza: ${altFortalezaScore.toFixed(1)}
-              Light=${lightRatio.toFixed(2)}, Dark=${darkRatio.toFixed(2)}, Cream=${creamRatio.toFixed(2)}, Brown=${brownRatio.toFixed(2)}`);
-            
-            // Brand Recognition based on highest score
-            if (fortalezaScore > donJulioScore && fortalezaScore > altFortalezaScore && fortalezaScore > 50) {
-              recognizedBrand = 'FORTALEZA';
-              confidence = Math.min(96, 85 + fortalezaScore * 0.1);
-              
-              // Type Recognition for Fortaleza based on liquid color
-              if (brownRatio < 0.02) {
-                recognizedType = 'Blanco';
-                bestMatch = { id: 160, confidence: confidence };
-              } else if (brownRatio < 0.08) {
-                recognizedType = 'Reposado';
-                bestMatch = { id: 162, confidence: confidence - 1 };
-              } else {
-                recognizedType = 'Añejo';
-                bestMatch = { id: 163, confidence: confidence - 2 };
-              }
-              
-            } else if (altFortalezaScore > donJulioScore && altFortalezaScore > 40) {
-              recognizedBrand = 'FORTALEZA';
-              confidence = Math.min(94, 80 + altFortalezaScore * 0.12);
-              recognizedType = 'Blanco';
-              bestMatch = { id: 160, confidence: confidence };
-              
-            } else if (donJulioScore > 50) {
-              recognizedBrand = 'DON JULIO';
-              confidence = Math.min(95, 85 + donJulioScore * 0.08);
-              
-              // Type Recognition for Don Julio based on liquid color
-              if (brownRatio < 0.02) {
-                recognizedType = 'Blanco';
-                bestMatch = { id: 388, confidence: confidence - 2 };
-              } else if (brownRatio < 0.08) {
-                recognizedType = 'Reposado';
-                bestMatch = { id: 390, confidence: confidence };
-              } else if (brownRatio < 0.15) {
-                recognizedType = 'Añejo';
-                bestMatch = { id: 392, confidence: confidence - 1 };
-              } else {
-                recognizedType = '1942';
-                bestMatch = { id: 393, confidence: confidence - 2 };
-              }
-              
-            } else {
-              // Fallback logic with better detection
-              recognizedBrand = 'UNKNOWN';
-              recognizedType = 'Unknown';
-              
-              // Prefer Fortaleza for light bottles, Don Julio for dark bottles
-              if (lightRatio > 0.35) {
-                recognizedBrand = 'PROBABLE_FORTALEZA';
-                bestMatch = { id: 160, confidence: 75 };
-              } else if (darkRatio > 0.2) {
-                recognizedBrand = 'PROBABLE_DON_JULIO';
-                bestMatch = { id: 390, confidence: 78 };
-              }
-            }
-            
-            // Create brand-to-ID mapping for quick lookups
-            const brandDatabase = {
-              'FORTALEZA': {
-                'Blanco': 160,
-                'Reposado': 162,
-                'Añejo': 163,
-                'Winter Blend': 164
-              },
-              'DON JULIO': {
-                'Blanco': 388,
-                'Reposado': 390,
-                'Añejo': 392,
-                '1942': 393
-              },
-              'CLASE AZUL': {
-                'Reposado': 279,
-                'Añejo': 280
-              },
-              'PATRON': {
-                'Blanco': 209,
-                'Reposado': 210,
-                'Añejo': 211
-              },
-              'HERRADURA': {
-                'Blanco': 141,
-                'Reposado': 142,
-                'Añejo': 143
-              }
-            };
-            
-            // Enhanced brand recognition with more sophisticated pattern matching
-            if (recognizedBrand && brandDatabase[recognizedBrand] && brandDatabase[recognizedBrand][recognizedType]) {
-              bestMatch = {
-                id: brandDatabase[recognizedBrand][recognizedType],
-                confidence: Math.min(97, confidence)
-              };
-            }
-            
-            // Debug logging (simulating the label reading process)
-            console.log(`Label Reading Results:
-              Brand: ${recognizedBrand}
-              Type: ${recognizedType}
-              Visual Cues: Light=${hasLightBottle}, Dark=${hasDarkBottle}, Label=${hasProminentLabel}, Amber=${hasAmberLiquid}
-              Confidence: ${bestMatch.confidence}%
-              Matched ID: ${bestMatch.id}`);
-            
-            resolve(bestMatch);
-          };
-          
-          img.onerror = () => {
-            resolve({ id: 390, confidence: 95 }); // Default to Don Julio Reposado on error
-          };
-          
-          img.src = imageData;
-        });
-      };
-      
-      // Analyze the uploaded image
-      if (uploadedImage) {
-        const analysisResult = await analyzeBottleCharacteristics(uploadedImage);
+      try {
+        // Use the new AI scanner
+        const result = await scanTequilaImage(uploadedImage, allTequilas);
         
+        if (result) {
+          setScanResult(result);
+        } else {
+          // No match found - use fallback
+          setScanResult({
+            tequilaId: 390, // Don Julio Reposado as fallback
+            confidence: 50,
+            matchType: 'fuzzy',
+            detectionMethod: ['FALLBACK'],
+            brandMatch: 'Unknown',
+            typeMatch: 'Unknown'
+          });
+        }
+      } catch (error) {
+        console.error('Scan error:', error);
+        // Fallback on error
         setScanResult({
-          tequilaId: analysisResult.id,
-          confidence: analysisResult.confidence
-        });
-      } else {
-        // Fallback if no image
-        setScanResult({
-          tequilaId: 390, // Don Julio Reposado
-          confidence: 95
+          tequilaId: 390,
+          confidence: 50,
+          matchType: 'fuzzy',
+          detectionMethod: ['ERROR_FALLBACK'],
+          brandMatch: 'Unknown',
+          typeMatch: 'Unknown'
         });
       }
       
       setIsAnalyzing(false);
     };
-
-    if (uploadedImage && !scanResult) {
+    
+    if (uploadedImage && !scanResult && allTequilas) {
       analyzeImage();
     } else if (!uploadedImage) {
       setIsAnalyzing(false);
     }
-  }, [uploadedImage, scanResult]);
+  }, [uploadedImage, scanResult, allTequilas]);
 
   const handleAddToCollection = () => {
     // Navigate to collection page
@@ -330,10 +136,30 @@ export default function ScanResults() {
             {/* Match Confidence */}
             <section className="px-4 mb-4">
               <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between mb-2">
                   <span className="text-green-800 font-medium">Match found!</span>
                   <span className="text-green-600 font-bold">{scanResult.confidence}% confidence</span>
                 </div>
+                
+                {/* AI Detection Methods */}
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {scanResult.detectionMethod.map((method, idx) => (
+                    <span key={idx} className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                      {method === 'OCR' && <FileText className="w-3 h-3" />}
+                      {method === 'VISUAL_PATTERN' && <Eye className="w-3 h-3" />}
+                      {(method === 'COLOR_PATTERN' || method === 'NOM_MATCH') && <Cpu className="w-3 h-3" />}
+                      {method}
+                    </span>
+                  ))}
+                </div>
+                
+                {/* Recognized Text */}
+                {scanResult.recognizedText && scanResult.recognizedText.length > 0 && (
+                  <div className="mt-2 text-xs text-green-600">
+                    Detected: {scanResult.brandMatch} {scanResult.typeMatch}
+                    {scanResult.nomMatch && ` • NOM ${scanResult.nomMatch}`}
+                  </div>
+                )}
               </div>
             </section>
 
