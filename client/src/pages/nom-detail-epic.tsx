@@ -382,9 +382,10 @@ export default function NomDetailEpic() {
         )}
       </div>
 
-      {/* Map Section - Always visible at bottom */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 z-20">
-        <div className="bg-gray-100 rounded-xl h-32 relative overflow-hidden">
+      {/* Map Section - Part of page flow */}
+      <div className="bg-white border-t border-gray-200 p-4 mt-6">
+        <h3 className="font-bold text-gray-900 mb-3">Location</h3>
+        <div className="bg-gray-100 rounded-xl h-48 relative overflow-hidden">
           <img 
             src={`https://api.mapbox.com/styles/v1/mapbox/streets-v11/static/pin-l-marker+e2664b(${nom === "1570" ? -102.737 : -103.25},${nom === "1570" ? 20.906 : 20.659})/auto/400x200@2x?access_token=pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4NXVycTA2emYycXBndHRqcmZ3N3gifQ.rJcFIG214AriISLbB6B5aw`}
             alt="Map"
@@ -395,6 +396,9 @@ export default function NomDetailEpic() {
           </button>
         </div>
       </div>
+      
+      {/* Bottom padding for navigation */}
+      <div className="h-20" />
     </MobileLayout>
   );
 }
