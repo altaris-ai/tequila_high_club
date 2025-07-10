@@ -3,6 +3,7 @@ import {
   brands,
   tequilas, 
   masterclasses, 
+  userMasterclassProgress,
   communityPosts,
   communityPostMedia,
   tequilaReviews,
@@ -17,6 +18,8 @@ import {
   type InsertTequila,
   type Masterclass,
   type InsertMasterclass,
+  type UserMasterclassProgress,
+  type InsertUserMasterclassProgress,
   type CommunityPost,
   type InsertCommunityPost,
   type CommunityPostMedia,
@@ -62,6 +65,8 @@ export interface IStorage {
   // Masterclasses
   getMasterclasses(): Promise<Masterclass[]>;
   createMasterclass(masterclass: InsertMasterclass): Promise<Masterclass>;
+  getUserMasterclassProgress(userId: number): Promise<(UserMasterclassProgress & { masterclass: Masterclass })[]>;
+  updateMasterclassProgress(userId: number, masterclassId: number, progress: number): Promise<UserMasterclassProgress>;
 
   // Community Posts
   getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]>;
@@ -283,6 +288,45 @@ export class MemStorage implements IStorage {
     this.communityPosts.set(id, post);
     return post;
   }
+
+  // Stub implementations for new methods
+  async getUserMasterclassProgress(userId: number): Promise<(UserMasterclassProgress & { masterclass: Masterclass })[]> {
+    return [];
+  }
+
+  async updateMasterclassProgress(userId: number, masterclassId: number, progress: number): Promise<UserMasterclassProgress> {
+    return {
+      id: 1,
+      userId,
+      masterclassId,
+      progress,
+      lastWatchedAt: new Date(),
+      completedAt: progress >= 100 ? new Date() : null
+    };
+  }
+
+  async getBrands(): Promise<Brand[]> { return []; }
+  async getBrand(id: number): Promise<Brand | undefined> { return undefined; }
+  async createBrand(brand: InsertBrand): Promise<Brand> { throw new Error("Not implemented"); }
+  async getDistilleries(): Promise<Distillery[]> { return []; }
+  async getDistillery(id: number): Promise<Distillery | undefined> { return undefined; }
+  async getDistilleryByNom(nom: string): Promise<Distillery | undefined> { return undefined; }
+  async getBrandsByDistillery(distilleryId: number): Promise<Brand[]> { return []; }
+  async getTequila(id: number): Promise<Tequila | undefined> { return undefined; }
+  async getTequilasByBrand(brandId: number): Promise<Tequila[]> { return []; }
+  async createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia> { throw new Error("Not implemented"); }
+  async getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]> { return []; }
+  async createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview> { throw new Error("Not implemented"); }
+  async getTequilaReviews(tequilaId: number): Promise<(TequilaReview & { username: string; avatar?: string })[]> { return []; }
+  async getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined> { return undefined; }
+  async likeTequila(userId: number, tequilaId: number): Promise<void> {}
+  async addUserXP(userId: number, xp: number): Promise<User> { throw new Error("Not implemented"); }
+  getUserLevel(xp: number): number { return 1; }
+  async checkAndUpdateStreak(userId: number): Promise<User> { throw new Error("Not implemented"); }
+  async getAchievements(): Promise<Achievement[]> { return []; }
+  async getUserAchievements(userId: number): Promise<(UserAchievement & { achievement: Achievement })[]> { return []; }
+  async updateAchievementProgress(userId: number, category: string, increment?: number): Promise<void> {}
+  async unlockAchievement(userId: number, achievementId: number): Promise<void> {}
 }
 
 // DatabaseStorage implementation
@@ -380,6 +424,47 @@ export class DatabaseStorage implements IStorage {
       .values(insertMasterclass)
       .returning();
     return masterclass;
+  }
+
+  async getUserMasterclassProgress(userId: number): Promise<(UserMasterclassProgress & { masterclass: Masterclass })[]> {
+    const results = await db
+      .select({
+        progress: userMasterclassProgress,
+        masterclass: masterclasses,
+      })
+      .from(userMasterclassProgress)
+      .innerJoin(masterclasses, eq(userMasterclassProgress.masterclassId, masterclasses.id))
+      .where(eq(userMasterclassProgress.userId, userId))
+      .orderBy(desc(userMasterclassProgress.lastWatchedAt));
+
+    return results.map(r => ({
+      ...r.progress,
+      masterclass: r.masterclass,
+    }));
+  }
+
+  async updateMasterclassProgress(userId: number, masterclassId: number, progress: number): Promise<UserMasterclassProgress> {
+    const completedAt = progress >= 100 ? new Date() : null;
+    
+    const [updated] = await db
+      .insert(userMasterclassProgress)
+      .values({
+        userId,
+        masterclassId,
+        progress,
+        completedAt,
+      })
+      .onConflictDoUpdate({
+        target: [userMasterclassProgress.userId, userMasterclassProgress.masterclassId],
+        set: {
+          progress,
+          lastWatchedAt: new Date(),
+          completedAt,
+        },
+      })
+      .returning();
+      
+    return updated;
   }
 
   async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]> {

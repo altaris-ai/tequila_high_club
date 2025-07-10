@@ -142,7 +142,23 @@ export const masterclasses = pgTable("masterclasses", {
   description: text("description"),
   imageUrl: text("image_url"),
   tier: text("tier").notNull().default("free"), // free, premium, pro
+  category: text("category"), // e.g., "Basics", "Advanced", "Pairing"
+  isNew: boolean("is_new").default(false), // Flag for new content
+  createdAt: timestamp("created_at").defaultNow(),
 });
+
+// User progress tracking for masterclasses
+export const userMasterclassProgress = pgTable("user_masterclass_progress", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  masterclassId: integer("masterclass_id").references(() => masterclasses.id).notNull(),
+  progress: integer("progress").notNull().default(0), // 0-100 percentage
+  lastWatchedAt: timestamp("last_watched_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, (table) => ({
+  // Ensure a user can only have one progress record per masterclass
+  userMasterclassUnique: unique().on(table.userId, table.masterclassId),
+}));
 
 export const communityPosts = pgTable("community_posts", {
   id: serial("id").primaryKey(),
@@ -286,6 +302,14 @@ export const insertMasterclassSchema = createInsertSchema(masterclasses).pick({
   description: true,
   imageUrl: true,
   tier: true,
+  category: true,
+  isNew: true,
+});
+
+export const insertUserMasterclassProgressSchema = createInsertSchema(userMasterclassProgress).pick({
+  userId: true,
+  masterclassId: true,
+  progress: true,
 });
 
 export const insertCommunityPostSchema = createInsertSchema(communityPosts).pick({
@@ -345,6 +369,9 @@ export type UserWishlist = typeof userWishlists.$inferSelect;
 
 export type InsertMasterclass = z.infer<typeof insertMasterclassSchema>;
 export type Masterclass = typeof masterclasses.$inferSelect;
+
+export type InsertUserMasterclassProgress = z.infer<typeof insertUserMasterclassProgressSchema>;
+export type UserMasterclassProgress = typeof userMasterclassProgress.$inferSelect;
 
 export type InsertCommunityPost = z.infer<typeof insertCommunityPostSchema>;
 export type CommunityPost = typeof communityPosts.$inferSelect;
