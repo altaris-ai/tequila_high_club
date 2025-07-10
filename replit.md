@@ -205,6 +205,11 @@ The application supports both production (database-backed) and development (in-m
   - Added sample review activity feed with user ratings and tasting notes
   - Integrated fixed-position map display at bottom showing distillery location
   - Enhanced visual design with glassmorphism effects, gradient overlays, and smooth animations
+- July 10, 2025. Fixed critical distilleries database issue:
+  - Resolved schema mismatch between database table and code schema
+  - Added missing columns to distilleries table (city, state, ranking, coordinates, gallery images, etc.)
+  - Restored functionality of distilleries API endpoint (/api/distilleries) 
+  - All 259 distilleries now display properly in NOM lookup page
 
 ## User Preferences
 
