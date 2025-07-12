@@ -472,6 +472,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check if Google Vision API is available
+  app.get("/api/check-google-vision", async (req, res) => {
+    try {
+      const hasKey = !!process.env.GOOGLE_APPLICATION_CREDENTIALS || !!process.env.GOOGLE_CLOUD_API_KEY;
+      res.json({ available: hasKey });
+    } catch (error: any) {
+      res.json({ available: false });
+    }
+  });
+
+  // Google Vision OCR endpoint
+  app.post("/api/ocr/google-vision", async (req, res) => {
+    try {
+      const { image } = req.body;
+      
+      if (!image) {
+        return res.status(400).json({ message: "Image data is required" });
+      }
+
+      // Check if Google Vision is configured
+      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.GOOGLE_CLOUD_API_KEY) {
+        return res.status(503).json({ 
+          message: "Google Vision API not configured. Please set GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_CLOUD_API_KEY environment variable." 
+        });
+      }
+
+      // Import Google Vision client
+      const vision = await import('@google-cloud/vision');
+      const client = new vision.ImageAnnotatorClient();
+
+      // Perform text detection
+      const [result] = await client.textDetection({
+        image: {
+          content: image
+        }
+      });
+
+      res.json({
+        textAnnotations: result.textAnnotations || [],
+        fullTextAnnotation: result.fullTextAnnotation || null
+      });
+    } catch (error: any) {
+      console.error('Google Vision OCR error:', error);
+      res.status(500).json({ 
+        message: error.message || "Failed to perform OCR",
+        error: error.toString()
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

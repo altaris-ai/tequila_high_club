@@ -120,14 +120,23 @@ const TYPE_VARIATIONS: Record<string, string[]> = {
   'JOVEN': ['JOVEN', 'YOUNG', 'MIXTO', 'GOLD']
 };
 
-// Simulated OCR function - in production this would use Tesseract.js or cloud OCR
+// OCR function with Google Cloud Vision integration
 async function performOCR(imageData: string): Promise<TextRegion[]> {
-  // Simulate OCR processing
-  await new Promise(resolve => setTimeout(resolve, 500));
+  // Check if Google Vision API key is available
+  const hasGoogleVisionKey = await checkIfGoogleVisionAvailable();
   
-  // For demo purposes, return simulated text regions
-  // In production, this would use actual OCR libraries
-  const simulatedTexts: TextRegion[] = [];
+  if (hasGoogleVisionKey) {
+    try {
+      // Use Google Cloud Vision for real OCR
+      return await performGoogleVisionOCR(imageData);
+    } catch (error) {
+      console.error('Google Vision OCR failed, falling back to simulated OCR:', error);
+    }
+  }
+  
+  // Fallback to simulated OCR if Google Vision is not available
+  console.log('Using simulated OCR (Google Vision API key not configured)');
+  await new Promise(resolve => setTimeout(resolve, 500));
   
   // Simulate detecting text based on image characteristics
   const img = new Image();
@@ -140,7 +149,6 @@ async function performOCR(imageData: string): Promise<TextRegion[]> {
       ctx?.drawImage(img, 0, 0);
       
       // Analyze image regions for text-like patterns
-      // This is a simplified simulation - real OCR would extract actual text
       const regions = analyzeImageForText(canvas, ctx!);
       resolve(regions);
     };
@@ -148,6 +156,74 @@ async function performOCR(imageData: string): Promise<TextRegion[]> {
     img.onerror = () => resolve([]);
     img.src = imageData;
   });
+}
+
+// Check if Google Vision API is configured
+async function checkIfGoogleVisionAvailable(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/check-google-vision');
+    const data = await response.json();
+    return data.available === true;
+  } catch {
+    return false;
+  }
+}
+
+// Perform OCR using Google Cloud Vision
+async function performGoogleVisionOCR(imageData: string): Promise<TextRegion[]> {
+  try {
+    // Remove data URL prefix to get base64 content
+    const base64Content = imageData.replace(/^data:image\/\w+;base64,/, '');
+    
+    // Call our backend endpoint that uses Google Vision
+    const response = await fetch('/api/ocr/google-vision', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ image: base64Content }),
+    });
+    
+    if (!response.ok) {
+      throw new Error('OCR request failed');
+    }
+    
+    const result = await response.json();
+    
+    // Convert Google Vision response to our TextRegion format
+    const regions: TextRegion[] = [];
+    
+    if (result.textAnnotations && result.textAnnotations.length > 0) {
+      // Skip the first annotation (full text) and process individual words
+      for (let i = 1; i < result.textAnnotations.length; i++) {
+        const annotation = result.textAnnotations[i];
+        const vertices = annotation.boundingPoly.vertices;
+        
+        // Calculate bounding box from vertices
+        const minX = Math.min(...vertices.map((v: any) => v.x || 0));
+        const minY = Math.min(...vertices.map((v: any) => v.y || 0));
+        const maxX = Math.max(...vertices.map((v: any) => v.x || 0));
+        const maxY = Math.max(...vertices.map((v: any) => v.y || 0));
+        
+        regions.push({
+          text: annotation.description,
+          confidence: 95, // Google Vision doesn't provide word-level confidence
+          boundingBox: {
+            x: minX,
+            y: minY,
+            width: maxX - minX,
+            height: maxY - minY,
+          },
+        });
+      }
+    }
+    
+    console.log('Google Vision OCR detected', regions.length, 'text regions');
+    return regions;
+  } catch (error) {
+    console.error('Google Vision OCR error:', error);
+    throw error;
+  }
 }
 
 // Simulate text detection in image regions

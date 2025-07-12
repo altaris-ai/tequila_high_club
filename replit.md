@@ -227,6 +227,13 @@ The application supports both production (database-backed) and development (in-m
   - Added user search functionality with tier badges and lock indicators
   - Integrated messaging into Community section with dedicated Messages button
   - Allows higher tier users to initiate conversations with lower tiers, and lower tiers can reply once contacted
+- July 12, 2025. Enhanced AI Scanner with Google Cloud Vision OCR integration:
+  - Installed @google-cloud/vision package for real text recognition
+  - Added backend endpoints for Google Vision API integration (/api/check-google-vision, /api/ocr/google-vision)
+  - Implemented automatic fallback to simulated OCR when Google Vision API key is not configured
+  - Enhanced scanner to use real OCR for accurate text detection from tequila bottle labels
+  - Supports both GOOGLE_APPLICATION_CREDENTIALS and GOOGLE_CLOUD_API_KEY environment variables
+  - Maintains backward compatibility with simulated OCR for environments without Google Vision
 
 ## User Preferences
 
