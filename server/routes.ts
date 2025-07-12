@@ -475,7 +475,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Check if Google Vision API is available
   app.get("/api/check-google-vision", async (req, res) => {
     try {
-      const hasKey = !!process.env.GOOGLE_APPLICATION_CREDENTIALS || !!process.env.GOOGLE_CLOUD_API_KEY;
+      const hasKey = !!process.env.GOOGLE_APPLICATION_CREDENTIALS || !!process.env.GOOGLE_API_KEY;
       res.json({ available: hasKey });
     } catch (error: any) {
       res.json({ available: false });
@@ -492,22 +492,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if Google Vision is configured
-      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.GOOGLE_CLOUD_API_KEY) {
+      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.GOOGLE_API_KEY) {
         return res.status(503).json({ 
-          message: "Google Vision API not configured. Please set GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_CLOUD_API_KEY environment variable." 
+          message: "Google Vision API not configured. Please set GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_API_KEY environment variable." 
         });
       }
 
-      // Import Google Vision client
-      const vision = await import('@google-cloud/vision');
-      const client = new vision.ImageAnnotatorClient();
-
-      // Perform text detection
-      const [result] = await client.textDetection({
-        image: {
-          content: image
+      let result;
+      
+      if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+        // Use service account credentials with client library
+        const vision = await import('@google-cloud/vision');
+        const client = new vision.ImageAnnotatorClient({
+          keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS
+        });
+        
+        const [visionResult] = await client.textDetection({
+          image: {
+            content: image
+          }
+        });
+        result = visionResult;
+      } else if (process.env.GOOGLE_API_KEY) {
+        // Use API key with REST API
+        const apiKey = process.env.GOOGLE_API_KEY;
+        const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+        
+        const apiResponse = await fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            requests: [{
+              image: {
+                content: image
+              },
+              features: [{
+                type: 'TEXT_DETECTION',
+                maxResults: 50
+              }]
+            }]
+          })
+        });
+        
+        if (!apiResponse.ok) {
+          const errorData = await apiResponse.json();
+          throw new Error(errorData.error?.message || 'Google Vision API request failed');
         }
-      });
+        
+        const apiData = await apiResponse.json();
+        result = apiData.responses[0];
+      }
 
       res.json({
         textAnnotations: result.textAnnotations || [],

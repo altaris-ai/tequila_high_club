@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "ocr-tequila-high-club-app",
+  "private_key_id": "3f4424166188a8ce5bfd3b6b4a270d55cf96920a",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDoOXyB1Ac0yjRQ\nt8ziw/P4t+hSD8CKUbz2LvyKAdNlJIY6j5reFkLPOK1C0ka3kXEqygRhjs0qtvET\nO+IFhCZH7ia5FsGT5LKNeynn2iWH8aOk08GiSElqJMN53l8JbWul+hPzOODr+JSf\nr0lwbAy9jQgMxTiM2scB4SHpiwRMt97QWkI5bv7+rfKz609kHOZ4iGZGNbetBBJH\niYk2d9/pDJJxFEE5Ar6zRCTIE41ddgJIT/1G5yqKe4yJTMBJR1hAdIXE2fCYn1AU\nIkE4DeNRvUuENn3P60nwsxcdOQyjOAr7mND0wX5s+VaN1eEHuLC9codFjF1JX4kL\nXw8R+zunAgMBAAECggEAEXKgRDDmCbVXkOj+X9tRLVLEBcZhNQNHK0gEeWoBtAu2\nehfoDt+lTWR4wBiEb65hzlE3Ww0bpSXxnvxU0w1GwwjFqAppqO75619hmqXtQ/WH\n0g6G8eZ0faEdfr6SbWbnO6U6cn/HhnM613SYE/ZKTsOV4z++K/cUFLQRlDZ5sDnL\nvZFwE2VhqwlaylAk/HExxvVKShvSocv27b/cnBioCZqBUhhr3z7XO3Xb6ue2in0o\nQzXrov2I3IWyjPzrzwi8JYUki/ELf7izIkh7+z9iwT800xR+QCFIxDZ+aS2Svkol\n1Sv+bu3klF8hFq0EwiFH7Xevd86Y8vb/7/61+PBhgQKBgQD9Q3I/jpwKAiN/xpIW\nAggbMTQlPeNhkFBKJARTd+XXrp/SfJe2aW8ga/JrIgH7ulVWX0I9jhv9yFpYbUDX\nEPJVYLXfWSLTcwOj/8QVplOvon/vvtKI+/YKjXsPlVLTJL0TGYEbR45BfUGFe2KD\npXg3NrGgrXW2JQowVN8uccXMcQKBgQDqu9gestvYDuRmrLpg3X8nmvpZmmiMuL75\nVh4lhpAnTgyFEiJkkDcnnwWk0BiQe6F23HZpyV6gfFRo///Oz7MNXN7Gzmn9Sf2u\na4X7INZhZy7mxzGPhL/BSQ3ih+Zvx22nBY8Zjcf0p/yTa/jnuN2WFQTa+YPLCbeP\nqrdM/eB1lwKBgQCexi/TxJXyeFDFBDoFbhSi53/ncRshyRVsxZOouFvxkVpE3TNH\nemXej44Ut+dCZxik42dlq7fErFxnX2bs7YTfHZgng3wfz9USdX/6iqGgVGGcbacT\nldIz32qs5FJeaIPYe37DGWMHj30KL8Yc/hmVk8ZcEyLeo+31St/3//+fIQKBgQCh\nV1fnUdzWFvZatGKu7c/WcymcqQsvnlR1oQG7nVA8E+N7G8nUAWRHsX/5lqcruC51\nOneRor2N5adHPJ6hkhVqG+lsELi9Rjw9xN4kjJ+N95Q/P68LDJ2YxxPqHqr/Lb5q\nzOFdGRzVRxnOYqqE64YzAGOD93jk99rZvuea3e2IJQKBgHzg2MZP4EbQMJMRYrlD\nkG7my74WRvxnmVcI+/+AvEo2iZnhmrgUZLTCuNaKdzOlDxgoZtjobCpXZJG1cuQ+\nacgz7BiM6MFgK5USQ+WGCWy3IS3ujVYimvbRmsAxEfvds+zOHYxpfq5UtSudTZfJ\nQQyLFnmoUuGDiipkM6qE+QTH\n-----END PRIVATE KEY-----\n",
+  "client_email": "vision-access@ocr-tequila-high-club-app.iam.gserviceaccount.com",
+  "client_id": "102463690938938658883",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/vision-access%40ocr-tequila-high-club-app.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
