@@ -1,0 +1,162 @@
+[
+  {
+    "name": "123 Organic Tequila Añejo (Tres)",
+    "url": "https://bottleraiders.com/spirit/123-organic-tequila-anejo-tres/",
+    "type": "Añejo",
+    "rating": 88,
+    "priceRange": "$60 to $99",
+    "brandName": "123"
+  },
+  {
+    "name": "123 Organic Tequila Blanco (Uno)",
+    "url": "https://bottleraiders.com/spirit/123-organic-tequila-blanco-uno/",
+    "type": "Blanco",
+    "rating": 87,
+    "priceRange": "$30 to $59",
+    "brandName": "123"
+  },
+  {
+    "name": "123 Organic Tequila Extra Añejo Diablito",
+    "url": "https://bottleraiders.com/spirit/123-organic-tequila-extra-anejo-diablito/",
+    "type": "Extra Añejo",
+    "rating": 91,
+    "priceRange": "$200+",
+    "brandName": "123"
+  },
+  {
+    "name": "123 Organic Tequila Extra Añejo Diablito Rojo",
+    "url": "https://bottleraiders.com/spirit/123-organic-tequila-extra-anejo-diablito-rojo/",
+    "type": "Extra Añejo",
+    "rating": 90,
+    "priceRange": "$200+",
+    "brandName": "123"
+  },
+  {
+    "name": "123 Organic Tequila Reposado (Dos)",
+    "url": "https://bottleraiders.com/spirit/123-organic-tequila-reposado-dos/",
+    "type": "Reposado",
+    "rating": 89,
+    "priceRange": "$60 to $99",
+    "brandName": "123"
+  },
+  {
+    "name": "1800 Tequila Añejo",
+    "url": "https://bottleraiders.com/spirit/1800-anejo/",
+    "type": "Añejo",
+    "rating": 83,
+    "priceRange": "$30 to $59",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Coconut",
+    "url": "https://bottleraiders.com/spirit/1800-coconut-tequila/",
+    "type": "Blanco",
+    "rating": 75,
+    "priceRange": "$30 to $59",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Cristalino",
+    "url": "https://bottleraiders.com/spirit/1800-cristalino/",
+    "type": "Cristalino",
+    "rating": 81,
+    "priceRange": "$30 to $59",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Milenio",
+    "url": "https://bottleraiders.com/spirit/1800-milenio/",
+    "type": "Extra Añejo",
+    "rating": 91,
+    "priceRange": "$100 to $199",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Reposado",
+    "url": "https://bottleraiders.com/spirit/1800-reposado/",
+    "type": "Reposado",
+    "rating": 78,
+    "priceRange": "$30 to $59",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Blanco",
+    "url": "https://bottleraiders.com/spirit/1800-silver/",
+    "type": "Blanco",
+    "rating": 81,
+    "priceRange": "$1 to $29",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila Cucumber & Jalapeño",
+    "url": "https://bottleraiders.com/spirit/1800-tequila-cucumber-jalapeno/",
+    "type": "Tequila",
+    "rating": 91,
+    "priceRange": "$30 to $59",
+    "brandName": "1800"
+  },
+  {
+    "name": "1800 Tequila GuachiMonton",
+    "url": "https://bottleraiders.com/spirit/1800-tequila-guachimonton/",
+    "type": "Tequila",
+    "rating": 91,
+    "priceRange": "$100 to $199",
+    "brandName": "1800"
+  },
+  {
+    "name": "1953 Tequila Añejo",
+    "url": "https://bottleraiders.com/spirit/1953-tequila-anejo/",
+    "type": "Añejo",
+    "rating": null,
+    "priceRange": "$100 to $199",
+    "brandName": "1953"
+  },
+  {
+    "name": "21 Seeds Valenica Orange",
+    "url": "https://bottleraiders.com/spirit/21-seeds-valenica-orange/",
+    "type": "Tequila",
+    "rating": 79,
+    "priceRange": "$1 to $29",
+    "brandName": "21 Seeds"
+  },
+  {
+    "name": "21 Seeds Cucumber Jalapeño Blanco Tequila",
+    "url": "https://bottleraiders.com/spirit/21seeds-cucumber-jalapeno-blanco-tequila/",
+    "type": "Blanco",
+    "rating": 72,
+    "priceRange": "$1 to $29",
+    "brandName": "21 Seeds"
+  },
+  {
+    "name": "21 Seeds Grapefruit Hibiscus Blanco Tequila",
+    "url": "https://bottleraiders.com/spirit/21seeds-grapefruit-hibiscus-blanco-tequila/",
+    "type": "Blanco",
+    "rating": 79,
+    "priceRange": "$1 to $29",
+    "brandName": "21 Seeds"
+  },
+  {
+    "name": "3 Amigos Añejo Tequila",
+    "url": "https://bottleraiders.com/spirit/3-amigos-anejo-tequila/",
+    "type": "Añejo",
+    "rating": 86,
+    "priceRange": "$30 to $59",
+    "brandName": "3 Amigos"
+  },
+  {
+    "name": "3 Amigos Blanco Tequila",
+    "url": "https://bottleraiders.com/spirit/3-amigos-blanco-tequila/",
+    "type": "Blanco",
+    "rating": 71,
+    "priceRange": "$1 to $29",
+    "brandName": "3 Amigos"
+  },
+  {
+    "name": "3 Amigos Organic Silver Tequila",
+    "url": "https://bottleraiders.com/spirit/3-amigos-organic-silver-tequila/",
+    "type": "Blanco",
+    "rating": 88,
+    "priceRange": "$30 to $59",
+    "brandName": "3 Amigos"
+  }
+]
