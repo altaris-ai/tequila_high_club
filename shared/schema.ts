@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, real, json, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, real, json, unique, date } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -461,3 +461,215 @@ export type ConversationParticipant = typeof conversationParticipants.$inferSele
 
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
+
+// Advertising system tables
+export const advertisers = pgTable("advertisers", {
+  id: serial("id").primaryKey(),
+  companyName: text("company_name").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone"),
+  billingAddress: text("billing_address"),
+  stripeCustomerId: text("stripe_customer_id"),
+  status: text("status").notNull().default("active"), // active, suspended, cancelled
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const adCampaigns = pgTable("ad_campaigns", {
+  id: serial("id").primaryKey(),
+  advertiserId: integer("advertiser_id").references(() => advertisers.id).notNull(),
+  name: text("name").notNull(),
+  type: text("type").notNull(), // featured_post, top10_placement, review_promotion, sponsored_content
+  status: text("status").notNull().default("draft"), // draft, pending, active, paused, completed
+  budget: real("budget").notNull(),
+  dailyBudget: real("daily_budget"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  targeting: json("targeting").$type<{
+    regions?: string[];
+    subscriptionTiers?: string[];
+    ageGroups?: string[];
+    interests?: string[];
+  }>(),
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  conversions: integer("conversions").default(0),
+  spent: real("spent").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const sponsoredPosts = pgTable("sponsored_posts", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id).notNull(),
+  postId: integer("post_id").references(() => communityPosts.id),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  imageUrl: text("image_url"),
+  ctaText: text("cta_text"),
+  ctaUrl: text("cta_url"),
+  position: text("position").notNull(), // feed, story, discovery
+  priority: integer("priority").default(0), // Higher priority shows first
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const sponsoredTequilas = pgTable("sponsored_tequilas", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id).notNull(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  placement: text("placement").notNull(), // top10_weekly, featured_home, discovery_boost
+  boostPercentage: integer("boost_percentage").default(0), // Ranking boost %
+  customDescription: text("custom_description"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const sponsoredReviews = pgTable("sponsored_reviews", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id).notNull(),
+  reviewId: integer("review_id").references(() => tequilaReviews.id),
+  tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
+  reviewerName: text("reviewer_name").notNull(),
+  reviewerTitle: text("reviewer_title"), // e.g., "Tequila Expert", "Master Distiller"
+  reviewContent: text("review_content").notNull(),
+  rating: integer("rating").notNull(), // 1-100
+  highlights: json("highlights").$type<string[]>(), // Key points to emphasize
+  priority: integer("priority").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const contentCreations = pgTable("content_creations", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id).notNull(),
+  type: text("type").notNull(), // blog, youtube_video, instagram_reel, tiktok
+  title: text("title").notNull(),
+  description: text("description"),
+  contentUrl: text("content_url"),
+  platform: text("platform").notNull(), // internal, youtube, instagram, tiktok
+  status: text("status").notNull().default("planning"), // planning, production, published
+  publishDate: timestamp("publish_date"),
+  metrics: json("metrics").$type<{
+    views?: number;
+    likes?: number;
+    shares?: number;
+    engagement?: number;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const adAnalytics = pgTable("ad_analytics", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id).notNull(),
+  date: date("date").notNull(),
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  conversions: integer("conversions").default(0),
+  spent: real("spent").default(0),
+  ctr: real("ctr"), // Click-through rate
+  cpc: real("cpc"), // Cost per click
+  cpm: real("cpm"), // Cost per thousand impressions
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for advertising
+export const insertAdvertiserSchema = createInsertSchema(advertisers).pick({
+  companyName: true,
+  contactEmail: true,
+  contactPhone: true,
+  billingAddress: true,
+  stripeCustomerId: true,
+  status: true,
+});
+
+export const insertAdCampaignSchema = createInsertSchema(adCampaigns).pick({
+  advertiserId: true,
+  name: true,
+  type: true,
+  status: true,
+  budget: true,
+  dailyBudget: true,
+  startDate: true,
+  endDate: true,
+  targeting: true,
+});
+
+export const insertSponsoredPostSchema = createInsertSchema(sponsoredPosts).pick({
+  campaignId: true,
+  postId: true,
+  title: true,
+  content: true,
+  imageUrl: true,
+  ctaText: true,
+  ctaUrl: true,
+  position: true,
+  priority: true,
+});
+
+export const insertSponsoredTequilaSchema = createInsertSchema(sponsoredTequilas).pick({
+  campaignId: true,
+  tequilaId: true,
+  placement: true,
+  boostPercentage: true,
+  customDescription: true,
+  startDate: true,
+  endDate: true,
+});
+
+export const insertSponsoredReviewSchema = createInsertSchema(sponsoredReviews).pick({
+  campaignId: true,
+  reviewId: true,
+  tequilaId: true,
+  reviewerName: true,
+  reviewerTitle: true,
+  reviewContent: true,
+  rating: true,
+  highlights: true,
+  priority: true,
+});
+
+export const insertContentCreationSchema = createInsertSchema(contentCreations).pick({
+  campaignId: true,
+  type: true,
+  title: true,
+  description: true,
+  contentUrl: true,
+  platform: true,
+  status: true,
+  publishDate: true,
+  metrics: true,
+});
+
+export const insertAdAnalyticsSchema = createInsertSchema(adAnalytics).pick({
+  campaignId: true,
+  date: true,
+  impressions: true,
+  clicks: true,
+  conversions: true,
+  spent: true,
+  ctr: true,
+  cpc: true,
+  cpm: true,
+});
+
+// Type exports for advertising
+export type Advertiser = typeof advertisers.$inferSelect;
+export type InsertAdvertiser = z.infer<typeof insertAdvertiserSchema>;
+
+export type AdCampaign = typeof adCampaigns.$inferSelect;
+export type InsertAdCampaign = z.infer<typeof insertAdCampaignSchema>;
+
+export type SponsoredPost = typeof sponsoredPosts.$inferSelect;
+export type InsertSponsoredPost = z.infer<typeof insertSponsoredPostSchema>;
+
+export type SponsoredTequila = typeof sponsoredTequilas.$inferSelect;
+export type InsertSponsoredTequila = z.infer<typeof insertSponsoredTequilaSchema>;
+
+export type SponsoredReview = typeof sponsoredReviews.$inferSelect;
+export type InsertSponsoredReview = z.infer<typeof insertSponsoredReviewSchema>;
+
+export type ContentCreation = typeof contentCreations.$inferSelect;
+export type InsertContentCreation = z.infer<typeof insertContentCreationSchema>;
+
+export type AdAnalytics = typeof adAnalytics.$inferSelect;
+export type InsertAdAnalytics = z.infer<typeof insertAdAnalyticsSchema>;

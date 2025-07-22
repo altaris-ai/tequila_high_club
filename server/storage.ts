@@ -13,6 +13,13 @@ import {
   conversations,
   conversationParticipants,
   messages,
+  advertisers,
+  adCampaigns,
+  sponsoredPosts,
+  sponsoredTequilas,
+  sponsoredReviews,
+  contentCreations,
+  adAnalytics,
   type User, 
   type InsertUser,
   type Brand,
@@ -40,7 +47,21 @@ import {
   type ConversationParticipant,
   type InsertConversationParticipant,
   type Message,
-  type InsertMessage
+  type InsertMessage,
+  type Advertiser,
+  type InsertAdvertiser,
+  type AdCampaign,
+  type InsertAdCampaign,
+  type SponsoredPost,
+  type InsertSponsoredPost,
+  type SponsoredTequila,
+  type InsertSponsoredTequila,
+  type SponsoredReview,
+  type InsertSponsoredReview,
+  type ContentCreation,
+  type InsertContentCreation,
+  type AdAnalytics,
+  type InsertAdAnalytics
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -113,6 +134,32 @@ export interface IStorage {
   getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]>;
   sendMessage(message: InsertMessage): Promise<Message>;
   markMessagesAsRead(conversationId: number, userId: number): Promise<void>;
+
+  // Advertising
+  createAdvertiser(advertiser: InsertAdvertiser): Promise<Advertiser>;
+  getAdvertiser(id: number): Promise<Advertiser | undefined>;
+  getAdvertiserByEmail(email: string): Promise<Advertiser | undefined>;
+  
+  createAdCampaign(campaign: InsertAdCampaign): Promise<AdCampaign>;
+  getAdCampaign(id: number): Promise<AdCampaign | undefined>;
+  getActiveCampaigns(): Promise<AdCampaign[]>;
+  getAdvertiserCampaigns(advertiserId: number): Promise<AdCampaign[]>;
+  updateCampaignMetrics(campaignId: number, metrics: { impressions?: number; clicks?: number; conversions?: number; spent?: number }): Promise<void>;
+  
+  createSponsoredPost(post: InsertSponsoredPost): Promise<SponsoredPost>;
+  getSponsoredPosts(position: string): Promise<(SponsoredPost & { campaign: AdCampaign })[]>;
+  
+  createSponsoredTequila(tequila: InsertSponsoredTequila): Promise<SponsoredTequila>;
+  getActiveSponsoredTequilas(placement: string): Promise<(SponsoredTequila & { tequila: Tequila; campaign: AdCampaign })[]>;
+  
+  createSponsoredReview(review: InsertSponsoredReview): Promise<SponsoredReview>;
+  getSponsoredReviews(tequilaId: number): Promise<(SponsoredReview & { campaign: AdCampaign })[]>;
+  
+  createContentCreation(content: InsertContentCreation): Promise<ContentCreation>;
+  getContentCreations(campaignId: number): Promise<ContentCreation[]>;
+  
+  createAdAnalytics(analytics: InsertAdAnalytics): Promise<AdAnalytics>;
+  getAdAnalytics(campaignId: number, startDate?: Date, endDate?: Date): Promise<AdAnalytics[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -1013,6 +1060,220 @@ export class DatabaseStorage implements IStorage {
           eq(conversationParticipants.userId, userId)
         )
       );
+  }
+
+  // Advertising implementations
+  async createAdvertiser(advertiser: InsertAdvertiser): Promise<Advertiser> {
+    const [newAdvertiser] = await db
+      .insert(advertisers)
+      .values(advertiser)
+      .returning();
+    return newAdvertiser;
+  }
+
+  async getAdvertiser(id: number): Promise<Advertiser | undefined> {
+    const [advertiser] = await db
+      .select()
+      .from(advertisers)
+      .where(eq(advertisers.id, id));
+    return advertiser || undefined;
+  }
+
+  async getAdvertiserByEmail(email: string): Promise<Advertiser | undefined> {
+    const [advertiser] = await db
+      .select()
+      .from(advertisers)
+      .where(eq(advertisers.contactEmail, email));
+    return advertiser || undefined;
+  }
+
+  async createAdCampaign(campaign: InsertAdCampaign): Promise<AdCampaign> {
+    const [newCampaign] = await db
+      .insert(adCampaigns)
+      .values(campaign)
+      .returning();
+    return newCampaign;
+  }
+
+  async getAdCampaign(id: number): Promise<AdCampaign | undefined> {
+    const [campaign] = await db
+      .select()
+      .from(adCampaigns)
+      .where(eq(adCampaigns.id, id));
+    return campaign || undefined;
+  }
+
+  async getActiveCampaigns(): Promise<AdCampaign[]> {
+    const now = new Date();
+    return await db
+      .select()
+      .from(adCampaigns)
+      .where(
+        and(
+          eq(adCampaigns.status, 'active'),
+          sql`${adCampaigns.startDate} <= ${now}`,
+          sql`${adCampaigns.endDate} >= ${now}`
+        )
+      );
+  }
+
+  async getAdvertiserCampaigns(advertiserId: number): Promise<AdCampaign[]> {
+    return await db
+      .select()
+      .from(adCampaigns)
+      .where(eq(adCampaigns.advertiserId, advertiserId))
+      .orderBy(desc(adCampaigns.createdAt));
+  }
+
+  async updateCampaignMetrics(campaignId: number, metrics: { impressions?: number; clicks?: number; conversions?: number; spent?: number }): Promise<void> {
+    await db
+      .update(adCampaigns)
+      .set({
+        impressions: sql`${adCampaigns.impressions} + ${metrics.impressions || 0}`,
+        clicks: sql`${adCampaigns.clicks} + ${metrics.clicks || 0}`,
+        conversions: sql`${adCampaigns.conversions} + ${metrics.conversions || 0}`,
+        spent: sql`${adCampaigns.spent} + ${metrics.spent || 0}`,
+        updatedAt: new Date()
+      })
+      .where(eq(adCampaigns.id, campaignId));
+  }
+
+  async createSponsoredPost(post: InsertSponsoredPost): Promise<SponsoredPost> {
+    const [newPost] = await db
+      .insert(sponsoredPosts)
+      .values(post)
+      .returning();
+    return newPost;
+  }
+
+  async getSponsoredPosts(position: string): Promise<(SponsoredPost & { campaign: AdCampaign })[]> {
+    const results = await db
+      .select({
+        post: sponsoredPosts,
+        campaign: adCampaigns
+      })
+      .from(sponsoredPosts)
+      .innerJoin(adCampaigns, eq(sponsoredPosts.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(sponsoredPosts.position, position),
+          eq(adCampaigns.status, 'active')
+        )
+      )
+      .orderBy(desc(sponsoredPosts.priority));
+    
+    return results.map(r => ({
+      ...r.post,
+      campaign: r.campaign
+    }));
+  }
+
+  async createSponsoredTequila(tequila: InsertSponsoredTequila): Promise<SponsoredTequila> {
+    const [newTequila] = await db
+      .insert(sponsoredTequilas)
+      .values(tequila)
+      .returning();
+    return newTequila;
+  }
+
+  async getActiveSponsoredTequilas(placement: string): Promise<(SponsoredTequila & { tequila: Tequila; campaign: AdCampaign })[]> {
+    const now = new Date();
+    const results = await db
+      .select({
+        sponsored: sponsoredTequilas,
+        tequila: tequilas,
+        campaign: adCampaigns
+      })
+      .from(sponsoredTequilas)
+      .innerJoin(tequilas, eq(sponsoredTequilas.tequilaId, tequilas.id))
+      .innerJoin(adCampaigns, eq(sponsoredTequilas.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(sponsoredTequilas.placement, placement),
+          eq(adCampaigns.status, 'active'),
+          sql`${sponsoredTequilas.startDate} <= ${now}`,
+          sql`${sponsoredTequilas.endDate} >= ${now}`
+        )
+      );
+    
+    return results.map(r => ({
+      ...r.sponsored,
+      tequila: r.tequila,
+      campaign: r.campaign
+    }));
+  }
+
+  async createSponsoredReview(review: InsertSponsoredReview): Promise<SponsoredReview> {
+    const [newReview] = await db
+      .insert(sponsoredReviews)
+      .values(review)
+      .returning();
+    return newReview;
+  }
+
+  async getSponsoredReviews(tequilaId: number): Promise<(SponsoredReview & { campaign: AdCampaign })[]> {
+    const results = await db
+      .select({
+        review: sponsoredReviews,
+        campaign: adCampaigns
+      })
+      .from(sponsoredReviews)
+      .innerJoin(adCampaigns, eq(sponsoredReviews.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(sponsoredReviews.tequilaId, tequilaId),
+          eq(adCampaigns.status, 'active')
+        )
+      )
+      .orderBy(desc(sponsoredReviews.priority));
+    
+    return results.map(r => ({
+      ...r.review,
+      campaign: r.campaign
+    }));
+  }
+
+  async createContentCreation(content: InsertContentCreation): Promise<ContentCreation> {
+    const [newContent] = await db
+      .insert(contentCreations)
+      .values(content)
+      .returning();
+    return newContent;
+  }
+
+  async getContentCreations(campaignId: number): Promise<ContentCreation[]> {
+    return await db
+      .select()
+      .from(contentCreations)
+      .where(eq(contentCreations.campaignId, campaignId))
+      .orderBy(desc(contentCreations.createdAt));
+  }
+
+  async createAdAnalytics(analytics: InsertAdAnalytics): Promise<AdAnalytics> {
+    const [newAnalytics] = await db
+      .insert(adAnalytics)
+      .values(analytics)
+      .returning();
+    return newAnalytics;
+  }
+
+  async getAdAnalytics(campaignId: number, startDate?: Date, endDate?: Date): Promise<AdAnalytics[]> {
+    let query = db
+      .select()
+      .from(adAnalytics)
+      .where(eq(adAnalytics.campaignId, campaignId));
+    
+    if (startDate && endDate) {
+      query = query.where(
+        and(
+          eq(adAnalytics.campaignId, campaignId),
+          sql`${adAnalytics.date} >= ${startDate}`,
+          sql`${adAnalytics.date} <= ${endDate}`
+        )
+      );
+    }
+    
+    return await query.orderBy(desc(adAnalytics.date));
   }
 }
 

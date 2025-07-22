@@ -25,6 +25,9 @@ import NomLookup from "@/pages/nom-lookup";
 import NomDetailEpic from "@/pages/nom-detail-epic";
 import Messages from "@/pages/messages";
 import NewMessage from "@/pages/new-message";
+import AdvertiserDashboard from "@/pages/advertiser-dashboard";
+import NewCampaign from "@/pages/advertiser-new-campaign";
+import CampaignDetail from "@/pages/advertiser-campaign-detail";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -53,6 +56,9 @@ function Router() {
       <Route path="/messages" component={Messages} />
       <Route path="/messages/new" component={NewMessage} />
       <Route path="/messages/:conversationId" component={Messages} />
+      <Route path="/advertiser-dashboard" component={AdvertiserDashboard} />
+      <Route path="/advertiser/new-campaign" component={NewCampaign} />
+      <Route path="/advertiser/campaigns/:id" component={CampaignDetail} />
       <Route component={NotFound} />
     </Switch>
   );

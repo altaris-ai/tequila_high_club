@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { User, Settings, Crown, Wine, Heart, GraduationCap, HelpCircle } from "lucide-react";
+import { User, Settings, Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3 } from "lucide-react";
 import { Link } from "wouter";
 import GamificationHeader from "@/components/gamification-header";
 
@@ -75,6 +75,13 @@ export default function Profile() {
           </div>
 
           <div className="bg-white rounded-xl p-1">
+            <Link href="/advertiser-dashboard">
+              <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
+                <BarChart3 className="brand-red w-5 h-5" />
+                <span className="flex-1 text-left font-medium text-gray-900">Advertiser Dashboard</span>
+                <span className="text-gray-400">›</span>
+              </button>
+            </Link>
             <Link href="/settings">
               <button className="w-full flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50">
                 <Settings className="brand-red w-5 h-5" />
