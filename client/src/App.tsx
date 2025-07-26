@@ -28,6 +28,8 @@ import NewMessage from "@/pages/new-message";
 import AdvertiserDashboard from "@/pages/advertiser-dashboard";
 import NewCampaign from "@/pages/advertiser-new-campaign";
 import CampaignDetail from "@/pages/advertiser-campaign-detail";
+import SendShot from "@/pages/send-shot";
+import VenueDashboard from "@/pages/venue-dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -59,6 +61,8 @@ function Router() {
       <Route path="/advertiser-dashboard" component={AdvertiserDashboard} />
       <Route path="/advertiser/new-campaign" component={NewCampaign} />
       <Route path="/advertiser/campaigns/:id" component={CampaignDetail} />
+      <Route path="/send-shot" component={SendShot} />
+      <Route path="/venue-dashboard" component={VenueDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -20,6 +20,11 @@ import {
   sponsoredReviews,
   contentCreations,
   adAnalytics,
+  venues,
+  shotGifts,
+  venueMenuItems,
+  paymentMethods,
+  venueAnalytics,
   type User, 
   type InsertUser,
   type Brand,
@@ -61,7 +66,17 @@ import {
   type ContentCreation,
   type InsertContentCreation,
   type AdAnalytics,
-  type InsertAdAnalytics
+  type InsertAdAnalytics,
+  type Venue,
+  type InsertVenue,
+  type ShotGift,
+  type InsertShotGift,
+  type VenueMenuItem,
+  type InsertVenueMenuItem,
+  type PaymentMethod,
+  type InsertPaymentMethod,
+  type VenueAnalytics,
+  type InsertVenueAnalytics
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -160,6 +175,29 @@ export interface IStorage {
   
   createAdAnalytics(analytics: InsertAdAnalytics): Promise<AdAnalytics>;
   getAdAnalytics(campaignId: number, startDate?: Date, endDate?: Date): Promise<AdAnalytics[]>;
+
+  // Venues & Shot Gifts
+  createVenue(venue: InsertVenue): Promise<Venue>;
+  getVenue(id: number): Promise<Venue | undefined>;
+  getVenues(filters?: { city?: string; country?: string; isActive?: boolean }): Promise<Venue[]>;
+  getFeaturedVenues(): Promise<Venue[]>;
+  
+  createShotGift(gift: InsertShotGift): Promise<ShotGift>;
+  getShotGift(id: number): Promise<ShotGift | undefined>;
+  getShotGiftByRedemptionCode(code: string): Promise<ShotGift | undefined>;
+  getUserSentGifts(userId: number): Promise<(ShotGift & { recipient: User; venue: Venue; tequila?: Tequila })[]>;
+  getUserReceivedGifts(userId: number): Promise<(ShotGift & { sender: User; venue: Venue; tequila?: Tequila })[]>;
+  redeemShotGift(redemptionCode: string): Promise<ShotGift>;
+  
+  createVenueMenuItem(item: InsertVenueMenuItem): Promise<VenueMenuItem>;
+  getVenueMenuItems(venueId: number): Promise<(VenueMenuItem & { tequila?: Tequila })[]>;
+  
+  createPaymentMethod(method: InsertPaymentMethod): Promise<PaymentMethod>;
+  getUserPaymentMethods(userId: number): Promise<PaymentMethod[]>;
+  setDefaultPaymentMethod(userId: number, paymentMethodId: number): Promise<void>;
+  
+  createVenueAnalytics(analytics: InsertVenueAnalytics): Promise<VenueAnalytics>;
+  getVenueAnalytics(venueId: number, startDate?: Date, endDate?: Date): Promise<VenueAnalytics[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -1274,6 +1312,247 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query.orderBy(desc(adAnalytics.date));
+  }
+
+  // Venue methods
+  async createVenue(venue: InsertVenue): Promise<Venue> {
+    const [newVenue] = await db
+      .insert(venues)
+      .values(venue)
+      .returning();
+    return newVenue;
+  }
+
+  async getVenue(id: number): Promise<Venue | undefined> {
+    const [venue] = await db.select().from(venues).where(eq(venues.id, id));
+    return venue || undefined;
+  }
+
+  async getVenues(filters?: { city?: string; country?: string; isActive?: boolean }): Promise<Venue[]> {
+    let query = db.select().from(venues);
+    
+    if (filters) {
+      const conditions = [];
+      if (filters.city) conditions.push(eq(venues.city, filters.city));
+      if (filters.country) conditions.push(eq(venues.country, filters.country));
+      if (filters.isActive !== undefined) conditions.push(eq(venues.isActive, filters.isActive));
+      
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+    }
+    
+    return await query.orderBy(venues.name);
+  }
+
+  async getFeaturedVenues(): Promise<Venue[]> {
+    const now = new Date();
+    return await db
+      .select()
+      .from(venues)
+      .where(
+        and(
+          eq(venues.isFeatured, true),
+          eq(venues.isActive, true),
+          sql`${venues.featuredUntil} IS NULL OR ${venues.featuredUntil} > ${now}`
+        )
+      )
+      .orderBy(venues.name);
+  }
+
+  // Shot gift methods
+  async createShotGift(gift: InsertShotGift): Promise<ShotGift> {
+    // Generate redemption code
+    const code = `THC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    
+    const [newGift] = await db
+      .insert(shotGifts)
+      .values({
+        ...gift,
+        redemptionCode: code,
+        status: 'paid'
+      })
+      .returning();
+    return newGift;
+  }
+
+  async getShotGift(id: number): Promise<ShotGift | undefined> {
+    const [gift] = await db.select().from(shotGifts).where(eq(shotGifts.id, id));
+    return gift || undefined;
+  }
+
+  async getShotGiftByRedemptionCode(code: string): Promise<ShotGift | undefined> {
+    const [gift] = await db.select().from(shotGifts).where(eq(shotGifts.redemptionCode, code));
+    return gift || undefined;
+  }
+
+  async getUserSentGifts(userId: number): Promise<(ShotGift & { recipient: User; venue: Venue; tequila?: Tequila })[]> {
+    const results = await db
+      .select({
+        gift: shotGifts,
+        recipient: users,
+        venue: venues,
+        tequila: tequilas
+      })
+      .from(shotGifts)
+      .innerJoin(users, eq(shotGifts.recipientId, users.id))
+      .innerJoin(venues, eq(shotGifts.venueId, venues.id))
+      .leftJoin(tequilas, eq(shotGifts.tequilaId, tequilas.id))
+      .where(eq(shotGifts.senderId, userId))
+      .orderBy(desc(shotGifts.createdAt));
+    
+    return results.map(r => ({
+      ...r.gift,
+      recipient: r.recipient,
+      venue: r.venue,
+      tequila: r.tequila || undefined
+    }));
+  }
+
+  async getUserReceivedGifts(userId: number): Promise<(ShotGift & { sender: User; venue: Venue; tequila?: Tequila })[]> {
+    const results = await db
+      .select({
+        gift: shotGifts,
+        sender: users,
+        venue: venues,
+        tequila: tequilas
+      })
+      .from(shotGifts)
+      .innerJoin(users, eq(shotGifts.senderId, users.id))
+      .innerJoin(venues, eq(shotGifts.venueId, venues.id))
+      .leftJoin(tequilas, eq(shotGifts.tequilaId, tequilas.id))
+      .where(eq(shotGifts.recipientId, userId))
+      .orderBy(desc(shotGifts.createdAt));
+    
+    return results.map(r => ({
+      ...r.gift,
+      sender: r.sender,
+      venue: r.venue,
+      tequila: r.tequila || undefined
+    }));
+  }
+
+  async redeemShotGift(redemptionCode: string): Promise<ShotGift> {
+    const gift = await this.getShotGiftByRedemptionCode(redemptionCode);
+    if (!gift) {
+      throw new Error("Invalid redemption code");
+    }
+    
+    if (gift.status === 'redeemed') {
+      throw new Error("Gift already redeemed");
+    }
+    
+    if (new Date() > new Date(gift.expiresAt)) {
+      throw new Error("Gift has expired");
+    }
+    
+    const [updatedGift] = await db
+      .update(shotGifts)
+      .set({
+        status: 'redeemed',
+        redeemedAt: new Date()
+      })
+      .where(eq(shotGifts.id, gift.id))
+      .returning();
+    
+    return updatedGift;
+  }
+
+  // Venue menu item methods
+  async createVenueMenuItem(item: InsertVenueMenuItem): Promise<VenueMenuItem> {
+    const [newItem] = await db
+      .insert(venueMenuItems)
+      .values(item)
+      .returning();
+    return newItem;
+  }
+
+  async getVenueMenuItems(venueId: number): Promise<(VenueMenuItem & { tequila?: Tequila })[]> {
+    const results = await db
+      .select({
+        menuItem: venueMenuItems,
+        tequila: tequilas
+      })
+      .from(venueMenuItems)
+      .leftJoin(tequilas, eq(venueMenuItems.tequilaId, tequilas.id))
+      .where(
+        and(
+          eq(venueMenuItems.venueId, venueId),
+          eq(venueMenuItems.isAvailable, true)
+        )
+      )
+      .orderBy(venueMenuItems.category, venueMenuItems.price);
+    
+    return results.map(r => ({
+      ...r.menuItem,
+      tequila: r.tequila || undefined
+    }));
+  }
+
+  // Payment method methods
+  async createPaymentMethod(method: InsertPaymentMethod): Promise<PaymentMethod> {
+    const [newMethod] = await db
+      .insert(paymentMethods)
+      .values(method)
+      .returning();
+    return newMethod;
+  }
+
+  async getUserPaymentMethods(userId: number): Promise<PaymentMethod[]> {
+    return await db
+      .select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.userId, userId))
+      .orderBy(desc(paymentMethods.isDefault), desc(paymentMethods.createdAt));
+  }
+
+  async setDefaultPaymentMethod(userId: number, paymentMethodId: number): Promise<void> {
+    await db.transaction(async (tx) => {
+      // Clear existing default
+      await tx
+        .update(paymentMethods)
+        .set({ isDefault: false })
+        .where(eq(paymentMethods.userId, userId));
+      
+      // Set new default
+      await tx
+        .update(paymentMethods)
+        .set({ isDefault: true })
+        .where(
+          and(
+            eq(paymentMethods.userId, userId),
+            eq(paymentMethods.id, paymentMethodId)
+          )
+        );
+    });
+  }
+
+  // Venue analytics methods
+  async createVenueAnalytics(analytics: InsertVenueAnalytics): Promise<VenueAnalytics> {
+    const [newAnalytics] = await db
+      .insert(venueAnalytics)
+      .values(analytics)
+      .returning();
+    return newAnalytics;
+  }
+
+  async getVenueAnalytics(venueId: number, startDate?: Date, endDate?: Date): Promise<VenueAnalytics[]> {
+    let query = db
+      .select()
+      .from(venueAnalytics)
+      .where(eq(venueAnalytics.venueId, venueId));
+    
+    if (startDate && endDate) {
+      query = query.where(
+        and(
+          eq(venueAnalytics.venueId, venueId),
+          sql`${venueAnalytics.date} >= ${startDate}`,
+          sql`${venueAnalytics.date} <= ${endDate}`
+        )
+      );
+    }
+    
+    return await query.orderBy(desc(venueAnalytics.date));
   }
 }
 

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, real, json, unique, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, real, json, unique, date, varchar, decimal, jsonb } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -673,3 +673,172 @@ export type InsertContentCreation = z.infer<typeof insertContentCreationSchema>;
 
 export type AdAnalytics = typeof adAnalytics.$inferSelect;
 export type InsertAdAnalytics = z.infer<typeof insertAdAnalyticsSchema>;
+
+// Venues
+export const venues = pgTable("venues", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  address: text("address").notNull(),
+  city: varchar("city", { length: 100 }).notNull(),
+  state: varchar("state", { length: 100 }),
+  country: varchar("country", { length: 100 }).notNull(),
+  postalCode: varchar("postal_code", { length: 20 }),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  website: varchar("website", { length: 255 }),
+  logo: text("logo"),
+  photos: text("photos").array(),
+  description: text("description"),
+  openingHours: jsonb("opening_hours"),
+  features: text("features").array(),
+  partnerSince: timestamp("partner_since"),
+  stripeAccountId: varchar("stripe_account_id", { length: 255 }),
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("20.00"), // Platform commission %
+  isActive: boolean("is_active").default(true),
+  isFeatured: boolean("is_featured").default(false),
+  featuredUntil: timestamp("featured_until"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow()
+});
+
+// Shot Gifts
+export const shotGifts = pgTable("shot_gifts", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull().references(() => users.id),
+  recipientId: integer("recipient_id").notNull().references(() => users.id),
+  venueId: integer("venue_id").notNull().references(() => venues.id),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
+  message: text("message"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // Price in USD
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  venuePayout: decimal("venue_payout", { precision: 10, scale: 2 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, paid, redeemed, expired, refunded
+  stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
+  redemptionCode: varchar("redemption_code", { length: 50 }).unique(),
+  redeemedAt: timestamp("redeemed_at"),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// Venue Menu Items (available shots/tequilas at each venue)
+export const venueMenuItems = pgTable("venue_menu_items", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().references(() => venues.id),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
+  customName: varchar("custom_name", { length: 255 }), // If venue has custom item not in our DB
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  isAvailable: boolean("is_available").default(true),
+  category: varchar("category", { length: 50 }), // shot, cocktail, flight
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// Payment Methods
+export const paymentMethods = pgTable("payment_methods", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  type: varchar("type", { length: 50 }).notNull(), // card, apple_pay, google_pay
+  stripePaymentMethodId: varchar("stripe_payment_method_id", { length: 255 }).notNull(),
+  last4: varchar("last4", { length: 4 }),
+  brand: varchar("brand", { length: 50 }),
+  expiryMonth: integer("expiry_month"),
+  expiryYear: integer("expiry_year"),
+  isDefault: boolean("is_default").default(false),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// Venue Analytics
+export const venueAnalytics = pgTable("venue_analytics", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().references(() => venues.id),
+  date: date("date").notNull(),
+  shotsReceived: integer("shots_received").default(0),
+  shotsRedeemed: integer("shots_redeemed").default(0),
+  revenue: decimal("revenue", { precision: 10, scale: 2 }).default("0"),
+  uniqueCustomers: integer("unique_customers").default(0),
+  avgRedemptionTime: integer("avg_redemption_time"), // in minutes
+  topTequila: integer("top_tequila").references(() => tequilas.id),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// Zod schemas for venues and shot gifts
+export const insertVenueSchema = createInsertSchema(venues).pick({
+  name: true,
+  address: true,
+  city: true,
+  state: true,
+  country: true,
+  postalCode: true,
+  latitude: true,
+  longitude: true,
+  phone: true,
+  email: true,
+  website: true,
+  logo: true,
+  photos: true,
+  description: true,
+  openingHours: true,
+  features: true,
+  stripeAccountId: true,
+  commissionRate: true,
+});
+
+export const insertShotGiftSchema = createInsertSchema(shotGifts).pick({
+  senderId: true,
+  recipientId: true,
+  venueId: true,
+  tequilaId: true,
+  message: true,
+  amount: true,
+  platformFee: true,
+  venuePayout: true,
+  expiresAt: true,
+});
+
+export const insertVenueMenuItemSchema = createInsertSchema(venueMenuItems).pick({
+  venueId: true,
+  tequilaId: true,
+  customName: true,
+  price: true,
+  category: true,
+  description: true,
+});
+
+export const insertPaymentMethodSchema = createInsertSchema(paymentMethods).pick({
+  userId: true,
+  type: true,
+  stripePaymentMethodId: true,
+  last4: true,
+  brand: true,
+  expiryMonth: true,
+  expiryYear: true,
+});
+
+export const insertVenueAnalyticsSchema = createInsertSchema(venueAnalytics).pick({
+  venueId: true,
+  date: true,
+  shotsReceived: true,
+  shotsRedeemed: true,
+  revenue: true,
+  uniqueCustomers: true,
+  avgRedemptionTime: true,
+  topTequila: true,
+});
+
+// Type exports for venues and shot gifts
+export type Venue = typeof venues.$inferSelect;
+export type InsertVenue = z.infer<typeof insertVenueSchema>;
+
+export type ShotGift = typeof shotGifts.$inferSelect;
+export type InsertShotGift = z.infer<typeof insertShotGiftSchema>;
+
+export type VenueMenuItem = typeof venueMenuItems.$inferSelect;
+export type InsertVenueMenuItem = z.infer<typeof insertVenueMenuItemSchema>;
+
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
+
+export type VenueAnalytics = typeof venueAnalytics.$inferSelect;
+export type InsertVenueAnalytics = z.infer<typeof insertVenueAnalyticsSchema>;

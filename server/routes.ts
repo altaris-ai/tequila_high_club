@@ -764,6 +764,202 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Venue routes
+  app.get("/api/venues", async (req, res) => {
+    try {
+      const { city, country, isActive } = req.query;
+      const filters: any = {};
+      if (city) filters.city = city as string;
+      if (country) filters.country = country as string;
+      if (isActive !== undefined) filters.isActive = isActive === 'true';
+      
+      const venues = await storage.getVenues(filters);
+      res.json(venues);
+    } catch (error) {
+      console.error("Error fetching venues:", error);
+      res.status(500).json({ error: "Failed to fetch venues" });
+    }
+  });
+
+  app.get("/api/venues/featured", async (req, res) => {
+    try {
+      const venues = await storage.getFeaturedVenues();
+      res.json(venues);
+    } catch (error) {
+      console.error("Error fetching featured venues:", error);
+      res.status(500).json({ error: "Failed to fetch featured venues" });
+    }
+  });
+
+  app.get("/api/venues/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const venue = await storage.getVenue(id);
+      if (!venue) {
+        return res.status(404).json({ error: "Venue not found" });
+      }
+      res.json(venue);
+    } catch (error) {
+      console.error("Error fetching venue:", error);
+      res.status(500).json({ error: "Failed to fetch venue" });
+    }
+  });
+
+  app.get("/api/venues/:id/menu", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const menuItems = await storage.getVenueMenuItems(venueId);
+      res.json(menuItems);
+    } catch (error) {
+      console.error("Error fetching venue menu:", error);
+      res.status(500).json({ error: "Failed to fetch venue menu" });
+    }
+  });
+
+  app.get("/api/venues/:id/pending-shots", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      // Mock data for now - would filter by venue and status
+      res.json([
+        {
+          id: 1,
+          senderName: "John D.",
+          recipientName: "Sarah M.",
+          tequilaName: "Don Julio Reposado",
+          amount: 12,
+          redemptionCode: "THC-A1B2C3",
+          status: "pending",
+          createdAt: new Date(),
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        }
+      ]);
+    } catch (error) {
+      console.error("Error fetching pending shots:", error);
+      res.status(500).json({ error: "Failed to fetch pending shots" });
+    }
+  });
+
+  app.get("/api/venues/:id/analytics", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+      const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+      const analytics = await storage.getVenueAnalytics(venueId, startDate, endDate);
+      
+      // Calculate today's stats
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayStats = analytics.find(a => 
+        new Date(a.date).toDateString() === today.toDateString()
+      );
+      
+      res.json({
+        todayRevenue: todayStats?.revenue || 0,
+        todayRedeemed: todayStats?.shotsRedeemed || 0,
+        avgWaitTime: todayStats?.avgRedemptionTime || 15,
+        analytics
+      });
+    } catch (error) {
+      console.error("Error fetching venue analytics:", error);
+      res.status(500).json({ error: "Failed to fetch venue analytics" });
+    }
+  });
+
+  // Shot gift routes
+  app.post("/api/shot-gifts", async (req, res) => {
+    try {
+      const gift = await storage.createShotGift(req.body);
+      res.json(gift);
+    } catch (error) {
+      console.error("Error creating shot gift:", error);
+      res.status(500).json({ error: "Failed to create shot gift" });
+    }
+  });
+
+  app.get("/api/shot-gifts/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const gift = await storage.getShotGift(id);
+      if (!gift) {
+        return res.status(404).json({ error: "Shot gift not found" });
+      }
+      res.json(gift);
+    } catch (error) {
+      console.error("Error fetching shot gift:", error);
+      res.status(500).json({ error: "Failed to fetch shot gift" });
+    }
+  });
+
+  app.get("/api/users/:id/sent-gifts", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const gifts = await storage.getUserSentGifts(userId);
+      res.json(gifts);
+    } catch (error) {
+      console.error("Error fetching sent gifts:", error);
+      res.status(500).json({ error: "Failed to fetch sent gifts" });
+    }
+  });
+
+  app.get("/api/users/:id/received-gifts", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const gifts = await storage.getUserReceivedGifts(userId);
+      res.json(gifts);
+    } catch (error) {
+      console.error("Error fetching received gifts:", error);
+      res.status(500).json({ error: "Failed to fetch received gifts" });
+    }
+  });
+
+  app.post("/api/shot-gifts/redeem", async (req, res) => {
+    try {
+      const { code } = req.body;
+      if (!code) {
+        return res.status(400).json({ error: "Redemption code is required" });
+      }
+      const gift = await storage.redeemShotGift(code);
+      res.json(gift);
+    } catch (error) {
+      console.error("Error redeeming shot gift:", error);
+      res.status(500).json({ error: "Failed to redeem shot gift" });
+    }
+  });
+
+  // Payment method routes
+  app.get("/api/users/:id/payment-methods", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const methods = await storage.getUserPaymentMethods(userId);
+      res.json(methods);
+    } catch (error) {
+      console.error("Error fetching payment methods:", error);
+      res.status(500).json({ error: "Failed to fetch payment methods" });
+    }
+  });
+
+  app.post("/api/payment-methods", async (req, res) => {
+    try {
+      const method = await storage.createPaymentMethod(req.body);
+      res.json(method);
+    } catch (error) {
+      console.error("Error creating payment method:", error);
+      res.status(500).json({ error: "Failed to create payment method" });
+    }
+  });
+
+  app.put("/api/users/:userId/payment-methods/:methodId/default", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const methodId = parseInt(req.params.methodId);
+      await storage.setDefaultPaymentMethod(userId, methodId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error setting default payment method:", error);
+      res.status(500).json({ error: "Failed to set default payment method" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

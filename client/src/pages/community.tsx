@@ -3,7 +3,7 @@ import CreatePostModal from "@/components/create-post-modal";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { useQuery } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Plus, MessageSquare } from "lucide-react";
+import { Heart, MessageCircle, Star, Plus, MessageSquare, Gift } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
@@ -42,6 +42,11 @@ export default function Community() {
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-bold text-gray-900">Community</h1>
             <div className="flex items-center space-x-2">
+              <Link href="/send-shot">
+                <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+                  <Gift className="w-5 h-5 text-gray-700" />
+                </button>
+              </Link>
               <Link href="/messages">
                 <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
                   <MessageSquare className="w-5 h-5 text-gray-700" />
