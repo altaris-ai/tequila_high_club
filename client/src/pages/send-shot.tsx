@@ -64,12 +64,17 @@ export default function SendShot() {
 
   const sendShotMutation = useMutation({
     mutationFn: async (giftData: any) => {
-      return apiRequest('/api/shot-gifts', {
+      const response = await fetch('/api/shot-gifts', {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(giftData),
       });
+      if (!response.ok) throw new Error('Failed to send shot');
+      return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       toast({
         title: "Shot sent successfully!",
         description: `Redemption code: ${data.redemptionCode}`,
