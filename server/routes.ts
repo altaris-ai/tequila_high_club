@@ -960,6 +960,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin endpoint to import/update brand data from Agave Matchmaker
+  app.post("/api/admin/import-brands", async (req, res) => {
+    try {
+      console.log("Starting brand import from Agave Matchmaker...");
+      const { runImport } = await import("./agave-matchmaker-import");
+      const result = await runImport();
+      res.json({
+        success: true,
+        message: "Brand import completed successfully",
+        ...result
+      });
+    } catch (error) {
+      console.error("Brand import failed:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to import brand data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
