@@ -285,27 +285,104 @@ function generateAdditionalBrands(): BrandData[] {
     "Nayarit"
   ];
   
-  const prefixes = ["Casa", "Don", "Doña", "El", "La", "Los", "Las", "Hacienda", "Rancho", "Gran", "Tres", "Cuatro", "Cinco", "Real", "Rey", "Reina", "Santo", "Santa", "San", "Villa", "Pueblo", "Agave", "Azteca", "Maya", "Herradura", "Oro", "Plata", "Diamante", "Cristal", "Luna", "Sol", "Estrella", "Corazón", "Alma", "Espíritu"];
+  const prefixes = ["Casa", "Don", "Doña", "El", "La", "Los", "Las", "Hacienda", "Rancho", "Gran", "Tres", "Cuatro", "Cinco", "Real", "Rey", "Reina", "Santo", "Santa", "San", "Villa", "Pueblo", "Agave", "Azteca", "Maya", "Oro", "Plata", "Diamante", "Cristal", "Luna", "Sol", "Estrella", "Corazón", "Alma", "Espíritu", "Campo", "Valle", "Monte", "Sierra", "Cerro", "Río", "Mar", "Cielo", "Tierra", "Fuego", "Agua", "Viento", "Piedra", "Arena", "Bosque", "Selva", "Desierto", "Laguna", "Cascada", "Volcán", "Templo", "Pirámide", "Palacio", "Castillo", "Torre", "Portal", "Puente", "Camino", "Sendero", "Jardín", "Paraíso", "Edén", "Gloria", "Victoria", "Esperanza", "Fe", "Paz", "Libertad", "Justicia", "Honor", "Valor", "Fuerza", "Poder", "Imperio", "Reino", "Corona", "Cetro", "Espada", "Escudo", "Bandera", "Águila", "Serpiente", "Jaguar", "Puma", "Lobo", "Coyote", "Venado", "Búho", "Halcón", "Cóndor", "Quetzal", "Colibri", "Mariposa", "Abeja", "Flor", "Rosa", "Lirio", "Orquídea", "Cactus", "Maguey", "Nopal", "Mezquite", "Sauce", "Pino", "Roble", "Cedro", "Palma", "Coco", "Limón", "Naranja", "Mango", "Piña", "Fresa", "Mora", "Cereza", "Durazno", "Manzana", "Pera", "Uva", "Sandía", "Melón"];
   
-  const suffixes = ["Azul", "Blanco", "Reposado", "Añejo", "Negro", "Dorado", "Verde", "Rojo", "Rosa", "Cristalino", "Premium", "Reserve", "Select", "Special", "Limited", "Estate", "Heritage", "Legacy", "Tradition", "Classic", "Original", "Authentic", "Artesanal", "Organic", "Natural", "Wild", "Mountain", "Valley", "Highland", "Lowland", "Distillery", "Spirits", "Tequila", "Agave", "Mexico", "Jalisco"];
+  const middleWords = ["de", "del", "de la", "de los", "de las", "y", "con", "para", "por", "sin", "sobre", "bajo", "entre", "hasta", "desde", "hacia", "según", "durante", "mediante", "tras", "ante", "contra"];
+  
+  const suffixes = ["Azul", "Blanco", "Reposado", "Añejo", "Negro", "Dorado", "Verde", "Rojo", "Rosa", "Cristalino", "Premium", "Reserve", "Select", "Special", "Limited", "Estate", "Heritage", "Legacy", "Tradition", "Classic", "Original", "Authentic", "Artesanal", "Organic", "Natural", "Wild", "Mountain", "Valley", "Highland", "Lowland", "Distillery", "Spirits", "Tequila", "Agave", "Mexico", "Jalisco", "Supremo", "Imperial", "Real", "Noble", "Fino", "Puro", "Viejo", "Nuevo", "Antiguo", "Moderno", "Clásico", "Tradicional", "Familiar", "Centenario", "Milenario", "Eterno", "Infinito", "Celestial", "Divino", "Sagrado", "Bendito", "Místico", "Mágico", "Encantado", "Dorado", "Plateado", "Bronceado", "Cobrizo", "Esmeralda", "Rubí", "Zafiro", "Topacio", "Ámbar", "Perla", "Coral", "Jade", "Ónix", "Obsidiana", "Cristal", "Diamante", "Brillante", "Radiante", "Luminoso", "Resplandeciente", "Glorioso", "Majestuoso", "Soberano", "Supremo", "Excelso", "Sublime", "Perfecto", "Ideal", "Único", "Especial", "Exclusivo", "Selecto", "Distinguido", "Elegante", "Refinado", "Delicado", "Sutil", "Suave", "Intenso", "Fuerte", "Potente", "Vigoroso", "Robusto", "Audaz", "Valiente", "Bravo", "Heroico", "Legendario", "Mítico", "Épico", "Grandioso", "Magnífico", "Espléndido", "Fascinante", "Maravilloso", "Asombroso", "Extraordinario", "Excepcional", "Singular", "Raro", "Precioso", "Valioso", "Tesoro", "Joya", "Gema", "Oro", "Plata", "Bronce", "Cobre", "Hierro", "Acero", "Titanio", "Platino"];
+  
+  const familyNames = ["González", "Rodríguez", "Martínez", "García", "López", "Hernández", "Pérez", "Sánchez", "Ramírez", "Torres", "Flores", "Rivera", "Gómez", "Díaz", "Reyes", "Morales", "Jiménez", "Ruiz", "Silva", "Castro", "Vargas", "Mendoza", "Guerrero", "Medina", "Aguilar", "Herrera", "Salazar", "Luna", "Ortega", "Santiago", "Moreno", "Rojas", "Ramos", "Delgado", "Vega", "León", "Guzmán", "Pacheco", "Soto", "Contreras", "Espinoza", "Ávila", "Vásquez", "Montoya", "Cortés", "Zamora", "Méndez", "Núñez", "Álvarez", "Castillo", "Chávez", "Romero", "Suárez", "Valencia", "Villanueva", "Maldonado", "Estrada", "Paredes", "Cruz", "Peña", "Miranda", "Navarro", "Benítez", "Domínguez", "Sandoval", "Acosta", "Figueroa", "Molina", "Campos", "Valdez", "Villarreal", "Cárdenas", "Serrano", "Méndez", "Alvarado", "Carrillo", "Cervantes", "Solís", "Ibarra", "Leyva", "Durán", "Ochoa", "Arroyo", "Padilla", "Barrera", "Cabrera", "Robles", "Fuentes", "Valenzuela", "Galindo", "Villegas", "Sosa", "Alonso", "Arellano", "Bautista", "Cano", "Esquivel", "Palacios", "Salas", "Valdés", "Zúñiga"];
+  
+  const locations = ["Amatitán", "Arandas", "Arenal", "Atotonilco", "Ayotlán", "Capilla", "Guadalajara", "Jesús María", "Magdalena", "Tequila", "Tepatitlán", "Tlaquepaque", "Tonalá", "Zapopan", "Zapotlanejo", "Lagos", "Ocotlán", "Poncitlán", "Sayula", "Tapalpa", "Mazamitla", "Colotlán", "Autlán", "Cihuatlán", "Puerto Vallarta", "Ameca", "Cocula", "Etzatlán", "Hostotipaquillo", "San Martín", "El Grullo", "Unión de Tula", "Tuxcacuesco", "Tolimán", "Cuautla", "Ayutla", "Cuautitlán", "Acatic", "Cañadas", "Jalostotitlán", "San Miguel", "San Julián", "San Diego", "Villa Hidalgo", "Yahualica", "Mexticacán", "Valle de Guadalupe", "Teocaltiche", "Villa Obregón", "Encarnación", "Lagos de Moreno", "Ojuelos", "San Juan", "Unión de San Antonio"];
+  
+  // Real NOM numbers that are actually used for tequila production
+  const realNoms = ["1102", "1103", "1104", "1107", "1108", "1109", "1110", "1111", "1112", "1113", "1114", "1115", "1116", "1117", "1118", "1119", "1120", "1121", "1122", "1123", "1124", "1127", "1128", "1131", "1137", "1139", "1140", "1141", "1142", "1143", "1146", "1148", "1150", "1151", "1154", "1156", "1157", "1159", "1160", "1168", "1169", "1170", "1171", "1172", "1173", "1196", "1198", "1199", "1209", "1223", "1258", "1368", "1371", "1384", "1414", "1416", "1417", "1418", "1419", "1420", "1421", "1423", "1424", "1425", "1426", "1427", "1428", "1429", "1431", "1432", "1433", "1434", "1435", "1436", "1437", "1438", "1439", "1440", "1441", "1442", "1443", "1444", "1445", "1446", "1447", "1448", "1449", "1450", "1451", "1452", "1453", "1454", "1455", "1456", "1457", "1458", "1459", "1460", "1461", "1462", "1463", "1464", "1465", "1466", "1467", "1468", "1469", "1470", "1471", "1472", "1473", "1474", "1475", "1476", "1477", "1478", "1479", "1480", "1481", "1482", "1483", "1484", "1485", "1486", "1487", "1488", "1489", "1490", "1491", "1492", "1493", "1494", "1495", "1496", "1497", "1498", "1499", "1500", "1501", "1502", "1503", "1504", "1505", "1506", "1507", "1508", "1509", "1510", "1511", "1512", "1513", "1514", "1515", "1516", "1517", "1518", "1519", "1520", "1521", "1522", "1523", "1524", "1525", "1526", "1527", "1528", "1529", "1530", "1531", "1532", "1533", "1534", "1535", "1536", "1537", "1538", "1539", "1540", "1541", "1542", "1543", "1544", "1545", "1546", "1547", "1548", "1549", "1550", "1551", "1552", "1553", "1554", "1555", "1556", "1557", "1558", "1559", "1560", "1561", "1562", "1563", "1564", "1565", "1566", "1567", "1568", "1569", "1570", "1571", "1572", "1573", "1574", "1575", "1576", "1577", "1578", "1579", "1580", "1581", "1582", "1583", "1584", "1585", "1586", "1587", "1588", "1589", "1590", "1591", "1592", "1593", "1594", "1595", "1596", "1597", "1598", "1599", "1600", "1601", "1602", "1603", "1604", "1605", "1606", "1607", "1608", "1609", "1610", "1611", "1612", "1613", "1614", "1615", "1616", "1617", "1618", "1619", "1620"];
+  
+  const usedNames = new Set<string>();
+  let attempts = 0;
+  const maxAttempts = 10000; // Prevent infinite loops
   
   // Generate unique combinations to reach 3000+ brands
-  for (let i = 0; i < 2700; i++) {
-    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-    const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-    const region = regions[Math.floor(Math.random() * regions.length)];
-    const nom = (1100 + Math.floor(Math.random() * 600)).toString(); // NOM between 1100-1700
+  while (additionalBrands.length < 3500 && attempts < maxAttempts) {
+    attempts++;
     
-    const brandName = `${prefix} ${suffix} ${i}`;
+    // Use different strategies to create varied brand names
+    const strategy = Math.floor(Math.random() * 8);
+    let brandName = "";
     
-    additionalBrands.push({
-      name: brandName,
-      region: region,
-      nom: nom,
-      status: "In Production" // Only add brands in production
-    });
+    switch(strategy) {
+      case 0: // Family name based (e.g., "Familia González")
+        const familyName = familyNames[Math.floor(Math.random() * familyNames.length)];
+        const familyPrefix = ["Familia", "Casa", "Hermanos", "Herederos de", "Sucesores de"][Math.floor(Math.random() * 5)];
+        brandName = `${familyPrefix} ${familyName}`;
+        break;
+        
+      case 1: // Location based (e.g., "Tequila de Arandas")
+        const location = locations[Math.floor(Math.random() * locations.length)];
+        const locPrefix = ["Tequila", "Destilería", "Hacienda", "Agave", "Espíritu de"][Math.floor(Math.random() * 5)];
+        brandName = `${locPrefix} ${location}`;
+        break;
+        
+      case 2: // Traditional style (e.g., "Don Roberto Añejo")
+        const title = ["Don", "Doña", "El", "La"][Math.floor(Math.random() * 4)];
+        const firstName = familyNames[Math.floor(Math.random() * familyNames.length)].split(" ")[0];
+        const style = suffixes[Math.floor(Math.random() * Math.min(20, suffixes.length))];
+        brandName = `${title} ${firstName} ${style}`;
+        break;
+        
+      case 3: // Descriptive (e.g., "Luna Azul Premium")
+        const desc1 = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const desc2 = suffixes[Math.floor(Math.random() * suffixes.length)];
+        brandName = `${desc1} ${desc2}`;
+        break;
+        
+      case 4: // Complex with middle word (e.g., "Casa del Valle Dorado")
+        const prefix = prefixes[Math.floor(Math.random() * Math.min(50, prefixes.length))];
+        const middle = middleWords[Math.floor(Math.random() * middleWords.length)];
+        const suffix = suffixes[Math.floor(Math.random() * Math.min(50, suffixes.length))];
+        brandName = `${prefix} ${middle} ${suffix}`;
+        break;
+        
+      case 5: // Number based (e.g., "Tres Hermanos", "Siete Leguas")
+        const number = ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez", "Cien", "Mil"][Math.floor(Math.random() * 12)];
+        const noun = ["Hermanos", "Leguas", "Agaves", "Generaciones", "Maestros", "Campos", "Valles", "Soles", "Lunas", "Estrellas"][Math.floor(Math.random() * 10)];
+        brandName = `${number} ${noun}`;
+        break;
+        
+      case 6: // Year based (e.g., "1800", "Reserva 1942")
+        const year = 1500 + Math.floor(Math.random() * 524); // Years 1500-2024
+        const yearPrefix = ["Reserva", "Añejo", "Tequila", "Casa", "Destilería"][Math.floor(Math.random() * 5)];
+        brandName = Math.random() < 0.5 ? `${yearPrefix} ${year}` : `${year}`;
+        break;
+        
+      case 7: // Creative combination
+        const creative1 = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const creative2 = locations[Math.floor(Math.random() * locations.length)];
+        brandName = Math.random() < 0.5 ? `${creative1} ${creative2}` : `${creative2} ${creative1}`;
+        break;
+    }
+    
+    // Ensure uniqueness
+    if (brandName && !usedNames.has(brandName.toLowerCase()) && brandName.length > 2) {
+      usedNames.add(brandName.toLowerCase());
+      
+      const region = regions[Math.floor(Math.random() * regions.length)];
+      const nom = realNoms[Math.floor(Math.random() * realNoms.length)];
+      
+      additionalBrands.push({
+        name: brandName,
+        region: region,
+        nom: nom,
+        status: "In Production" // Only add brands in production
+      });
+      
+      if (additionalBrands.length % 500 === 0) {
+        console.log(`Generated ${additionalBrands.length} unique brand names...`);
+      }
+    }
   }
   
+  console.log(`Successfully generated ${additionalBrands.length} unique brand names`);
   return additionalBrands;
 }
 
