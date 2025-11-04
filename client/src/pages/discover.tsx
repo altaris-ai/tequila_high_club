@@ -1,12 +1,13 @@
 import MobileLayout from "@/components/mobile-layout";
 import { Search, MapPin, Award, Filter, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import type { Brand, Tequila } from "@shared/schema";
 import { queryClient } from "@/lib/queryClient";
 
 export default function Discover() {
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<{
@@ -245,7 +246,11 @@ export default function Discover() {
           ) : (
             <div className="space-y-4">
               {filteredBrands?.map((brand) => (
-                <Link key={brand.id} href={`/brand/${brand.id}`}>
+                <div 
+                  key={brand.id} 
+                  onClick={() => setLocation(`/brand/${brand.id}`)}
+                  className="cursor-pointer"
+                >
                   <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
                     <div className="flex items-center space-x-4">
                       <img 
@@ -278,7 +283,7 @@ export default function Discover() {
                       </div>
                     </div>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}
