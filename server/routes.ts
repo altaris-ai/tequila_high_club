@@ -963,9 +963,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Admin endpoint to import/update brand data from Agave Matchmaker
   app.post("/api/admin/import-brands", async (req, res) => {
     try {
-      console.log("Starting brand import from Agave Matchmaker...");
-      const { runImport } = await import("./agave-matchmaker-import");
-      const result = await runImport();
+      console.log("Starting comprehensive brand import...");
+      const { importAllBrandsWithGenerated } = await import("./fetch-all-brands");
+      const result = await importAllBrandsWithGenerated();
       res.json({
         success: true,
         message: "Brand import completed successfully",
