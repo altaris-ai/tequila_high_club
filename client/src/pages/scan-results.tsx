@@ -1,13 +1,12 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle } from "lucide-react";
+import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle, Search, Keyboard } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { Brand } from "@shared/schema";
 
 interface ScanMatchResult {
   found: boolean;
   confidence: number;
+  needsManualInput?: boolean;
   brand?: {
     id: number;
     name: string;
@@ -30,45 +29,69 @@ export default function ScanResults() {
   const [scanResult, setScanResult] = useState<ScanMatchResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [manualInput, setManualInput] = useState("");
+  const [isManualSearching, setIsManualSearching] = useState(false);
   
   const uploadedImage = localStorage.getItem('scannedImage');
 
-  useEffect(() => {
-    const analyzeImage = async () => {
-      if (!uploadedImage) {
-        setIsAnalyzing(false);
-        return;
-      }
-      
-      try {
-        const base64Content = uploadedImage.replace(/^data:image\/\w+;base64,/, '');
-        
-        const response = await fetch('/api/scan/intelligent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64Content })
-        });
-        
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Scan failed');
-        }
-        
-        const result: ScanMatchResult = await response.json();
-        console.log('Intelligent scan result:', result);
-        setScanResult(result);
-      } catch (err: any) {
-        console.error('Scan error:', err);
-        setError(err.message || 'Failed to analyze image');
-      }
-      
+  const performScan = async (manualTexts?: string[]) => {
+    if (!uploadedImage && !manualTexts) {
       setIsAnalyzing(false);
-    };
-    
-    if (uploadedImage && !scanResult && isAnalyzing) {
-      analyzeImage();
+      return;
     }
-  }, [uploadedImage, scanResult, isAnalyzing]);
+    
+    setIsAnalyzing(true);
+    setError(null);
+    
+    try {
+      const body: any = {};
+      
+      if (manualTexts) {
+        body.manualTexts = manualTexts;
+      } else {
+        const base64Content = uploadedImage!.replace(/^data:image\/\w+;base64,/, '');
+        body.image = base64Content;
+      }
+      
+      const response = await fetch('/api/scan/intelligent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Scan failed');
+      }
+      
+      const result: ScanMatchResult = await response.json();
+      console.log('Intelligent scan result:', result);
+      setScanResult(result);
+    } catch (err: any) {
+      console.error('Scan error:', err);
+      setError(err.message || 'Failed to analyze image');
+    }
+    
+    setIsAnalyzing(false);
+    setIsManualSearching(false);
+  };
+
+  useEffect(() => {
+    if (uploadedImage && !scanResult && isAnalyzing) {
+      performScan();
+    } else if (!uploadedImage) {
+      setIsAnalyzing(false);
+    }
+  }, [uploadedImage]);
+
+  const handleManualSearch = () => {
+    if (manualInput.trim()) {
+      setIsManualSearching(true);
+      const texts = manualInput.split(/[\s,]+/).filter(t => t.length > 0);
+      texts.push(manualInput.trim());
+      performScan(texts);
+    }
+  };
 
   const handleAddToCollection = () => {
     setLocation('/collection');
@@ -130,9 +153,13 @@ export default function ScanResults() {
                   <div className="w-10 h-10 bg-brand-red/40 rounded-full animate-ping" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-gray-900 mb-2">Analyzing Image</h3>
-                  <p className="text-gray-600 text-sm">Using AI to identify your tequila...</p>
-                  <p className="text-gray-500 text-xs mt-2">Reading label text and matching against 2,067 brands</p>
+                  <h3 className="font-bold text-gray-900 mb-2">
+                    {isManualSearching ? 'Searching Database' : 'Analyzing Image'}
+                  </h3>
+                  <p className="text-gray-600 text-sm">
+                    {isManualSearching ? 'Finding matching brands...' : 'Using AI to identify your tequila...'}
+                  </p>
+                  <p className="text-gray-500 text-xs mt-2">Matching against 2,067 authentic brands</p>
                 </div>
               </div>
             </div>
@@ -144,11 +171,7 @@ export default function ScanResults() {
               <h3 className="font-bold text-red-900 mb-2">Scan Error</h3>
               <p className="text-red-700 text-sm mb-4">{error}</p>
               <button 
-                onClick={() => {
-                  setError(null);
-                  setIsAnalyzing(true);
-                  setScanResult(null);
-                }}
+                onClick={() => performScan()}
                 className="bg-red-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-red-700 transition-colors mr-2"
               >
                 Retry
@@ -159,6 +182,55 @@ export default function ScanResults() {
               >
                 New Scan
               </button>
+            </div>
+          </section>
+        ) : scanResult?.needsManualInput ? (
+          <section className="px-4">
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
+              <div className="flex items-start space-x-3 mb-4">
+                <Keyboard className="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-bold text-blue-900 mb-2">Manual Entry Required</h3>
+                  <p className="text-blue-800 text-sm">{scanResult.message}</p>
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <input
+                    type="text"
+                    placeholder="e.g. Patron XO Cafe, Don Julio 1942"
+                    value={manualInput}
+                    onChange={(e) => setManualInput(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleManualSearch()}
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-blue-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    data-testid="input-manual-brand"
+                  />
+                </div>
+                
+                <button
+                  onClick={handleManualSearch}
+                  disabled={!manualInput.trim()}
+                  className="w-full bg-blue-600 text-white rounded-lg py-3 px-4 font-semibold hover:bg-blue-700 disabled:bg-blue-300 transition-colors"
+                  data-testid="button-search-brand"
+                >
+                  Search for Brand
+                </button>
+
+                <p className="text-blue-700 text-xs text-center">
+                  Type the brand name you see on the bottle label
+                </p>
+              </div>
+              
+              <div className="mt-4 pt-4 border-t border-blue-200">
+                <button 
+                  onClick={() => setLocation('/discover')}
+                  className="w-full bg-blue-100 text-blue-800 rounded-lg py-2 px-4 font-medium hover:bg-blue-200 transition-colors"
+                >
+                  Browse All Brands
+                </button>
+              </div>
             </div>
           </section>
         ) : scanResult?.found && scanResult.brand ? (
@@ -190,13 +262,13 @@ export default function ScanResults() {
                   )}
                   <span className="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
                     <Eye className="w-3 h-3" />
-                    OCR
+                    MATCHED
                   </span>
                 </div>
                 
                 {scanResult.matchDetails.detectedTexts.length > 0 && (
                   <div className="mt-3 text-xs text-gray-600">
-                    <span className="font-medium">Detected text: </span>
+                    <span className="font-medium">Matched text: </span>
                     {scanResult.matchDetails.detectedTexts.slice(0, 5).join(' • ')}
                   </div>
                 )}
@@ -270,7 +342,7 @@ export default function ScanResults() {
             <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
               <div className="flex items-start space-x-3">
                 <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-0.5" />
-                <div>
+                <div className="flex-1">
                   <h3 className="font-bold text-yellow-900 mb-2">Unable to Identify</h3>
                   <p className="text-yellow-800 text-sm mb-3">{scanResult.message}</p>
                   
@@ -283,14 +355,28 @@ export default function ScanResults() {
                     </div>
                   )}
                   
-                  <div className="space-y-2">
-                    <p className="text-yellow-700 text-sm font-medium">Tips for better results:</p>
-                    <ul className="text-yellow-700 text-xs space-y-1">
-                      <li>• Make sure the brand name on the label is clearly visible</li>
-                      <li>• Try to capture the NOM number (usually near the bottom of the label)</li>
-                      <li>• Ensure good lighting without glare on the bottle</li>
-                      <li>• Get close enough so the label fills most of the frame</li>
-                    </ul>
+                  <div className="space-y-3">
+                    <p className="text-yellow-700 text-sm font-medium">Try entering the brand name manually:</p>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                      <input
+                        type="text"
+                        placeholder="e.g. Patron, Don Julio, Herradura"
+                        value={manualInput}
+                        onChange={(e) => setManualInput(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handleManualSearch()}
+                        className="w-full pl-10 pr-4 py-3 bg-white border border-yellow-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                        data-testid="input-manual-brand-retry"
+                      />
+                    </div>
+                    
+                    <button
+                      onClick={handleManualSearch}
+                      disabled={!manualInput.trim()}
+                      className="w-full bg-yellow-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-yellow-700 disabled:bg-yellow-300 transition-colors"
+                    >
+                      Search for "{manualInput || 'Brand'}"
+                    </button>
                   </div>
                 </div>
               </div>
@@ -298,15 +384,15 @@ export default function ScanResults() {
               <div className="mt-4 flex space-x-2">
                 <button 
                   onClick={() => setLocation('/scan')}
-                  className="flex-1 bg-yellow-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-yellow-700 transition-colors"
+                  className="flex-1 bg-yellow-100 text-yellow-800 rounded-lg py-2 px-4 font-medium hover:bg-yellow-200 transition-colors"
                 >
-                  Try Again
+                  New Photo
                 </button>
                 <button 
                   onClick={() => setLocation('/discover')}
                   className="flex-1 bg-yellow-100 text-yellow-800 rounded-lg py-2 px-4 font-medium hover:bg-yellow-200 transition-colors"
                 >
-                  Search Manually
+                  Browse Brands
                 </button>
               </div>
             </div>

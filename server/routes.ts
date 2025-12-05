@@ -604,60 +604,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Intelligent bottle scan endpoint - matches OCR text against brand database
   app.post("/api/scan/intelligent", async (req, res) => {
     try {
-      const { image } = req.body;
+      const { image, manualTexts } = req.body;
       
-      if (!image) {
-        return res.status(400).json({ message: "Image data is required" });
+      if (!image && !manualTexts) {
+        return res.status(400).json({ message: "Image data or manual texts required" });
       }
 
-      // First, perform OCR using Google Vision
-      if (!process.env.GOOGLE_API_KEY) {
-        return res.status(503).json({ 
-          found: false,
-          confidence: 0,
-          message: "Google Vision API not configured. Please set GOOGLE_API_KEY."
-        });
-      }
-
-      const apiKey = process.env.GOOGLE_API_KEY;
-      const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+      let texts: string[] = [];
       
-      const apiResponse = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requests: [{
-            image: { content: image },
-            features: [{ type: 'TEXT_DETECTION', maxResults: 100 }]
-          }]
-        })
-      });
-      
-      if (!apiResponse.ok) {
-        const errorData = await apiResponse.json();
-        throw new Error(errorData.error?.message || 'Google Vision API request failed');
-      }
-      
-      const apiData = await apiResponse.json();
-      const visionResult = apiData.responses[0];
-      
-      // Extract all detected texts
-      const texts: string[] = [];
-      if (visionResult.textAnnotations && visionResult.textAnnotations.length > 0) {
-        // First annotation is the full text
-        if (visionResult.textAnnotations[0]?.description) {
-          const fullText = visionResult.textAnnotations[0].description;
-          // Split by newlines and add each line
-          fullText.split('\n').forEach((line: string) => {
-            if (line.trim()) texts.push(line.trim());
+      // If manual texts provided (fallback mode), use those
+      if (manualTexts && Array.isArray(manualTexts)) {
+        texts = manualTexts;
+        console.log('Using manual texts for matching:', texts);
+      } else {
+        // Try Google Vision OCR
+        if (!process.env.GOOGLE_API_KEY) {
+          return res.json({ 
+            found: false,
+            confidence: 0,
+            needsManualInput: true,
+            matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+            message: "OCR not available. Please enter the brand name manually."
           });
         }
-        // Also add individual word annotations
-        for (let i = 1; i < visionResult.textAnnotations.length; i++) {
-          const word = visionResult.textAnnotations[i]?.description;
-          if (word && !texts.includes(word)) {
-            texts.push(word);
+
+        const apiKey = process.env.GOOGLE_API_KEY;
+        const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+        
+        try {
+          const apiResponse = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              requests: [{
+                image: { content: image },
+                features: [{ type: 'TEXT_DETECTION', maxResults: 100 }]
+              }]
+            })
+          });
+          
+          const apiData = await apiResponse.json();
+          
+          // Check for billing/API errors
+          if (apiData.error || !apiResponse.ok) {
+            const errorMessage = apiData.error?.message || 'Google Vision API error';
+            console.log('Google Vision API error:', errorMessage);
+            
+            // If billing error, return with manual input request
+            if (errorMessage.includes('billing') || errorMessage.includes('BILLING')) {
+              return res.json({ 
+                found: false,
+                confidence: 0,
+                needsManualInput: true,
+                matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+                message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
+              });
+            }
+            
+            throw new Error(errorMessage);
           }
+          
+          const visionResult = apiData.responses[0];
+          
+          // Check for errors in the response
+          if (visionResult.error) {
+            console.log('Vision API response error:', visionResult.error);
+            return res.json({ 
+              found: false,
+              confidence: 0,
+              needsManualInput: true,
+              matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+              message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
+            });
+          }
+          
+          // Extract all detected texts
+          if (visionResult.textAnnotations && visionResult.textAnnotations.length > 0) {
+            // First annotation is the full text
+            if (visionResult.textAnnotations[0]?.description) {
+              const fullText = visionResult.textAnnotations[0].description;
+              fullText.split('\n').forEach((line: string) => {
+                if (line.trim()) texts.push(line.trim());
+              });
+            }
+            // Also add individual word annotations
+            for (let i = 1; i < visionResult.textAnnotations.length; i++) {
+              const word = visionResult.textAnnotations[i]?.description;
+              if (word && !texts.includes(word)) {
+                texts.push(word);
+              }
+            }
+          }
+        } catch (apiError: any) {
+          console.log('Google Vision API call failed:', apiError.message);
+          return res.json({ 
+            found: false,
+            confidence: 0,
+            needsManualInput: true,
+            matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+            message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
+          });
         }
       }
 
@@ -670,10 +716,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(matchResult);
     } catch (error: any) {
       console.error('Intelligent scan error:', error);
-      res.status(500).json({ 
+      res.json({ 
         found: false,
         confidence: 0,
-        message: error.message || "Failed to scan bottle"
+        needsManualInput: true,
+        matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+        message: "Scan failed. Please enter the brand name manually."
       });
     }
   });
