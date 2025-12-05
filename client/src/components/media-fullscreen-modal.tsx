@@ -91,13 +91,18 @@ export default function MediaFullscreenModal({
           <div className={`relative ${getAspectRatioClass(currentMedia.aspectRatio)}`}>
             <video
               ref={videoRef}
-              src={currentMedia.mediaUrl}
+              src={currentMedia.mediaUrl || ''}
               className="w-full h-full object-contain"
               controls
               autoPlay
               loop
               muted={isMuted}
               playsInline
+              preload="metadata"
+              onError={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
             />
             
             {/* Video sound toggle */}

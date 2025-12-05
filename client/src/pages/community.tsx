@@ -3,7 +3,7 @@ import CreatePostModal from "@/components/create-post-modal";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { useQuery } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Plus, MessageSquare, Gift } from "lucide-react";
+import { Heart, MessageCircle, Star, Send, Gift, Edit3 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
@@ -37,44 +37,56 @@ export default function Community() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-gray-50">
-        {/* Community Header */}
+        {/* User Stats - Your social stats */}
         <section className="bg-white px-4 py-4 border-b border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-xl font-bold text-gray-900">Community</h1>
-            <div className="flex items-center space-x-2">
-              <Link href="/send-shot">
-                <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-                  <Gift className="w-5 h-5 text-gray-700" />
-                </button>
-              </Link>
-              <Link href="/messages">
-                <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-                  <MessageSquare className="w-5 h-5 text-gray-700" />
-                </button>
-              </Link>
-              <button 
-                onClick={() => setIsCreateModalOpen(true)}
-                className="bg-brand-red text-white p-2 rounded-full hover:bg-red-600 transition-colors"
-              >
-                <Plus className="w-5 h-5" />
-              </button>
-            </div>
+          <div className="flex justify-around mb-4">
+            <button className="text-center" data-testid="stat-following">
+              <div className="text-xl font-bold text-gray-900">128</div>
+              <div className="text-xs text-gray-500">Following</div>
+            </button>
+            <button className="text-center" data-testid="stat-followers">
+              <div className="text-xl font-bold text-gray-900">1.2K</div>
+              <div className="text-xs text-gray-500">Followers</div>
+            </button>
+            <button className="text-center" data-testid="stat-likes">
+              <div className="text-xl font-bold text-gray-900">5.4K</div>
+              <div className="text-xs text-gray-500">Likes</div>
+            </button>
           </div>
           
-          {/* Community Stats */}
-          <div className="flex space-x-6">
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">2.4K</div>
-              <div className="text-xs text-gray-500">Members</div>
-            </div>
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">145</div>
-              <div className="text-xs text-gray-500">Posts Today</div>
-            </div>
-            <div className="text-center">
-              <div className="text-lg font-bold text-gray-900">4.8</div>
-              <div className="text-xs text-gray-500">Avg Rating</div>
-            </div>
+          {/* Action Buttons Row */}
+          <div className="grid grid-cols-3 gap-3">
+            {/* Messages Button */}
+            <Link href="/messages">
+              <button 
+                className="flex flex-col items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-xl py-3 px-2 transition-colors w-full"
+                data-testid="button-messages"
+              >
+                <Send className="w-5 h-5 text-brand-red mb-1" />
+                <span className="text-xs font-medium text-gray-700">Messages</span>
+              </button>
+            </Link>
+            
+            {/* Send a Shot Button */}
+            <Link href="/send-shot">
+              <button 
+                className="flex flex-col items-center justify-center bg-gradient-to-r from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 rounded-xl py-3 px-2 transition-colors w-full border border-amber-200"
+                data-testid="button-send-shot"
+              >
+                <Gift className="w-5 h-5 text-amber-600 mb-1" />
+                <span className="text-xs font-medium text-amber-700">Send a Shot</span>
+              </button>
+            </Link>
+            
+            {/* Create Post Button */}
+            <button 
+              onClick={() => setIsCreateModalOpen(true)}
+              className="flex flex-col items-center justify-center bg-brand-red hover:bg-red-600 rounded-xl py-3 px-2 transition-colors"
+              data-testid="button-create-post"
+            >
+              <Edit3 className="w-5 h-5 text-white mb-1" />
+              <span className="text-xs font-medium text-white">Create Post</span>
+            </button>
           </div>
         </section>
 

@@ -131,15 +131,19 @@ export default function MediaCarousel({ media, className = "", onMediaClick, pos
           <>
             <video
               ref={videoRef}
-              src={currentMedia.mediaUrl}
+              src={currentMedia.mediaUrl || ''}
               className="w-full h-full object-cover"
               muted={isMuted}
               playsInline
+              preload="metadata"
               onError={(e) => {
-                console.error('Video load error:', e);
-                // Hide video controls if video fails to load
-                if (videoRef.current) {
-                  videoRef.current.style.display = 'none';
+                e.stopPropagation();
+                e.preventDefault();
+                console.log('Video unavailable');
+              }}
+              onLoadedData={() => {
+                if (videoRef.current && isVideoVisible && !hasVideoEnded) {
+                  videoRef.current.play().catch(() => {});
                 }
               }}
             />
