@@ -49,7 +49,14 @@ export default function Scan() {
   };
 
   const processImage = async (file: File) => {
-    if (!file.type.startsWith('image/')) {
+    // Accept image files and HEIC/HEIF formats (iPhone high quality photos)
+    const isImage = file.type.startsWith('image/');
+    const isHeic = file.name.toLowerCase().endsWith('.heic') || 
+                   file.name.toLowerCase().endsWith('.heif') ||
+                   file.type === 'image/heic' ||
+                   file.type === 'image/heif';
+    
+    if (!isImage && !isHeic) {
       toast({
         title: "Invalid file",
         description: "Please select an image file",
@@ -106,11 +113,11 @@ export default function Scan() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
-        {/* Hidden file inputs */}
+        {/* Hidden file inputs - accept HEIC/HEIF for iPhone high quality photos */}
         <input
           ref={cameraInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif,image/heic,image/heif"
           capture="environment"
           onChange={handleFileSelect}
           className="hidden"
@@ -118,7 +125,7 @@ export default function Scan() {
         <input
           ref={uploadInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif,image/heic,image/heif"
           onChange={handleFileSelect}
           className="hidden"
         />
