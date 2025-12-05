@@ -10,22 +10,10 @@ import { usePlatform } from "@/lib/platform";
 import { Smartphone, Download, Star, BookOpen, Users, Wine } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Tequila, Masterclass } from "@shared/schema";
 import tequilaPlaceholder from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 
-function useIsDesktop() {
-  const [isDesktop, setIsDesktop] = useState(false);
-  
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
-  
-  return isDesktop;
-}
 
 function DesktopHome() {
   const { data: tequilas } = useQuery<Tequila[]>({
@@ -364,9 +352,8 @@ function MobileHome() {
 
 export default function Home() {
   const { isWeb } = usePlatform();
-  const isDesktop = useIsDesktop();
 
-  if (isWeb && isDesktop) {
+  if (isWeb) {
     return <DesktopHome />;
   }
 

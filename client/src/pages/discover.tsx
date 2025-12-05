@@ -3,24 +3,11 @@ import DesktopLayout from "@/components/desktop-layout";
 import { Search, MapPin, Award, Filter, X, Building2, Wine, Star } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Brand, Distillery } from "@shared/schema";
 import { usePlatform } from "@/lib/platform";
 
 type ViewMode = "brands" | "distilleries";
-
-function useIsDesktop() {
-  const [isDesktop, setIsDesktop] = useState(false);
-  
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
-  
-  return isDesktop;
-}
 
 function DesktopDiscover() {
   const [, setLocation] = useLocation();
@@ -596,9 +583,8 @@ function MobileDiscover() {
 
 export default function Discover() {
   const { isWeb } = usePlatform();
-  const isDesktop = useIsDesktop();
 
-  if (isWeb && isDesktop) {
+  if (isWeb) {
     return <DesktopDiscover />;
   }
 
