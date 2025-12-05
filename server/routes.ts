@@ -60,6 +60,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get top 100 brands (In Production only, sorted by rating)
+  app.get("/api/brands/top", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 100, 100);
+      const brands = await storage.getTopBrands(limit);
+      res.json(brands);
+    } catch (error) {
+      console.error("Error fetching top brands:", error);
+      res.status(500).json({ message: "Failed to fetch top brands" });
+    }
+  });
+
+  // Search brands
+  app.get("/api/brands/search", async (req, res) => {
+    try {
+      const query = (req.query.q as string) || "";
+      if (!query.trim()) {
+        return res.json([]);
+      }
+      const brands = await storage.searchBrands(query);
+      res.json(brands);
+    } catch (error) {
+      console.error("Error searching brands:", error);
+      res.status(500).json({ message: "Failed to search brands" });
+    }
+  });
+
   // Get individual brand
   app.get("/api/brands/:id", async (req, res) => {
     try {
@@ -92,6 +119,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(distilleries);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch distilleries" });
+    }
+  });
+
+  // Search distilleries
+  app.get("/api/distilleries/search", async (req, res) => {
+    try {
+      const query = (req.query.q as string) || "";
+      if (!query.trim()) {
+        const distilleries = await storage.getDistilleries();
+        return res.json(distilleries.slice(0, 100));
+      }
+      const distilleries = await storage.searchDistilleries(query);
+      res.json(distilleries);
+    } catch (error) {
+      console.error("Error searching distilleries:", error);
+      res.status(500).json({ message: "Failed to search distilleries" });
     }
   });
 

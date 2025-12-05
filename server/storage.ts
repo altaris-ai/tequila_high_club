@@ -80,7 +80,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, sql, like, or, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -90,11 +90,14 @@ export interface IStorage {
 
   // Brands
   getBrands(): Promise<Brand[]>;
+  getTopBrands(limit?: number): Promise<Brand[]>;
+  searchBrands(query: string): Promise<Brand[]>;
   getBrand(id: number): Promise<Brand | undefined>;
   createBrand(brand: InsertBrand): Promise<Brand>;
 
   // Distilleries
   getDistilleries(): Promise<Distillery[]>;
+  searchDistilleries(query: string): Promise<Distillery[]>;
   getDistillery(id: number): Promise<Distillery | undefined>;
   getDistilleryByNom(nom: string): Promise<Distillery | undefined>;
   getBrandsByDistillery(distilleryId: number): Promise<Brand[]>;
@@ -412,9 +415,12 @@ export class MemStorage implements IStorage {
   }
 
   async getBrands(): Promise<Brand[]> { return []; }
+  async getTopBrands(limit?: number): Promise<Brand[]> { return []; }
+  async searchBrands(query: string): Promise<Brand[]> { return []; }
   async getBrand(id: number): Promise<Brand | undefined> { return undefined; }
   async createBrand(brand: InsertBrand): Promise<Brand> { throw new Error("Not implemented"); }
   async getDistilleries(): Promise<Distillery[]> { return []; }
+  async searchDistilleries(query: string): Promise<Distillery[]> { return []; }
   async getDistillery(id: number): Promise<Distillery | undefined> { return undefined; }
   async getDistilleryByNom(nom: string): Promise<Distillery | undefined> { return undefined; }
   async getBrandsByDistillery(distilleryId: number): Promise<Brand[]> { return []; }
@@ -473,6 +479,30 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(brands).orderBy(brands.name);
   }
 
+  async getTopBrands(limit = 100): Promise<Brand[]> {
+    return await db.select().from(brands)
+      .where(eq(brands.status, 'In Production'))
+      .orderBy(desc(brands.likes), brands.name)
+      .limit(limit);
+  }
+
+  async searchBrands(query: string): Promise<Brand[]> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    return await db.select().from(brands)
+      .where(
+        and(
+          eq(brands.status, 'In Production'),
+          or(
+            ilike(brands.name, searchTerm),
+            ilike(brands.region, searchTerm),
+            ilike(brands.nom, searchTerm)
+          )
+        )
+      )
+      .orderBy(desc(brands.likes), brands.name)
+      .limit(50);
+  }
+
   async getBrand(id: number): Promise<Brand | undefined> {
     const [brand] = await db.select().from(brands).where(eq(brands.id, id));
     return brand || undefined;
@@ -488,6 +518,20 @@ export class DatabaseStorage implements IStorage {
 
   async getDistilleries(): Promise<Distillery[]> {
     return await db.select().from(distilleries).orderBy(distilleries.nom);
+  }
+
+  async searchDistilleries(query: string): Promise<Distillery[]> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    return await db.select().from(distilleries)
+      .where(
+        or(
+          ilike(distilleries.nom, searchTerm),
+          ilike(distilleries.name, searchTerm),
+          ilike(distilleries.location, searchTerm)
+        )
+      )
+      .orderBy(distilleries.nom)
+      .limit(50);
   }
 
   async getDistillery(id: number): Promise<Distillery | undefined> {
