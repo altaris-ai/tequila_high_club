@@ -85,10 +85,35 @@ export default function SendShot() {
     let filtered = venues.filter(v => v.isActive);
     
     if (selectedCountry) {
-      filtered = filtered.filter(v => 
-        v.countryCode === selectedCountry.code ||
-        v.country.toLowerCase() === selectedCountry.name.toLowerCase()
-      );
+      const countryAliases: Record<string, string[]> = {
+        'US': ['united states', 'usa', 'u.s.', 'u.s.a.', 'america'],
+        'GB': ['united kingdom', 'uk', 'u.k.', 'britain', 'great britain', 'england'],
+        'CA': ['canada'],
+        'MX': ['mexico', 'méxico'],
+        'AU': ['australia'],
+        'NZ': ['new zealand'],
+        'JP': ['japan'],
+        'KR': ['south korea', 'korea'],
+        'SG': ['singapore'],
+        'TH': ['thailand'],
+        'ID': ['indonesia'],
+        'AE': ['united arab emirates', 'uae', 'dubai'],
+        'ZA': ['south africa'],
+        'BR': ['brazil', 'brasil'],
+        'FR': ['france'],
+        'DE': ['germany'],
+        'ES': ['spain', 'españa'],
+        'IT': ['italy', 'italia'],
+        'MV': ['maldives'],
+      };
+      
+      const aliases = countryAliases[selectedCountry.code] || [selectedCountry.name.toLowerCase()];
+      
+      filtered = filtered.filter(v => {
+        if (v.countryCode?.toUpperCase() === selectedCountry.code) return true;
+        const countryLower = v.country.toLowerCase();
+        return aliases.some(alias => countryLower === alias || countryLower.includes(alias));
+      });
     }
     
     if (selectedCity) {
