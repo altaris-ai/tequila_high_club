@@ -306,6 +306,60 @@ export class MemStorage implements IStorage {
         description: "The complete tequila production process",
         imageUrl: "https://pixabay.com/get/gbb9a1e5c8ab6b2cb59d5f105c4424532b050214e8646c52c92360f9b803e918b919a935c680d4b9949a7cdc4a9cb1af561a052a1fbfd616a7c7f7d90d781c6ce_1280.jpg",
         tier: "free"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "The Art of Tequila Tasting",
+        instructor: "Elena Vasquez",
+        duration: "35 min",
+        description: "Master the five senses approach to tequila evaluation",
+        imageUrl: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "free"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "Highlands vs Lowlands",
+        instructor: "Roberto Sanchez",
+        duration: "50 min",
+        description: "Understanding terroir in Mexican tequila regions",
+        imageUrl: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "premium"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "Barrel Aging Secrets",
+        instructor: "Master Distiller Juan Torres",
+        duration: "55 min",
+        description: "How oak transforms blanco into añejo perfection",
+        imageUrl: "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "premium"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "Cooking the Piña",
+        instructor: "Isabella Morales",
+        duration: "40 min",
+        description: "Traditional vs modern agave cooking methods",
+        imageUrl: "https://images.unsplash.com/photo-1516684669134-de6f7c473a2a?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "free"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "Building Your Collection",
+        instructor: "Sofia Ramirez",
+        duration: "30 min",
+        description: "Expert tips on curating a world-class tequila cabinet",
+        imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "premium"
+      },
+      {
+        id: this.currentMasterclassId++,
+        title: "NOM Codes Decoded",
+        instructor: "Dr. Miguel Fernandez",
+        duration: "25 min",
+        description: "Understanding distillery identification and what it means for quality",
+        imageUrl: "https://images.unsplash.com/photo-1584225064785-c62a8b43d148?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=200",
+        tier: "free"
       }
     ];
 
