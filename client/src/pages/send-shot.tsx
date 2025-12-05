@@ -386,6 +386,31 @@ export default function SendShot() {
             <h3 className="font-semibold text-gray-900 mb-4">Select a Region</h3>
             
             <div className="grid grid-cols-2 gap-3">
+              {/* World option - shows all countries */}
+              <Card 
+                className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red col-span-2 bg-gradient-to-r from-brand-red/5 to-orange-50"
+                onClick={() => {
+                  const allCountries = regions.flatMap(r => r.countries).sort((a, b) => a.name.localeCompare(b.name));
+                  const worldRegion: Region = {
+                    id: 'world',
+                    name: 'All Countries',
+                    emoji: '🌍',
+                    countries: allCountries
+                  };
+                  setSelectedRegion(worldRegion);
+                  setStep('country');
+                }}
+                data-testid="region-world"
+              >
+                <CardContent className="p-4 flex items-center justify-center gap-3">
+                  <span className="text-3xl">🌍</span>
+                  <div>
+                    <h4 className="font-medium text-gray-900">View All Countries</h4>
+                    <p className="text-xs text-gray-500">{regions.reduce((sum, r) => sum + r.countries.length, 0)} countries worldwide</p>
+                  </div>
+                </CardContent>
+              </Card>
+              
               {regions.map((region) => (
                 <Card 
                   key={region.id}
