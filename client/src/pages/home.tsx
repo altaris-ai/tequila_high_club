@@ -7,12 +7,13 @@ import TopTequilasSection from "@/components/top-tequilas-section";
 import GamificationHeader from "@/components/gamification-header";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
-import { Smartphone, Download, Star, BookOpen, Users, Wine } from "lucide-react";
+import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { Tequila, Masterclass } from "@shared/schema";
 import tequilaPlaceholder from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
+import agaveBackground from "@assets/stock_images/agave_field_tequila__1577fb17.jpg";
 
 
 function DesktopHome() {
@@ -24,77 +25,139 @@ function DesktopHome() {
     queryKey: ["/api/masterclasses"],
   });
 
-  const featuredTequilas = tequilas?.slice(0, 8) || [];
-  const freeMasterclasses = masterclasses?.filter(m => m.tier === 'free') || [];
-  const premiumMasterclasses = masterclasses?.filter(m => m.tier !== 'free')?.slice(0, 4) || [];
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const featuredScrollRef = useRef<HTMLDivElement>(null);
+  const masterclassScrollRef = useRef<HTMLDivElement>(null);
+
+  const featuredTequilas = tequilas?.slice(0, 12) || [];
+  const topTenTequilas = tequilas?.slice(0, 10) || [];
+  const allMasterclasses = masterclasses || [];
+
+  const tequilaTypes = ["Blanco", "Reposado", "Añejo", "Extra Añejo", "Joven"];
+
+  const scrollFeatured = (direction: 'left' | 'right') => {
+    if (featuredScrollRef.current) {
+      const scrollAmount = 320;
+      featuredScrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const scrollMasterclass = (direction: 'left' | 'right') => {
+    if (masterclassScrollRef.current) {
+      const scrollAmount = 320;
+      masterclassScrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
 
   return (
     <DesktopLayout>
       <div className="bg-white">
-        <section className="bg-gradient-to-br from-brand-red via-orange-500 to-amber-500 text-white">
-          <div className="px-6 lg:px-8 py-16 lg:py-24">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div>
-                <h1 className="text-4xl lg:text-5xl font-bold mb-6">
-                  Discover the World of Premium Tequila
-                </h1>
-                <p className="text-xl text-white/90 mb-8">
-                  Explore 2,000+ authentic tequilas, learn from expert masterclasses, and join a community of passionate aficionados.
-                </p>
-                <div className="flex flex-wrap gap-4">
-                  <Link href="/discover">
-                    <button className="bg-white text-brand-red px-8 py-4 rounded-xl font-bold text-lg hover:bg-gray-100 transition-colors flex items-center gap-2">
-                      <Wine className="w-5 h-5" />
-                      Explore Tequilas
-                    </button>
-                  </Link>
+        <section 
+          className="relative min-h-[500px] flex items-center justify-center"
+          style={{
+            backgroundImage: `url(${agaveBackground})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center'
+          }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/60" />
+          <div className="relative z-10 text-center px-4 py-16 max-w-4xl mx-auto">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-4 drop-shadow-lg" style={{ fontFamily: 'Georgia, serif' }}>
+              Search & Discover a World of Tequila
+            </h1>
+            <p className="text-xl text-white/90 mb-10 drop-shadow">
+              Your premium tequila database. 2,000+ authentic brands.
+            </p>
+            
+            <div className="max-w-2xl mx-auto mb-8">
+              <div className="flex bg-white rounded-lg shadow-2xl overflow-hidden">
+                <div className="flex-1 flex items-center px-4">
+                  <Search className="w-5 h-5 text-gray-400 mr-3" />
+                  <input
+                    type="text"
+                    placeholder="Search Product, Brand or NOM"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full py-4 text-gray-900 placeholder-gray-500 focus:outline-none text-lg"
+                    data-testid="input-search-hero"
+                  />
+                </div>
+                <Link href={`/discover${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ''}`}>
                   <button 
-                    className="bg-white/20 backdrop-blur-sm text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-white/30 transition-colors flex items-center gap-2"
-                    onClick={() => window.open('https://apps.apple.com', '_blank')}
+                    className="bg-brand-red hover:bg-red-600 text-white px-8 py-4 font-semibold text-lg transition-colors"
+                    data-testid="button-search-hero"
                   >
-                    <Download className="w-5 h-5" />
-                    Get the App
+                    Search
                   </button>
-                </div>
+                </Link>
               </div>
-              <div className="hidden lg:block">
-                <div className="bg-white/10 backdrop-blur-lg rounded-3xl p-8 border border-white/20">
-                  <div className="grid grid-cols-3 gap-4 text-center">
-                    <div>
-                      <div className="text-4xl font-bold">2,067</div>
-                      <div className="text-white/80 text-sm">Tequila Brands</div>
-                    </div>
-                    <div>
-                      <div className="text-4xl font-bold">1,500+</div>
-                      <div className="text-white/80 text-sm">Distilleries</div>
-                    </div>
-                    <div>
-                      <div className="text-4xl font-bold">50K+</div>
-                      <div className="text-white/80 text-sm">Community</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-3">
+              {tequilaTypes.map((type) => (
+                <Link key={type} href={`/discover?type=${encodeURIComponent(type)}`}>
+                  <button
+                    className={`px-6 py-2.5 rounded-full font-medium transition-all ${
+                      selectedType === type
+                        ? 'bg-white text-gray-900'
+                        : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-sm border border-white/30'
+                    }`}
+                    data-testid={`button-type-${type.toLowerCase()}`}
+                  >
+                    {type}
+                  </button>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
 
         <section className="px-6 lg:px-8 py-12">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Featured Tequilas</h2>
               <p className="text-gray-600">Discover top-rated bottles from Mexico's finest distilleries</p>
             </div>
-            <Link href="/discover">
-              <button className="text-brand-red font-semibold hover:underline">View All →</button>
-            </Link>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => scrollFeatured('left')}
+                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 transition-colors"
+                data-testid="button-scroll-featured-left"
+              >
+                <ChevronLeft className="w-5 h-5 text-gray-600" />
+              </button>
+              <button
+                onClick={() => scrollFeatured('right')}
+                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 transition-colors"
+                data-testid="button-scroll-featured-right"
+              >
+                <ChevronRight className="w-5 h-5 text-gray-600" />
+              </button>
+              <Link href="/discover">
+                <button className="text-brand-red font-semibold hover:underline ml-4">View All →</button>
+              </Link>
+            </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div 
+            ref={featuredScrollRef}
+            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            style={{ scrollSnapType: 'x mandatory' }}
+          >
             {featuredTequilas.map((tequila) => (
               <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group">
-                  <div className="aspect-square bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-6">
+                <div 
+                  className="flex-shrink-0 w-[220px] bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
+                  style={{ scrollSnapAlign: 'start' }}
+                >
+                  <div className="aspect-square bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-4">
                     {tequila.imageUrl ? (
                       <img 
                         src={tequila.imageUrl} 
@@ -106,15 +169,15 @@ function DesktopHome() {
                     )}
                   </div>
                   <div className="p-4">
-                    <h3 className="font-semibold text-gray-900 truncate">{tequila.name}</h3>
-                    <p className="text-gray-500 text-sm truncate">{tequila.brand}</p>
+                    <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
+                    <p className="text-gray-500 text-xs truncate">{tequila.brand}</p>
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full">
+                      <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
                         {tequila.type}
                       </span>
                       {tequila.panelRating && (
-                        <div className="flex items-center gap-1 text-sm">
-                          <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <div className="flex items-center gap-1 text-xs">
+                          <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
                           <span className="font-medium">{tequila.panelRating.toFixed(1)}</span>
                         </div>
                       )}
@@ -127,82 +190,168 @@ function DesktopHome() {
         </section>
 
         <section className="px-6 lg:px-8 py-12 bg-gray-50">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Free Masterclasses</h2>
-              <p className="text-gray-600">Start your tequila education journey</p>
+              <h2 className="text-2xl font-bold text-gray-900">Masterclasses</h2>
+              <p className="text-gray-600">Learn from the world's top tequila experts</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => scrollMasterclass('left')}
+                className="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center hover:bg-gray-100 transition-colors"
+                data-testid="button-scroll-masterclass-left"
+              >
+                <ChevronLeft className="w-5 h-5 text-gray-600" />
+              </button>
+              <button
+                onClick={() => scrollMasterclass('right')}
+                className="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center hover:bg-gray-100 transition-colors"
+                data-testid="button-scroll-masterclass-right"
+              >
+                <ChevronRight className="w-5 h-5 text-gray-600" />
+              </button>
             </div>
           </div>
           
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {freeMasterclasses.map((masterclass) => (
-              <Link key={masterclass.id} href={`/masterclass/${masterclass.id}`}>
-                <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer">
-                  <img 
-                    src={masterclass.imageUrl || tequilaPlaceholder} 
-                    alt={masterclass.title}
-                    className="w-full h-48 object-cover"
-                  />
-                  <div className="p-5">
-                    <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full font-medium">Free</span>
-                    <h3 className="font-bold text-gray-900 mt-3 mb-2">{masterclass.title}</h3>
-                    <p className="text-gray-600 text-sm mb-3">with {masterclass.instructor}</p>
-                    <div className="flex items-center justify-between text-sm text-gray-500">
-                      <span>{masterclass.duration}</span>
-                      <span className="text-brand-red font-medium">Start Learning →</span>
+          <div 
+            ref={masterclassScrollRef}
+            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            style={{ scrollSnapType: 'x mandatory' }}
+          >
+            {allMasterclasses.map((masterclass) => {
+              const isPremium = masterclass.tier !== 'free';
+              return (
+                <div 
+                  key={masterclass.id} 
+                  className="flex-shrink-0 w-[300px]"
+                  style={{ scrollSnapAlign: 'start' }}
+                >
+                  {isPremium ? (
+                    <div className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 relative">
+                      <div className="relative">
+                        <img 
+                          src={masterclass.imageUrl || tequilaPlaceholder} 
+                          alt={masterclass.title}
+                          className="w-full h-44 object-cover brightness-75"
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="bg-white/95 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
+                            <Download className="w-4 h-4 text-brand-red" />
+                            <span className="text-sm font-semibold text-gray-900">Get App to Unlock</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full font-medium">Premium</span>
+                        <h3 className="font-bold text-gray-900 mt-3 mb-1">{masterclass.title}</h3>
+                        <p className="text-gray-500 text-sm">with {masterclass.instructor}</p>
+                      </div>
                     </div>
+                  ) : (
+                    <Link href={`/masterclass/${masterclass.id}`}>
+                      <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer border border-gray-200">
+                        <img 
+                          src={masterclass.imageUrl || tequilaPlaceholder} 
+                          alt={masterclass.title}
+                          className="w-full h-44 object-cover"
+                        />
+                        <div className="p-4">
+                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full font-medium">Free</span>
+                          <h3 className="font-bold text-gray-900 mt-3 mb-1">{masterclass.title}</h3>
+                          <p className="text-gray-600 text-sm mb-2">with {masterclass.instructor}</p>
+                          <div className="flex items-center justify-between text-sm text-gray-500">
+                            <span>{masterclass.duration}</span>
+                            <span className="text-brand-red font-medium">Start Learning →</span>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="px-6 lg:px-8 py-12">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
+                <Trophy className="w-7 h-7 text-amber-500" />
+                Top 10 Tequilas
+              </h2>
+              <p className="text-gray-600">The highest-rated tequilas by our expert panel</p>
+            </div>
+            <Link href="/discover">
+              <button className="text-brand-red font-semibold hover:underline">View All Rankings →</button>
+            </Link>
+          </div>
+          
+          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+            {topTenTequilas.map((tequila, index) => (
+              <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                <div className={`flex items-center gap-4 p-4 hover:bg-gray-50 transition-colors cursor-pointer ${index !== topTenTequilas.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${
+                    index === 0 ? 'bg-amber-400 text-white' :
+                    index === 1 ? 'bg-gray-300 text-gray-700' :
+                    index === 2 ? 'bg-amber-600 text-white' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    {index + 1}
                   </div>
+                  <div className="w-14 h-14 bg-gradient-to-br from-amber-50 to-orange-50 rounded-lg flex items-center justify-center">
+                    {tequila.imageUrl ? (
+                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-12 max-w-12 object-contain" />
+                    ) : (
+                      <Wine className="w-8 h-8 text-amber-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-gray-900 truncate">{tequila.name}</h3>
+                    <p className="text-gray-500 text-sm truncate">{tequila.brand}</p>
+                  </div>
+                  <span className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full hidden md:block">
+                    {tequila.type}
+                  </span>
+                  {tequila.panelRating && (
+                    <div className="flex items-center gap-1.5 bg-gray-100 px-3 py-1.5 rounded-lg">
+                      <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                      <span className="font-bold text-gray-900">{tequila.panelRating.toFixed(1)}</span>
+                    </div>
+                  )}
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
                 </div>
               </Link>
             ))}
           </div>
         </section>
 
-        {premiumMasterclasses.length > 0 && (
-          <section className="px-6 lg:px-8 py-12">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900">Premium Masterclasses</h2>
-                <p className="text-gray-600">Unlock advanced content in the app</p>
-              </div>
-            </div>
-            
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {premiumMasterclasses.map((masterclass) => (
-                <div key={masterclass.id} className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 relative">
-                  <div className="relative">
-                    <img 
-                      src={masterclass.imageUrl || tequilaPlaceholder} 
-                      alt={masterclass.title}
-                      className="w-full h-36 object-cover brightness-75"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="bg-white/95 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
-                        <Download className="w-4 h-4 text-brand-red" />
-                        <span className="text-sm font-semibold text-gray-900">Get App to Unlock</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full font-medium">Premium</span>
-                    <h3 className="font-bold text-gray-900 mt-3 mb-1 text-sm">{masterclass.title}</h3>
-                    <p className="text-gray-500 text-xs">with {masterclass.instructor}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <section className="px-6 lg:px-8 py-12 bg-gray-900">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl lg:text-4xl font-bold text-white mb-4">
+              Ready for the Full Experience?
+            </h2>
+            <p className="text-gray-400 text-lg mb-8 max-w-2xl mx-auto">
+              Scan bottles, join the community, message collectors, attend exclusive events, and unlock everything Tequila High Club has to offer.
+            </p>
+            <Link href="/why-get-app">
+              <button className="bg-brand-red hover:bg-red-600 text-white px-8 py-4 rounded-xl font-bold text-lg transition-colors inline-flex items-center gap-3" data-testid="button-why-get-app">
+                See Why You Need the App
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </Link>
+          </div>
+        </section>
 
         <section className="px-6 lg:px-8 py-16">
           <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-3xl p-8 lg:p-12 text-white">
             <div className="grid lg:grid-cols-2 gap-8 items-center">
               <div>
                 <h2 className="text-3xl lg:text-4xl font-bold mb-4">
-                  Get the Full Experience
+                  Download the App
                 </h2>
                 <p className="text-white/90 text-lg mb-6">
-                  Download the Tequila High Club app to unlock premium masterclasses, scan bottles, join the community, track your collection, and more.
+                  Get instant access to premium masterclasses, bottle scanning, community features, and exclusive content.
                 </p>
                 <div className="grid grid-cols-2 gap-4 mb-8">
                   <div className="flex items-center gap-3">
@@ -234,6 +383,7 @@ function DesktopHome() {
                   <button 
                     className="flex items-center gap-3 bg-black text-white px-6 py-3 rounded-xl hover:bg-gray-900 transition-colors"
                     onClick={() => window.open('https://apps.apple.com', '_blank')}
+                    data-testid="button-app-store"
                   >
                     <SiApple className="w-6 h-6" />
                     <div className="text-left">
@@ -244,6 +394,7 @@ function DesktopHome() {
                   <button 
                     className="flex items-center gap-3 bg-white text-gray-900 px-6 py-3 rounded-xl hover:bg-gray-100 transition-colors"
                     onClick={() => window.open('https://play.google.com', '_blank')}
+                    data-testid="button-google-play"
                   >
                     <SiGoogleplay className="w-6 h-6" />
                     <div className="text-left">
