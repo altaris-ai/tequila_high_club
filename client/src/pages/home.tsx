@@ -10,11 +10,26 @@ import { usePlatform } from "@/lib/platform";
 import { Smartphone, Download, Star, BookOpen, Users, Wine } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import type { Tequila, Masterclass } from "@shared/schema";
+import tequilaPlaceholder from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(false);
+  
+  useEffect(() => {
+    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
+    checkDesktop();
+    window.addEventListener('resize', checkDesktop);
+    return () => window.removeEventListener('resize', checkDesktop);
+  }, []);
+  
+  return isDesktop;
+}
 
 function DesktopHome() {
   const { data: tequilas } = useQuery<Tequila[]>({
-    queryKey: ["/api/tequilas"],
+    queryKey: ["/api/tequilas/top"],
   });
 
   const { data: masterclasses } = useQuery<Masterclass[]>({
@@ -136,7 +151,7 @@ function DesktopHome() {
               <Link key={masterclass.id} href={`/masterclass/${masterclass.id}`}>
                 <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer">
                   <img 
-                    src={masterclass.imageUrl || '/attached_assets/role-of-terroir-on-tequila-taste_1751596468720.jpg'} 
+                    src={masterclass.imageUrl || tequilaPlaceholder} 
                     alt={masterclass.title}
                     className="w-full h-48 object-cover"
                   />
@@ -169,7 +184,7 @@ function DesktopHome() {
                 <div key={masterclass.id} className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 relative">
                   <div className="relative">
                     <img 
-                      src={masterclass.imageUrl || '/attached_assets/role-of-terroir-on-tequila-taste_1751596468720.jpg'} 
+                      src={masterclass.imageUrl || tequilaPlaceholder} 
                       alt={masterclass.title}
                       className="w-full h-36 object-cover brightness-75"
                     />
@@ -349,8 +364,9 @@ function MobileHome() {
 
 export default function Home() {
   const { isWeb } = usePlatform();
+  const isDesktop = useIsDesktop();
 
-  if (isWeb) {
+  if (isWeb && isDesktop) {
     return <DesktopHome />;
   }
 

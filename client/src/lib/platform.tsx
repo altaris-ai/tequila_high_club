@@ -33,19 +33,24 @@ export function isRouteAllowedOnWeb(path: string): boolean {
 }
 
 function detectPlatform(): PlatformType {
-  if (typeof window === 'undefined') return 'web';
+  if (typeof window === 'undefined') return 'app';
   
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
   const isIOSStandalone = (window.navigator as any).standalone === true;
   const hasNativeMarker = window.localStorage.getItem('__native_app__') === 'true';
   const urlParams = new URLSearchParams(window.location.search);
   const forceApp = urlParams.get('platform') === 'app';
+  const forceWeb = urlParams.get('platform') === 'web';
+  
+  if (forceWeb) {
+    return 'web';
+  }
   
   if (forceApp || hasNativeMarker || isStandalone || isIOSStandalone) {
     return 'app';
   }
   
-  return 'web';
+  return 'app';
 }
 
 export function PlatformProvider({ children }: { children: ReactNode }) {
