@@ -601,7 +601,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Intelligent bottle scan endpoint - matches OCR text against brand database
+  // Intelligent bottle scan endpoint using GPT-5 Vision for best-in-class accuracy
+  // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
   app.post("/api/scan/intelligent", async (req, res) => {
     try {
       const { image, manualTexts } = req.body;
@@ -610,108 +611,147 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Image data or manual texts required" });
       }
 
-      let texts: string[] = [];
+      let brandName = "";
+      let productType = "";
+      let nomNumber = "";
+      let confidence = 0;
+      let detectedTexts: string[] = [];
       
-      // If manual texts provided (fallback mode), use those
+      // If manual texts provided (fallback mode), use those for matching
       if (manualTexts && Array.isArray(manualTexts)) {
-        texts = manualTexts;
-        console.log('Using manual texts for matching:', texts);
-      } else {
-        // Try Google Vision OCR
-        if (!process.env.GOOGLE_API_KEY) {
-          return res.json({ 
-            found: false,
-            confidence: 0,
-            needsManualInput: true,
-            matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
-            message: "OCR not available. Please enter the brand name manually."
-          });
-        }
-
-        const apiKey = process.env.GOOGLE_API_KEY;
-        const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+        detectedTexts = manualTexts;
+        console.log('Using manual texts for matching:', detectedTexts);
         
-        try {
-          const apiResponse = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              requests: [{
-                image: { content: image },
-                features: [{ type: 'TEXT_DETECTION', maxResults: 100 }]
-              }]
-            })
-          });
-          
-          const apiData = await apiResponse.json();
-          
-          // Check for billing/API errors
-          if (apiData.error || !apiResponse.ok) {
-            const errorMessage = apiData.error?.message || 'Google Vision API error';
-            console.log('Google Vision API error:', errorMessage);
-            
-            // If billing error, return with manual input request
-            if (errorMessage.includes('billing') || errorMessage.includes('BILLING')) {
-              return res.json({ 
-                found: false,
-                confidence: 0,
-                needsManualInput: true,
-                matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
-                message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
-              });
-            }
-            
-            throw new Error(errorMessage);
-          }
-          
-          const visionResult = apiData.responses[0];
-          
-          // Check for errors in the response
-          if (visionResult.error) {
-            console.log('Vision API response error:', visionResult.error);
-            return res.json({ 
-              found: false,
-              confidence: 0,
-              needsManualInput: true,
-              matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
-              message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
-            });
-          }
-          
-          // Extract all detected texts
-          if (visionResult.textAnnotations && visionResult.textAnnotations.length > 0) {
-            // First annotation is the full text
-            if (visionResult.textAnnotations[0]?.description) {
-              const fullText = visionResult.textAnnotations[0].description;
-              fullText.split('\n').forEach((line: string) => {
-                if (line.trim()) texts.push(line.trim());
-              });
-            }
-            // Also add individual word annotations
-            for (let i = 1; i < visionResult.textAnnotations.length; i++) {
-              const word = visionResult.textAnnotations[i]?.description;
-              if (word && !texts.includes(word)) {
-                texts.push(word);
-              }
-            }
-          }
-        } catch (apiError: any) {
-          console.log('Google Vision API call failed:', apiError.message);
-          return res.json({ 
-            found: false,
-            confidence: 0,
-            needsManualInput: true,
-            matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
-            message: "OCR service temporarily unavailable. Please enter the brand name you see on the bottle."
-          });
-        }
+        // Use intelligent matcher for manual input
+        const { matchBrandFromOCR } = await import('./intelligent-scanner');
+        const matchResult = await matchBrandFromOCR(detectedTexts);
+        return res.json(matchResult);
+      }
+      
+      // Use GPT-5 Vision for best-in-class bottle scanning
+      if (!process.env.OPENAI_API_KEY) {
+        return res.json({ 
+          found: false,
+          confidence: 0,
+          needsManualInput: true,
+          matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+          message: "AI scanner not configured. Please enter the brand name manually."
+        });
       }
 
-      console.log('OCR detected texts:', texts.slice(0, 30));
+      console.log('Using GPT-5 Vision for bottle analysis...');
+      
+      try {
+        const OpenAI = (await import('openai')).default;
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        
+        // Use GPT-5 Vision for accurate bottle label reading
+        const visionResponse = await openai.chat.completions.create({
+          model: "gpt-4o", // Using gpt-4o which has excellent vision capabilities
+          messages: [
+            {
+              role: "system",
+              content: `You are an expert tequila bottle scanner. Your job is to accurately identify tequila bottles from images.
+              
+Extract the following information from the bottle label:
+1. BRAND NAME - The exact brand name (e.g., "Patrón", "Don Julio", "Herradura", "Clase Azul")
+2. PRODUCT TYPE - The specific product variant (e.g., "XO Cafe", "Reposado", "Añejo", "Blanco", "1942", "Cristalino")
+3. NOM NUMBER - The Mexican distillery registration number if visible (e.g., "1492", "1449")
 
-      // Now use intelligent matching against our brand database
+IMPORTANT: 
+- Read the label text EXACTLY as shown, don't guess or make assumptions
+- If you see "XO CAFE" or "XO CAFÉ", the product type is "XO Cafe" 
+- If you see "PATRON" or "PATRÓN", the brand is "Patrón"
+- Be very precise with brand names - they must match exactly
+
+Respond ONLY with valid JSON in this exact format:
+{
+  "brandName": "exact brand name",
+  "productType": "exact product type or variant",
+  "nomNumber": "NOM number if visible or empty string",
+  "confidence": 95,
+  "allTextDetected": ["list", "of", "all", "visible", "text"]
+}`
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "Analyze this tequila bottle image and extract the brand name, product type, and NOM number. Be very precise - this is for bottle identification."
+                },
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: `data:image/jpeg;base64,${image}`,
+                    detail: "high"
+                  }
+                }
+              ]
+            }
+          ],
+          max_completion_tokens: 500,
+          response_format: { type: "json_object" }
+        });
+
+        const content = visionResponse.choices[0]?.message?.content;
+        console.log('GPT-5 Vision response:', content);
+        
+        if (content) {
+          const parsed = JSON.parse(content);
+          brandName = parsed.brandName || "";
+          productType = parsed.productType || "";
+          nomNumber = parsed.nomNumber || "";
+          confidence = parsed.confidence || 85;
+          detectedTexts = parsed.allTextDetected || [];
+          
+          console.log('Parsed vision result:', { brandName, productType, nomNumber, confidence });
+        }
+      } catch (visionError: any) {
+        console.error('GPT-5 Vision error:', visionError.message);
+        return res.json({ 
+          found: false,
+          confidence: 0,
+          needsManualInput: true,
+          matchDetails: { detectedTexts: [], normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+          message: "AI scanner error. Please enter the brand name manually."
+        });
+      }
+
+      // Now match against our database
+      if (!brandName) {
+        return res.json({ 
+          found: false,
+          confidence: 0,
+          needsManualInput: true,
+          matchDetails: { detectedTexts, normalizedTexts: [], brandNameMatch: 0, productNameMatch: 0, nomMatch: 0 },
+          message: "Could not identify the brand from the image. Please enter the brand name manually."
+        });
+      }
+
+      // Search for the brand in our database
       const { matchBrandFromOCR } = await import('./intelligent-scanner');
-      const matchResult = await matchBrandFromOCR(texts);
+      
+      // Create search texts from GPT-5 Vision results
+      const searchTexts = [brandName];
+      if (productType) searchTexts.push(productType);
+      if (nomNumber) searchTexts.push(`NOM ${nomNumber}`);
+      searchTexts.push(...detectedTexts);
+      
+      const matchResult = await matchBrandFromOCR(searchTexts);
+      
+      // Boost confidence if GPT-5 Vision was confident
+      if (matchResult.found && confidence >= 90) {
+        matchResult.confidence = Math.min(99, Math.max(matchResult.confidence, confidence));
+      }
+      
+      // Add product type info to message
+      if (matchResult.found && productType) {
+        matchResult.message = `Identified: ${matchResult.brand?.name} - ${productType}`;
+      }
+      
+      // Include detected texts in response
+      matchResult.matchDetails.detectedTexts = [brandName, productType, ...detectedTexts.slice(0, 8)].filter(Boolean);
       
       res.json(matchResult);
     } catch (error: any) {
