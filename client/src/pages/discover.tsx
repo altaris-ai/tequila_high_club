@@ -284,7 +284,7 @@ export default function Discover() {
                             <h3 className="font-semibold text-gray-900 mb-1">{distillery.name}</h3>
                             <div className="flex items-center space-x-2 text-sm text-gray-600">
                               <MapPin className="w-3 h-3" />
-                              <span>{distillery.location}</span>
+                              <span>{distillery.city}, {distillery.region}</span>
                             </div>
                           </div>
                           <div className="text-right">

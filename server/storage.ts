@@ -527,7 +527,8 @@ export class DatabaseStorage implements IStorage {
         or(
           ilike(distilleries.nom, searchTerm),
           ilike(distilleries.name, searchTerm),
-          ilike(distilleries.location, searchTerm)
+          ilike(distilleries.region, searchTerm),
+          ilike(distilleries.city, searchTerm)
         )
       )
       .orderBy(distilleries.nom)
