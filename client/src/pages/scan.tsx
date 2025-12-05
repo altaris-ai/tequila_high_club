@@ -12,6 +12,42 @@ export default function Scan() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
+  const compressImage = (file: File, maxWidth: number = 800, quality: number = 0.7): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Failed to get canvas context'));
+            return;
+          }
+          
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+          resolve(compressedBase64);
+        };
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
   const processImage = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast({
@@ -25,18 +61,14 @@ export default function Scan() {
     setIsProcessing(true);
 
     try {
-      // Convert image to base64
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const base64Image = e.target?.result as string;
-        
-        // Save image to localStorage
-        localStorage.setItem('scannedImage', base64Image);
-        
-        // Navigate to results page
-        setLocation('/scan-results');
-      };
-      reader.readAsDataURL(file);
+      // Compress image to fit in localStorage and reduce API payload
+      const compressedBase64 = await compressImage(file, 800, 0.7);
+      
+      // Save compressed image to localStorage
+      localStorage.setItem('scannedImage', compressedBase64);
+      
+      // Navigate to results page
+      setLocation('/scan-results');
     } catch (error) {
       toast({
         title: "Error processing image",
