@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PlatformProvider } from "@/lib/platform";
 import { PlatformDevToggle } from "@/components/platform-dev-toggle";
+import { RouteGuard } from "@/components/route-guard";
 import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
@@ -79,7 +80,9 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <PlatformDevToggle />
-          <Router />
+          <RouteGuard>
+            <Router />
+          </RouteGuard>
         </TooltipProvider>
       </PlatformProvider>
     </QueryClientProvider>
