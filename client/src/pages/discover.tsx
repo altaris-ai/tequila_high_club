@@ -25,12 +25,12 @@ export default function Discover() {
   });
 
   const { data: searchedBrands, isLoading: searchBrandsLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands/search", { q: searchQuery }],
+    queryKey: [`/api/brands/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "brands" && !!searchQuery.trim(),
   });
 
   const { data: distilleries, isLoading: distilleriesLoading } = useQuery<Distillery[]>({
-    queryKey: ["/api/distilleries/search", { q: searchQuery }],
+    queryKey: [`/api/distilleries/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "distilleries",
   });
 
