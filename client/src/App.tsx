@@ -3,6 +3,8 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { PlatformProvider } from "@/lib/platform";
+import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
@@ -30,6 +32,7 @@ import NewCampaign from "@/pages/advertiser-new-campaign";
 import CampaignDetail from "@/pages/advertiser-campaign-detail";
 import SendShot from "@/pages/send-shot";
 import VenueDashboard from "@/pages/venue-dashboard";
+import GetTheApp from "@/pages/get-the-app";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -63,6 +66,7 @@ function Router() {
       <Route path="/advertiser/campaigns/:id" component={CampaignDetail} />
       <Route path="/send-shot" component={SendShot} />
       <Route path="/venue-dashboard" component={VenueDashboard} />
+      <Route path="/get-the-app" component={GetTheApp} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -71,10 +75,13 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <PlatformProvider>
+        <TooltipProvider>
+          <Toaster />
+          <PlatformDevToggle />
+          <Router />
+        </TooltipProvider>
+      </PlatformProvider>
     </QueryClientProvider>
   );
 }

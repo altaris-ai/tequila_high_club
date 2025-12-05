@@ -1,16 +1,26 @@
-import { Home, Search, Camera, Users, User } from "lucide-react";
+import { Home, Search, Camera, Users, User, Download } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { usePlatform } from "@/lib/platform";
 
 export default function BottomNavigation() {
   const [location] = useLocation();
+  const { isWeb } = usePlatform();
 
-  const navItems = [
+  const webNavItems = [
+    { path: "/", icon: Home, label: "Home" },
+    { path: "/discover", icon: Search, label: "Discover" },
+    { path: "/get-the-app", icon: Download, label: "Get App" },
+  ];
+
+  const appNavItems = [
     { path: "/", icon: Home, label: "Home" },
     { path: "/discover", icon: Search, label: "Discover" },
     { path: "/scan", icon: Camera, label: "Scan" },
     { path: "/community", icon: Users, label: "Community" },
     { path: "/profile", icon: User, label: "Profile" },
   ];
+
+  const navItems = isWeb ? webNavItems : appNavItems;
 
   return (
     <nav className="fixed bottom-0 left-1/2 transform -translate-x-1/2 mobile-container bg-white border-t border-gray-200 px-4 py-2">
@@ -19,7 +29,7 @@ export default function BottomNavigation() {
           const isActive = location === path;
           return (
             <Link key={path} href={path}>
-              <button className="flex flex-col items-center space-y-1 py-2 px-3 touch-manipulation touch-target">
+              <button className="flex flex-col items-center space-y-1 py-2 px-3 touch-manipulation touch-target" data-testid={`nav-${label.toLowerCase().replace(' ', '-')}`}>
                 <Icon className={`w-5 h-5 ${isActive ? 'brand-red' : 'text-gray-400'}`} />
                 <span className={`text-xs ${isActive ? 'brand-red font-semibold' : 'text-gray-400'}`}>
                   {label}
