@@ -682,6 +682,8 @@ export const venues = pgTable("venues", {
   city: varchar("city", { length: 100 }).notNull(),
   state: varchar("state", { length: 100 }),
   country: varchar("country", { length: 100 }).notNull(),
+  countryCode: varchar("country_code", { length: 5 }), // ISO 3166-1 alpha-2
+  regionId: varchar("region_id", { length: 50 }), // e.g., "north-america", "southeast-asia"
   postalCode: varchar("postal_code", { length: 20 }),
   latitude: decimal("latitude", { precision: 10, scale: 8 }),
   longitude: decimal("longitude", { precision: 11, scale: 8 }),
@@ -770,6 +772,8 @@ export const insertVenueSchema = createInsertSchema(venues).pick({
   city: true,
   state: true,
   country: true,
+  countryCode: true,
+  regionId: true,
   postalCode: true,
   latitude: true,
   longitude: true,
