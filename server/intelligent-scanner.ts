@@ -1,0 +1,323 @@
+import { db } from "./db";
+import { brands, tequilas } from "@shared/schema";
+import { sql, ilike, or } from "drizzle-orm";
+
+export interface ScanMatchResult {
+  found: boolean;
+  confidence: number;
+  brand?: {
+    id: number;
+    name: string;
+    nom: string;
+    region: string;
+    imageUrl: string | null;
+  };
+  tequila?: {
+    id: number;
+    name: string;
+    type: string;
+    brand: string;
+  };
+  matchDetails: {
+    brandNameMatch: number;
+    productNameMatch: number;
+    nomMatch: number;
+    detectedTexts: string[];
+    normalizedTexts: string[];
+  };
+  message: string;
+}
+
+function normalizeText(text: string): string {
+  return text
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  const matrix: number[][] = [];
+  for (let i = 0; i <= b.length; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= a.length; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+
+  return matrix[b.length][a.length];
+}
+
+function similarityScore(str1: string, str2: string): number {
+  const s1 = normalizeText(str1);
+  const s2 = normalizeText(str2);
+  
+  if (s1 === s2) return 100;
+  if (s1.length === 0 || s2.length === 0) return 0;
+  
+  if (s1.includes(s2) || s2.includes(s1)) {
+    const shorter = Math.min(s1.length, s2.length);
+    const longer = Math.max(s1.length, s2.length);
+    return Math.round((shorter / longer) * 95);
+  }
+  
+  const distance = levenshteinDistance(s1, s2);
+  const maxLen = Math.max(s1.length, s2.length);
+  return Math.round((1 - distance / maxLen) * 100);
+}
+
+function extractNOM(texts: string[]): string | null {
+  const nomPatterns = [
+    /NOM[\s\-\.:]?\s*(\d{3,4})/i,
+    /N\.?O\.?M\.?[\s\-\.:]?\s*(\d{3,4})/i,
+    /(\d{4})\s*NOM/i,
+  ];
+  
+  for (const text of texts) {
+    for (const pattern of nomPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        return match[1];
+      }
+    }
+  }
+  return null;
+}
+
+function findBrandKeywords(texts: string[]): string[] {
+  const keywords: string[] = [];
+  const normalized = texts.map(t => normalizeText(t));
+  
+  const stopWords = new Set([
+    'TEQUILA', 'MEXICO', 'HECHO', 'EN', 'DE', 'LA', 'EL', 'LOS', 'LAS',
+    'AND', 'THE', 'WITH', 'MADE', 'IN', '100', 'AGAVE', 'BLUE', 'WEBER',
+    'PREMIUM', 'RESERVA', 'ESPECIAL', 'SELECTION', 'ML', 'VOL', 'ALC',
+    'BLANCO', 'PLATA', 'SILVER', 'REPOSADO', 'ANEJO', 'EXTRA', 'AGED',
+    'PRODUCT', 'OF', 'IMPORTED', 'BY', 'BOTTLED', 'DISTILLED'
+  ]);
+  
+  for (const text of normalized) {
+    const words = text.split(' ').filter(w => w.length > 1);
+    for (const word of words) {
+      if (!stopWords.has(word) && !keywords.includes(word)) {
+        keywords.push(word);
+      }
+    }
+  }
+  
+  return keywords;
+}
+
+function detectProductType(texts: string[]): string | null {
+  const normalized = texts.map(t => normalizeText(t)).join(' ');
+  
+  const productTypes: Record<string, string[]> = {
+    'XO CAFE': ['XO CAFE', 'XO COFFEE', 'CAFE', 'COFFEE LIQUEUR'],
+    'BLANCO': ['BLANCO', 'PLATA', 'SILVER', 'WHITE', 'CRYSTAL', 'CRISTALINO'],
+    'REPOSADO': ['REPOSADO', 'RESTED', 'GOLD'],
+    'ANEJO': ['ANEJO', 'AGED'],
+    'EXTRA ANEJO': ['EXTRA ANEJO', 'ULTRA AGED', 'XA'],
+    'CRISTALINO': ['CRISTALINO', 'CRYSTAL CLEAR'],
+  };
+  
+  for (const [type, variations] of Object.entries(productTypes)) {
+    for (const variation of variations) {
+      if (normalized.includes(variation)) {
+        return type;
+      }
+    }
+  }
+  
+  return null;
+}
+
+export async function intelligentBrandMatch(
+  ocrTexts: string[],
+  fullText: string
+): Promise<ScanMatchResult> {
+  const normalizedTexts = ocrTexts.map(t => normalizeText(t));
+  const combinedText = normalizedTexts.join(' ');
+  const keywords = findBrandKeywords(ocrTexts);
+  const detectedNOM = extractNOM(ocrTexts);
+  const productType = detectProductType(ocrTexts);
+  
+  console.log('=== Intelligent Scanner Debug ===');
+  console.log('Original texts:', ocrTexts.slice(0, 20));
+  console.log('Normalized:', normalizedTexts.slice(0, 20));
+  console.log('Keywords:', keywords);
+  console.log('Detected NOM:', detectedNOM);
+  console.log('Detected product type:', productType);
+  
+  const allBrands = await db.select().from(brands).where(
+    sql`status = 'In Production'`
+  );
+  
+  console.log('Searching against', allBrands.length, 'brands');
+  
+  interface BrandScore {
+    brand: typeof allBrands[0];
+    score: number;
+    nameScore: number;
+    nomScore: number;
+    keywordScore: number;
+  }
+  
+  const scoredBrands: BrandScore[] = [];
+  
+  for (const brand of allBrands) {
+    let totalScore = 0;
+    let nameScore = 0;
+    let nomScore = 0;
+    let keywordScore = 0;
+    
+    const brandNameNorm = normalizeText(brand.name);
+    
+    if (combinedText.includes(brandNameNorm) || 
+        normalizedTexts.some(t => t.includes(brandNameNorm))) {
+      nameScore = 100;
+    } else {
+      for (const text of normalizedTexts) {
+        const sim = similarityScore(text, brandNameNorm);
+        if (sim > nameScore) nameScore = sim;
+      }
+      
+      for (const keyword of keywords) {
+        const sim = similarityScore(keyword, brandNameNorm);
+        if (sim > nameScore) nameScore = sim;
+      }
+    }
+    
+    if (detectedNOM && brand.nom) {
+      if (brand.nom === detectedNOM) {
+        nomScore = 100;
+      } else if (brand.nom.includes(detectedNOM) || detectedNOM.includes(brand.nom)) {
+        nomScore = 80;
+      }
+    }
+    
+    const brandWords = brandNameNorm.split(' ');
+    let matchedWords = 0;
+    for (const brandWord of brandWords) {
+      if (brandWord.length > 2) {
+        for (const keyword of keywords) {
+          if (keyword.includes(brandWord) || brandWord.includes(keyword)) {
+            matchedWords++;
+            break;
+          }
+        }
+      }
+    }
+    if (brandWords.length > 0) {
+      keywordScore = Math.round((matchedWords / brandWords.length) * 100);
+    }
+    
+    totalScore = Math.round(
+      (nameScore * 0.50) + 
+      (nomScore * 0.35) + 
+      (keywordScore * 0.15)
+    );
+    
+    if (nomScore === 100 && nameScore >= 70) {
+      totalScore = Math.min(99, totalScore + 15);
+    }
+    
+    if (totalScore >= 40) {
+      scoredBrands.push({
+        brand,
+        score: totalScore,
+        nameScore,
+        nomScore,
+        keywordScore
+      });
+    }
+  }
+  
+  scoredBrands.sort((a, b) => b.score - a.score);
+  
+  console.log('Top matches:');
+  scoredBrands.slice(0, 5).forEach((s, i) => {
+    console.log(`${i + 1}. ${s.brand.name} - Score: ${s.score} (name: ${s.nameScore}, nom: ${s.nomScore}, kw: ${s.keywordScore})`);
+  });
+  
+  const MIN_CONFIDENCE = 70;
+  
+  if (scoredBrands.length === 0 || scoredBrands[0].score < MIN_CONFIDENCE) {
+    return {
+      found: false,
+      confidence: scoredBrands.length > 0 ? scoredBrands[0].score : 0,
+      matchDetails: {
+        brandNameMatch: scoredBrands.length > 0 ? scoredBrands[0].nameScore : 0,
+        productNameMatch: 0,
+        nomMatch: scoredBrands.length > 0 ? scoredBrands[0].nomScore : 0,
+        detectedTexts: ocrTexts.slice(0, 10),
+        normalizedTexts: normalizedTexts.slice(0, 10)
+      },
+      message: scoredBrands.length > 0 
+        ? `Unable to confidently identify this bottle. Best guess: ${scoredBrands[0].brand.name} (${scoredBrands[0].score}% confidence)`
+        : 'Unable to identify this bottle. Please try scanning the label more clearly.'
+    };
+  }
+  
+  const bestMatch = scoredBrands[0];
+  
+  return {
+    found: true,
+    confidence: bestMatch.score,
+    brand: {
+      id: bestMatch.brand.id,
+      name: bestMatch.brand.name,
+      nom: bestMatch.brand.nom,
+      region: bestMatch.brand.region,
+      imageUrl: bestMatch.brand.imageUrl
+    },
+    matchDetails: {
+      brandNameMatch: bestMatch.nameScore,
+      productNameMatch: productType ? 80 : 0,
+      nomMatch: bestMatch.nomScore,
+      detectedTexts: ocrTexts.slice(0, 10),
+      normalizedTexts: normalizedTexts.slice(0, 10)
+    },
+    message: `Identified: ${bestMatch.brand.name}${productType ? ` - ${productType}` : ''}`
+  };
+}
+
+export async function matchBrandFromOCR(
+  texts: string[]
+): Promise<ScanMatchResult> {
+  if (!texts || texts.length === 0) {
+    return {
+      found: false,
+      confidence: 0,
+      matchDetails: {
+        brandNameMatch: 0,
+        productNameMatch: 0,
+        nomMatch: 0,
+        detectedTexts: [],
+        normalizedTexts: []
+      },
+      message: 'No text detected in image. Please ensure the label is clearly visible.'
+    };
+  }
+  
+  const fullText = texts.join(' ');
+  return intelligentBrandMatch(texts, fullText);
+}

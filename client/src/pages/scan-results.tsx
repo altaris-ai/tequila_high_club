@@ -1,95 +1,80 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText } from "lucide-react";
+import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Tequila } from "@shared/schema";
-import { scanTequilaImage, type ScanResult as AIScanResult } from "@/lib/ai-scanner";
+import type { Brand } from "@shared/schema";
+
+interface ScanMatchResult {
+  found: boolean;
+  confidence: number;
+  brand?: {
+    id: number;
+    name: string;
+    nom: string;
+    region: string;
+    imageUrl: string | null;
+  };
+  matchDetails: {
+    brandNameMatch: number;
+    productNameMatch: number;
+    nomMatch: number;
+    detectedTexts: string[];
+    normalizedTexts: string[];
+  };
+  message: string;
+}
 
 export default function ScanResults() {
   const [, setLocation] = useLocation();
-  const [scanResult, setScanResult] = useState<AIScanResult | null>(null);
+  const [scanResult, setScanResult] = useState<ScanMatchResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
-  // Get the uploaded image from localStorage
   const uploadedImage = localStorage.getItem('scannedImage');
-  
-  // Fetch all tequilas for AI matching
-  const { data: allTequilas } = useQuery<Tequila[]>({
-    queryKey: ['/api/tequilas'],
-  });
-  
-  // Fetch matching tequila based on scan
-  const { data: tequila, isLoading } = useQuery<Tequila>({
-    queryKey: [`/api/tequilas/${scanResult?.tequilaId}`],
-    enabled: !!scanResult,
-  });
 
-  // Advanced AI-powered image analysis
   useEffect(() => {
     const analyzeImage = async () => {
-      if (!uploadedImage || !allTequilas) {
+      if (!uploadedImage) {
         setIsAnalyzing(false);
         return;
       }
       
       try {
-        // Use the new AI scanner
-        const result = await scanTequilaImage(uploadedImage, allTequilas);
+        const base64Content = uploadedImage.replace(/^data:image\/\w+;base64,/, '');
         
-        if (result) {
-          console.log('Scan successful! Result:', result);
-          setScanResult(result);
-        } else {
-          console.log('No match found, using fallback');
-          // Try to find Don Julio Reposado in the database
-          const donJulioReposado = allTequilas.find(t => 
-            t.brand === 'Don Julio' && t.type === 'Reposado'
-          );
-          
-          setScanResult({
-            tequilaId: donJulioReposado?.id || 390,
-            confidence: 50,
-            matchType: 'fuzzy',
-            detectionMethod: ['FALLBACK'],
-            brandMatch: 'Unknown',
-            typeMatch: 'Unknown'
-          });
-        }
-      } catch (error) {
-        console.error('Scan error:', error);
-        // Try to find Don Julio Reposado in the database
-        const donJulioReposado = allTequilas.find(t => 
-          t.brand === 'Don Julio' && t.type === 'Reposado'
-        );
-        
-        setScanResult({
-          tequilaId: donJulioReposado?.id || 390,
-          confidence: 50,
-          matchType: 'fuzzy',
-          detectionMethod: ['ERROR_FALLBACK'],
-          brandMatch: 'Unknown',
-          typeMatch: 'Unknown'
+        const response = await fetch('/api/scan/intelligent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: base64Content })
         });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Scan failed');
+        }
+        
+        const result: ScanMatchResult = await response.json();
+        console.log('Intelligent scan result:', result);
+        setScanResult(result);
+      } catch (err: any) {
+        console.error('Scan error:', err);
+        setError(err.message || 'Failed to analyze image');
       }
       
       setIsAnalyzing(false);
     };
     
-    if (uploadedImage && !scanResult && allTequilas) {
+    if (uploadedImage && !scanResult && isAnalyzing) {
       analyzeImage();
-    } else if (!uploadedImage) {
-      setIsAnalyzing(false);
     }
-  }, [uploadedImage, scanResult, allTequilas]);
+  }, [uploadedImage, scanResult, isAnalyzing]);
 
   const handleAddToCollection = () => {
-    // Navigate to collection page
     setLocation('/collection');
   };
 
   const handleAddToWishlist = () => {
-    // Navigate to wishlist page
     setLocation('/wishlist');
   };
 
@@ -98,35 +83,45 @@ export default function ScanResults() {
     return null;
   }
 
+  const getConfidenceColor = (confidence: number) => {
+    if (confidence >= 85) return 'text-green-600';
+    if (confidence >= 70) return 'text-yellow-600';
+    return 'text-red-600';
+  };
+
+  const getConfidenceBg = (confidence: number) => {
+    if (confidence >= 85) return 'bg-green-50 border-green-200';
+    if (confidence >= 70) return 'bg-yellow-50 border-yellow-200';
+    return 'bg-red-50 border-red-200';
+  };
+
   return (
     <MobileLayout>
       <main className="pb-20 bg-white min-h-screen">
-        {/* Header */}
         <section className="px-4 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between">
             <button 
               onClick={() => setLocation('/scan')}
               className="p-2 -ml-2 hover:bg-gray-100 rounded-lg transition-colors"
+              data-testid="button-back"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <h1 className="text-xl font-bold text-gray-900">Scan Results</h1>
-            <div className="w-9" /> {/* Spacer for centering */}
+            <div className="w-9" />
           </div>
         </section>
 
-        {/* Scanned Image Preview */}
         <section className="px-4 py-4">
           <div className="bg-gray-100 rounded-xl overflow-hidden mb-4">
             <img 
-              src={uploadedImage} 
+              src={uploadedImage || ''} 
               alt="Scanned bottle" 
               className="w-full h-48 object-contain"
             />
           </div>
         </section>
 
-        {/* Analysis Results */}
         {isAnalyzing ? (
           <section className="px-4">
             <div className="bg-gray-50 rounded-xl p-6 text-center">
@@ -136,83 +131,118 @@ export default function ScanResults() {
                 </div>
                 <div>
                   <h3 className="font-bold text-gray-900 mb-2">Analyzing Image</h3>
-                  <p className="text-gray-600 text-sm">Identifying tequila bottle...</p>
+                  <p className="text-gray-600 text-sm">Using AI to identify your tequila...</p>
+                  <p className="text-gray-500 text-xs mt-2">Reading label text and matching against 2,067 brands</p>
                 </div>
               </div>
             </div>
           </section>
-        ) : scanResult && tequila && !isAnalyzing ? (
+        ) : error ? (
+          <section className="px-4">
+            <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+              <XCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
+              <h3 className="font-bold text-red-900 mb-2">Scan Error</h3>
+              <p className="text-red-700 text-sm mb-4">{error}</p>
+              <button 
+                onClick={() => {
+                  setError(null);
+                  setIsAnalyzing(true);
+                  setScanResult(null);
+                }}
+                className="bg-red-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-red-700 transition-colors mr-2"
+              >
+                Retry
+              </button>
+              <button 
+                onClick={() => setLocation('/scan')}
+                className="bg-gray-200 text-gray-700 rounded-lg py-2 px-4 font-medium hover:bg-gray-300 transition-colors"
+              >
+                New Scan
+              </button>
+            </div>
+          </section>
+        ) : scanResult?.found && scanResult.brand ? (
           <>
-            {/* Match Confidence */}
             <section className="px-4 mb-4">
-              <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+              <div className={`border rounded-xl p-4 ${getConfidenceBg(scanResult.confidence)}`}>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-green-800 font-medium">Match found!</span>
-                  <span className="text-green-600 font-bold">{scanResult.confidence}% confidence</span>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                    <span className="text-green-800 font-medium">Match found!</span>
+                  </div>
+                  <span className={`font-bold ${getConfidenceColor(scanResult.confidence)}`}>
+                    {scanResult.confidence}% confidence
+                  </span>
                 </div>
                 
-                {/* AI Detection Methods */}
                 <div className="mt-3 flex flex-wrap gap-1">
-                  {scanResult.detectionMethod.map((method, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                      {method === 'OCR' && <FileText className="w-3 h-3" />}
-                      {method === 'VISUAL_PATTERN' && <Eye className="w-3 h-3" />}
-                      {(method === 'COLOR_PATTERN' || method === 'NOM_MATCH') && <Cpu className="w-3 h-3" />}
-                      {method}
+                  {scanResult.matchDetails.brandNameMatch > 70 && (
+                    <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                      <FileText className="w-3 h-3" />
+                      BRAND_NAME
                     </span>
-                  ))}
+                  )}
+                  {scanResult.matchDetails.nomMatch > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                      <Cpu className="w-3 h-3" />
+                      NOM
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
+                    <Eye className="w-3 h-3" />
+                    OCR
+                  </span>
                 </div>
                 
-                {/* Recognized Text */}
-                {scanResult.recognizedText && scanResult.recognizedText.length > 0 && (
-                  <div className="mt-2 text-xs text-green-600">
-                    Detected: {scanResult.brandMatch} {scanResult.typeMatch}
-                    {scanResult.nomMatch && ` • NOM ${scanResult.nomMatch}`}
+                {scanResult.matchDetails.detectedTexts.length > 0 && (
+                  <div className="mt-3 text-xs text-gray-600">
+                    <span className="font-medium">Detected text: </span>
+                    {scanResult.matchDetails.detectedTexts.slice(0, 5).join(' • ')}
                   </div>
                 )}
               </div>
             </section>
 
-            {/* Tequila Details */}
             <section className="px-4">
               <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4">
                 <div className="flex items-start space-x-4">
                   <img 
-                    src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b"}
-                    alt={tequila.name}
+                    src={scanResult.brand.imageUrl || "/api/placeholder/200/200"}
+                    alt={scanResult.brand.name}
                     className="w-24 h-32 object-cover rounded-lg"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "/api/placeholder/200/200";
+                    }}
                   />
                   <div className="flex-1">
-                    <h2 className="text-xl font-bold text-gray-900 mb-1">{tequila.name}</h2>
-                    <p className="text-gray-600 mb-2">{tequila.brand}</p>
+                    <h2 className="text-xl font-bold text-gray-900 mb-1">{scanResult.brand.name}</h2>
                     
-                    <div className="flex items-center space-x-4 mb-3">
-                      <div className="flex items-center space-x-1">
-                        <Star className="w-4 h-4 text-yellow-500 fill-current" />
-                        <span className="font-bold">{(tequila.panelRating || 0) / 20}</span>
-                        <span className="text-gray-500 text-sm">/ 5</span>
-                      </div>
-                      <div className="text-gray-400">•</div>
-                      <span className="text-gray-600 text-sm">{tequila.type}</span>
+                    <div className="flex items-center space-x-2 text-sm text-gray-600 mb-2">
+                      <MapPin className="w-3 h-3" />
+                      <span>{scanResult.brand.region}</span>
                     </div>
 
+                    <Link href={`/nom/${scanResult.brand.nom}`}>
+                      <div className="inline-flex items-center space-x-1 text-sm text-brand-red hover:underline cursor-pointer mb-3">
+                        <Info className="w-3 h-3" />
+                        <span>NOM {scanResult.brand.nom}</span>
+                      </div>
+                    </Link>
+
                     <div className="flex items-center space-x-2">
-                      <span className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-medium">
-                        {tequila.category || "Premium"}
-                      </span>
-                      <span className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-medium">
-                        {tequila.priceRange || "$50-100"}
+                      <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+                        In Production
                       </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div className="grid grid-cols-2 gap-3 mb-6">
                 <button 
                   onClick={handleAddToCollection}
                   className="bg-brand-red text-white rounded-lg py-3 px-4 font-semibold flex items-center justify-center space-x-2 hover:bg-red-600 transition-colors"
+                  data-testid="button-add-collection"
                 >
                   <Heart className="w-5 h-5" />
                   <span>Add to Collection</span>
@@ -220,77 +250,70 @@ export default function ScanResults() {
                 <button 
                   onClick={handleAddToWishlist}
                   className="bg-gray-100 text-gray-700 rounded-lg py-3 px-4 font-semibold flex items-center justify-center space-x-2 hover:bg-gray-200 transition-colors"
+                  data-testid="button-add-wishlist"
                 >
                   <Star className="w-5 h-5" />
                   <span>Add to Wishlist</span>
                 </button>
               </div>
 
-              {/* Production Details */}
-              {tequila.nom && (
-                <div className="bg-gray-50 rounded-xl p-4 mb-4">
-                  <h3 className="font-bold text-gray-900 mb-3 flex items-center">
-                    <Info className="w-4 h-4 mr-2" />
-                    Production Details
-                  </h3>
-                  <div className="space-y-2 text-sm">
-                    {tequila.nom && (
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">NOM</span>
-                        <span className="font-medium">{tequila.nom}</span>
-                      </div>
-                    )}
-                    {tequila.region && (
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Region</span>
-                        <span className="font-medium">{tequila.region}</span>
-                      </div>
-                    )}
-                    {tequila.aging && (
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Aging</span>
-                        <span className="font-medium">{tequila.aging}</span>
-                      </div>
-                    )}
-                    {tequila.abv && (
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">ABV</span>
-                        <span className="font-medium">{tequila.abv}%</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* View Full Details */}
-              <Link href={`/tequila/${tequila.id}`}>
+              <Link href={`/brand/${scanResult.brand.id}`}>
                 <button className="w-full bg-white border border-gray-200 rounded-lg py-3 px-4 font-semibold flex items-center justify-center space-x-2 hover:bg-gray-50 transition-colors">
                   <ExternalLink className="w-5 h-5" />
-                  <span>View Full Details</span>
+                  <span>View Brand Details</span>
                 </button>
               </Link>
             </section>
           </>
-        ) : null}
-        
-        {/* No Match Found - only show if analysis complete and no results */}
-        {!isAnalyzing && !scanResult && uploadedImage && (
+        ) : scanResult && !scanResult.found ? (
           <section className="px-4">
-            <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-              <h3 className="font-bold text-red-900 mb-2">No Match Found</h3>
-              <p className="text-red-700 text-sm mb-4">We couldn't identify this tequila bottle</p>
-              <button 
-                onClick={() => setLocation('/scan')}
-                className="bg-red-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-red-700 transition-colors"
-              >
-                Try Again
-              </button>
+            <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
+              <div className="flex items-start space-x-3">
+                <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-bold text-yellow-900 mb-2">Unable to Identify</h3>
+                  <p className="text-yellow-800 text-sm mb-3">{scanResult.message}</p>
+                  
+                  {scanResult.matchDetails.detectedTexts.length > 0 && (
+                    <div className="bg-yellow-100 rounded-lg p-3 mb-4">
+                      <p className="text-xs text-yellow-700 font-medium mb-1">Text we detected:</p>
+                      <p className="text-xs text-yellow-800">
+                        {scanResult.matchDetails.detectedTexts.slice(0, 8).join(' • ')}
+                      </p>
+                    </div>
+                  )}
+                  
+                  <div className="space-y-2">
+                    <p className="text-yellow-700 text-sm font-medium">Tips for better results:</p>
+                    <ul className="text-yellow-700 text-xs space-y-1">
+                      <li>• Make sure the brand name on the label is clearly visible</li>
+                      <li>• Try to capture the NOM number (usually near the bottom of the label)</li>
+                      <li>• Ensure good lighting without glare on the bottle</li>
+                      <li>• Get close enough so the label fills most of the frame</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="mt-4 flex space-x-2">
+                <button 
+                  onClick={() => setLocation('/scan')}
+                  className="flex-1 bg-yellow-600 text-white rounded-lg py-2 px-4 font-medium hover:bg-yellow-700 transition-colors"
+                >
+                  Try Again
+                </button>
+                <button 
+                  onClick={() => setLocation('/discover')}
+                  className="flex-1 bg-yellow-100 text-yellow-800 rounded-lg py-2 px-4 font-medium hover:bg-yellow-200 transition-colors"
+                >
+                  Search Manually
+                </button>
+              </div>
             </div>
           </section>
-        )}
+        ) : null}
 
-        {/* Try Another Scan */}
-        {!isAnalyzing && (
+        {!isAnalyzing && scanResult?.found && (
           <section className="px-4 mt-8">
             <button 
               onClick={() => {
@@ -298,6 +321,7 @@ export default function ScanResults() {
                 setLocation('/scan');
               }}
               className="w-full bg-gray-100 text-gray-700 rounded-lg py-3 px-4 font-semibold hover:bg-gray-200 transition-colors"
+              data-testid="button-scan-another"
             >
               Scan Another Bottle
             </button>

@@ -601,6 +601,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Intelligent bottle scan endpoint - matches OCR text against brand database
+  app.post("/api/scan/intelligent", async (req, res) => {
+    try {
+      const { image } = req.body;
+      
+      if (!image) {
+        return res.status(400).json({ message: "Image data is required" });
+      }
+
+      // First, perform OCR using Google Vision
+      if (!process.env.GOOGLE_API_KEY) {
+        return res.status(503).json({ 
+          found: false,
+          confidence: 0,
+          message: "Google Vision API not configured. Please set GOOGLE_API_KEY."
+        });
+      }
+
+      const apiKey = process.env.GOOGLE_API_KEY;
+      const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+      
+      const apiResponse = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [{
+            image: { content: image },
+            features: [{ type: 'TEXT_DETECTION', maxResults: 100 }]
+          }]
+        })
+      });
+      
+      if (!apiResponse.ok) {
+        const errorData = await apiResponse.json();
+        throw new Error(errorData.error?.message || 'Google Vision API request failed');
+      }
+      
+      const apiData = await apiResponse.json();
+      const visionResult = apiData.responses[0];
+      
+      // Extract all detected texts
+      const texts: string[] = [];
+      if (visionResult.textAnnotations && visionResult.textAnnotations.length > 0) {
+        // First annotation is the full text
+        if (visionResult.textAnnotations[0]?.description) {
+          const fullText = visionResult.textAnnotations[0].description;
+          // Split by newlines and add each line
+          fullText.split('\n').forEach((line: string) => {
+            if (line.trim()) texts.push(line.trim());
+          });
+        }
+        // Also add individual word annotations
+        for (let i = 1; i < visionResult.textAnnotations.length; i++) {
+          const word = visionResult.textAnnotations[i]?.description;
+          if (word && !texts.includes(word)) {
+            texts.push(word);
+          }
+        }
+      }
+
+      console.log('OCR detected texts:', texts.slice(0, 30));
+
+      // Now use intelligent matching against our brand database
+      const { matchBrandFromOCR } = await import('./intelligent-scanner');
+      const matchResult = await matchBrandFromOCR(texts);
+      
+      res.json(matchResult);
+    } catch (error: any) {
+      console.error('Intelligent scan error:', error);
+      res.status(500).json({ 
+        found: false,
+        confidence: 0,
+        message: error.message || "Failed to scan bottle"
+      });
+    }
+  });
+
   // Advertising routes
   
   // Create advertiser account
