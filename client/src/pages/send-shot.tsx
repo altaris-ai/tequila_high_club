@@ -61,12 +61,13 @@ export default function SendShot() {
   const [selectedUser, setSelectedUser] = useState<string>("");
   const [selectedShot, setSelectedShot] = useState<ShotOption | null>(null);
   const [message, setMessage] = useState("");
+  const [hasManuallyNavigated, setHasManuallyNavigated] = useState(false);
   const { toast } = useToast();
   
   const geoLocation = useGeoLocation();
   
   useEffect(() => {
-    if (geoLocation.countryCode && !selectedCountry) {
+    if (geoLocation.countryCode && !selectedCountry && !hasManuallyNavigated) {
       const country = findCountryByCode(geoLocation.countryCode);
       const region = findRegionByCountryCode(geoLocation.countryCode);
       if (country && region) {
@@ -75,7 +76,7 @@ export default function SendShot() {
         setStep('venue');
       }
     }
-  }, [geoLocation.countryCode, selectedCountry]);
+  }, [geoLocation.countryCode, selectedCountry, hasManuallyNavigated]);
   
   const { data: venues = [], isLoading: venuesLoading, error: venuesError } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
@@ -240,6 +241,7 @@ export default function SendShot() {
   };
 
   const resetLocation = () => {
+    setHasManuallyNavigated(true);
     setSelectedRegion(null);
     setSelectedCountry(null);
     setSelectedCity(null);
