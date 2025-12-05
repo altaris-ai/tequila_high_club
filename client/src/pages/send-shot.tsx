@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, MapPin, Gift, Clock, DollarSign, Search, Loader2, AlertCircle, Check } from "lucide-react";
+import { 
+  ArrowLeft, MapPin, Gift, Clock, DollarSign, Search, Loader2, AlertCircle, 
+  Check, ChevronRight, Globe, Navigation, X, Star
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +16,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLocation as useGeoLocation } from "@/hooks/use-location";
+import { regions, type Country, type Region, searchCountries, findCountryByCode, findRegionByCountryCode } from "@/data/countries";
 
 interface Venue {
   id: number;
@@ -20,6 +26,8 @@ interface Venue {
   address: string;
   city: string;
   country: string;
+  countryCode?: string;
+  regionId?: string;
   logo?: string;
   isActive: boolean;
   isFeatured: boolean;
@@ -39,36 +47,82 @@ const shotOptions: ShotOption[] = [
   { id: 'top-shelf', name: 'Top Shelf Shot', description: 'Clase Azul Reposado', price: 25, tier: 'top-shelf' }
 ];
 
+type Step = 'region' | 'country' | 'venue' | 'details';
+
 export default function SendShot() {
   const [, setLocation] = useLocation();
+  const [step, setStep] = useState<Step>('region');
+  const [selectedRegion, setSelectedRegion] = useState<Region | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [countrySearchTerm, setCountrySearchTerm] = useState("");
   const [selectedVenue, setSelectedVenue] = useState<Venue | null>(null);
   const [selectedUser, setSelectedUser] = useState<string>("");
   const [selectedShot, setSelectedShot] = useState<ShotOption | null>(null);
   const [message, setMessage] = useState("");
   const { toast } = useToast();
   
-  const { data: venues = [], isLoading, error } = useQuery<Venue[]>({
+  const geoLocation = useGeoLocation();
+  
+  useEffect(() => {
+    if (geoLocation.countryCode && !selectedCountry) {
+      const country = findCountryByCode(geoLocation.countryCode);
+      const region = findRegionByCountryCode(geoLocation.countryCode);
+      if (country && region) {
+        setSelectedRegion(region);
+        setSelectedCountry(country);
+        setStep('venue');
+      }
+    }
+  }, [geoLocation.countryCode, selectedCountry]);
+  
+  const { data: venues = [], isLoading: venuesLoading, error: venuesError } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
   });
 
-  const filteredVenues = venues.filter(venue => 
-    venue.isActive && (
-      venue.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      venue.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      venue.country.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  );
+  const filteredVenues = useMemo(() => {
+    let filtered = venues.filter(v => v.isActive);
+    
+    if (selectedCountry) {
+      filtered = filtered.filter(v => 
+        v.countryCode === selectedCountry.code ||
+        v.country.toLowerCase() === selectedCountry.name.toLowerCase()
+      );
+    }
+    
+    if (selectedCity) {
+      filtered = filtered.filter(v => 
+        v.city.toLowerCase() === selectedCity.toLowerCase()
+      );
+    }
+    
+    if (searchTerm) {
+      const lowerSearch = searchTerm.toLowerCase();
+      filtered = filtered.filter(v =>
+        v.name.toLowerCase().includes(lowerSearch) ||
+        v.city.toLowerCase().includes(lowerSearch) ||
+        v.address.toLowerCase().includes(lowerSearch)
+      );
+    }
+    
+    return filtered;
+  }, [venues, selectedCountry, selectedCity, searchTerm]);
 
-  const featuredVenues = venues.filter(venue => venue.isFeatured && venue.isActive);
+  const featuredVenues = useMemo(() => {
+    return filteredVenues.filter(v => v.isFeatured).slice(0, 3);
+  }, [filteredVenues]);
+
+  const countrySearchResults = useMemo(() => {
+    if (!countrySearchTerm) return [];
+    return searchCountries(countrySearchTerm).slice(0, 10);
+  }, [countrySearchTerm]);
 
   const sendShotMutation = useMutation({
     mutationFn: async (giftData: any) => {
       const response = await fetch('/api/shot-gifts', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(giftData),
       });
       if (!response.ok) throw new Error('Failed to send shot');
@@ -91,7 +145,6 @@ export default function SendShot() {
   });
 
   const handleSendShot = () => {
-    // Validate inputs
     if (!selectedUser || !selectedUser.startsWith('@')) {
       toast({
         title: "Invalid username",
@@ -119,7 +172,6 @@ export default function SendShot() {
       return;
     }
 
-    // Send the shot gift
     sendShotMutation.mutate({
       venueId: selectedVenue.id,
       recipientUsername: selectedUser,
@@ -129,41 +181,275 @@ export default function SendShot() {
     });
   };
 
+  const handleSelectRegion = (region: Region) => {
+    setSelectedRegion(region);
+    setStep('country');
+  };
+
+  const handleSelectCountry = (country: Country) => {
+    setSelectedCountry(country);
+    setSelectedCity(null);
+    setStep('venue');
+  };
+
+  const handleSelectCity = (city: string) => {
+    setSelectedCity(city);
+    setSearchTerm("");
+  };
+
+  const handleSelectVenue = (venue: Venue) => {
+    setSelectedVenue(venue);
+    setStep('details');
+  };
+
+  const handleBack = () => {
+    if (step === 'details') {
+      setSelectedVenue(null);
+      setStep('venue');
+    } else if (step === 'venue') {
+      setSelectedCity(null);
+      setStep('country');
+    } else if (step === 'country') {
+      setStep('region');
+    }
+  };
+
+  const resetLocation = () => {
+    setSelectedRegion(null);
+    setSelectedCountry(null);
+    setSelectedCity(null);
+    setSelectedVenue(null);
+    setStep('region');
+  };
+
+  const renderBreadcrumb = () => {
+    const parts = [];
+    if (selectedRegion) parts.push(selectedRegion.name);
+    if (selectedCountry) parts.push(selectedCountry.flag + ' ' + selectedCountry.name);
+    if (selectedCity) parts.push(selectedCity);
+    if (selectedVenue) parts.push(selectedVenue.name);
+    
+    return parts.length > 0 ? (
+      <div className="flex items-center gap-2 text-sm text-gray-600 px-4 py-2 bg-gray-50 overflow-x-auto">
+        <button 
+          onClick={resetLocation}
+          className="text-brand-red hover:underline whitespace-nowrap"
+        >
+          <Globe className="w-4 h-4 inline mr-1" />
+          World
+        </button>
+        {parts.map((part, i) => (
+          <span key={i} className="flex items-center gap-2 whitespace-nowrap">
+            <ChevronRight className="w-3 h-3 text-gray-400" />
+            <span>{part}</span>
+          </span>
+        ))}
+      </div>
+    ) : null;
+  };
+
   return (
     <MobileLayout>
-      <main className="pb-20 bg-gray-50">
+      <main className="pb-20 bg-gray-50 min-h-screen">
         {/* Header */}
-        <section className="bg-white border-b border-gray-100">
+        <section className="bg-white border-b border-gray-100 sticky top-0 z-10">
           <div className="flex items-center justify-between p-4">
-            <Link href="/community">
-              <button className="p-2 -ml-2" data-testid="button-back">
+            {step === 'region' ? (
+              <Link href="/community">
+                <button className="p-2 -ml-2" data-testid="button-back">
+                  <ArrowLeft className="w-5 h-5 text-gray-600" />
+                </button>
+              </Link>
+            ) : (
+              <button onClick={handleBack} className="p-2 -ml-2" data-testid="button-back-step">
                 <ArrowLeft className="w-5 h-5 text-gray-600" />
               </button>
-            </Link>
+            )}
             <h1 className="font-bold text-gray-900">Send a Shot</h1>
             <div className="w-9"></div>
           </div>
         </section>
 
-        {/* Hero Section */}
+        {/* Hero */}
         <section className="bg-gradient-to-br from-brand-red to-red-600 text-white p-6">
           <div className="text-center">
-            <Gift className="w-12 h-12 mx-auto mb-3" />
-            <h2 className="text-2xl font-bold mb-2">Send Tequila to Friends</h2>
-            <p className="text-white/90">Buy someone a shot at venues worldwide</p>
+            <Gift className="w-10 h-10 mx-auto mb-2" />
+            <h2 className="text-xl font-bold mb-1">Send Tequila Worldwide</h2>
+            <p className="text-white/90 text-sm">
+              {step === 'region' && 'Choose a region to find partner bars'}
+              {step === 'country' && `Select a country in ${selectedRegion?.name}`}
+              {step === 'venue' && `Find a bar in ${selectedCountry?.name}`}
+              {step === 'details' && 'Complete your gift details'}
+            </p>
           </div>
         </section>
 
-        {/* Content */}
-        {!selectedVenue ? (
+        {/* Auto-detect location banner */}
+        {step === 'region' && geoLocation.isLoading && (
+          <div className="bg-blue-50 border-b border-blue-100 p-3 flex items-center justify-center gap-2 text-blue-700">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-sm">Detecting your location...</span>
+          </div>
+        )}
+
+        {step === 'region' && geoLocation.countryCode && !geoLocation.isLoading && (
+          <div className="bg-green-50 border-b border-green-100 p-3">
+            <button 
+              onClick={() => {
+                const country = findCountryByCode(geoLocation.countryCode!);
+                const region = findRegionByCountryCode(geoLocation.countryCode!);
+                if (country && region) {
+                  setSelectedRegion(region);
+                  setSelectedCountry(country);
+                  setStep('venue');
+                }
+              }}
+              className="flex items-center justify-center gap-2 text-green-700 w-full"
+              data-testid="button-use-location"
+            >
+              <Navigation className="w-4 h-4" />
+              <span className="text-sm font-medium">
+                Use my location: {geoLocation.countryName}
+              </span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Breadcrumb */}
+        {renderBreadcrumb()}
+
+        {/* Step: Region Selection */}
+        {step === 'region' && (
           <section className="p-4">
-            <h3 className="font-semibold text-gray-900 mb-4">Step 1: Choose a Venue</h3>
+            {/* Global Search */}
+            <div className="relative mb-6">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="Search any country or city..."
+                value={countrySearchTerm}
+                onChange={(e) => setCountrySearchTerm(e.target.value)}
+                className="pl-10"
+                data-testid="input-country-search"
+              />
+              
+              {countrySearchResults.length > 0 && (
+                <div className="absolute top-full left-0 right-0 bg-white rounded-lg shadow-lg border mt-1 z-20 max-h-64 overflow-y-auto">
+                  {countrySearchResults.map((country) => (
+                    <button
+                      key={country.code}
+                      onClick={() => {
+                        const region = findRegionByCountryCode(country.code);
+                        if (region) {
+                          setSelectedRegion(region);
+                          setSelectedCountry(country);
+                          setCountrySearchTerm("");
+                          setStep('venue');
+                        }
+                      }}
+                      className="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center gap-3 border-b last:border-b-0"
+                      data-testid={`search-result-${country.code}`}
+                    >
+                      <span className="text-2xl">{country.flag}</span>
+                      <span className="font-medium">{country.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <h3 className="font-semibold text-gray-900 mb-4">Select a Region</h3>
             
+            <div className="grid grid-cols-2 gap-3">
+              {regions.map((region) => (
+                <Card 
+                  key={region.id}
+                  className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red"
+                  onClick={() => handleSelectRegion(region)}
+                  data-testid={`region-${region.id}`}
+                >
+                  <CardContent className="p-4 text-center">
+                    <span className="text-3xl mb-2 block">{region.emoji}</span>
+                    <h4 className="font-medium text-gray-900 text-sm">{region.name}</h4>
+                    <p className="text-xs text-gray-500">{region.countries.length} countries</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Step: Country Selection */}
+        {step === 'country' && selectedRegion && (
+          <section className="p-4">
+            <h3 className="font-semibold text-gray-900 mb-4">
+              {selectedRegion.emoji} {selectedRegion.name}
+            </h3>
+            
+            <div className="space-y-2">
+              {selectedRegion.countries.map((country) => (
+                <Card 
+                  key={country.code}
+                  className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red"
+                  onClick={() => handleSelectCountry(country)}
+                  data-testid={`country-${country.code}`}
+                >
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <span className="text-2xl">{country.flag}</span>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-gray-900">{country.name}</h4>
+                      {country.cities && (
+                        <p className="text-xs text-gray-500">
+                          {country.cities.slice(0, 3).join(', ')}
+                          {country.cities.length > 3 && ` +${country.cities.length - 3} more`}
+                        </p>
+                      )}
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-gray-400" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Step: Venue Selection */}
+        {step === 'venue' && selectedCountry && (
+          <section className="p-4">
+            {/* City Filter */}
+            {selectedCountry.cities && selectedCountry.cities.length > 0 && (
+              <div className="mb-4">
+                <ScrollArea className="w-full whitespace-nowrap">
+                  <div className="flex gap-2 pb-2">
+                    <Button
+                      variant={!selectedCity ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSelectedCity(null)}
+                      className={!selectedCity ? "bg-brand-red hover:bg-red-700" : ""}
+                    >
+                      All Cities
+                    </Button>
+                    {selectedCountry.cities.map((city) => (
+                      <Button
+                        key={city}
+                        variant={selectedCity === city ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => handleSelectCity(city)}
+                        className={selectedCity === city ? "bg-brand-red hover:bg-red-700" : ""}
+                      >
+                        {city}
+                      </Button>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+            )}
+
             {/* Search */}
             <div className="relative mb-4">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="Search by venue, city, or country..."
+                placeholder="Search bars by name or address..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -172,7 +458,7 @@ export default function SendShot() {
             </div>
 
             {/* Loading State */}
-            {isLoading && (
+            {venuesLoading && (
               <div className="space-y-3">
                 {[1, 2, 3].map(i => (
                   <Skeleton key={i} className="h-20 w-full" />
@@ -181,40 +467,60 @@ export default function SendShot() {
             )}
 
             {/* Error State */}
-            {error && (
+            {venuesError && (
               <Alert className="mb-4">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
-                  Unable to load venues. Please try again later.
+                  Unable to load partner bars. Please try again later.
                 </AlertDescription>
               </Alert>
             )}
 
+            {/* No venues found */}
+            {!venuesLoading && !venuesError && filteredVenues.length === 0 && (
+              <div className="text-center py-12">
+                <MapPin className="w-12 h-12 mx-auto text-gray-300 mb-4" />
+                <h4 className="font-medium text-gray-900 mb-2">No Partner Bars Yet</h4>
+                <p className="text-sm text-gray-500 mb-4">
+                  We're expanding to {selectedCountry.name} soon!
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => setStep('country')}
+                >
+                  Try Another Country
+                </Button>
+              </div>
+            )}
+
             {/* Featured Venues */}
-            {!isLoading && !error && featuredVenues.length > 0 && !searchTerm && (
+            {!venuesLoading && !venuesError && featuredVenues.length > 0 && !searchTerm && (
               <div className="mb-6">
-                <h4 className="text-sm font-semibold text-gray-600 mb-3">Featured Partners</h4>
+                <h4 className="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                  <Star className="w-4 h-4 text-yellow-500" />
+                  Featured Partners
+                </h4>
                 <div className="space-y-3">
-                  {featuredVenues.slice(0, 3).map((venue) => (
+                  {featuredVenues.map((venue) => (
                     <Card 
                       key={venue.id}
-                      className="p-4 cursor-pointer hover:shadow-md transition-shadow"
-                      onClick={() => setSelectedVenue(venue)}
+                      className="p-4 cursor-pointer hover:shadow-md transition-shadow border-2 border-yellow-200"
+                      onClick={() => handleSelectVenue(venue)}
                       data-testid={`card-venue-featured-${venue.id}`}
                     >
                       <div className="flex items-center gap-3">
                         {venue.logo ? (
                           <img src={venue.logo} alt={venue.name} className="w-12 h-12 rounded-lg object-cover" />
                         ) : (
-                          <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
-                            <MapPin className="w-6 h-6 text-gray-400" />
+                          <div className="w-12 h-12 bg-gradient-to-br from-brand-red to-red-600 rounded-lg flex items-center justify-center">
+                            <MapPin className="w-6 h-6 text-white" />
                           </div>
                         )}
                         <div className="flex-1">
                           <h5 className="font-semibold text-gray-900">{venue.name}</h5>
-                          <p className="text-sm text-gray-600">{venue.city}, {venue.country}</p>
+                          <p className="text-sm text-gray-600">{venue.city}</p>
                         </div>
-                        <Badge className="bg-brand-red text-white">Featured</Badge>
+                        <Badge className="bg-yellow-500 text-white">Featured</Badge>
                       </div>
                     </Card>
                   ))}
@@ -223,25 +529,17 @@ export default function SendShot() {
             )}
 
             {/* All Venues */}
-            {!isLoading && !error && (
+            {!venuesLoading && !venuesError && filteredVenues.length > 0 && (
               <div>
                 <h4 className="text-sm font-semibold text-gray-600 mb-3">
-                  {searchTerm ? `Results for "${searchTerm}"` : "All Venues"}
+                  {searchTerm ? `Results for "${searchTerm}"` : "All Partner Bars"}
                 </h4>
-                {filteredVenues.length === 0 && searchTerm && (
-                  <Alert>
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      No venues found for "{searchTerm}". Try searching for a different location.
-                    </AlertDescription>
-                  </Alert>
-                )}
                 <div className="space-y-3">
-                  {filteredVenues.map((venue) => (
+                  {filteredVenues.filter(v => !v.isFeatured || searchTerm).map((venue) => (
                     <Card 
                       key={venue.id}
                       className="p-4 cursor-pointer hover:shadow-md transition-shadow"
-                      onClick={() => setSelectedVenue(venue)}
+                      onClick={() => handleSelectVenue(venue)}
                       data-testid={`card-venue-${venue.id}`}
                     >
                       <div className="flex items-center gap-3">
@@ -254,8 +552,9 @@ export default function SendShot() {
                         )}
                         <div className="flex-1">
                           <h5 className="font-semibold text-gray-900">{venue.name}</h5>
-                          <p className="text-sm text-gray-600">{venue.city}, {venue.country}</p>
+                          <p className="text-sm text-gray-600">{venue.city}</p>
                         </div>
+                        <ChevronRight className="w-5 h-5 text-gray-400" />
                       </div>
                     </Card>
                   ))}
@@ -263,7 +562,10 @@ export default function SendShot() {
               </div>
             )}
           </section>
-        ) : (
+        )}
+
+        {/* Step: Gift Details */}
+        {step === 'details' && selectedVenue && (
           <section className="p-4">
             {/* Selected Venue */}
             <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
@@ -271,16 +573,17 @@ export default function SendShot() {
                 {selectedVenue.logo ? (
                   <img src={selectedVenue.logo} alt={selectedVenue.name} className="w-12 h-12 rounded-lg object-cover" />
                 ) : (
-                  <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
-                    <MapPin className="w-6 h-6 text-gray-400" />
+                  <div className="w-12 h-12 bg-gradient-to-br from-brand-red to-red-600 rounded-lg flex items-center justify-center">
+                    <MapPin className="w-6 h-6 text-white" />
                   </div>
                 )}
                 <div className="flex-1">
                   <h5 className="font-semibold text-gray-900">{selectedVenue.name}</h5>
                   <p className="text-sm text-gray-600">{selectedVenue.address}</p>
+                  <p className="text-xs text-gray-500">{selectedVenue.city}, {selectedVenue.country}</p>
                 </div>
                 <button 
-                  onClick={() => setSelectedVenue(null)}
+                  onClick={() => setStep('venue')}
                   className="text-sm text-brand-red hover:underline"
                   data-testid="button-change-venue"
                 >
@@ -289,9 +592,9 @@ export default function SendShot() {
               </div>
             </div>
 
-            {/* Step 2: Recipient Details */}
+            {/* Recipient Details */}
             <div className="space-y-4">
-              <h3 className="font-semibold text-gray-900">Step 2: Gift Details</h3>
+              <h3 className="font-semibold text-gray-900">Gift Details</h3>
               
               <div>
                 <Label htmlFor="recipient">Recipient Username *</Label>
@@ -322,7 +625,7 @@ export default function SendShot() {
                 <p className="text-xs text-gray-500 mt-1">{message.length}/200 characters</p>
               </div>
 
-              {/* Menu Items */}
+              {/* Shot Selection */}
               <div>
                 <h4 className="font-semibold text-gray-900 mb-3">Select a Shot *</h4>
                 <div className="space-y-3">
@@ -370,7 +673,7 @@ export default function SendShot() {
                 </div>
               </div>
 
-              {/* Continue Button */}
+              {/* Send Button */}
               <Button 
                 className="w-full bg-brand-red hover:bg-red-700"
                 onClick={handleSendShot}
@@ -383,7 +686,7 @@ export default function SendShot() {
                     Sending...
                   </>
                 ) : (
-                  `Send Shot (${selectedShot ? '$' + selectedShot.price : 'Select a shot'})`
+                  `Send Shot ${selectedShot ? '($' + selectedShot.price + ')' : ''}`
                 )}
               </Button>
             </div>
