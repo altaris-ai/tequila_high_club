@@ -190,11 +190,23 @@ export async function intelligentBrandMatch(
     let keywordScore = 0;
     
     const brandNameNorm = normalizeText(brand.name);
+    const brandWords = brandNameNorm.split(' ').filter(w => w.length > 1);
     
-    if (combinedText.includes(brandNameNorm) || 
-        normalizedTexts.some(t => t.includes(brandNameNorm))) {
+    // Check for EXACT word match first (highest priority)
+    // This prevents "AMATITAN" from matching "TITA" 
+    const hasExactWordMatch = normalizedTexts.some(t => {
+      const words = t.split(' ');
+      return words.includes(brandNameNorm) || 
+             (brandWords.length > 1 && brandWords.every(bw => words.includes(bw)));
+    });
+    
+    if (hasExactWordMatch) {
       nameScore = 100;
+    } else if (combinedText.includes(brandNameNorm) && brandNameNorm.length >= 6) {
+      // Only allow substring match for longer brand names (6+ chars) to avoid false positives
+      nameScore = 95;
     } else {
+      // Check similarity scores
       for (const text of normalizedTexts) {
         const sim = similarityScore(text, brandNameNorm);
         if (sim > nameScore) nameScore = sim;
@@ -202,6 +214,11 @@ export async function intelligentBrandMatch(
       
       for (const keyword of keywords) {
         const sim = similarityScore(keyword, brandNameNorm);
+        // Penalize short substring matches (like TITA in AMATITAN)
+        if (keyword.includes(brandNameNorm) && brandNameNorm.length < keyword.length - 2) {
+          // This is likely a false positive - brand name is substring of a longer word
+          continue;
+        }
         if (sim > nameScore) nameScore = sim;
       }
     }
@@ -214,12 +231,12 @@ export async function intelligentBrandMatch(
       }
     }
     
-    const brandWords = brandNameNorm.split(' ');
     let matchedWords = 0;
     for (const brandWord of brandWords) {
       if (brandWord.length > 2) {
         for (const keyword of keywords) {
-          if (keyword.includes(brandWord) || brandWord.includes(keyword)) {
+          // Require exact match for keywords, not substring
+          if (keyword === brandWord || brandWord === keyword) {
             matchedWords++;
             break;
           }
