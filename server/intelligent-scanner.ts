@@ -230,14 +230,36 @@ export async function intelligentBrandMatch(
       keywordScore = Math.round((matchedWords / brandWords.length) * 100);
     }
     
-    totalScore = Math.round(
-      (nameScore * 0.50) + 
-      (nomScore * 0.35) + 
-      (keywordScore * 0.15)
-    );
+    // CRITICAL: If brand name is a PERFECT match (100%), that's a definitive identification
+    // Popular brands like Patron, Don Julio, Herradura should be immediately recognized
+    if (nameScore === 100) {
+      // Perfect brand name match = high confidence even without NOM
+      totalScore = 95;
+      if (nomScore === 100) totalScore = 99;
+      if (keywordScore === 100) totalScore = Math.min(99, totalScore + 2);
+    } else if (nameScore >= 90) {
+      // Near-perfect match (like "Patron" vs "Patrón")
+      totalScore = 90;
+      if (nomScore === 100) totalScore = 97;
+    } else if (nameScore >= 80) {
+      // Strong match
+      totalScore = Math.round(
+        (nameScore * 0.60) + 
+        (nomScore * 0.25) + 
+        (keywordScore * 0.15)
+      );
+    } else {
+      // Weaker match - use original formula
+      totalScore = Math.round(
+        (nameScore * 0.50) + 
+        (nomScore * 0.35) + 
+        (keywordScore * 0.15)
+      );
+    }
     
+    // Boost if NOM matches and name is decent
     if (nomScore === 100 && nameScore >= 70) {
-      totalScore = Math.min(99, totalScore + 15);
+      totalScore = Math.min(99, totalScore + 10);
     }
     
     if (totalScore >= 40) {
