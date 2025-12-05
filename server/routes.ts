@@ -960,7 +960,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Admin endpoint to import/update brand data from Agave Matchmaker
+  // Admin endpoint to import/update brand data from Agave Matchmaker (old method with generated brands)
   app.post("/api/admin/import-brands", async (req, res) => {
     try {
       console.log("Starting comprehensive brand import...");
@@ -976,6 +976,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ 
         success: false,
         error: "Failed to import brand data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // NEW: Scrape all REAL brands from Agave Matchmaker using Puppeteer
+  app.post("/api/admin/scrape-real-brands", async (req, res) => {
+    try {
+      console.log("Starting Puppeteer-based scraping of Agave Matchmaker...");
+      const cleanFirst = req.body?.cleanFirst === true;
+      const useCache = req.body?.useCache === true;
+      
+      const { runFullScrapeAndImport } = await import("./scrape-agave-matchmaker");
+      const result = await runFullScrapeAndImport(cleanFirst, useCache);
+      
+      res.json({
+        success: true,
+        message: "Real brand scraping completed successfully",
+        ...result
+      });
+    } catch (error) {
+      console.error("Brand scraping failed:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to scrape brand data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Resume import from cached data (no re-scraping)
+  app.post("/api/admin/resume-import", async (req, res) => {
+    try {
+      console.log("Resuming import from cached data...");
+      const { resumeImport } = await import("./scrape-agave-matchmaker");
+      const result = await resumeImport();
+      
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          error: "No cached data found. Run full scrape first."
+        });
+      }
+      
+      res.json({
+        success: true,
+        message: "Import resumed and completed",
+        ...result
+      });
+    } catch (error) {
+      console.error("Resume import failed:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to resume import",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Clean generated/fake brands, keep only authentic ones
+  app.post("/api/admin/clean-fake-brands", async (req, res) => {
+    try {
+      console.log("Cleaning fake/generated brands...");
+      const { cleanGeneratedBrands } = await import("./scrape-agave-matchmaker");
+      const remainingCount = await cleanGeneratedBrands();
+      
+      res.json({
+        success: true,
+        message: "Fake brands cleaned successfully",
+        remainingCount
+      });
+    } catch (error) {
+      console.error("Brand cleanup failed:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to clean fake brands",
         details: error instanceof Error ? error.message : String(error)
       });
     }

@@ -4,6 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
+packages = ["chromium", "nss", "freetype", "harfbuzz", "cacert", "glib", "gtk3", "alsa-lib", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXrandr", "cups", "dbus", "expat", "libdrm", "xorg.libxcb", "libxkbcommon", "pango", "mesa", "nspr", "at-spi2-core"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -15,12 +16,12 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
-localPort = 33887
-externalPort = 3001
-
-[[ports]]
 localPort = 34169
 externalPort = 3000
+
+[[ports]]
+localPort = 36643
+externalPort = 3001
 
 [workflows]
 runButton = "Project"
