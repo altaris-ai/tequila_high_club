@@ -468,7 +468,7 @@ function MobileDiscover() {
                 <p className="text-sm text-gray-600">
                   {searchQuery.trim() 
                     ? `${filteredBrands?.length || 0} results for "${searchQuery}"`
-                    : `Top ${filteredBrands?.length || 0} Tequila Brands`
+                    : `${filteredBrands?.length || 0} Tequila Brands`
                   }
                   {hasActiveFilters && ` (filtered)`}
                 </p>
