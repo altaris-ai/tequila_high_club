@@ -18,8 +18,8 @@ function DesktopDiscover() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 25;
 
-  const { data: topBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands/top"],
+  const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
+    queryKey: ["/api/brands"],
     enabled: viewMode === "brands" && !searchQuery.trim(),
   });
 
@@ -33,7 +33,7 @@ function DesktopDiscover() {
     enabled: viewMode === "distilleries",
   });
 
-  const brands = searchQuery.trim() ? searchedBrands : topBrands;
+  const brands = searchQuery.trim() ? searchedBrands : allBrands;
   const isLoading = viewMode === "brands" 
     ? (searchQuery.trim() ? searchBrandsLoading : brandsLoading)
     : distilleriesLoading;
@@ -316,8 +316,8 @@ function MobileDiscover() {
     panelRating?: number;
   }>({});
 
-  const { data: topBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands/top"],
+  const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
+    queryKey: ["/api/brands"],
     enabled: viewMode === "brands" && !searchQuery.trim(),
   });
 
@@ -331,7 +331,7 @@ function MobileDiscover() {
     enabled: viewMode === "distilleries",
   });
 
-  const brands = searchQuery.trim() ? searchedBrands : topBrands;
+  const brands = searchQuery.trim() ? searchedBrands : allBrands;
   const isLoading = viewMode === "brands" 
     ? (searchQuery.trim() ? searchBrandsLoading : brandsLoading)
     : distilleriesLoading;
