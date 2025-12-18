@@ -103,6 +103,58 @@ function extractNOM(texts: string[]): string | null {
   return null;
 }
 
+const BRAND_ALIASES: Record<string, string[]> = {
+  'PATRON': ['PATRON', 'PATRÓN', 'PATRONE'],
+  'DON JULIO': ['DON JULIO', 'DONJULIO', 'DJ', 'DON J'],
+  'JOSE CUERVO': ['JOSE CUERVO', 'CUERVO', 'J CUERVO', 'JOSE QUERVO'],
+  'HERRADURA': ['HERRADURA', 'HERADURA', 'CASA HERRADURA'],
+  'CLASE AZUL': ['CLASE AZUL', 'CLASEAZUL', 'CLASE ASUL'],
+  'CASAMIGOS': ['CASAMIGOS', 'CASA AMIGOS', 'CASAAMIGOS'],
+  'ESPOLON': ['ESPOLON', 'ESPOLÓN', 'EL ESPOLON'],
+  'FORTALEZA': ['FORTALEZA', 'TEQUILA FORTALEZA'],
+  'AVION': ['AVION', 'AVIÓN', 'TEQUILA AVION'],
+  'OCHO': ['OCHO', 'TEQUILA OCHO', 'OCHO TEQUILA'],
+  'TAPATIO': ['TAPATIO', 'TAPATÍO', 'EL TAPATIO'],
+  'SIETE LEGUAS': ['SIETE LEGUAS', '7 LEGUAS', 'SEVEN LEGUAS'],
+  'CENTENARIO': ['CENTENARIO', 'GRAN CENTENARIO'],
+  'CAZADORES': ['CAZADORES', 'TEQUILA CAZADORES'],
+  'HORNITOS': ['HORNITOS', 'SAUZA HORNITOS'],
+  'EL TESORO': ['EL TESORO', 'TESORO', 'ELTESORO'],
+  'MILAGRO': ['MILAGRO', 'TEQUILA MILAGRO'],
+  'CORRALEJO': ['CORRALEJO', 'TEQUILA CORRALEJO'],
+  'OLMECA': ['OLMECA', 'OLMECA ALTOS', 'ALTOS'],
+  '1800': ['1800', 'CUERVO 1800', 'RESERVA 1800'],
+  'TRES GENERACIONES': ['TRES GENERACIONES', '3 GENERACIONES', 'THREE GENERATIONS'],
+  'CODIGO 1530': ['CODIGO 1530', 'CODIGO', 'CÓDIGO 1530'],
+  'MAESTRO DOBEL': ['MAESTRO DOBEL', 'DOBEL', 'MAESTRODOBEL'],
+  'TERRALTA': ['TERRALTA', 'TEQUILA TERRALTA'],
+  'G4': ['G4', 'G4 TEQUILA', 'G 4'],
+  'PASOTE': ['PASOTE', 'TEQUILA PASOTE'],
+  'ARETTE': ['ARETTE', 'TEQUILA ARETTE'],
+  'PARTIDA': ['PARTIDA', 'TEQUILA PARTIDA'],
+  'AZUNIA': ['AZUNIA', 'TEQUILA AZUNIA'],
+  'KAH': ['KAH', 'KAH TEQUILA', 'TEQUILA KAH'],
+  'RIAZUL': ['RIAZUL', 'RIA ZUL', 'TEQUILA RIAZUL'],
+  'VOLCÁN': ['VOLCAN', 'VOLCÁN', 'VOLCAN DE MI TIERRA'],
+  'CHINACO': ['CHINACO', 'TEQUILA CHINACO'],
+  'CASA NOBLE': ['CASA NOBLE', 'CASANOBLE'],
+  'LUNAZUL': ['LUNAZUL', 'LUNA AZUL', 'LUNA ZUL'],
+  'CABEZA': ['CABEZA', 'TEQUILA CABEZA'],
+  'DON ABRAHAM': ['DON ABRAHAM', 'ABRAHAM', 'DON ABRAHM'],
+  'ASTRAL': ['ASTRAL', 'TEQUILA ASTRAL'],
+  'CINCORO': ['CINCORO', 'CINCO ORO', 'CINCOORO'],
+};
+
+function getBrandAliases(brandName: string): string[] {
+  const normalized = normalizeText(brandName);
+  for (const [canonical, aliases] of Object.entries(BRAND_ALIASES)) {
+    if (aliases.some(a => normalizeText(a) === normalized)) {
+      return aliases.map(a => normalizeText(a));
+    }
+  }
+  return [normalized];
+}
+
 function findBrandKeywords(texts: string[]): string[] {
   const keywords: string[] = [];
   const normalized = texts.map(t => normalizeText(t));
@@ -191,13 +243,25 @@ export async function intelligentBrandMatch(
     
     const brandNameNorm = normalizeText(brand.name);
     const brandWords = brandNameNorm.split(' ').filter(w => w.length > 1);
+    const brandAliases = getBrandAliases(brand.name);
     
     // Check for EXACT word match first (highest priority)
-    // This prevents "AMATITAN" from matching "TITA" 
+    // This prevents "AMATITAN" from matching "TITA"
+    // Also check against all known aliases
     const hasExactWordMatch = normalizedTexts.some(t => {
       const words = t.split(' ');
-      return words.includes(brandNameNorm) || 
-             (brandWords.length > 1 && brandWords.every(bw => words.includes(bw)));
+      // Check main brand name
+      if (words.includes(brandNameNorm) || 
+          (brandWords.length > 1 && brandWords.every(bw => words.includes(bw)))) {
+        return true;
+      }
+      // Check all known aliases
+      for (const alias of brandAliases) {
+        if (words.includes(alias) || t.includes(alias)) {
+          return true;
+        }
+      }
+      return false;
     });
     
     if (hasExactWordMatch) {

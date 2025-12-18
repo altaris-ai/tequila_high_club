@@ -6,6 +6,7 @@ import MobileLayout from "@/components/mobile-layout";
 import TequilaRatingModal from "@/components/tequila-rating-modal";
 import CommunityRatings from "@/components/community-ratings";
 import { Star, ArrowLeft, Heart, ShoppingCart, Award, Beaker, Eye, Palette } from "lucide-react";
+import { getTequilaImageUrl, IMAGE_PLACEHOLDERS } from "@/lib/image-utils";
 
 interface TequilaDetail {
   id: number;
@@ -112,9 +113,10 @@ export default function TequilaDetail() {
             <div className="text-center mb-6">
               <div className="w-32 h-40 mx-auto mb-4 rounded-xl overflow-hidden bg-gray-50 flex items-center justify-center">
                 <img 
-                  src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=400"}
+                  src={getTequilaImageUrl(tequila.imageUrl)}
                   alt={tequila.name}
                   className="w-full h-full object-contain"
+                  onError={(e) => { e.currentTarget.src = IMAGE_PLACEHOLDERS.tequila; }}
                 />
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-1">{tequila.name}</h2>

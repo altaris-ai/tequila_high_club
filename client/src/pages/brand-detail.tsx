@@ -5,6 +5,7 @@ import MobileLayout from "@/components/mobile-layout";
 import { Star, ArrowLeft, Heart, MapPin, Award } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { getBrandImageUrl, getTequilaImageUrl, IMAGE_PLACEHOLDERS } from "@/lib/image-utils";
 
 interface Brand {
   id: number;
@@ -156,9 +157,10 @@ export default function BrandDetail() {
           <div className="p-6 text-center">
             <div className="w-24 h-24 mx-auto mb-4 rounded-xl overflow-hidden bg-gray-100">
               <img 
-                src={brand.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200"}
+                src={getBrandImageUrl(brand.imageUrl)}
                 alt={brand.name}
                 className="w-full h-full object-cover"
+                onError={(e) => { e.currentTarget.src = IMAGE_PLACEHOLDERS.brand; }}
               />
             </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">{brand.name}</h2>
@@ -245,9 +247,10 @@ export default function BrandDetail() {
                     <div className="flex items-center space-x-4">
                       <div className="w-16 h-20 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
                         <img 
-                          src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=100"}
+                          src={getTequilaImageUrl(tequila.imageUrl)}
                           alt={tequila.name}
                           className="w-full h-full object-contain"
+                          onError={(e) => { e.currentTarget.src = IMAGE_PLACEHOLDERS.tequila; }}
                         />
                       </div>
                       <div className="flex-1">
