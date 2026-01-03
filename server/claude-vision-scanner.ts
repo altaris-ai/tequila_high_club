@@ -338,13 +338,59 @@ export async function hybridBottleScan(
     return result;
   }
 
-  // Claude couldn't identify anything
+  // Claude couldn't identify - fall back to OCR-based intelligent scanner
+  let textsToMatch = ocrTexts;
+  
+  // If no OCR texts provided, try Google Cloud Vision
+  if (!textsToMatch || textsToMatch.length === 0) {
+    console.log('No OCR texts provided, attempting Google Cloud Vision OCR...');
+    try {
+      const vision = await import('@google-cloud/vision');
+      const client = new vision.ImageAnnotatorClient({
+        apiKey: process.env.GOOGLE_API_KEY
+      });
+      
+      const [visionResult] = await client.textDetection({
+        image: { content: base64Image }
+      });
+      
+      const detections = visionResult.textAnnotations;
+      if (detections && detections.length > 0) {
+        textsToMatch = detections
+          .map((text: any) => text.description || '')
+          .filter((text: string) => text.length > 0);
+        console.log('Google Vision detected texts:', textsToMatch.slice(0, 10));
+      }
+    } catch (ocrError) {
+      console.error('Google Cloud Vision OCR fallback failed:', ocrError);
+    }
+  }
+  
+  if (textsToMatch && textsToMatch.length > 0) {
+    console.log('Claude Vision unavailable/failed, falling back to OCR matching with texts:', textsToMatch.slice(0, 5));
+    const { matchBrandFromOCR } = await import('./intelligent-scanner');
+    const ocrResult = await matchBrandFromOCR(textsToMatch);
+    
+    return {
+      found: ocrResult.found,
+      confidence: ocrResult.confidence,
+      brand: ocrResult.brand,
+      matchDetails: {
+        claudeVision: claudeResult,
+        ocrTexts: textsToMatch,
+        combinedConfidence: ocrResult.confidence
+      },
+      message: ocrResult.message
+    };
+  }
+
+  // No Claude and no OCR texts
   return {
     found: false,
     confidence: 0,
     matchDetails: {
       claudeVision: claudeResult,
-      ocrTexts,
+      ocrTexts: [],
       combinedConfidence: 0
     },
     message: 'Could not identify this bottle. Please try with a clearer image of the label.'
