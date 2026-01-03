@@ -218,6 +218,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get user profile by username
+  app.get("/api/users/:username/profile", async (req, res) => {
+    try {
+      const { username } = req.params;
+      const profile = await storage.getUserProfile(username);
+      if (!profile) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+      res.status(500).json({ message: "Failed to fetch user profile" });
+    }
+  });
+
+  // Get user's posts by username
+  app.get("/api/users/:username/posts", async (req, res) => {
+    try {
+      const { username } = req.params;
+      const posts = await storage.getUserPosts(username);
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching user posts:", error);
+      res.status(500).json({ message: "Failed to fetch user posts" });
+    }
+  });
+
+  // Follow/unfollow a user
+  app.post("/api/users/:username/follow", async (req, res) => {
+    try {
+      const { username } = req.params;
+      // For now, assume current user ID is 1 (would come from authentication)
+      const currentUserId = 1;
+      const result = await storage.toggleFollow(currentUserId, username);
+      res.json(result);
+    } catch (error) {
+      console.error("Error toggling follow:", error);
+      res.status(500).json({ message: "Failed to follow/unfollow user" });
+    }
+  });
+
+  // Like a community post
+  app.post("/api/community/posts/:postId/like", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      // For now, assume current user ID is 1 (would come from authentication)
+      const currentUserId = 1;
+      const result = await storage.togglePostLike(currentUserId, postId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error toggling like:", error);
+      res.status(500).json({ message: "Failed to like/unlike post" });
+    }
+  });
+
   // Get community posts
   app.get("/api/community/posts", async (req, res) => {
     try {

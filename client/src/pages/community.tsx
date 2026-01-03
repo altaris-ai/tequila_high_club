@@ -2,10 +2,11 @@ import MobileLayout from "@/components/mobile-layout";
 import CreatePostModal from "@/components/create-post-modal";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Send, Gift, Edit3 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
 
 type CommunityPostWithUser = CommunityPost & { 
@@ -20,9 +21,22 @@ export default function Community() {
     media: CommunityPostMedia[];
     initialIndex: number;
   } | null>(null);
+  const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
   
   const { data: posts, isLoading } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/community/posts"],
+  });
+
+  const likeMutation = useMutation({
+    mutationFn: async (postId: number) => {
+      return apiRequest('POST', `/api/community/posts/${postId}/like`);
+    },
+    onMutate: async (postId) => {
+      setLikedPosts(prev => new Set(prev).add(postId));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/community/posts"] });
+    },
   });
 
   const formatTimeAgo = (createdAt: Date | null) => {
@@ -131,13 +145,23 @@ export default function Community() {
               <div key={post.id} className="bg-white rounded-xl p-4 shadow-sm">
                 {/* User Info */}
                 <div className="flex items-center space-x-3 mb-3">
-                  <img 
-                    src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
-                    alt="User avatar"
-                    className="w-10 h-10 rounded-full object-cover"
-                  />
+                  <Link href={`/user/${post.username}`}>
+                    <img 
+                      src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
+                      alt="User avatar"
+                      className="w-10 h-10 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                      data-testid={`img-avatar-${post.id}`}
+                    />
+                  </Link>
                   <div className="flex-1">
-                    <h4 className="font-semibold text-gray-900 text-sm">@{post.username}</h4>
+                    <Link href={`/user/${post.username}`}>
+                      <h4 
+                        className="font-semibold text-gray-900 text-sm hover:text-brand-red cursor-pointer transition-colors"
+                        data-testid={`link-username-${post.id}`}
+                      >
+                        @{post.username}
+                      </h4>
+                    </Link>
                     <p className="text-gray-500 text-xs">{formatTimeAgo(post.createdAt)}</p>
                   </div>
                   {post.rating && (
@@ -176,20 +200,37 @@ export default function Community() {
                 {/* Post Actions */}
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div className="flex items-center space-x-6">
-                    <button className="flex items-center space-x-2 text-gray-500 hover:text-brand-red">
-                      <Heart className="w-5 h-5" />
-                      <span className="text-sm">{post.likes}</span>
+                    <button 
+                      onClick={() => likeMutation.mutate(post.id)}
+                      className={`flex items-center space-x-2 transition-colors ${
+                        likedPosts.has(post.id) 
+                          ? 'text-brand-red' 
+                          : 'text-gray-500 hover:text-brand-red'
+                      }`}
+                      data-testid={`button-like-${post.id}`}
+                    >
+                      <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                      <span className="text-sm">{post.likes + (likedPosts.has(post.id) ? 1 : 0)}</span>
                     </button>
-                    <button className="flex items-center space-x-2 text-gray-500 hover:text-brand-red">
+                    <button 
+                      className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors"
+                      data-testid={`button-comment-${post.id}`}
+                    >
                       <MessageCircle className="w-5 h-5" />
                       <span className="text-sm">{post.comments}</span>
                     </button>
                   </div>
-                  <button className="text-gray-400 hover:text-gray-600">
-                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
-                    </svg>
-                  </button>
+                  <div className="flex items-center space-x-3">
+                    <Link href={`/send-shot?to=${post.username}&post=${post.id}`}>
+                      <button 
+                        className="flex items-center space-x-1 text-amber-600 hover:text-amber-700 transition-colors"
+                        data-testid={`button-send-shot-${post.id}`}
+                      >
+                        <Gift className="w-4 h-4" />
+                        <span className="text-xs font-medium">Send Shot</span>
+                      </button>
+                    </Link>
+                  </div>
                 </div>
               </div>
             ))

@@ -34,6 +34,7 @@ import CampaignDetail from "@/pages/advertiser-campaign-detail";
 import SendShot from "@/pages/send-shot";
 import VenueDashboard from "@/pages/venue-dashboard";
 import WhyGetApp from "@/pages/why-get-app";
+import UserProfile from "@/pages/user-profile";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -69,6 +70,7 @@ function Router() {
       <Route path="/venue-dashboard" component={VenueDashboard} />
       <Route path="/get-the-app" component={WhyGetApp} />
       <Route path="/why-get-app" component={WhyGetApp} />
+      <Route path="/user/:username" component={UserProfile} />
       <Route component={NotFound} />
     </Switch>
   );

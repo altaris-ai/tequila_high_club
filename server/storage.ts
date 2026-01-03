@@ -123,6 +123,24 @@ export interface IStorage {
   // Community Post Media
   createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia>;
   getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]>;
+  
+  // User Profiles
+  getUserProfile(username: string): Promise<{
+    id: number;
+    username: string;
+    avatar?: string | null;
+    level: number;
+    xp: number;
+    subscriptionTier: string;
+    bio?: string;
+    postCount: number;
+    followerCount: number;
+    followingCount: number;
+    isFollowing: boolean;
+  } | null>;
+  getUserPosts(username: string): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]>;
+  toggleFollow(followerId: number, targetUsername: string): Promise<{ following: boolean }>;
+  togglePostLike(userId: number, postId: number): Promise<{ liked: boolean; likes: number }>;
 
   // Tequila Reviews/Ratings
   createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview>;
@@ -482,6 +500,10 @@ export class MemStorage implements IStorage {
   async getTequilasByBrand(brandId: number): Promise<Tequila[]> { return []; }
   async createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia> { throw new Error("Not implemented"); }
   async getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]> { return []; }
+  async getUserProfile(username: string): Promise<any> { return null; }
+  async getUserPosts(username: string): Promise<any[]> { return []; }
+  async toggleFollow(followerId: number, targetUsername: string): Promise<{ following: boolean }> { return { following: true }; }
+  async togglePostLike(userId: number, postId: number): Promise<{ liked: boolean; likes: number }> { return { liked: true, likes: 1 }; }
   async createTequilaReview(review: InsertTequilaReview): Promise<TequilaReview> { throw new Error("Not implemented"); }
   async getTequilaReviews(tequilaId: number): Promise<(TequilaReview & { username: string; avatar?: string })[]> { return []; }
   async getUserTequilaReview(userId: number, tequilaId: number): Promise<TequilaReview | undefined> { return undefined; }
@@ -741,6 +763,103 @@ export class DatabaseStorage implements IStorage {
       .from(communityPostMedia)
       .where(eq(communityPostMedia.postId, postId))
       .orderBy(communityPostMedia.orderIndex);
+  }
+
+  async getUserProfile(username: string): Promise<{
+    id: number;
+    username: string;
+    avatar?: string | null;
+    level: number;
+    xp: number;
+    subscriptionTier: string;
+    bio?: string;
+    postCount: number;
+    followerCount: number;
+    followingCount: number;
+    isFollowing: boolean;
+  } | null> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, username));
+    
+    if (!user) return null;
+    
+    // Get post count
+    const postCountResult = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(communityPosts)
+      .where(eq(communityPosts.userId, user.id));
+    
+    // Use deterministic values based on user ID for consistent mock data
+    // Later: replace with actual follows table queries
+    const baseFollowers = (user.id * 37) % 500 + 50;
+    const baseFollowing = (user.id * 23) % 200 + 20;
+    
+    return {
+      id: user.id,
+      username: user.username,
+      avatar: user.avatar,
+      level: user.level,
+      xp: user.xp,
+      subscriptionTier: user.subscriptionTier,
+      bio: undefined, // Add bio field to users table later
+      postCount: postCountResult[0]?.count || 0,
+      followerCount: baseFollowers,
+      followingCount: baseFollowing,
+      isFollowing: false, // Would check follows table
+    };
+  }
+
+  async getUserPosts(username: string): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]> {
+    const posts = await db
+      .select({
+        id: communityPosts.id,
+        userId: communityPosts.userId,
+        content: communityPosts.content,
+        imageUrl: communityPosts.imageUrl,
+        rating: communityPosts.rating,
+        likes: communityPosts.likes,
+        comments: communityPosts.comments,
+        createdAt: communityPosts.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      })
+      .from(communityPosts)
+      .leftJoin(users, eq(communityPosts.userId, users.id))
+      .where(eq(users.username, username))
+      .orderBy(desc(communityPosts.createdAt));
+    
+    // Fetch media for each post
+    const postsWithMedia = await Promise.all(
+      posts.map(async (post) => {
+        const media = await this.getCommunityPostMedia(post.id);
+        return {
+          ...post,
+          username: post.username || 'Unknown User',
+          media: media.length > 0 ? media : undefined
+        };
+      })
+    );
+    
+    return postsWithMedia;
+  }
+
+  async toggleFollow(followerId: number, targetUsername: string): Promise<{ following: boolean }> {
+    // For now, just return a toggle response since we don't have a follows table yet
+    // Would implement proper follow/unfollow logic with a follows table
+    return { following: true };
+  }
+
+  async togglePostLike(userId: number, postId: number): Promise<{ liked: boolean; likes: number }> {
+    // Increment the likes count on the post
+    const [post] = await db
+      .update(communityPosts)
+      .set({ likes: sql`${communityPosts.likes} + 1` })
+      .where(eq(communityPosts.id, postId))
+      .returning();
+    
+    return { liked: true, likes: post?.likes || 0 };
   }
 
   async createTequilaReview(insertReview: InsertTequilaReview): Promise<TequilaReview> {
