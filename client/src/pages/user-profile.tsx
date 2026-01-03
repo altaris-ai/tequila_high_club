@@ -34,12 +34,12 @@ export default function UserProfile() {
   } | null>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfileData>({
-    queryKey: ['/api/users', username, 'profile'],
+    queryKey: [`/api/users/${username}/profile`],
     enabled: !!username,
   });
 
   const { data: posts, isLoading: postsLoading } = useQuery<UserPostWithMedia[]>({
-    queryKey: ['/api/users', username, 'posts'],
+    queryKey: [`/api/users/${username}/posts`],
     enabled: !!username,
   });
 
@@ -48,7 +48,7 @@ export default function UserProfile() {
       return apiRequest('POST', `/api/users/${username}/follow`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users', username, 'profile'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/profile`] });
       toast({
         title: profile?.isFollowing ? "Unfollowed" : "Following",
         description: profile?.isFollowing ? `You unfollowed @${username}` : `You're now following @${username}`,
@@ -61,7 +61,7 @@ export default function UserProfile() {
       return apiRequest('POST', `/api/community/posts/${postId}/like`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users', username, 'posts'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/posts`] });
     },
   });
 
