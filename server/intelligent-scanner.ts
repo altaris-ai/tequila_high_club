@@ -17,6 +17,11 @@ export interface ScanMatchResult {
     name: string;
     type: string;
     brand: string;
+    rating?: number;
+    imageUrl?: string | null;
+    description?: string | null;
+    abv?: number | null;
+    priceRange?: string | null;
   };
   matchDetails: {
     brandNameMatch: number;
@@ -388,6 +393,87 @@ export async function intelligentBrandMatch(
   
   const bestMatch = scoredBrands[0];
   
+  // Now try to match specific product within the brand
+  const brandProducts = await db.select().from(tequilas).where(
+    sql`brand_id = ${bestMatch.brand.id}`
+  );
+  
+  console.log(`Found ${brandProducts.length} products for brand ${bestMatch.brand.name}`);
+  
+  let matchedProduct: typeof brandProducts[0] | null = null;
+  let productMatchScore = 0;
+  
+  if (brandProducts.length > 0) {
+    // Score each product against detected text
+    const productScores: { product: typeof brandProducts[0]; score: number }[] = [];
+    
+    for (const product of brandProducts) {
+      let score = 0;
+      const productNameNorm = normalizeText(product.name);
+      const productType = normalizeText(product.type || '');
+      
+      // Check for product type matches (Mezcal, Blanco, Reposado, etc.)
+      const typeKeywords: Record<string, string[]> = {
+        'MEZCAL': ['MEZCAL', 'MESCAL'],
+        'ARTESANAL': ['ARTESANAL', 'ARTESENAL', 'ARTISAN'],
+        'ANCESTRAL': ['ANCESTRAL'],
+        'BLANCO': ['BLANCO', 'PLATA', 'SILVER', 'WHITE'],
+        'REPOSADO': ['REPOSADO', 'RESTED', 'GOLD'],
+        'ANEJO': ['ANEJO', 'AÑEJO', 'AGED'],
+        'EXTRA ANEJO': ['EXTRA ANEJO', 'EXTRA AÑEJO', 'ULTRA'],
+        'CRISTALINO': ['CRISTALINO', 'CRYSTAL'],
+        'ROSA': ['ROSA', 'PINK', 'ROSE'],
+        'ORIGEN': ['ORIGEN', 'ORIGIN'],
+        'STILL STRENGTH': ['STILL STRENGTH', 'BARREL STRENGTH', 'CASK'],
+      };
+      
+      // Check if product type matches any detected text
+      for (const [typeKey, variations] of Object.entries(typeKeywords)) {
+        if (productNameNorm.includes(typeKey) || productType.includes(typeKey)) {
+          for (const variation of variations) {
+            if (combinedText.includes(variation)) {
+              score += 40;
+              console.log(`Product ${product.name} matches type keyword: ${variation}`);
+              break;
+            }
+          }
+        }
+      }
+      
+      // Check for specific product name keywords in the detected text
+      const productWords = productNameNorm.split(' ').filter(w => w.length > 3);
+      for (const word of productWords) {
+        if (combinedText.includes(word) && !normalizeText(bestMatch.brand.name).includes(word)) {
+          score += 20;
+        }
+      }
+      
+      // Bonus for exact product name substring match
+      if (combinedText.includes(productNameNorm)) {
+        score += 50;
+      }
+      
+      productScores.push({ product, score });
+    }
+    
+    productScores.sort((a, b) => b.score - a.score);
+    
+    console.log('Product matches:');
+    productScores.slice(0, 5).forEach((ps, i) => {
+      console.log(`  ${i + 1}. ${ps.product.name} (${ps.product.type}) - Score: ${ps.score}`);
+    });
+    
+    // Only match if we have a meaningful score (at least type match)
+    if (productScores.length > 0 && productScores[0].score >= 20) {
+      matchedProduct = productScores[0].product;
+      productMatchScore = productScores[0].score;
+    } else if (brandProducts.length === 1) {
+      // If brand only has one product, default to it
+      matchedProduct = brandProducts[0];
+      productMatchScore = 30;
+    }
+  }
+  
   return {
     found: true,
     confidence: bestMatch.score,
@@ -398,14 +484,27 @@ export async function intelligentBrandMatch(
       region: bestMatch.brand.region,
       imageUrl: bestMatch.brand.imageUrl
     },
+    tequila: matchedProduct ? {
+      id: matchedProduct.id,
+      name: matchedProduct.name,
+      type: matchedProduct.type,
+      brand: matchedProduct.brand,
+      rating: matchedProduct.rating,
+      imageUrl: matchedProduct.imageUrl,
+      description: matchedProduct.description,
+      abv: matchedProduct.abv,
+      priceRange: matchedProduct.priceRange,
+    } : undefined,
     matchDetails: {
       brandNameMatch: bestMatch.nameScore,
-      productNameMatch: productType ? 80 : 0,
+      productNameMatch: productMatchScore,
       nomMatch: bestMatch.nomScore,
       detectedTexts: ocrTexts.slice(0, 10),
       normalizedTexts: normalizedTexts.slice(0, 10)
     },
-    message: `Identified: ${bestMatch.brand.name}${productType ? ` - ${productType}` : ''}`
+    message: matchedProduct 
+      ? `Identified: ${matchedProduct.name}` 
+      : `Identified: ${bestMatch.brand.name}${productType ? ` - ${productType}` : ''}`
   };
 }
 

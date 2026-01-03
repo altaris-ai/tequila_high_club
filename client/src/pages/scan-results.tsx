@@ -14,6 +14,17 @@ interface ScanMatchResult {
     region: string;
     imageUrl: string | null;
   };
+  tequila?: {
+    id: number;
+    name: string;
+    type: string;
+    brand: string;
+    rating?: number;
+    imageUrl?: string | null;
+    description?: string | null;
+    abv?: number | null;
+    priceRange?: string | null;
+  };
   matchDetails: {
     brandNameMatch: number;
     productNameMatch: number;
@@ -237,6 +248,82 @@ export default function ScanResults() {
           </section>
         ) : scanResult?.found && scanResult.brand ? (
           <>
+            {/* Product Match - Vivino Style */}
+            {scanResult.tequila && (
+              <section className="px-4 mb-4">
+                <Link href={`/tequila/${scanResult.tequila.id}`}>
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow">
+                    {/* Product Header with Rating */}
+                    <div className="p-4 flex items-start space-x-4">
+                      <div className="flex-1">
+                        {/* Rating Display - Vivino Style */}
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="text-3xl font-bold text-gray-900">
+                            {scanResult.tequila.rating?.toFixed(1) || '—'}
+                          </div>
+                          <div className="flex flex-col">
+                            <div className="flex items-center">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star 
+                                  key={star}
+                                  className={`w-4 h-4 ${
+                                    star <= Math.round(scanResult.tequila?.rating || 0) 
+                                      ? 'text-yellow-500 fill-yellow-500' 
+                                      : 'text-gray-300'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-xs text-gray-500">Rating</span>
+                          </div>
+                        </div>
+                        
+                        {/* Product Name */}
+                        <h2 className="text-lg font-bold text-gray-900 mb-1">
+                          {scanResult.tequila.name}
+                        </h2>
+                        
+                        {/* Type Badge */}
+                        <div className="flex items-center space-x-2 mb-2">
+                          <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-xs font-medium">
+                            {scanResult.tequila.type}
+                          </span>
+                          {scanResult.tequila.abv && (
+                            <span className="text-xs text-gray-500">
+                              {scanResult.tequila.abv}% ABV
+                            </span>
+                          )}
+                        </div>
+                        
+                        {/* Brand & Region */}
+                        <div className="flex items-center space-x-2 text-sm text-gray-600">
+                          <span>{scanResult.brand.name}</span>
+                          <span>•</span>
+                          <div className="flex items-center">
+                            <MapPin className="w-3 h-3 mr-1" />
+                            <span>{scanResult.brand.region}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Action buttons */}
+                    <div className="border-t border-gray-100 px-4 py-3 flex items-center justify-between bg-gray-50">
+                      <div className="flex items-center space-x-2 text-brand-red font-medium text-sm">
+                        <Star className="w-4 h-4" />
+                        <span>Rate</span>
+                      </div>
+                      <div className="flex items-center space-x-1 text-gray-600 text-sm">
+                        <ExternalLink className="w-4 h-4" />
+                        <span>View Details</span>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              </section>
+            )}
+
+            {/* Confidence & Match Info */}
             <section className="px-4 mb-4">
               <div className={`border rounded-xl p-4 ${getConfidenceBg(scanResult.confidence)}`}>
                 <div className="flex items-center justify-between mb-2">
@@ -256,16 +343,18 @@ export default function ScanResults() {
                       BRAND_NAME
                     </span>
                   )}
+                  {scanResult.matchDetails.productNameMatch > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                      <Eye className="w-3 h-3" />
+                      PRODUCT
+                    </span>
+                  )}
                   {scanResult.matchDetails.nomMatch > 0 && (
                     <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
                       <Cpu className="w-3 h-3" />
                       NOM
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
-                    <Eye className="w-3 h-3" />
-                    MATCHED
-                  </span>
                 </div>
                 
                 {scanResult.matchDetails.detectedTexts.length > 0 && (
@@ -277,6 +366,7 @@ export default function ScanResults() {
               </div>
             </section>
 
+            {/* Brand Card */}
             <section className="px-4">
               <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4">
                 <div className="flex items-start space-x-4">
