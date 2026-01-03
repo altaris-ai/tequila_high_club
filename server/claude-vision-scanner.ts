@@ -1,13 +1,14 @@
-import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
 import { db } from "./db";
 import { brands } from "@shared/schema";
 import { sql } from "drizzle-orm";
 
-// Vision API integration for Tequila Bottle Scanning
-// Using OpenAI GPT-4 Vision (with Claude as future option when available)
+// Claude Vision + Google OCR integration for Tequila Bottle Scanning
+// Primary: Claude claude-sonnet-4-20250514 for semantic understanding
+// Fallback: Google Cloud Vision OCR for text detection
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export interface ClaudeVisionResult {
@@ -47,8 +48,8 @@ export interface HybridScanResult {
 
 export async function analyzeBottleWithClaude(base64Image: string): Promise<ClaudeVisionResult> {
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+    const response = await anthropic.messages.create({
+      model: "claude-sonnet-4-20250514",
       max_tokens: 1024,
       messages: [{
         role: "user",
@@ -75,21 +76,23 @@ Respond in this exact JSON format only, no other text:
 }`
           },
           {
-            type: "image_url",
-            image_url: {
-              url: `data:image/jpeg;base64,${base64Image}`
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: "image/jpeg",
+              data: base64Image
             }
           }
         ]
       }]
     });
 
-    const textContent = response.choices[0]?.message?.content;
-    if (!textContent) {
-      throw new Error('No response from vision model');
+    const textContent = response.content[0];
+    if (textContent.type !== 'text') {
+      throw new Error('Unexpected response type');
     }
 
-    const rawResponse = textContent;
+    const rawResponse = textContent.text;
     
     // Parse JSON response
     const jsonMatch = rawResponse.match(/\{[\s\S]*\}/);
