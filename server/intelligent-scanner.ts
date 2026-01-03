@@ -313,11 +313,17 @@ export async function intelligentBrandMatch(
     
     // CRITICAL: If brand name is a PERFECT match (100%), that's a definitive identification
     // Popular brands like Patron, Don Julio, Herradura should be immediately recognized
+    // BUT penalize very short brand names (<=3 chars) that can match accidentally
+    const brandNameLength = brandNameNorm.length;
+    const shortNamePenalty = brandNameLength <= 2 ? 30 : (brandNameLength <= 3 ? 15 : 0);
+    
     if (nameScore === 100) {
       // Perfect brand name match = high confidence even without NOM
-      totalScore = 95;
+      // But give bonus to longer brand names to prefer "Codigo 1530" over "AD"
+      totalScore = 95 - shortNamePenalty;
+      // Give bonus for keyword matches (helps longer brand names win)
+      if (keywordScore > 0) totalScore = Math.min(99, totalScore + Math.round(keywordScore / 10));
       if (nomScore === 100) totalScore = 99;
-      if (keywordScore === 100) totalScore = Math.min(99, totalScore + 2);
     } else if (nameScore >= 90) {
       // Near-perfect match (like "Patron" vs "Patrón")
       totalScore = 90;
