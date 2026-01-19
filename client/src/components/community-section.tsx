@@ -5,10 +5,17 @@ import { Link } from "wouter";
 
 type CommunityPostWithUser = CommunityPost & { username: string; avatar?: string; media?: any[] };
 
+type PostsResponse = {
+  posts: CommunityPostWithUser[];
+  hasMore: boolean;
+};
+
 export default function CommunitySection() {
-  const { data: posts, isLoading } = useQuery<CommunityPostWithUser[]>({
+  const { data, isLoading } = useQuery<PostsResponse>({
     queryKey: ["/api/community/posts"],
   });
+  
+  const posts = data?.posts;
 
   if (isLoading) {
     return (
