@@ -251,6 +251,10 @@ export default function Community() {
                       src={post.imageUrl}
                       alt="Post content"
                       className="w-full aspect-[4/5] object-cover rounded-lg mb-3"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                      }}
                     />
                   ) : null}
                   

@@ -309,6 +309,10 @@ export default function UserProfile() {
                       src={post.imageUrl}
                       alt="Post content"
                       className="w-full aspect-square object-cover"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                      }}
                     />
                   ) : null}
                   
