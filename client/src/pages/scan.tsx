@@ -1,8 +1,12 @@
 import MobileLayout from "@/components/mobile-layout";
+import PageTransition from "@/components/page-transition";
+import { ScanningProgress } from "@/components/progress-indicator";
 import { Camera, Upload, Search, Loader2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { motion } from "framer-motion";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 
 export default function Scan() {
   const [, setLocation] = useLocation();
@@ -112,8 +116,10 @@ export default function Scan() {
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-white">
-        {/* Hidden file inputs - accept HEIC/HEIF for iPhone high quality photos */}
+      <PageTransition>
+        <main className="pb-20 bg-white relative">
+          <ScanningProgress isScanning={isProcessing} />
+          {/* Hidden file inputs - accept HEIC/HEIF for iPhone high quality photos */}
         <input
           ref={cameraInputRef}
           type="file"
@@ -153,23 +159,31 @@ export default function Scan() {
           </div>
 
           <div className="space-y-4">
-            <button 
-              onClick={handleCameraCapture}
+            <motion.button 
+              onClick={() => {
+                hapticFeedback('medium');
+                handleCameraCapture();
+              }}
               disabled={isProcessing}
               className="w-full bg-brand-red hover:bg-red-600 disabled:bg-gray-300 text-white rounded-2xl p-4 shadow-lg touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
+              whileTap={{ scale: 0.97 }}
             >
               <Camera className="w-6 h-6" />
               <span className="text-lg font-bold">Take Photo</span>
-            </button>
+            </motion.button>
 
-            <button 
-              onClick={handleUploadPhoto}
+            <motion.button 
+              onClick={() => {
+                hapticFeedback('light');
+                handleUploadPhoto();
+              }}
               disabled={isProcessing}
               className="w-full bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 text-gray-700 rounded-2xl p-4 touch-manipulation touch-target flex items-center justify-center space-x-3 transition-colors"
+              whileTap={{ scale: 0.97 }}
             >
               <Upload className="w-6 h-6" />
               <span className="text-lg font-semibold">Upload from Gallery</span>
-            </button>
+            </motion.button>
           </div>
         </section>
 
@@ -219,6 +233,7 @@ export default function Scan() {
           </div>
         </section>
       </main>
+      </PageTransition>
     </MobileLayout>
   );
 }

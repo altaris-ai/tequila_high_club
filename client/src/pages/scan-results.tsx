@@ -1,7 +1,11 @@
 import MobileLayout from "@/components/mobile-layout";
+import PageTransition from "@/components/page-transition";
+import Confetti from "@/components/confetti";
 import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle, Search, Keyboard } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { hapticSuccess } from "@/lib/haptics";
 
 interface ScanMatchResult {
   found: boolean;
@@ -42,6 +46,7 @@ export default function ScanResults() {
   const [error, setError] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState("");
   const [isManualSearching, setIsManualSearching] = useState(false);
+  const [showConfetti, setShowConfetti] = useState(false);
   
   const uploadedImage = localStorage.getItem('scannedImage');
 
@@ -80,6 +85,12 @@ export default function ScanResults() {
       const result: ScanMatchResult = await response.json();
       console.log('Intelligent scan result:', result);
       setScanResult(result);
+      
+      if (result.found && result.confidence > 0.5) {
+        hapticSuccess();
+        setShowConfetti(false);
+        setTimeout(() => setShowConfetti(true), 50);
+      }
     } catch (err: any) {
       console.error('Scan error:', err);
       setError(err.message || 'Failed to analyze image');
@@ -133,8 +144,10 @@ export default function ScanResults() {
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-white min-h-screen">
-        <section className="px-4 py-4 border-b border-gray-100">
+      <Confetti show={showConfetti} />
+      <PageTransition>
+        <main className="pb-20 bg-white min-h-screen">
+          <section className="px-4 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between">
             <button 
               onClick={() => setLocation('/scan')}
@@ -506,6 +519,7 @@ export default function ScanResults() {
           </section>
         )}
       </main>
+      </PageTransition>
     </MobileLayout>
   );
 }

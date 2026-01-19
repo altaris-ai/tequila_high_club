@@ -5,9 +5,12 @@ import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import AnimatedHeart from "@/components/animated-heart";
 import EmptyState from "@/components/empty-state";
 import { PostSkeleton } from "@/components/shimmer-skeleton";
+import { PullToRefreshIndicator } from "@/components/pull-to-refresh";
+import PageTransition, { staggerContainer, staggerItem } from "@/components/page-transition";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Send, Gift, Edit3 } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -32,8 +35,16 @@ export default function Community() {
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const { toast } = useToast();
   
-  const { data: posts, isLoading } = useQuery<CommunityPostWithUser[]>({
+  const { data: posts, isLoading, refetch } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/community/posts"],
+  });
+
+  const handleRefresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  const { containerRef, pullDistance, isRefreshing, progress, shouldTrigger } = usePullToRefresh({
+    onRefresh: handleRefresh,
   });
 
   const likeMutation = useMutation({
@@ -85,8 +96,19 @@ export default function Community() {
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-gray-50">
-        {/* User Stats - Your social stats */}
+      <PageTransition>
+        <main 
+          ref={containerRef}
+          className="pb-20 bg-gray-50 overflow-auto"
+          style={{ height: 'calc(100vh - 60px)' }}
+        >
+          <PullToRefreshIndicator
+            pullDistance={pullDistance}
+            isRefreshing={isRefreshing}
+            progress={progress}
+            shouldTrigger={shouldTrigger}
+          />
+          {/* User Stats - Your social stats */}
         <section className="bg-white px-4 py-4 border-b border-gray-100">
           <div className="flex justify-around mb-4">
             <motion.button 
@@ -323,6 +345,7 @@ export default function Community() {
           )}
         </section>
       </main>
+      </PageTransition>
       
       {/* Create Post Modal */}
       <CreatePostModal 
