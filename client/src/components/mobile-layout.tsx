@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Menu, Bell } from "lucide-react";
+import { motion } from "framer-motion";
 import HamburgerMenu from "./hamburger-menu";
 import BottomNavigation from "./bottom-navigation";
+import { hapticFeedback } from "@/lib/haptics";
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -18,11 +20,9 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       
-      // Show header when scrolling up or at the top
       if (currentScrollY < lastScrollY || currentScrollY < 10) {
         setIsHeaderVisible(true);
       } 
-      // Hide header when scrolling down (after scrolling past 50px)
       else if (currentScrollY > lastScrollY && currentScrollY > 50) {
         setIsHeaderVisible(false);
       }
@@ -35,27 +35,39 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
   }, [lastScrollY]);
 
   return (
-    <div className="mobile-container mx-auto bg-white min-h-screen relative">
-      {/* App Header - Auto-hide when scrolling down */}
+    <div className="mobile-container mx-auto bg-white min-h-screen relative safe-area-inset">
+      {/* iOS-style Blur Header with safe area */}
       {!hideHeader && (
-        <header className={`border-b border-gray-100 px-4 py-3 flex items-center justify-between fixed top-0 left-0 right-0 z-40 bg-[#e1573f] max-w-md mx-auto transform transition-transform duration-200 ease-out ${
-          isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
-        }`}>
-          <button 
-            onClick={() => setIsMenuOpen(true)}
+        <motion.header 
+          className={`border-b border-white/20 px-4 py-3 flex items-center justify-between fixed top-0 left-0 right-0 z-40 bg-[#e1573f]/95 backdrop-blur-lg max-w-md mx-auto safe-area-top`}
+          style={{ WebkitBackdropFilter: 'blur(20px)' }}
+          initial={{ y: 0 }}
+          animate={{ y: isHeaderVisible ? 0 : -100 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+        >
+          <motion.button 
+            onClick={() => {
+              hapticFeedback('light');
+              setIsMenuOpen(true);
+            }}
             className="p-2 touch-manipulation touch-target flex items-center justify-center"
+            whileTap={{ scale: 0.9 }}
           >
             <Menu className="text-[#eee9de] w-5 h-5" />
-          </button>
+          </motion.button>
           <img 
             src="/attached_assets/Crop THC_1751565329757.png" 
             alt="Tequila High Club" 
             className="h-12 w-auto"
           />
-          <button className="p-2 touch-manipulation touch-target flex items-center justify-center">
+          <motion.button 
+            className="p-2 touch-manipulation touch-target flex items-center justify-center"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => hapticFeedback('light')}
+          >
             <Bell className="text-[#eee9de] w-5 h-5" />
-          </button>
-        </header>
+          </motion.button>
+        </motion.header>
       )}
       {/* Main Content - Add padding-top to account for fixed header */}
       <div className={hideHeader ? "" : "pt-20"}>

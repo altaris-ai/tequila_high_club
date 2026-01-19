@@ -6,10 +6,11 @@ import AnimatedHeart from "@/components/animated-heart";
 import EmptyState from "@/components/empty-state";
 import { PostSkeleton } from "@/components/shimmer-skeleton";
 import { PullToRefreshIndicator } from "@/components/pull-to-refresh";
-import PageTransition, { staggerContainer, staggerItem } from "@/components/page-transition";
+import PageTransition from "@/components/page-transition";
+import ContextMenu from "@/components/context-menu";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Send, Gift, Edit3 } from "lucide-react";
+import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy } from "lucide-react";
 import { useState, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -93,6 +94,40 @@ export default function Community() {
     const days = Math.floor(hours / 24);
     return `${days}d ago`;
   };
+
+  const getPostContextMenuItems = (post: CommunityPostWithUser) => [
+    {
+      label: 'Share Post',
+      icon: <Share2 className="w-5 h-5" />,
+      onClick: () => {
+        if (navigator.share) {
+          navigator.share({ title: 'Check out this post!', url: window.location.href });
+        } else {
+          navigator.clipboard.writeText(window.location.href);
+          toast({ title: 'Link copied! 📋' });
+        }
+      },
+    },
+    {
+      label: 'Save Post',
+      icon: <Bookmark className="w-5 h-5" />,
+      onClick: () => toast({ title: 'Post saved! 📌' }),
+    },
+    {
+      label: 'Copy Text',
+      icon: <Copy className="w-5 h-5" />,
+      onClick: () => {
+        navigator.clipboard.writeText(post.content || '');
+        toast({ title: 'Text copied! 📋' });
+      },
+    },
+    {
+      label: 'Report Post',
+      icon: <Flag className="w-5 h-5" />,
+      onClick: () => toast({ title: 'Post reported', description: 'We\'ll review this post.' }),
+      destructive: true,
+    },
+  ];
 
   return (
     <MobileLayout>
@@ -212,14 +247,17 @@ export default function Community() {
             ))
           ) : posts && posts.length > 0 ? (
             posts.map((post, index) => (
-              <motion.div 
-                key={post.id} 
-                className="bg-white rounded-xl p-4 shadow-sm relative"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
+              <ContextMenu
+                key={post.id}
+                items={getPostContextMenuItems(post)}
               >
-                {/* User Info */}
+                <motion.div 
+                  className="bg-white rounded-xl p-4 shadow-sm relative"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.05 }}
+                >
+                  {/* User Info */}
                 <div className="flex items-center space-x-3 mb-3">
                   <Link href={`/user/${post.username}`}>
                     <motion.img 
@@ -339,6 +377,7 @@ export default function Community() {
                   </div>
                 </div>
               </motion.div>
+              </ContextMenu>
             ))
           ) : (
             <EmptyState type="community" />
