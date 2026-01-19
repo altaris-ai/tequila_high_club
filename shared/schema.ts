@@ -885,3 +885,413 @@ export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
 
 export type VenueAnalytics = typeof venueAnalytics.$inferSelect;
 export type InsertVenueAnalytics = z.infer<typeof insertVenueAnalyticsSchema>;
+
+// ============================================
+// STORIES (24-hour disappearing content)
+// ============================================
+export const stories = pgTable("stories", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: text("media_type").notNull(), // "image" or "video"
+  duration: integer("duration").default(5), // seconds to display (for images)
+  caption: text("caption"),
+  location: text("location"),
+  musicTrack: text("music_track"),
+  stickers: json("stickers").$type<Array<{type: string; x: number; y: number; data: any}>>(),
+  filters: json("filters").$type<{name: string; intensity: number}[]>(),
+  viewCount: integer("view_count").default(0),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyViews = pgTable("story_views", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  viewedAt: timestamp("viewed_at").defaultNow(),
+}, (table) => ({
+  storyViewUnique: unique().on(table.storyId, table.userId),
+}));
+
+export const storyReactions = pgTable("story_reactions", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyHighlights = pgTable("story_highlights", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  coverImageUrl: text("cover_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyHighlightItems = pgTable("story_highlight_items", {
+  id: serial("id").primaryKey(),
+  highlightId: integer("highlight_id").notNull().references(() => storyHighlights.id),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  orderIndex: integer("order_index").default(0),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+
+// ============================================
+// LIVE STREAMS (Premium feature)
+// ============================================
+export const liveStreams = pgTable("live_streams", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  thumbnailUrl: text("thumbnail_url"),
+  streamKey: text("stream_key").notNull().unique(),
+  status: text("status").notNull().default("scheduled"), // scheduled, live, ended
+  category: text("category"), // tequila_tasting, masterclass, q_and_a, behind_scenes
+  scheduledAt: timestamp("scheduled_at"),
+  startedAt: timestamp("started_at"),
+  endedAt: timestamp("ended_at"),
+  viewerCount: integer("viewer_count").default(0),
+  peakViewers: integer("peak_viewers").default(0),
+  requiredTier: text("required_tier").default("premium"), // premium, pro
+  replayUrl: text("replay_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const liveStreamViewers = pgTable("live_stream_viewers", {
+  id: serial("id").primaryKey(),
+  streamId: integer("stream_id").notNull().references(() => liveStreams.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  joinedAt: timestamp("joined_at").defaultNow(),
+  leftAt: timestamp("left_at"),
+  watchTime: integer("watch_time").default(0), // seconds
+});
+
+export const liveStreamChat = pgTable("live_stream_chat", {
+  id: serial("id").primaryKey(),
+  streamId: integer("stream_id").notNull().references(() => liveStreams.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  message: text("message").notNull(),
+  isPinned: boolean("is_pinned").default(false),
+  giftAmount: real("gift_amount"), // if this is a gift message
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
+// AI RECOMMENDATIONS
+// ============================================
+export const userPreferences = pgTable("user_preferences", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  flavorPreferences: json("flavor_preferences").$type<{sweet: number; spicy: number; smoky: number; citrus: number; oak: number}>(),
+  preferredTypes: text("preferred_types").array(), // blanco, reposado, anejo, etc
+  priceRange: text("price_range"), // budget, mid, premium, luxury
+  favoriteNoms: text("favorite_noms").array(),
+  dislikedFlavors: text("disliked_flavors").array(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const userInteractions = pgTable("user_interactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  targetType: text("target_type").notNull(), // tequila, post, user, story
+  targetId: integer("target_id").notNull(),
+  interactionType: text("interaction_type").notNull(), // view, like, save, share, purchase, rating
+  weight: real("weight").default(1), // interaction strength
+  metadata: json("metadata").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aiRecommendations = pgTable("ai_recommendations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  recommendationType: text("recommendation_type").notNull(), // tequila, post, user, event
+  targetId: integer("target_id").notNull(),
+  score: real("score").notNull(), // 0-1 relevance score
+  reason: text("reason"), // "Because you liked Clase Azul"
+  isViewed: boolean("is_viewed").default(false),
+  isActedOn: boolean("is_acted_on").default(false),
+  generatedAt: timestamp("generated_at").defaultNow(),
+  expiresAt: timestamp("expires_at"),
+});
+
+// ============================================
+// CREATOR MONETIZATION
+// ============================================
+export const creatorProfiles = pgTable("creator_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  displayName: text("display_name").notNull(),
+  bio: text("bio"),
+  stripeConnectId: text("stripe_connect_id"),
+  isVerified: boolean("is_verified").default(false),
+  followerCount: integer("follower_count").default(0),
+  totalEarnings: real("total_earnings").default(0),
+  monthlyEarnings: real("monthly_earnings").default(0),
+  tipEnabled: boolean("tip_enabled").default(true),
+  minimumTip: real("minimum_tip").default(1),
+  subscriptionEnabled: boolean("subscription_enabled").default(false),
+  subscriptionPrice: real("subscription_price"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const creatorSubscribers = pgTable("creator_subscribers", {
+  id: serial("id").primaryKey(),
+  creatorId: integer("creator_id").notNull().references(() => creatorProfiles.id),
+  subscriberId: integer("subscriber_id").notNull().references(() => users.id),
+  status: text("status").notNull().default("active"), // active, cancelled, expired
+  startedAt: timestamp("started_at").defaultNow(),
+  expiresAt: timestamp("expires_at"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+}, (table) => ({
+  creatorSubscriberUnique: unique().on(table.creatorId, table.subscriberId),
+}));
+
+export const creatorTips = pgTable("creator_tips", {
+  id: serial("id").primaryKey(),
+  creatorId: integer("creator_id").notNull().references(() => creatorProfiles.id),
+  tipperId: integer("tipper_id").notNull().references(() => users.id),
+  amount: real("amount").notNull(),
+  platformFee: real("platform_fee").notNull(),
+  creatorPayout: real("creator_payout").notNull(),
+  message: text("message"),
+  postId: integer("post_id").references(() => communityPosts.id),
+  streamId: integer("stream_id").references(() => liveStreams.id),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  status: text("status").notNull().default("pending"), // pending, completed, failed
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const paidContent = pgTable("paid_content", {
+  id: serial("id").primaryKey(),
+  creatorId: integer("creator_id").notNull().references(() => creatorProfiles.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  previewUrl: text("preview_url"),
+  contentUrl: text("content_url").notNull(),
+  contentType: text("content_type").notNull(), // video, image_set, tutorial, recipe
+  price: real("price").notNull(),
+  subscriberPrice: real("subscriber_price"), // discounted price for subscribers
+  purchaseCount: integer("purchase_count").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const contentPurchases = pgTable("content_purchases", {
+  id: serial("id").primaryKey(),
+  contentId: integer("content_id").notNull().references(() => paidContent.id),
+  buyerId: integer("buyer_id").notNull().references(() => users.id),
+  amount: real("amount").notNull(),
+  platformFee: real("platform_fee").notNull(),
+  creatorPayout: real("creator_payout").notNull(),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  contentBuyerUnique: unique().on(table.contentId, table.buyerId),
+}));
+
+export const userFollows = pgTable("user_follows", {
+  id: serial("id").primaryKey(),
+  followerId: integer("follower_id").notNull().references(() => users.id),
+  followingId: integer("following_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  followUnique: unique().on(table.followerId, table.followingId),
+}));
+
+// ============================================
+// INSERT SCHEMAS FOR NEW TABLES
+// ============================================
+export const insertStorySchema = createInsertSchema(stories).pick({
+  userId: true,
+  mediaUrl: true,
+  mediaType: true,
+  duration: true,
+  caption: true,
+  location: true,
+  musicTrack: true,
+  stickers: true,
+  filters: true,
+  expiresAt: true,
+});
+
+export const insertStoryViewSchema = createInsertSchema(storyViews).pick({
+  storyId: true,
+  userId: true,
+});
+
+export const insertStoryReactionSchema = createInsertSchema(storyReactions).pick({
+  storyId: true,
+  userId: true,
+  emoji: true,
+});
+
+export const insertStoryHighlightSchema = createInsertSchema(storyHighlights).pick({
+  userId: true,
+  title: true,
+  coverImageUrl: true,
+});
+
+export const insertStoryHighlightItemSchema = createInsertSchema(storyHighlightItems).pick({
+  highlightId: true,
+  storyId: true,
+  orderIndex: true,
+});
+
+export const insertLiveStreamSchema = createInsertSchema(liveStreams).pick({
+  userId: true,
+  title: true,
+  description: true,
+  thumbnailUrl: true,
+  streamKey: true,
+  category: true,
+  scheduledAt: true,
+  requiredTier: true,
+});
+
+export const insertLiveStreamViewerSchema = createInsertSchema(liveStreamViewers).pick({
+  streamId: true,
+  userId: true,
+});
+
+export const insertLiveStreamChatSchema = createInsertSchema(liveStreamChat).pick({
+  streamId: true,
+  userId: true,
+  message: true,
+  giftAmount: true,
+});
+
+export const insertUserPreferencesSchema = createInsertSchema(userPreferences).pick({
+  userId: true,
+  flavorPreferences: true,
+  preferredTypes: true,
+  priceRange: true,
+  favoriteNoms: true,
+  dislikedFlavors: true,
+});
+
+export const insertUserInteractionSchema = createInsertSchema(userInteractions).pick({
+  userId: true,
+  targetType: true,
+  targetId: true,
+  interactionType: true,
+  weight: true,
+  metadata: true,
+});
+
+export const insertAiRecommendationSchema = createInsertSchema(aiRecommendations).pick({
+  userId: true,
+  recommendationType: true,
+  targetId: true,
+  score: true,
+  reason: true,
+  expiresAt: true,
+});
+
+export const insertCreatorProfileSchema = createInsertSchema(creatorProfiles).pick({
+  userId: true,
+  displayName: true,
+  bio: true,
+  tipEnabled: true,
+  minimumTip: true,
+  subscriptionEnabled: true,
+  subscriptionPrice: true,
+});
+
+export const insertCreatorSubscriberSchema = createInsertSchema(creatorSubscribers).pick({
+  creatorId: true,
+  subscriberId: true,
+  expiresAt: true,
+  stripeSubscriptionId: true,
+});
+
+export const insertCreatorTipSchema = createInsertSchema(creatorTips).pick({
+  creatorId: true,
+  tipperId: true,
+  amount: true,
+  platformFee: true,
+  creatorPayout: true,
+  message: true,
+  postId: true,
+  streamId: true,
+});
+
+export const insertPaidContentSchema = createInsertSchema(paidContent).pick({
+  creatorId: true,
+  title: true,
+  description: true,
+  previewUrl: true,
+  contentUrl: true,
+  contentType: true,
+  price: true,
+  subscriberPrice: true,
+});
+
+export const insertContentPurchaseSchema = createInsertSchema(contentPurchases).pick({
+  contentId: true,
+  buyerId: true,
+  amount: true,
+  platformFee: true,
+  creatorPayout: true,
+});
+
+export const insertUserFollowSchema = createInsertSchema(userFollows).pick({
+  followerId: true,
+  followingId: true,
+});
+
+// ============================================
+// TYPE EXPORTS FOR NEW TABLES
+// ============================================
+export type Story = typeof stories.$inferSelect;
+export type InsertStory = z.infer<typeof insertStorySchema>;
+
+export type StoryView = typeof storyViews.$inferSelect;
+export type InsertStoryView = z.infer<typeof insertStoryViewSchema>;
+
+export type StoryReaction = typeof storyReactions.$inferSelect;
+export type InsertStoryReaction = z.infer<typeof insertStoryReactionSchema>;
+
+export type StoryHighlight = typeof storyHighlights.$inferSelect;
+export type InsertStoryHighlight = z.infer<typeof insertStoryHighlightSchema>;
+
+export type StoryHighlightItem = typeof storyHighlightItems.$inferSelect;
+export type InsertStoryHighlightItem = z.infer<typeof insertStoryHighlightItemSchema>;
+
+export type LiveStream = typeof liveStreams.$inferSelect;
+export type InsertLiveStream = z.infer<typeof insertLiveStreamSchema>;
+
+export type LiveStreamViewer = typeof liveStreamViewers.$inferSelect;
+export type InsertLiveStreamViewer = z.infer<typeof insertLiveStreamViewerSchema>;
+
+export type LiveStreamChatMessage = typeof liveStreamChat.$inferSelect;
+export type InsertLiveStreamChat = z.infer<typeof insertLiveStreamChatSchema>;
+
+export type UserPreference = typeof userPreferences.$inferSelect;
+export type InsertUserPreference = z.infer<typeof insertUserPreferencesSchema>;
+
+export type UserInteraction = typeof userInteractions.$inferSelect;
+export type InsertUserInteraction = z.infer<typeof insertUserInteractionSchema>;
+
+export type AiRecommendation = typeof aiRecommendations.$inferSelect;
+export type InsertAiRecommendation = z.infer<typeof insertAiRecommendationSchema>;
+
+export type CreatorProfile = typeof creatorProfiles.$inferSelect;
+export type InsertCreatorProfile = z.infer<typeof insertCreatorProfileSchema>;
+
+export type CreatorSubscriber = typeof creatorSubscribers.$inferSelect;
+export type InsertCreatorSubscriber = z.infer<typeof insertCreatorSubscriberSchema>;
+
+export type CreatorTip = typeof creatorTips.$inferSelect;
+export type InsertCreatorTip = z.infer<typeof insertCreatorTipSchema>;
+
+export type PaidContent = typeof paidContent.$inferSelect;
+export type InsertPaidContent = z.infer<typeof insertPaidContentSchema>;
+
+export type ContentPurchase = typeof contentPurchases.$inferSelect;
+export type InsertContentPurchase = z.infer<typeof insertContentPurchaseSchema>;
+
+export type UserFollow = typeof userFollows.$inferSelect;
+export type InsertUserFollow = z.infer<typeof insertUserFollowSchema>;

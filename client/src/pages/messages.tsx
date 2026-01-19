@@ -32,16 +32,18 @@ export default function Messages() {
 
   const { data: messages = [], isLoading: messagesLoading } = useQuery<(Message & { sender: User })[]>({
     queryKey: ["/api/messages/conversations", conversationId],
-    queryFn: () => apiRequest(`/api/messages/conversations/${conversationId}`),
+    queryFn: async () => {
+      const res = await fetch(`/api/messages/conversations/${conversationId}`);
+      if (!res.ok) throw new Error("Failed to fetch messages");
+      return res.json();
+    },
     enabled: !!conversationId,
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: (data: { conversationId: number; content: string }) =>
-      apiRequest("/api/messages/send", {
-        method: "POST",
-        body: JSON.stringify(data),
-      }),
+    mutationFn: async (data: { conversationId: number; content: string }) => {
+      await apiRequest("POST", "/api/messages/send", data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });

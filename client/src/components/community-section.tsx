@@ -15,7 +15,7 @@ export default function CommunitySection() {
     queryKey: ["/api/community/posts"],
   });
   
-  const posts = data?.posts;
+  const posts = Array.isArray(data?.posts) ? data.posts : [];
 
   if (isLoading) {
     return (
@@ -58,7 +58,7 @@ export default function CommunitySection() {
     );
   }
 
-  if (!posts || posts.length === 0) {
+  if (posts.length === 0) {
     return (
       <section className="mb-6">
         <div className="px-4 mb-4">

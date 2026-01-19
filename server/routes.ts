@@ -1488,6 +1488,552 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // ============================================
+  // STORIES ROUTES
+  // ============================================
+  app.get("/api/stories", async (req, res) => {
+    try {
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
+      const stories = await storage.getStories(userId);
+      res.json(stories);
+    } catch (error) {
+      console.error("Error fetching stories:", error);
+      res.status(500).json({ error: "Failed to fetch stories" });
+    }
+  });
+
+  app.get("/api/stories/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const story = await storage.getStory(id);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      res.json(story);
+    } catch (error) {
+      console.error("Error fetching story:", error);
+      res.status(500).json({ error: "Failed to fetch story" });
+    }
+  });
+
+  app.post("/api/stories", async (req, res) => {
+    try {
+      const { userId, mediaUrl, mediaType, duration, caption, location, musicTrack, stickers, filters } = req.body;
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+      
+      const story = await storage.createStory({
+        userId,
+        mediaUrl,
+        mediaType,
+        duration: duration || 5,
+        caption,
+        location,
+        musicTrack,
+        stickers,
+        filters,
+        expiresAt
+      });
+      res.json(story);
+    } catch (error) {
+      console.error("Error creating story:", error);
+      res.status(500).json({ error: "Failed to create story" });
+    }
+  });
+
+  app.post("/api/stories/:id/view", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.id);
+      const { userId } = req.body;
+      await storage.viewStory(storyId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error viewing story:", error);
+      res.status(500).json({ error: "Failed to record story view" });
+    }
+  });
+
+  app.post("/api/stories/:id/react", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.id);
+      const { userId, emoji } = req.body;
+      const reaction = await storage.reactToStory(storyId, userId, emoji);
+      res.json(reaction);
+    } catch (error) {
+      console.error("Error reacting to story:", error);
+      res.status(500).json({ error: "Failed to react to story" });
+    }
+  });
+
+  app.get("/api/users/:userId/highlights", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const highlights = await storage.getUserHighlights(userId);
+      res.json(highlights);
+    } catch (error) {
+      console.error("Error fetching highlights:", error);
+      res.status(500).json({ error: "Failed to fetch highlights" });
+    }
+  });
+
+  app.post("/api/users/:userId/highlights", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { title, coverImageUrl } = req.body;
+      const highlight = await storage.createStoryHighlight({ userId, title, coverImageUrl });
+      res.json(highlight);
+    } catch (error) {
+      console.error("Error creating highlight:", error);
+      res.status(500).json({ error: "Failed to create highlight" });
+    }
+  });
+
+  app.post("/api/highlights/:highlightId/stories", async (req, res) => {
+    try {
+      const highlightId = parseInt(req.params.highlightId);
+      const { storyId } = req.body;
+      await storage.addStoryToHighlight(highlightId, storyId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding story to highlight:", error);
+      res.status(500).json({ error: "Failed to add story to highlight" });
+    }
+  });
+
+  // ============================================
+  // LIVE STREAMS ROUTES
+  // ============================================
+  app.get("/api/live-streams", async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const streams = await storage.getLiveStreams(status);
+      res.json(streams);
+    } catch (error) {
+      console.error("Error fetching live streams:", error);
+      res.status(500).json({ error: "Failed to fetch live streams" });
+    }
+  });
+
+  app.get("/api/live-streams/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const stream = await storage.getLiveStream(id);
+      if (!stream) {
+        return res.status(404).json({ error: "Live stream not found" });
+      }
+      res.json(stream);
+    } catch (error) {
+      console.error("Error fetching live stream:", error);
+      res.status(500).json({ error: "Failed to fetch live stream" });
+    }
+  });
+
+  app.post("/api/live-streams", async (req, res) => {
+    try {
+      const { userId, title, description, thumbnailUrl, category, scheduledAt, requiredTier } = req.body;
+      const streamKey = `stream_${userId}_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      
+      const stream = await storage.createLiveStream({
+        userId,
+        title,
+        description,
+        thumbnailUrl,
+        streamKey,
+        category,
+        scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
+        requiredTier: requiredTier || 'premium'
+      });
+      res.json(stream);
+    } catch (error) {
+      console.error("Error creating live stream:", error);
+      res.status(500).json({ error: "Failed to create live stream" });
+    }
+  });
+
+  app.post("/api/live-streams/:id/start", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const stream = await storage.startLiveStream(id);
+      res.json(stream);
+    } catch (error) {
+      console.error("Error starting live stream:", error);
+      res.status(500).json({ error: "Failed to start live stream" });
+    }
+  });
+
+  app.post("/api/live-streams/:id/end", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const stream = await storage.endLiveStream(id);
+      res.json(stream);
+    } catch (error) {
+      console.error("Error ending live stream:", error);
+      res.status(500).json({ error: "Failed to end live stream" });
+    }
+  });
+
+  app.post("/api/live-streams/:id/join", async (req, res) => {
+    try {
+      const streamId = parseInt(req.params.id);
+      const { userId } = req.body;
+      await storage.joinLiveStream(streamId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error joining live stream:", error);
+      res.status(500).json({ error: "Failed to join live stream" });
+    }
+  });
+
+  app.post("/api/live-streams/:id/leave", async (req, res) => {
+    try {
+      const streamId = parseInt(req.params.id);
+      const { userId } = req.body;
+      await storage.leaveLiveStream(streamId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error leaving live stream:", error);
+      res.status(500).json({ error: "Failed to leave live stream" });
+    }
+  });
+
+  app.get("/api/live-streams/:id/chat", async (req, res) => {
+    try {
+      const streamId = parseInt(req.params.id);
+      const limit = parseInt(req.query.limit as string) || 100;
+      const messages = await storage.getLiveStreamChat(streamId, limit);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching live stream chat:", error);
+      res.status(500).json({ error: "Failed to fetch chat messages" });
+    }
+  });
+
+  app.post("/api/live-streams/:id/chat", async (req, res) => {
+    try {
+      const streamId = parseInt(req.params.id);
+      const { userId, message, giftAmount } = req.body;
+      const chatMessage = await storage.sendLiveStreamChat({
+        streamId,
+        userId,
+        message,
+        giftAmount
+      });
+      res.json(chatMessage);
+    } catch (error) {
+      console.error("Error sending chat message:", error);
+      res.status(500).json({ error: "Failed to send chat message" });
+    }
+  });
+
+  // ============================================
+  // AI RECOMMENDATIONS ROUTES
+  // ============================================
+  app.get("/api/users/:userId/preferences", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const preferences = await storage.getUserPreferences(userId);
+      res.json(preferences || {});
+    } catch (error) {
+      console.error("Error fetching preferences:", error);
+      res.status(500).json({ error: "Failed to fetch preferences" });
+    }
+  });
+
+  app.put("/api/users/:userId/preferences", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const prefs = req.body;
+      const updated = await storage.updateUserPreferences(userId, prefs);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating preferences:", error);
+      res.status(500).json({ error: "Failed to update preferences" });
+    }
+  });
+
+  app.post("/api/interactions", async (req, res) => {
+    try {
+      const { userId, targetType, targetId, interactionType, weight, metadata } = req.body;
+      const interaction = await storage.recordInteraction({
+        userId,
+        targetType,
+        targetId,
+        interactionType,
+        weight,
+        metadata
+      });
+      res.json(interaction);
+    } catch (error) {
+      console.error("Error recording interaction:", error);
+      res.status(500).json({ error: "Failed to record interaction" });
+    }
+  });
+
+  app.get("/api/users/:userId/recommendations", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const type = req.query.type as string | undefined;
+      const recommendations = await storage.getRecommendations(userId, type);
+      res.json(recommendations);
+    } catch (error) {
+      console.error("Error fetching recommendations:", error);
+      res.status(500).json({ error: "Failed to fetch recommendations" });
+    }
+  });
+
+  app.post("/api/users/:userId/recommendations/generate", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const recommendations = await storage.generateRecommendations(userId);
+      res.json(recommendations);
+    } catch (error) {
+      console.error("Error generating recommendations:", error);
+      res.status(500).json({ error: "Failed to generate recommendations" });
+    }
+  });
+
+  // ============================================
+  // CREATOR MONETIZATION ROUTES
+  // ============================================
+  app.get("/api/creators/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const profile = await storage.getCreatorProfile(userId);
+      res.json(profile || null);
+    } catch (error) {
+      console.error("Error fetching creator profile:", error);
+      res.status(500).json({ error: "Failed to fetch creator profile" });
+    }
+  });
+
+  app.post("/api/creators", async (req, res) => {
+    try {
+      const { userId, displayName, bio, tipEnabled, minimumTip, subscriptionEnabled, subscriptionPrice } = req.body;
+      const profile = await storage.createCreatorProfile({
+        userId,
+        displayName,
+        bio,
+        tipEnabled,
+        minimumTip,
+        subscriptionEnabled,
+        subscriptionPrice
+      });
+      res.json(profile);
+    } catch (error) {
+      console.error("Error creating creator profile:", error);
+      res.status(500).json({ error: "Failed to create creator profile" });
+    }
+  });
+
+  app.put("/api/creators/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const updates = req.body;
+      const profile = await storage.updateCreatorProfile(userId, updates);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating creator profile:", error);
+      res.status(500).json({ error: "Failed to update creator profile" });
+    }
+  });
+
+  app.post("/api/creators/:creatorId/subscribe", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const { subscriberId } = req.body;
+      const subscription = await storage.subscribeToCreator(creatorId, subscriberId);
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error subscribing to creator:", error);
+      res.status(500).json({ error: "Failed to subscribe to creator" });
+    }
+  });
+
+  app.post("/api/creators/:creatorId/unsubscribe", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const { subscriberId } = req.body;
+      await storage.unsubscribeFromCreator(creatorId, subscriberId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unsubscribing from creator:", error);
+      res.status(500).json({ error: "Failed to unsubscribe from creator" });
+    }
+  });
+
+  app.get("/api/creators/:creatorId/is-subscribed", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const subscriberId = parseInt(req.query.subscriberId as string);
+      const isSubscribed = await storage.isSubscribedToCreator(creatorId, subscriberId);
+      res.json({ isSubscribed });
+    } catch (error) {
+      console.error("Error checking subscription:", error);
+      res.status(500).json({ error: "Failed to check subscription status" });
+    }
+  });
+
+  app.post("/api/creators/:creatorId/tip", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const { tipperId, amount, message, postId, streamId } = req.body;
+      const platformFee = amount * 0.15;
+      const creatorPayout = amount - platformFee;
+      
+      const tip = await storage.tipCreator({
+        creatorId,
+        tipperId,
+        amount,
+        platformFee,
+        creatorPayout,
+        message,
+        postId,
+        streamId
+      });
+      res.json(tip);
+    } catch (error) {
+      console.error("Error tipping creator:", error);
+      res.status(500).json({ error: "Failed to tip creator" });
+    }
+  });
+
+  app.get("/api/creators/:creatorId/tips", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const tips = await storage.getCreatorTips(creatorId);
+      res.json(tips);
+    } catch (error) {
+      console.error("Error fetching tips:", error);
+      res.status(500).json({ error: "Failed to fetch tips" });
+    }
+  });
+
+  app.get("/api/creators/:creatorId/content", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const content = await storage.getPaidContent(creatorId);
+      res.json(content);
+    } catch (error) {
+      console.error("Error fetching paid content:", error);
+      res.status(500).json({ error: "Failed to fetch paid content" });
+    }
+  });
+
+  app.post("/api/creators/:creatorId/content", async (req, res) => {
+    try {
+      const creatorId = parseInt(req.params.creatorId);
+      const { title, description, previewUrl, contentUrl, contentType, price, subscriberPrice } = req.body;
+      const content = await storage.createPaidContent({
+        creatorId,
+        title,
+        description,
+        previewUrl,
+        contentUrl,
+        contentType,
+        price,
+        subscriberPrice
+      });
+      res.json(content);
+    } catch (error) {
+      console.error("Error creating paid content:", error);
+      res.status(500).json({ error: "Failed to create paid content" });
+    }
+  });
+
+  app.post("/api/content/:contentId/purchase", async (req, res) => {
+    try {
+      const contentId = parseInt(req.params.contentId);
+      const { buyerId, amount } = req.body;
+      const platformFee = amount * 0.15;
+      const creatorPayout = amount - platformFee;
+      
+      const purchase = await storage.purchaseContent({
+        contentId,
+        buyerId,
+        amount,
+        platformFee,
+        creatorPayout
+      });
+      res.json(purchase);
+    } catch (error) {
+      console.error("Error purchasing content:", error);
+      res.status(500).json({ error: "Failed to purchase content" });
+    }
+  });
+
+  app.get("/api/content/:contentId/purchased", async (req, res) => {
+    try {
+      const contentId = parseInt(req.params.contentId);
+      const userId = parseInt(req.query.userId as string);
+      const hasPurchased = await storage.hasUserPurchasedContent(userId, contentId);
+      res.json({ hasPurchased });
+    } catch (error) {
+      console.error("Error checking purchase:", error);
+      res.status(500).json({ error: "Failed to check purchase status" });
+    }
+  });
+
+  // ============================================
+  // USER FOLLOWS ROUTES
+  // ============================================
+  app.post("/api/users/:userId/follow", async (req, res) => {
+    try {
+      const followingId = parseInt(req.params.userId);
+      const { followerId } = req.body;
+      const follow = await storage.followUser(followerId, followingId);
+      res.json(follow);
+    } catch (error) {
+      console.error("Error following user:", error);
+      res.status(500).json({ error: "Failed to follow user" });
+    }
+  });
+
+  app.post("/api/users/:userId/unfollow", async (req, res) => {
+    try {
+      const followingId = parseInt(req.params.userId);
+      const { followerId } = req.body;
+      await storage.unfollowUser(followerId, followingId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unfollowing user:", error);
+      res.status(500).json({ error: "Failed to unfollow user" });
+    }
+  });
+
+  app.get("/api/users/:userId/is-following", async (req, res) => {
+    try {
+      const followingId = parseInt(req.params.userId);
+      const followerId = parseInt(req.query.followerId as string);
+      const isFollowing = await storage.isFollowingUser(followerId, followingId);
+      res.json({ isFollowing });
+    } catch (error) {
+      console.error("Error checking follow status:", error);
+      res.status(500).json({ error: "Failed to check follow status" });
+    }
+  });
+
+  app.get("/api/users/:userId/followers", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const followers = await storage.getFollowers(userId);
+      res.json(followers);
+    } catch (error) {
+      console.error("Error fetching followers:", error);
+      res.status(500).json({ error: "Failed to fetch followers" });
+    }
+  });
+
+  app.get("/api/users/:userId/following", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const following = await storage.getFollowing(userId);
+      res.json(following);
+    } catch (error) {
+      console.error("Error fetching following:", error);
+      res.status(500).json({ error: "Failed to fetch following" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

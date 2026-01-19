@@ -80,7 +80,58 @@ import {
   type PaymentMethod,
   type InsertPaymentMethod,
   type VenueAnalytics,
-  type InsertVenueAnalytics
+  type InsertVenueAnalytics,
+  stories,
+  storyViews,
+  storyReactions,
+  storyHighlights,
+  storyHighlightItems,
+  liveStreams,
+  liveStreamViewers,
+  liveStreamChat,
+  userPreferences,
+  userInteractions,
+  aiRecommendations,
+  creatorProfiles,
+  creatorSubscribers,
+  creatorTips,
+  paidContent,
+  contentPurchases,
+  userFollows,
+  type Story,
+  type InsertStory,
+  type StoryView,
+  type InsertStoryView,
+  type StoryReaction,
+  type InsertStoryReaction,
+  type StoryHighlight,
+  type InsertStoryHighlight,
+  type StoryHighlightItem,
+  type InsertStoryHighlightItem,
+  type LiveStream,
+  type InsertLiveStream,
+  type LiveStreamViewer,
+  type InsertLiveStreamViewer,
+  type LiveStreamChatMessage,
+  type InsertLiveStreamChat,
+  type UserPreference,
+  type InsertUserPreference,
+  type UserInteraction,
+  type InsertUserInteraction,
+  type AiRecommendation,
+  type InsertAiRecommendation,
+  type CreatorProfile,
+  type InsertCreatorProfile,
+  type CreatorSubscriber,
+  type InsertCreatorSubscriber,
+  type CreatorTip,
+  type InsertCreatorTip,
+  type PaidContent,
+  type InsertPaidContent,
+  type ContentPurchase,
+  type InsertContentPurchase,
+  type UserFollow,
+  type InsertUserFollow
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -233,6 +284,56 @@ export interface IStorage {
   
   createVenueAnalytics(analytics: InsertVenueAnalytics): Promise<VenueAnalytics>;
   getVenueAnalytics(venueId: number, startDate?: Date, endDate?: Date): Promise<VenueAnalytics[]>;
+
+  // Stories
+  createStory(story: InsertStory): Promise<Story>;
+  getStories(userId?: number): Promise<(Story & { user: User; viewCount: number; isViewed?: boolean })[]>;
+  getStory(id: number): Promise<Story | undefined>;
+  viewStory(storyId: number, userId: number): Promise<void>;
+  reactToStory(storyId: number, userId: number, emoji: string): Promise<StoryReaction>;
+  deleteExpiredStories(): Promise<void>;
+  createStoryHighlight(highlight: InsertStoryHighlight): Promise<StoryHighlight>;
+  addStoryToHighlight(highlightId: number, storyId: number): Promise<void>;
+  getUserHighlights(userId: number): Promise<(StoryHighlight & { stories: Story[] })[]>;
+
+  // Live Streams
+  createLiveStream(stream: InsertLiveStream): Promise<LiveStream>;
+  getLiveStreams(status?: string): Promise<(LiveStream & { user: User })[]>;
+  getLiveStream(id: number): Promise<(LiveStream & { user: User }) | undefined>;
+  startLiveStream(id: number): Promise<LiveStream>;
+  endLiveStream(id: number): Promise<LiveStream>;
+  joinLiveStream(streamId: number, userId: number): Promise<void>;
+  leaveLiveStream(streamId: number, userId: number): Promise<void>;
+  sendLiveStreamChat(chat: InsertLiveStreamChat): Promise<LiveStreamChatMessage>;
+  getLiveStreamChat(streamId: number, limit?: number): Promise<(LiveStreamChatMessage & { user: User })[]>;
+
+  // AI Recommendations
+  getUserPreferences(userId: number): Promise<UserPreference | undefined>;
+  updateUserPreferences(userId: number, prefs: Partial<InsertUserPreference>): Promise<UserPreference>;
+  recordInteraction(interaction: InsertUserInteraction): Promise<UserInteraction>;
+  getRecommendations(userId: number, type?: string): Promise<AiRecommendation[]>;
+  generateRecommendations(userId: number): Promise<AiRecommendation[]>;
+
+  // Creator Monetization
+  getCreatorProfile(userId: number): Promise<CreatorProfile | undefined>;
+  createCreatorProfile(profile: InsertCreatorProfile): Promise<CreatorProfile>;
+  updateCreatorProfile(userId: number, updates: Partial<InsertCreatorProfile>): Promise<CreatorProfile>;
+  subscribeToCreator(creatorId: number, subscriberId: number): Promise<CreatorSubscriber>;
+  unsubscribeFromCreator(creatorId: number, subscriberId: number): Promise<void>;
+  isSubscribedToCreator(creatorId: number, subscriberId: number): Promise<boolean>;
+  tipCreator(tip: InsertCreatorTip): Promise<CreatorTip>;
+  getCreatorTips(creatorId: number): Promise<CreatorTip[]>;
+  createPaidContent(content: InsertPaidContent): Promise<PaidContent>;
+  getPaidContent(creatorId: number): Promise<PaidContent[]>;
+  purchaseContent(purchase: InsertContentPurchase): Promise<ContentPurchase>;
+  hasUserPurchasedContent(userId: number, contentId: number): Promise<boolean>;
+
+  // User Follows
+  followUser(followerId: number, followingId: number): Promise<UserFollow>;
+  unfollowUser(followerId: number, followingId: number): Promise<void>;
+  isFollowingUser(followerId: number, followingId: number): Promise<boolean>;
+  getFollowers(userId: number): Promise<User[]>;
+  getFollowing(userId: number): Promise<User[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -1928,6 +2029,550 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query.orderBy(desc(venueAnalytics.date));
+  }
+
+  // ============================================
+  // STORIES METHODS
+  // ============================================
+  async createStory(story: InsertStory): Promise<Story> {
+    const [newStory] = await db
+      .insert(stories)
+      .values(story)
+      .returning();
+    return newStory;
+  }
+
+  async getStories(viewingUserId?: number): Promise<(Story & { user: User; viewCount: number; isViewed?: boolean })[]> {
+    const now = new Date();
+    const results = await db
+      .select({
+        story: stories,
+        user: users
+      })
+      .from(stories)
+      .innerJoin(users, eq(stories.userId, users.id))
+      .where(sql`${stories.expiresAt} > ${now}`)
+      .orderBy(desc(stories.createdAt));
+    
+    const storiesWithViews = await Promise.all(results.map(async (r) => {
+      const views = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(storyViews)
+        .where(eq(storyViews.storyId, r.story.id));
+      
+      let isViewed = false;
+      if (viewingUserId) {
+        const viewed = await db
+          .select()
+          .from(storyViews)
+          .where(and(eq(storyViews.storyId, r.story.id), eq(storyViews.userId, viewingUserId)))
+          .limit(1);
+        isViewed = viewed.length > 0;
+      }
+      
+      return {
+        ...r.story,
+        user: r.user,
+        viewCount: Number(views[0]?.count || 0),
+        isViewed
+      };
+    }));
+    
+    return storiesWithViews;
+  }
+
+  async getStory(id: number): Promise<Story | undefined> {
+    const [story] = await db
+      .select()
+      .from(stories)
+      .where(eq(stories.id, id))
+      .limit(1);
+    return story;
+  }
+
+  async viewStory(storyId: number, userId: number): Promise<void> {
+    await db
+      .insert(storyViews)
+      .values({ storyId, userId })
+      .onConflictDoNothing();
+    
+    await db
+      .update(stories)
+      .set({ viewCount: sql`${stories.viewCount} + 1` })
+      .where(eq(stories.id, storyId));
+  }
+
+  async reactToStory(storyId: number, userId: number, emoji: string): Promise<StoryReaction> {
+    const [reaction] = await db
+      .insert(storyReactions)
+      .values({ storyId, userId, emoji })
+      .returning();
+    return reaction;
+  }
+
+  async deleteExpiredStories(): Promise<void> {
+    const now = new Date();
+    await db
+      .delete(stories)
+      .where(sql`${stories.expiresAt} <= ${now}`);
+  }
+
+  async createStoryHighlight(highlight: InsertStoryHighlight): Promise<StoryHighlight> {
+    const [newHighlight] = await db
+      .insert(storyHighlights)
+      .values(highlight)
+      .returning();
+    return newHighlight;
+  }
+
+  async addStoryToHighlight(highlightId: number, storyId: number): Promise<void> {
+    const maxOrder = await db
+      .select({ max: sql<number>`COALESCE(MAX(order_index), -1) + 1` })
+      .from(storyHighlightItems)
+      .where(eq(storyHighlightItems.highlightId, highlightId));
+    
+    await db
+      .insert(storyHighlightItems)
+      .values({
+        highlightId,
+        storyId,
+        orderIndex: maxOrder[0]?.max || 0
+      });
+  }
+
+  async getUserHighlights(userId: number): Promise<(StoryHighlight & { stories: Story[] })[]> {
+    const highlights = await db
+      .select()
+      .from(storyHighlights)
+      .where(eq(storyHighlights.userId, userId))
+      .orderBy(desc(storyHighlights.createdAt));
+    
+    return await Promise.all(highlights.map(async (h) => {
+      const items = await db
+        .select({ story: stories })
+        .from(storyHighlightItems)
+        .innerJoin(stories, eq(storyHighlightItems.storyId, stories.id))
+        .where(eq(storyHighlightItems.highlightId, h.id))
+        .orderBy(storyHighlightItems.orderIndex);
+      
+      return {
+        ...h,
+        stories: items.map(i => i.story)
+      };
+    }));
+  }
+
+  // ============================================
+  // LIVE STREAMS METHODS
+  // ============================================
+  async createLiveStream(stream: InsertLiveStream): Promise<LiveStream> {
+    const [newStream] = await db
+      .insert(liveStreams)
+      .values(stream)
+      .returning();
+    return newStream;
+  }
+
+  async getLiveStreams(status?: string): Promise<(LiveStream & { user: User })[]> {
+    let query = db
+      .select({
+        stream: liveStreams,
+        user: users
+      })
+      .from(liveStreams)
+      .innerJoin(users, eq(liveStreams.userId, users.id));
+    
+    if (status) {
+      query = query.where(eq(liveStreams.status, status)) as typeof query;
+    }
+    
+    const results = await query.orderBy(desc(liveStreams.createdAt));
+    return results.map(r => ({ ...r.stream, user: r.user }));
+  }
+
+  async getLiveStream(id: number): Promise<(LiveStream & { user: User }) | undefined> {
+    const [result] = await db
+      .select({
+        stream: liveStreams,
+        user: users
+      })
+      .from(liveStreams)
+      .innerJoin(users, eq(liveStreams.userId, users.id))
+      .where(eq(liveStreams.id, id))
+      .limit(1);
+    
+    if (!result) return undefined;
+    return { ...result.stream, user: result.user };
+  }
+
+  async startLiveStream(id: number): Promise<LiveStream> {
+    const [stream] = await db
+      .update(liveStreams)
+      .set({ status: 'live', startedAt: new Date() })
+      .where(eq(liveStreams.id, id))
+      .returning();
+    return stream;
+  }
+
+  async endLiveStream(id: number): Promise<LiveStream> {
+    const [stream] = await db
+      .update(liveStreams)
+      .set({ status: 'ended', endedAt: new Date() })
+      .where(eq(liveStreams.id, id))
+      .returning();
+    return stream;
+  }
+
+  async joinLiveStream(streamId: number, userId: number): Promise<void> {
+    await db
+      .insert(liveStreamViewers)
+      .values({ streamId, userId });
+    
+    await db
+      .update(liveStreams)
+      .set({ viewerCount: sql`${liveStreams.viewerCount} + 1` })
+      .where(eq(liveStreams.id, streamId));
+  }
+
+  async leaveLiveStream(streamId: number, userId: number): Promise<void> {
+    const now = new Date();
+    await db
+      .update(liveStreamViewers)
+      .set({ leftAt: now })
+      .where(and(eq(liveStreamViewers.streamId, streamId), eq(liveStreamViewers.userId, userId)));
+    
+    await db
+      .update(liveStreams)
+      .set({ viewerCount: sql`GREATEST(${liveStreams.viewerCount} - 1, 0)` })
+      .where(eq(liveStreams.id, streamId));
+  }
+
+  async sendLiveStreamChat(chat: InsertLiveStreamChat): Promise<LiveStreamChatMessage> {
+    const [message] = await db
+      .insert(liveStreamChat)
+      .values(chat)
+      .returning();
+    return message;
+  }
+
+  async getLiveStreamChat(streamId: number, limit: number = 100): Promise<(LiveStreamChatMessage & { user: User })[]> {
+    const results = await db
+      .select({
+        chat: liveStreamChat,
+        user: users
+      })
+      .from(liveStreamChat)
+      .innerJoin(users, eq(liveStreamChat.userId, users.id))
+      .where(eq(liveStreamChat.streamId, streamId))
+      .orderBy(desc(liveStreamChat.createdAt))
+      .limit(limit);
+    
+    return results.map(r => ({ ...r.chat, user: r.user })).reverse();
+  }
+
+  // ============================================
+  // AI RECOMMENDATIONS METHODS
+  // ============================================
+  async getUserPreferences(userId: number): Promise<UserPreference | undefined> {
+    const [prefs] = await db
+      .select()
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId))
+      .limit(1);
+    return prefs;
+  }
+
+  async updateUserPreferences(userId: number, prefs: Partial<InsertUserPreference>): Promise<UserPreference> {
+    const existing = await this.getUserPreferences(userId);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(userPreferences)
+        .set({ ...prefs, updatedAt: new Date() })
+        .where(eq(userPreferences.userId, userId))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(userPreferences)
+        .values({ userId, ...prefs })
+        .returning();
+      return created;
+    }
+  }
+
+  async recordInteraction(interaction: InsertUserInteraction): Promise<UserInteraction> {
+    const [recorded] = await db
+      .insert(userInteractions)
+      .values(interaction)
+      .returning();
+    return recorded;
+  }
+
+  async getRecommendations(userId: number, type?: string): Promise<AiRecommendation[]> {
+    let query = db
+      .select()
+      .from(aiRecommendations)
+      .where(eq(aiRecommendations.userId, userId));
+    
+    if (type) {
+      query = query.where(and(
+        eq(aiRecommendations.userId, userId),
+        eq(aiRecommendations.recommendationType, type)
+      )) as typeof query;
+    }
+    
+    return await query.orderBy(desc(aiRecommendations.score)).limit(20);
+  }
+
+  async generateRecommendations(userId: number): Promise<AiRecommendation[]> {
+    const interactions = await db
+      .select()
+      .from(userInteractions)
+      .where(eq(userInteractions.userId, userId))
+      .orderBy(desc(userInteractions.createdAt))
+      .limit(100);
+    
+    const likedTequilaIds = interactions
+      .filter(i => i.targetType === 'tequila' && i.interactionType === 'like')
+      .map(i => i.targetId);
+    
+    if (likedTequilaIds.length === 0) {
+      const topTequilas = await this.getTopTequilas(10);
+      const recommendations = topTequilas.map((t, i) => ({
+        userId,
+        recommendationType: 'tequila',
+        targetId: t.id,
+        score: 0.8 - (i * 0.05),
+        reason: 'Popular in the community'
+      }));
+      
+      await db.insert(aiRecommendations).values(recommendations);
+      return await this.getRecommendations(userId);
+    }
+    
+    const likedTequilas = await db
+      .select()
+      .from(tequilas)
+      .where(sql`${tequilas.id} IN ${likedTequilaIds}`);
+    
+    const preferredTypes = [...new Set(likedTequilas.map(t => t.type))];
+    const preferredBrands = [...new Set(likedTequilas.map(t => t.brandId).filter(Boolean))];
+    
+    const similarTequilas = await db
+      .select()
+      .from(tequilas)
+      .where(and(
+        sql`${tequilas.id} NOT IN ${likedTequilaIds}`,
+        or(
+          sql`${tequilas.type} IN ${preferredTypes}`,
+          preferredBrands.length > 0 ? sql`${tequilas.brandId} IN ${preferredBrands}` : sql`1=0`
+        )
+      ))
+      .orderBy(desc(tequilas.rating))
+      .limit(20);
+    
+    const recommendations = similarTequilas.map((t, i) => ({
+      userId,
+      recommendationType: 'tequila' as const,
+      targetId: t.id,
+      score: 0.9 - (i * 0.03),
+      reason: `Similar to tequilas you've liked`
+    }));
+    
+    if (recommendations.length > 0) {
+      await db.delete(aiRecommendations).where(eq(aiRecommendations.userId, userId));
+      await db.insert(aiRecommendations).values(recommendations);
+    }
+    
+    return await this.getRecommendations(userId);
+  }
+
+  // ============================================
+  // CREATOR MONETIZATION METHODS
+  // ============================================
+  async getCreatorProfile(userId: number): Promise<CreatorProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(creatorProfiles)
+      .where(eq(creatorProfiles.userId, userId))
+      .limit(1);
+    return profile;
+  }
+
+  async createCreatorProfile(profile: InsertCreatorProfile): Promise<CreatorProfile> {
+    const [newProfile] = await db
+      .insert(creatorProfiles)
+      .values(profile)
+      .returning();
+    return newProfile;
+  }
+
+  async updateCreatorProfile(userId: number, updates: Partial<InsertCreatorProfile>): Promise<CreatorProfile> {
+    const [updated] = await db
+      .update(creatorProfiles)
+      .set(updates)
+      .where(eq(creatorProfiles.userId, userId))
+      .returning();
+    return updated;
+  }
+
+  async subscribeToCreator(creatorId: number, subscriberId: number): Promise<CreatorSubscriber> {
+    const expiresAt = new Date();
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
+    
+    const [subscription] = await db
+      .insert(creatorSubscribers)
+      .values({
+        creatorId,
+        subscriberId,
+        expiresAt
+      })
+      .returning();
+    return subscription;
+  }
+
+  async unsubscribeFromCreator(creatorId: number, subscriberId: number): Promise<void> {
+    await db
+      .update(creatorSubscribers)
+      .set({ status: 'cancelled' })
+      .where(and(
+        eq(creatorSubscribers.creatorId, creatorId),
+        eq(creatorSubscribers.subscriberId, subscriberId)
+      ));
+  }
+
+  async isSubscribedToCreator(creatorId: number, subscriberId: number): Promise<boolean> {
+    const [subscription] = await db
+      .select()
+      .from(creatorSubscribers)
+      .where(and(
+        eq(creatorSubscribers.creatorId, creatorId),
+        eq(creatorSubscribers.subscriberId, subscriberId),
+        eq(creatorSubscribers.status, 'active')
+      ))
+      .limit(1);
+    return !!subscription;
+  }
+
+  async tipCreator(tip: InsertCreatorTip): Promise<CreatorTip> {
+    const [newTip] = await db
+      .insert(creatorTips)
+      .values(tip)
+      .returning();
+    
+    await db
+      .update(creatorProfiles)
+      .set({
+        totalEarnings: sql`${creatorProfiles.totalEarnings} + ${tip.creatorPayout}`,
+        monthlyEarnings: sql`${creatorProfiles.monthlyEarnings} + ${tip.creatorPayout}`
+      })
+      .where(eq(creatorProfiles.id, tip.creatorId));
+    
+    return newTip;
+  }
+
+  async getCreatorTips(creatorId: number): Promise<CreatorTip[]> {
+    return await db
+      .select()
+      .from(creatorTips)
+      .where(eq(creatorTips.creatorId, creatorId))
+      .orderBy(desc(creatorTips.createdAt));
+  }
+
+  async createPaidContent(content: InsertPaidContent): Promise<PaidContent> {
+    const [newContent] = await db
+      .insert(paidContent)
+      .values(content)
+      .returning();
+    return newContent;
+  }
+
+  async getPaidContent(creatorId: number): Promise<PaidContent[]> {
+    return await db
+      .select()
+      .from(paidContent)
+      .where(and(
+        eq(paidContent.creatorId, creatorId),
+        eq(paidContent.isActive, true)
+      ))
+      .orderBy(desc(paidContent.createdAt));
+  }
+
+  async purchaseContent(purchase: InsertContentPurchase): Promise<ContentPurchase> {
+    const [newPurchase] = await db
+      .insert(contentPurchases)
+      .values(purchase)
+      .returning();
+    
+    await db
+      .update(paidContent)
+      .set({ purchaseCount: sql`${paidContent.purchaseCount} + 1` })
+      .where(eq(paidContent.id, purchase.contentId));
+    
+    return newPurchase;
+  }
+
+  async hasUserPurchasedContent(userId: number, contentId: number): Promise<boolean> {
+    const [purchase] = await db
+      .select()
+      .from(contentPurchases)
+      .where(and(
+        eq(contentPurchases.buyerId, userId),
+        eq(contentPurchases.contentId, contentId)
+      ))
+      .limit(1);
+    return !!purchase;
+  }
+
+  // ============================================
+  // USER FOLLOWS METHODS
+  // ============================================
+  async followUser(followerId: number, followingId: number): Promise<UserFollow> {
+    const [follow] = await db
+      .insert(userFollows)
+      .values({ followerId, followingId })
+      .returning();
+    return follow;
+  }
+
+  async unfollowUser(followerId: number, followingId: number): Promise<void> {
+    await db
+      .delete(userFollows)
+      .where(and(
+        eq(userFollows.followerId, followerId),
+        eq(userFollows.followingId, followingId)
+      ));
+  }
+
+  async isFollowingUser(followerId: number, followingId: number): Promise<boolean> {
+    const [follow] = await db
+      .select()
+      .from(userFollows)
+      .where(and(
+        eq(userFollows.followerId, followerId),
+        eq(userFollows.followingId, followingId)
+      ))
+      .limit(1);
+    return !!follow;
+  }
+
+  async getFollowers(userId: number): Promise<User[]> {
+    const results = await db
+      .select({ user: users })
+      .from(userFollows)
+      .innerJoin(users, eq(userFollows.followerId, users.id))
+      .where(eq(userFollows.followingId, userId));
+    return results.map(r => r.user);
+  }
+
+  async getFollowing(userId: number): Promise<User[]> {
+    const results = await db
+      .select({ user: users })
+      .from(userFollows)
+      .innerJoin(users, eq(userFollows.followingId, users.id))
+      .where(eq(userFollows.followerId, userId));
+    return results.map(r => r.user);
   }
 }
 
