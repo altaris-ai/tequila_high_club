@@ -367,7 +367,7 @@ function DesktopHome() {
                     <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
                       <Users className="w-5 h-5" />
                     </div>
-                    <span className="font-medium">Community Access</span>
+                    <span className="font-medium">Club Access</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
@@ -459,7 +459,7 @@ function MobileHome() {
                   <Smartphone className="w-7 h-7" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold">Join the Community</h3>
+                  <h3 className="text-xl font-bold">Join the Club</h3>
                   <p className="text-white/90 text-sm">Connect with tequila lovers worldwide</p>
                 </div>
               </div>
