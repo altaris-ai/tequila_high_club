@@ -65,36 +65,38 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
             <Menu className="text-[#eee9de] w-5 h-5" />
           </motion.button>
           
-          <motion.button
-            onClick={() => {
-              hapticFeedback('light');
-              setIsSearchOpen(true);
-            }}
-            className="p-2 touch-manipulation touch-target flex items-center justify-center"
-            whileTap={{ scale: 0.9 }}
-            aria-label="Open search"
-          >
-            <Search className="text-[#eee9de] w-5 h-5" />
-          </motion.button>
-          
           <img 
             src="/attached_assets/Crop THC_1751565329757.png" 
             alt="Tequila High Club" 
             className="h-12 w-auto"
           />
           
-          <motion.button 
-            className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
-            whileTap={{ scale: 0.9 }}
-            onClick={() => {
-              hapticFeedback('light');
-              setIsNotificationsOpen(true);
-            }}
-            aria-label="Open notifications"
-          >
-            <Bell className="text-[#eee9de] w-5 h-5" />
-            <NotificationBadge count={unreadNotifications} />
-          </motion.button>
+          <div className="flex items-center space-x-1">
+            <motion.button
+              onClick={() => {
+                hapticFeedback('light');
+                setIsSearchOpen(true);
+              }}
+              className="p-2 touch-manipulation touch-target flex items-center justify-center"
+              whileTap={{ scale: 0.9 }}
+              aria-label="Open search"
+            >
+              <Search className="text-[#eee9de] w-5 h-5" />
+            </motion.button>
+            
+            <motion.button 
+              className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => {
+                hapticFeedback('light');
+                setIsNotificationsOpen(true);
+              }}
+              aria-label="Open notifications"
+            >
+              <Bell className="text-[#eee9de] w-5 h-5" />
+              <NotificationBadge count={unreadNotifications} />
+            </motion.button>
+          </div>
         </motion.header>
       )}
       
