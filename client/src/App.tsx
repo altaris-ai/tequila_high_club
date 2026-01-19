@@ -6,6 +6,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PlatformProvider } from "@/lib/platform";
 import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import { RouteGuard } from "@/components/route-guard";
+import OnboardingCarousel from "@/components/onboarding-carousel";
+import { useState, useEffect } from "react";
+import { AnimatePresence } from "framer-motion";
 import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
@@ -77,12 +80,34 @@ function Router() {
 }
 
 function App() {
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
+    if (!hasSeenOnboarding) {
+      setShowOnboarding(true);
+    }
+  }, []);
+
+  const handleOnboardingComplete = () => {
+    localStorage.setItem('thc_onboarding_complete', 'true');
+    setShowOnboarding(false);
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
       <PlatformProvider>
         <TooltipProvider>
           <Toaster />
           <PlatformDevToggle />
+          <AnimatePresence>
+            {showOnboarding && (
+              <OnboardingCarousel 
+                onComplete={handleOnboardingComplete}
+                onSkip={handleOnboardingComplete}
+              />
+            )}
+          </AnimatePresence>
           <RouteGuard>
             <Router />
           </RouteGuard>

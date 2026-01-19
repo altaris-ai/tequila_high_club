@@ -1,11 +1,16 @@
 import MobileLayout from "@/components/mobile-layout";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
+import AnimatedHeart from "@/components/animated-heart";
+import EmptyState from "@/components/empty-state";
+import { ProfileSkeleton, PostSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Heart, MessageCircle, Star, Send, Gift, UserPlus, UserCheck, Grid3X3, Bookmark } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link, useParams, useLocation } from "wouter";
+import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
 import type { CommunityPost, CommunityPostMedia, User } from "@shared/schema";
 
@@ -32,6 +37,9 @@ export default function UserProfile() {
     media: CommunityPostMedia[];
     initialIndex: number;
   } | null>(null);
+  const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
+  const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
+  const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfileData>({
     queryKey: [`/api/users/${username}/profile`],
@@ -47,10 +55,13 @@ export default function UserProfile() {
     mutationFn: async () => {
       return apiRequest('POST', `/api/users/${username}/follow`);
     },
+    onMutate: () => {
+      hapticSuccess();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/profile`] });
       toast({
-        title: profile?.isFollowing ? "Unfollowed" : "Following",
+        title: profile?.isFollowing ? "Unfollowed" : "Following! 🎉",
         description: profile?.isFollowing ? `You unfollowed @${username}` : `You're now following @${username}`,
       });
     },
@@ -60,10 +71,32 @@ export default function UserProfile() {
     mutationFn: async (postId: number) => {
       return apiRequest('POST', `/api/community/posts/${postId}/like`);
     },
+    onMutate: async (postId) => {
+      hapticSuccess();
+      setLikedPosts(prev => new Set(prev).add(postId));
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/posts`] });
+      toast({
+        title: "Liked! 🥃",
+        description: "You liked this post",
+      });
     },
   });
+
+  const handleDoubleTap = (postId: number) => {
+    const now = Date.now();
+    if (lastTapRef.current?.postId === postId && now - lastTapRef.current.time < 300) {
+      if (!likedPosts.has(postId)) {
+        setShowHeartAnimation(postId);
+        likeMutation.mutate(postId);
+        setTimeout(() => setShowHeartAnimation(null), 800);
+      }
+      lastTapRef.current = null;
+    } else {
+      lastTapRef.current = { postId, time: now };
+    }
+  };
 
   const formatTimeAgo = (createdAt: Date | null) => {
     if (!createdAt) return '2h';
@@ -78,16 +111,7 @@ export default function UserProfile() {
     return (
       <MobileLayout>
         <main className="pb-20 bg-white min-h-screen">
-          <div className="animate-pulse">
-            <div className="h-32 bg-gray-200" />
-            <div className="px-4 -mt-12">
-              <div className="w-24 h-24 bg-gray-300 rounded-full border-4 border-white" />
-            </div>
-            <div className="px-4 mt-4 space-y-3">
-              <div className="h-6 bg-gray-200 rounded w-32" />
-              <div className="h-4 bg-gray-200 rounded w-48" />
-            </div>
-          </div>
+          <ProfileSkeleton />
         </main>
       </MobileLayout>
     );
@@ -167,8 +191,11 @@ export default function UserProfile() {
 
           {/* Action Buttons */}
           <div className="grid grid-cols-3 gap-3">
-            <button
-              onClick={() => followMutation.mutate()}
+            <motion.button
+              onClick={() => {
+                hapticFeedback('medium');
+                followMutation.mutate();
+              }}
               disabled={followMutation.isPending}
               className={`flex items-center justify-center space-x-2 py-2.5 rounded-lg font-medium transition-colors ${
                 profile.isFollowing
@@ -176,6 +203,7 @@ export default function UserProfile() {
                   : 'bg-brand-red text-white hover:bg-red-600'
               }`}
               data-testid="button-follow"
+              whileTap={{ scale: 0.95 }}
             >
               {profile.isFollowing ? (
                 <>
@@ -188,24 +216,28 @@ export default function UserProfile() {
                   <span>Follow</span>
                 </>
               )}
-            </button>
+            </motion.button>
             <Link href={`/messages/new?to=${username}`}>
-              <button
+              <motion.button
                 className="w-full flex items-center justify-center space-x-2 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors"
                 data-testid="button-message"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => hapticFeedback('light')}
               >
                 <Send className="w-4 h-4" />
                 <span>Message</span>
-              </button>
+              </motion.button>
             </Link>
             <Link href={`/send-shot?to=${username}`}>
-              <button
+              <motion.button
                 className="w-full flex items-center justify-center space-x-2 py-2.5 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 rounded-lg font-medium hover:from-amber-200 hover:to-orange-200 transition-colors border border-amber-200"
                 data-testid="button-send-shot"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => hapticFeedback('light')}
               >
                 <Gift className="w-4 h-4" />
                 <span>Send Shot</span>
-              </button>
+              </motion.button>
             </Link>
           </div>
         </section>
@@ -244,34 +276,44 @@ export default function UserProfile() {
         <section className="px-4 py-4 space-y-4">
           {postsLoading ? (
             [...Array(3)].map((_, i) => (
-              <div key={i} className="bg-gray-100 rounded-xl p-4 animate-pulse">
-                <div className="h-40 bg-gray-200 rounded-lg mb-3" />
-                <div className="h-4 bg-gray-200 rounded w-3/4" />
-              </div>
+              <PostSkeleton key={i} />
             ))
           ) : posts && posts.length > 0 ? (
-            posts.map((post) => (
-              <div key={post.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm">
-                {/* Post Media */}
-                {post.media && post.media.length > 0 ? (
-                  <MediaCarousel 
-                    media={post.media}
-                    postId={post.id}
-                    onMediaClick={(mediaItem) => {
-                      const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
-                      setFullscreenMedia({
-                        media: post.media || [],
-                        initialIndex: mediaIndex
-                      });
-                    }}
-                  />
-                ) : post.imageUrl ? (
-                  <img 
-                    src={post.imageUrl}
-                    alt="Post content"
-                    className="w-full aspect-square object-cover"
-                  />
-                ) : null}
+            posts.map((post, index) => (
+              <motion.div 
+                key={post.id} 
+                className="bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm relative"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                {/* Post Media - Double tap to like */}
+                <div 
+                  className="relative"
+                  onClick={() => handleDoubleTap(post.id)}
+                >
+                  {post.media && post.media.length > 0 ? (
+                    <MediaCarousel 
+                      media={post.media}
+                      postId={post.id}
+                      onMediaClick={(mediaItem) => {
+                        const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
+                        setFullscreenMedia({
+                          media: post.media || [],
+                          initialIndex: mediaIndex
+                        });
+                      }}
+                    />
+                  ) : post.imageUrl ? (
+                    <img 
+                      src={post.imageUrl}
+                      alt="Post content"
+                      className="w-full aspect-square object-cover"
+                    />
+                  ) : null}
+                  
+                  <AnimatedHeart show={showHeartAnimation === post.id} />
+                </div>
 
                 {/* Post Content */}
                 <div className="p-4">
@@ -280,40 +322,64 @@ export default function UserProfile() {
                   {/* Post Actions */}
                   <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                     <div className="flex items-center space-x-6">
-                      <button 
-                        onClick={() => likeMutation.mutate(post.id)}
-                        className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors"
+                      <motion.button 
+                        onClick={() => {
+                          hapticFeedback('medium');
+                          if (!likedPosts.has(post.id)) {
+                            likeMutation.mutate(post.id);
+                          }
+                        }}
+                        className={`flex items-center space-x-2 transition-colors ${
+                          likedPosts.has(post.id) 
+                            ? 'text-brand-red' 
+                            : 'text-gray-500 hover:text-brand-red'
+                        }`}
                         data-testid={`button-like-${post.id}`}
+                        whileTap={{ scale: 1.2 }}
                       >
-                        <Heart className="w-5 h-5" />
-                        <span className="text-sm">{post.likes}</span>
-                      </button>
-                      <button className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors">
+                        <motion.div
+                          animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
+                          transition={{ duration: 0.3 }}
+                        >
+                          <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                        </motion.div>
+                        <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
+                      </motion.button>
+                      <motion.button 
+                        className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors"
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => hapticFeedback('light')}
+                      >
                         <MessageCircle className="w-5 h-5" />
                         <span className="text-sm">{post.comments}</span>
-                      </button>
+                      </motion.button>
                     </div>
                     <div className="flex items-center space-x-3">
                       <Link href={`/send-shot?to=${username}&post=${post.id}`}>
-                        <button 
+                        <motion.button 
                           className="flex items-center space-x-1 text-amber-600 hover:text-amber-700 transition-colors"
                           data-testid={`button-send-shot-${post.id}`}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => {
+                            hapticFeedback('light');
+                            toast({
+                              title: "Send a Shot 🥃",
+                              description: `Opening shot sender for @${username}`,
+                            });
+                          }}
                         >
                           <Gift className="w-4 h-4" />
                           <span className="text-xs font-medium">Send Shot</span>
-                        </button>
+                        </motion.button>
                       </Link>
                       <span className="text-xs text-gray-400">{formatTimeAgo(post.createdAt)}</span>
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))
           ) : (
-            <div className="text-center py-12">
-              <Grid3X3 className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">No posts yet</p>
-            </div>
+            <EmptyState type="posts" username={username} />
           )}
         </section>
       </main>
