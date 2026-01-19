@@ -185,6 +185,16 @@ export const communityPostMedia = pgTable("community_post_media", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Comments on community posts
+export const postComments = pgTable("post_comments", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").references(() => communityPosts.id).notNull(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  content: text("content").notNull(),
+  likes: integer("likes").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Tequila reviews/ratings from users
 export const tequilaReviews = pgTable("tequila_reviews", {
   id: serial("id").primaryKey(),
@@ -330,6 +340,12 @@ export const insertCommunityPostMediaSchema = createInsertSchema(communityPostMe
   orderIndex: true,
 });
 
+export const insertPostCommentSchema = createInsertSchema(postComments).pick({
+  postId: true,
+  userId: true,
+  content: true,
+});
+
 export const insertTequilaReviewSchema = createInsertSchema(tequilaReviews).omit({
   id: true,
   createdAt: true,
@@ -379,6 +395,9 @@ export type CommunityPost = typeof communityPosts.$inferSelect;
 
 export type InsertCommunityPostMedia = z.infer<typeof insertCommunityPostMediaSchema>;
 export type CommunityPostMedia = typeof communityPostMedia.$inferSelect;
+
+export type InsertPostComment = z.infer<typeof insertPostCommentSchema>;
+export type PostComment = typeof postComments.$inferSelect;
 
 export type InsertTequilaReview = z.infer<typeof insertTequilaReviewSchema>;
 export type TequilaReview = typeof tequilaReviews.$inferSelect;

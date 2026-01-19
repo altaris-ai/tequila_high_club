@@ -273,13 +273,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get community posts
+  // Get community posts with pagination and sorting
   app.get("/api/community/posts", async (req, res) => {
     try {
-      const posts = await storage.getCommunityPosts();
-      res.json(posts);
+      const limit = parseInt(req.query.limit as string) || 10;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const sortBy = (req.query.sortBy as 'latest' | 'popular' | 'reviews') || 'latest';
+      
+      const result = await storage.getCommunityPosts({ limit, offset, sortBy });
+      res.json(result);
     } catch (error) {
+      console.error("Error fetching community posts:", error);
       res.status(500).json({ message: "Failed to fetch community posts" });
+    }
+  });
+  
+  // Get comments for a post
+  app.get("/api/community/posts/:postId/comments", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const limit = parseInt(req.query.limit as string) || undefined;
+      const comments = await storage.getPostComments(postId, limit);
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+  
+  // Create a comment
+  app.post("/api/community/posts/:postId/comments", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const commentData = {
+        postId,
+        userId: req.body.userId || 1,
+        content: req.body.content,
+      };
+      const comment = await storage.createPostComment(commentData);
+      res.json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(500).json({ message: "Failed to create comment" });
     }
   });
 

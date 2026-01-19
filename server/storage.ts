@@ -6,6 +6,7 @@ import {
   userMasterclassProgress,
   communityPosts,
   communityPostMedia,
+  postComments,
   tequilaReviews,
   achievements,
   userAchievements,
@@ -39,6 +40,8 @@ import {
   type InsertCommunityPost,
   type CommunityPostMedia,
   type InsertCommunityPostMedia,
+  type PostComment,
+  type InsertPostComment,
   type TequilaReview,
   type InsertTequilaReview,
   type Achievement,
@@ -117,12 +120,16 @@ export interface IStorage {
   updateMasterclassProgress(userId: number, masterclassId: number, progress: number): Promise<UserMasterclassProgress>;
 
   // Community Posts
-  getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]>;
+  getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
   
   // Community Post Media
   createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia>;
   getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]>;
+  
+  // Post Comments
+  getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string | null })[]>;
+  createPostComment(comment: InsertPostComment): Promise<PostComment>;
   
   // User Profiles
   getUserProfile(username: string): Promise<{
@@ -445,16 +452,33 @@ export class MemStorage implements IStorage {
     return masterclass;
   }
 
-  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string })[]> {
-    const posts = Array.from(this.communityPosts.values());
-    return posts.map(post => {
-      const user = this.users.get(post.userId);
-      return {
-        ...post,
-        username: user?.username || 'Unknown User',
-        avatar: user?.avatar
-      };
-    });
+  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }> {
+    const limit = options?.limit || 10;
+    const offset = options?.offset || 0;
+    let posts = Array.from(this.communityPosts.values());
+    
+    // Apply sorting
+    if (options?.sortBy === 'popular') {
+      posts = posts.sort((a, b) => (b.likes || 0) - (a.likes || 0));
+    } else if (options?.sortBy === 'reviews') {
+      posts = posts.filter(p => p.rating !== null);
+    }
+    posts = posts.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    
+    const paginatedPosts = posts.slice(offset, offset + limit);
+    const hasMore = posts.length > offset + limit;
+    
+    return {
+      posts: paginatedPosts.map(post => {
+        const user = this.users.get(post.userId);
+        return {
+          ...post,
+          username: user?.username || 'Unknown User',
+          avatar: user?.avatar || null
+        };
+      }),
+      hasMore
+    };
   }
 
   async createCommunityPost(insertPost: InsertCommunityPost): Promise<CommunityPost> {
@@ -500,6 +524,8 @@ export class MemStorage implements IStorage {
   async getTequilasByBrand(brandId: number): Promise<Tequila[]> { return []; }
   async createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia> { throw new Error("Not implemented"); }
   async getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]> { return []; }
+  async getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string | null })[]> { return []; }
+  async createPostComment(comment: InsertPostComment): Promise<PostComment> { throw new Error("Not implemented"); }
   async getUserProfile(username: string): Promise<any> { return null; }
   async getUserPosts(username: string): Promise<any[]> { return []; }
   async toggleFollow(followerId: number, targetUsername: string): Promise<{ following: boolean }> { return { following: true }; }
@@ -708,8 +734,12 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async getCommunityPosts(): Promise<(CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[] })[]> {
-    const posts = await db
+  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string })[] })[]; hasMore: boolean }> {
+    const limit = options?.limit || 10;
+    const offset = options?.offset || 0;
+    const sortBy = options?.sortBy || 'latest';
+
+    let query = db
       .select({
         id: communityPosts.id,
         userId: communityPosts.userId,
@@ -723,22 +753,39 @@ export class DatabaseStorage implements IStorage {
         avatar: users.avatar,
       })
       .from(communityPosts)
-      .leftJoin(users, eq(communityPosts.userId, users.id))
-      .orderBy(desc(communityPosts.createdAt));
+      .leftJoin(users, eq(communityPosts.userId, users.id));
+
+    // Apply sorting
+    if (sortBy === 'popular') {
+      query = query.orderBy(desc(communityPosts.likes), desc(communityPosts.createdAt)) as typeof query;
+    } else if (sortBy === 'reviews') {
+      query = query.where(sql`${communityPosts.rating} IS NOT NULL`).orderBy(desc(communityPosts.createdAt)) as typeof query;
+    } else {
+      query = query.orderBy(desc(communityPosts.createdAt)) as typeof query;
+    }
+
+    // Fetch one extra to check if there's more
+    const posts = await query.limit(limit + 1).offset(offset);
+    const hasMore = posts.length > limit;
+    const postsToReturn = hasMore ? posts.slice(0, limit) : posts;
     
-    // Fetch media for each post
-    const postsWithMedia = await Promise.all(
-      posts.map(async (post) => {
-        const media = await this.getCommunityPostMedia(post.id);
+    // Fetch media and top 2 comments for each post
+    const postsWithMediaAndComments = await Promise.all(
+      postsToReturn.map(async (post) => {
+        const [media, topComments] = await Promise.all([
+          this.getCommunityPostMedia(post.id),
+          this.getPostComments(post.id, 2)
+        ]);
         return {
           ...post,
           username: post.username || 'Unknown User',
-          media: media.length > 0 ? media : undefined
+          media: media.length > 0 ? media : undefined,
+          topComments: topComments.length > 0 ? topComments : undefined
         };
       })
     );
     
-    return postsWithMedia;
+    return { posts: postsWithMediaAndComments, hasMore };
   }
 
   async createCommunityPost(insertPost: InsertCommunityPost): Promise<CommunityPost> {
@@ -763,6 +810,45 @@ export class DatabaseStorage implements IStorage {
       .from(communityPostMedia)
       .where(eq(communityPostMedia.postId, postId))
       .orderBy(communityPostMedia.orderIndex);
+  }
+
+  async getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string })[]> {
+    const query = db
+      .select({
+        id: postComments.id,
+        postId: postComments.postId,
+        userId: postComments.userId,
+        content: postComments.content,
+        likes: postComments.likes,
+        createdAt: postComments.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      })
+      .from(postComments)
+      .leftJoin(users, eq(postComments.userId, users.id))
+      .where(eq(postComments.postId, postId))
+      .orderBy(desc(postComments.likes), desc(postComments.createdAt));
+    
+    const results = limit ? await query.limit(limit) : await query;
+    return results.map(r => ({
+      ...r,
+      username: r.username || 'Unknown User',
+    }));
+  }
+
+  async createPostComment(insertComment: InsertPostComment): Promise<PostComment> {
+    const [comment] = await db
+      .insert(postComments)
+      .values(insertComment)
+      .returning();
+    
+    // Update comment count on post
+    await db
+      .update(communityPosts)
+      .set({ comments: sql`${communityPosts.comments} + 1` })
+      .where(eq(communityPosts.id, insertComment.postId));
+    
+    return comment;
   }
 
   async getUserProfile(username: string): Promise<{

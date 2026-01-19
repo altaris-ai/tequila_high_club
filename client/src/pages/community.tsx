@@ -5,24 +5,30 @@ import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import AnimatedHeart from "@/components/animated-heart";
 import EmptyState from "@/components/empty-state";
 import { PostSkeleton } from "@/components/shimmer-skeleton";
-import { PullToRefreshIndicator } from "@/components/pull-to-refresh";
 import PageTransition from "@/components/page-transition";
 import ContextMenu from "@/components/context-menu";
-import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy } from "lucide-react";
-import { useState, useRef, useCallback } from "react";
+import { useQuery, useMutation, useInfiniteQuery } from "@tanstack/react-query";
+import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2 } from "lucide-react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
-import type { CommunityPost, CommunityPostMedia } from "@shared/schema";
+import type { CommunityPost, CommunityPostMedia, PostComment } from "@shared/schema";
+
+type PostCommentWithUser = PostComment & { username: string; avatar?: string };
 
 type CommunityPostWithUser = CommunityPost & { 
   username: string; 
   avatar?: string; 
   media?: CommunityPostMedia[];
+  topComments?: PostCommentWithUser[];
+};
+
+type PostsResponse = {
+  posts: CommunityPostWithUser[];
+  hasMore: boolean;
 };
 
 export default function Community() {
@@ -33,20 +39,55 @@ export default function Community() {
   } | null>(null);
   const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
   const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
+  const [activeFilter, setActiveFilter] = useState<'latest' | 'popular' | 'reviews'>('latest');
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
-  const { data: posts, isLoading, refetch } = useQuery<CommunityPostWithUser[]>({
-    queryKey: ["/api/community/posts"],
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+    refetch
+  } = useInfiniteQuery<PostsResponse>({
+    queryKey: ["/api/community/posts", activeFilter],
+    queryFn: async ({ pageParam = 0 }) => {
+      const response = await fetch(`/api/community/posts?limit=10&offset=${pageParam}&sortBy=${activeFilter}`);
+      if (!response.ok) throw new Error('Failed to fetch posts');
+      return response.json();
+    },
+    getNextPageParam: (lastPage, allPages) => {
+      if (!lastPage.hasMore) return undefined;
+      return allPages.reduce((acc, page) => acc + page.posts.length, 0);
+    },
+    initialPageParam: 0,
   });
 
-  const handleRefresh = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+  const posts = data?.pages.flatMap(page => page.posts) || [];
 
-  const { containerRef, pullDistance, isRefreshing, progress, shouldTrigger } = usePullToRefresh({
-    onRefresh: handleRefresh,
-  });
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+
+  const handleFilterChange = (filter: 'latest' | 'popular' | 'reviews') => {
+    hapticFeedback('light');
+    setActiveFilter(filter);
+  };
 
   const likeMutation = useMutation({
     mutationFn: async (postId: number) => {
@@ -57,7 +98,7 @@ export default function Community() {
       setLikedPosts(prev => new Set(prev).add(postId));
     },
     onSuccess: (_, postId) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/community/posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/community/posts", activeFilter] });
       toast({
         title: "Liked! 🥃",
         description: "You liked this post",
@@ -133,266 +174,283 @@ export default function Community() {
     <MobileLayout>
       <PageTransition>
         <main 
-          ref={containerRef}
-          className="pb-20 bg-gray-50 overflow-auto"
-          style={{ height: 'calc(100vh - 60px)' }}
+          className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen"
         >
-          <PullToRefreshIndicator
-            pullDistance={pullDistance}
-            isRefreshing={isRefreshing}
-            progress={progress}
-            shouldTrigger={shouldTrigger}
-          />
-          {/* User Stats - Your social stats */}
-        <section className="bg-white px-4 py-4 border-b border-gray-100">
-          <div className="flex justify-around mb-4">
-            <motion.button 
-              className="text-center" 
-              data-testid="stat-following"
-              whileTap={{ scale: 0.95 }}
-              onClick={() => hapticFeedback('light')}
-            >
-              <div className="text-xl font-bold text-gray-900">128</div>
-              <div className="text-xs text-gray-500">Following</div>
-            </motion.button>
-            <motion.button 
-              className="text-center" 
-              data-testid="stat-followers"
-              whileTap={{ scale: 0.95 }}
-              onClick={() => hapticFeedback('light')}
-            >
-              <div className="text-xl font-bold text-gray-900">1.2K</div>
-              <div className="text-xs text-gray-500">Followers</div>
-            </motion.button>
-            <motion.button 
-              className="text-center" 
-              data-testid="stat-likes"
-              whileTap={{ scale: 0.95 }}
-              onClick={() => hapticFeedback('light')}
-            >
-              <div className="text-xl font-bold text-gray-900">5.4K</div>
-              <div className="text-xs text-gray-500">Likes</div>
-            </motion.button>
-          </div>
-          
-          {/* Action Buttons Row */}
-          <div className="grid grid-cols-3 gap-3">
-            {/* Messages Button */}
-            <Link href="/messages">
+          <section className="bg-white dark:bg-gray-800 px-4 py-4 border-b border-gray-100 dark:border-gray-700">
+            <div className="flex justify-around mb-4">
               <motion.button 
-                className="flex flex-col items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-xl py-3 px-2 transition-colors w-full"
-                data-testid="button-messages"
+                className="text-center" 
+                data-testid="stat-following"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <Send className="w-5 h-5 text-brand-red mb-1" />
-                <span className="text-xs font-medium text-gray-700">Messages</span>
+                <div className="text-xl font-bold text-gray-900 dark:text-white">128</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">Following</div>
               </motion.button>
-            </Link>
-            
-            {/* Send a Shot Button */}
-            <Link href="/send-shot">
               <motion.button 
-                className="flex flex-col items-center justify-center bg-gradient-to-r from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 rounded-xl py-3 px-2 transition-colors w-full border border-amber-200"
-                data-testid="button-send-shot"
+                className="text-center" 
+                data-testid="stat-followers"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <Gift className="w-5 h-5 text-amber-600 mb-1" />
-                <span className="text-xs font-medium text-amber-700">Send a Shot</span>
+                <div className="text-xl font-bold text-gray-900 dark:text-white">1.2K</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">Followers</div>
               </motion.button>
-            </Link>
+              <motion.button 
+                className="text-center" 
+                data-testid="stat-likes"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => hapticFeedback('light')}
+              >
+                <div className="text-xl font-bold text-gray-900 dark:text-white">5.4K</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">Likes</div>
+              </motion.button>
+            </div>
             
-            {/* Create Post Button */}
-            <motion.button 
-              onClick={() => {
-                hapticFeedback('medium');
-                setIsCreateModalOpen(true);
-              }}
-              className="flex flex-col items-center justify-center bg-brand-red hover:bg-red-600 rounded-xl py-3 px-2 transition-colors"
-              data-testid="button-create-post"
-              whileTap={{ scale: 0.95 }}
-            >
-              <Edit3 className="w-5 h-5 text-white mb-1" />
-              <span className="text-xs font-medium text-white">Create Post</span>
-            </motion.button>
-          </div>
-        </section>
-
-        {/* Filter Tabs */}
-        <section className="bg-white px-4 py-3 border-b border-gray-100">
-          <div className="flex justify-center space-x-4">
-            {['Latest', 'Popular', 'Reviews'].map((tab, index) => (
-              <motion.button
-                key={tab}
-                className={`px-4 py-2 rounded-full text-sm font-medium ${
-                  index === 0 
-                    ? 'bg-brand-red text-white' 
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                {tab}
-              </motion.button>
-            ))}
-          </div>
-        </section>
-
-        {/* Posts Feed */}
-        <section className="px-4 py-4 space-y-4">
-          {isLoading ? (
-            [...Array(3)].map((_, i) => (
-              <PostSkeleton key={i} />
-            ))
-          ) : posts && posts.length > 0 ? (
-            posts.map((post, index) => (
-              <ContextMenu
-                key={post.id}
-                items={getPostContextMenuItems(post)}
-              >
-                <motion.div 
-                  className="bg-white rounded-xl p-4 shadow-sm relative"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+            <div className="grid grid-cols-3 gap-3">
+              <Link href="/messages">
+                <motion.button 
+                  className="flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl py-3 px-2 transition-colors w-full"
+                  data-testid="button-messages"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => hapticFeedback('light')}
                 >
-                  {/* User Info */}
-                <div className="flex items-center space-x-3 mb-3">
-                  <Link href={`/user/${post.username}`}>
-                    <motion.img 
-                      src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
-                      alt="User avatar"
-                      className="w-10 h-10 rounded-full object-cover cursor-pointer"
-                      data-testid={`img-avatar-${post.id}`}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                    />
-                  </Link>
-                  <div className="flex-1">
-                    <Link href={`/user/${post.username}`}>
-                      <h4 
-                        className="font-semibold text-gray-900 text-sm hover:text-brand-red cursor-pointer transition-colors"
-                        data-testid={`link-username-${post.id}`}
+                  <Send className="w-5 h-5 text-brand-red mb-1" />
+                  <span className="text-xs font-medium text-gray-700 dark:text-gray-300">Messages</span>
+                </motion.button>
+              </Link>
+              
+              <Link href="/send-shot">
+                <motion.button 
+                  className="flex flex-col items-center justify-center bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900/30 dark:to-orange-900/30 hover:from-amber-200 hover:to-orange-200 rounded-xl py-3 px-2 transition-colors w-full border border-amber-200 dark:border-amber-700"
+                  data-testid="button-send-shot"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => hapticFeedback('light')}
+                >
+                  <Gift className="w-5 h-5 text-amber-600 dark:text-amber-400 mb-1" />
+                  <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Send a Shot</span>
+                </motion.button>
+              </Link>
+              
+              <motion.button 
+                onClick={() => {
+                  hapticFeedback('medium');
+                  setIsCreateModalOpen(true);
+                }}
+                className="flex flex-col items-center justify-center bg-brand-red hover:bg-red-600 rounded-xl py-3 px-2 transition-colors"
+                data-testid="button-create-post"
+                whileTap={{ scale: 0.95 }}
+              >
+                <Edit3 className="w-5 h-5 text-white mb-1" />
+                <span className="text-xs font-medium text-white">Create Post</span>
+              </motion.button>
+            </div>
+          </section>
+
+          <section className="bg-white dark:bg-gray-800 px-4 py-3 border-b border-gray-100 dark:border-gray-700 sticky top-16 z-30">
+            <div className="flex justify-center space-x-4">
+              {(['latest', 'popular', 'reviews'] as const).map((tab) => (
+                <motion.button
+                  key={tab}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                    activeFilter === tab 
+                      ? 'bg-brand-red text-white' 
+                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  }`}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => handleFilterChange(tab)}
+                >
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </motion.button>
+              ))}
+            </div>
+          </section>
+
+          <section className="px-4 py-4 space-y-4">
+            {isLoading ? (
+              [...Array(3)].map((_, i) => (
+                <PostSkeleton key={i} />
+              ))
+            ) : posts && posts.length > 0 ? (
+              <>
+                {posts.map((post, index) => (
+                  <ContextMenu
+                    key={post.id}
+                    items={getPostContextMenuItems(post)}
+                  >
+                    <motion.div 
+                      className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm dark:shadow-gray-900/20 relative"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: Math.min(index * 0.05, 0.5) }}
+                    >
+                      <div className="flex items-center space-x-3 mb-3">
+                        <Link href={`/user/${post.username}`}>
+                          <motion.img 
+                            src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
+                            alt="User avatar"
+                            className="w-10 h-10 rounded-full object-cover cursor-pointer"
+                            data-testid={`img-avatar-${post.id}`}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                          />
+                        </Link>
+                        <div className="flex-1">
+                          <Link href={`/user/${post.username}`}>
+                            <h4 
+                              className="font-semibold text-gray-900 dark:text-white text-sm hover:text-brand-red cursor-pointer transition-colors"
+                              data-testid={`link-username-${post.id}`}
+                            >
+                              @{post.username}
+                            </h4>
+                          </Link>
+                          <p className="text-gray-500 dark:text-gray-400 text-xs">{formatTimeAgo(post.createdAt)}</p>
+                        </div>
+                        {post.rating && (
+                          <div className="flex items-center space-x-1">
+                            <span className="text-brand-red text-sm font-semibold">{post.rating}</span>
+                            <Star className="text-brand-red w-4 h-4 fill-current" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div 
+                        className="relative"
+                        onClick={() => handleDoubleTap(post.id)}
                       >
-                        @{post.username}
-                      </h4>
-                    </Link>
-                    <p className="text-gray-500 text-xs">{formatTimeAgo(post.createdAt)}</p>
-                  </div>
-                  {post.rating && (
-                    <div className="flex items-center space-x-1">
-                      <span className="text-brand-red text-sm font-semibold">{post.rating}</span>
-                      <Star className="text-brand-red w-4 h-4 fill-current" />
+                        {post.media && post.media.length > 0 ? (
+                          <MediaCarousel 
+                            media={post.media}
+                            className="mb-3"
+                            postId={post.id}
+                            onMediaClick={(mediaItem) => {
+                              const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
+                              setFullscreenMedia({
+                                media: post.media || [],
+                                initialIndex: mediaIndex
+                              });
+                            }}
+                          />
+                        ) : post.imageUrl ? (
+                          <img 
+                            src={post.imageUrl}
+                            alt="Post content"
+                            className="w-full aspect-[4/5] object-cover rounded-lg mb-3"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                            }}
+                          />
+                        ) : null}
+                        
+                        <AnimatedHeart show={showHeartAnimation === post.id} />
+                      </div>
+                      
+                      <p className="text-gray-800 dark:text-gray-200 text-sm mb-3">{post.content}</p>
+                      
+                      <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <div className="flex items-center space-x-6">
+                          <motion.button 
+                            onClick={() => handleLikeClick(post.id)}
+                            className={`flex items-center space-x-2 transition-colors ${
+                              likedPosts.has(post.id) 
+                                ? 'text-brand-red' 
+                                : 'text-gray-500 dark:text-gray-400 hover:text-brand-red'
+                            }`}
+                            data-testid={`button-like-${post.id}`}
+                            whileTap={{ scale: 1.2 }}
+                          >
+                            <motion.div
+                              animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
+                              transition={{ duration: 0.3 }}
+                            >
+                              <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                            </motion.div>
+                            <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
+                          </motion.button>
+                          <motion.button 
+                            className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
+                            data-testid={`button-comment-${post.id}`}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => hapticFeedback('light')}
+                          >
+                            <MessageCircle className="w-5 h-5" />
+                            <span className="text-sm">{post.comments}</span>
+                          </motion.button>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <Link href={`/send-shot?to=${post.username}&post=${post.id}`}>
+                            <motion.button 
+                              className="flex items-center space-x-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors"
+                              data-testid={`button-send-shot-${post.id}`}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => {
+                                hapticFeedback('light');
+                                toast({
+                                  title: "Send a Shot 🥃",
+                                  description: `Opening shot sender for @${post.username}`,
+                                });
+                              }}
+                            >
+                              <Gift className="w-4 h-4" />
+                              <span className="text-xs font-medium">Send Shot</span>
+                            </motion.button>
+                          </Link>
+                        </div>
+                      </div>
+
+                      {post.topComments && post.topComments.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 space-y-2">
+                          {post.topComments.map((comment) => (
+                            <div key={comment.id} className="flex items-start space-x-2">
+                              <img 
+                                src={comment.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=30&h=30&fit=crop"} 
+                                alt={comment.username}
+                                className="w-6 h-6 rounded-full object-cover flex-shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm text-gray-800 dark:text-gray-200">
+                                  <span className="font-semibold text-gray-900 dark:text-white">@{comment.username}</span>{' '}
+                                  {comment.content}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                          {(post.comments || 0) > 2 && (
+                            <button className="text-sm text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors">
+                              View all {post.comments} comments
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </motion.div>
+                  </ContextMenu>
+                ))}
+                
+                <div ref={loadMoreRef} className="py-4 flex justify-center">
+                  {isFetchingNextPage && (
+                    <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span className="text-sm">Loading more...</span>
                     </div>
                   )}
+                  {!hasNextPage && posts.length > 0 && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">You're all caught up! 🎉</p>
+                  )}
                 </div>
-                
-                {/* Post Media - Double tap to like */}
-                <div 
-                  className="relative"
-                  onClick={() => handleDoubleTap(post.id)}
-                >
-                  {post.media && post.media.length > 0 ? (
-                    <MediaCarousel 
-                      media={post.media}
-                      className="mb-3"
-                      postId={post.id}
-                      onMediaClick={(mediaItem) => {
-                        const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
-                        setFullscreenMedia({
-                          media: post.media || [],
-                          initialIndex: mediaIndex
-                        });
-                      }}
-                    />
-                  ) : post.imageUrl ? (
-                    <img 
-                      src={post.imageUrl}
-                      alt="Post content"
-                      className="w-full aspect-[4/5] object-cover rounded-lg mb-3"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
-                      }}
-                    />
-                  ) : null}
-                  
-                  {/* Heart Animation Overlay */}
-                  <AnimatedHeart show={showHeartAnimation === post.id} />
-                </div>
-                
-                {/* Post Content */}
-                <p className="text-gray-800 text-sm mb-3">{post.content}</p>
-                
-                {/* Post Actions */}
-                <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-                  <div className="flex items-center space-x-6">
-                    <motion.button 
-                      onClick={() => handleLikeClick(post.id)}
-                      className={`flex items-center space-x-2 transition-colors ${
-                        likedPosts.has(post.id) 
-                          ? 'text-brand-red' 
-                          : 'text-gray-500 hover:text-brand-red'
-                      }`}
-                      data-testid={`button-like-${post.id}`}
-                      whileTap={{ scale: 1.2 }}
-                    >
-                      <motion.div
-                        animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
-                        transition={{ duration: 0.3 }}
-                      >
-                        <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                      </motion.div>
-                      <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
-                    </motion.button>
-                    <motion.button 
-                      className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors"
-                      data-testid={`button-comment-${post.id}`}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => hapticFeedback('light')}
-                    >
-                      <MessageCircle className="w-5 h-5" />
-                      <span className="text-sm">{post.comments}</span>
-                    </motion.button>
-                  </div>
-                  <div className="flex items-center space-x-3">
-                    <Link href={`/send-shot?to=${post.username}&post=${post.id}`}>
-                      <motion.button 
-                        className="flex items-center space-x-1 text-amber-600 hover:text-amber-700 transition-colors"
-                        data-testid={`button-send-shot-${post.id}`}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => {
-                          hapticFeedback('light');
-                          toast({
-                            title: "Send a Shot 🥃",
-                            description: `Opening shot sender for @${post.username}`,
-                          });
-                        }}
-                      >
-                        <Gift className="w-4 h-4" />
-                        <span className="text-xs font-medium">Send Shot</span>
-                      </motion.button>
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-              </ContextMenu>
-            ))
-          ) : (
-            <EmptyState type="community" />
-          )}
-        </section>
-      </main>
+              </>
+            ) : (
+              <EmptyState type="community" />
+            )}
+          </section>
+        </main>
       </PageTransition>
       
-      {/* Create Post Modal */}
       <CreatePostModal 
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
       />
       
-      {/* Fullscreen Media Modal */}
       <MediaFullscreenModal
         isOpen={!!fullscreenMedia}
         onClose={() => setFullscreenMedia(null)}

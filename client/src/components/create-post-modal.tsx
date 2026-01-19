@@ -100,7 +100,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
         return new Promise((resolve) => {
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d')!;
-          const img = new Image();
+          const img = document.createElement('img');
           
           img.onload = () => {
             // Calculate new dimensions (max 1920x1920)
