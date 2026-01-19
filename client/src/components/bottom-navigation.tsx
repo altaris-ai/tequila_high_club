@@ -26,7 +26,7 @@ export default function BottomNavigation() {
 
   return (
     <nav 
-      className="fixed bottom-0 left-1/2 transform -translate-x-1/2 mobile-container bg-white/90 backdrop-blur-xl border-t border-gray-200/50 px-4 py-2 safe-area-bottom"
+      className="fixed bottom-0 left-1/2 transform -translate-x-1/2 mobile-container bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border-t border-gray-200/50 dark:border-gray-700/50 px-4 py-2 safe-area-bottom"
       style={{ WebkitBackdropFilter: 'blur(20px)' }}
     >
       <div className="flex items-center justify-around">
@@ -44,9 +44,9 @@ export default function BottomNavigation() {
                   animate={{ scale: isActive ? 1.1 : 1 }}
                   transition={{ type: 'spring', stiffness: 400, damping: 20 }}
                 >
-                  <Icon className={`w-5 h-5 ${isActive ? 'brand-red' : 'text-gray-400'}`} />
+                  <Icon className={`w-5 h-5 ${isActive ? 'brand-red' : 'text-gray-400 dark:text-gray-500'}`} />
                 </motion.div>
-                <span className={`text-xs ${isActive ? 'brand-red font-semibold' : 'text-gray-400'}`}>
+                <span className={`text-xs ${isActive ? 'brand-red font-semibold' : 'text-gray-400 dark:text-gray-500'}`}>
                   {label}
                 </span>
               </motion.button>

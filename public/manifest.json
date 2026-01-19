@@ -1,0 +1,44 @@
+{
+  "name": "Tequila High Club",
+  "short_name": "THC",
+  "description": "Discover, rate, and learn about the world's finest tequilas",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e1573f",
+  "theme_color": "#e1573f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/attached_assets/Crop THC_1751565329757.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/attached_assets/Crop THC_1751565329757.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["food", "lifestyle", "social"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Scan Bottle",
+      "short_name": "Scan",
+      "description": "Scan a tequila bottle",
+      "url": "/scan",
+      "icons": [{ "src": "/attached_assets/Crop THC_1751565329757.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "My Collection",
+      "short_name": "Collection",
+      "description": "View your tequila collection",
+      "url": "/collection",
+      "icons": [{ "src": "/attached_assets/Crop THC_1751565329757.png", "sizes": "96x96" }]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

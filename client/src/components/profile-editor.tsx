@@ -1,0 +1,208 @@
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon } from 'lucide-react';
+import { hapticFeedback } from '@/lib/haptics';
+import { useToast } from '@/hooks/use-toast';
+
+interface ProfileData {
+  displayName: string;
+  username: string;
+  bio: string;
+  location: string;
+  website: string;
+  favoriteTequila: string;
+  avatar: string;
+}
+
+interface ProfileEditorProps {
+  isOpen: boolean;
+  onClose: () => void;
+  initialData: ProfileData;
+  onSave: (data: ProfileData) => void;
+}
+
+export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileEditorProps) {
+  const [data, setData] = useState<ProfileData>(initialData);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    hapticFeedback('medium');
+    setIsSubmitting(true);
+    
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    onSave(data);
+    setIsSubmitting(false);
+    toast({
+      title: 'Profile updated!',
+      description: 'Your changes have been saved.',
+    });
+    onClose();
+  };
+
+  const handleAvatarChange = () => {
+    hapticFeedback('light');
+    const colors = ['amber', 'blue', 'green', 'purple', 'red'];
+    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+    setData(prev => ({
+      ...prev,
+      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}&backgroundColor=${randomColor}`,
+    }));
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-3xl max-h-[90vh] overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100 dark:border-gray-800">
+              <motion.button
+                onClick={onClose}
+                className="p-2 text-gray-500 dark:text-gray-400"
+                whileTap={{ scale: 0.9 }}
+              >
+                <X className="w-5 h-5" />
+              </motion.button>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Edit Profile</h2>
+              <motion.button
+                onClick={handleSave}
+                disabled={isSubmitting}
+                className="p-2 text-brand-red font-medium disabled:opacity-50"
+                whileTap={{ scale: 0.9 }}
+              >
+                {isSubmitting ? (
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                    className="w-5 h-5 border-2 border-brand-red border-t-transparent rounded-full"
+                  />
+                ) : (
+                  <Check className="w-5 h-5" />
+                )}
+              </motion.button>
+            </div>
+
+            <div className="overflow-y-auto p-4 space-y-6 pb-8 safe-area-bottom">
+              <div className="flex flex-col items-center">
+                <div className="relative">
+                  <img
+                    src={data.avatar || '/api/placeholder/100/100'}
+                    alt="Avatar"
+                    className="w-24 h-24 rounded-full object-cover border-4 border-gray-100 dark:border-gray-700"
+                  />
+                  <motion.button
+                    onClick={handleAvatarChange}
+                    className="absolute bottom-0 right-0 w-8 h-8 bg-brand-red rounded-full flex items-center justify-center shadow-lg"
+                    whileTap={{ scale: 0.9 }}
+                  >
+                    <Camera className="w-4 h-4 text-white" />
+                  </motion.button>
+                </div>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Tap to change avatar</p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <User className="w-4 h-4 inline mr-2" />
+                    Display Name
+                  </label>
+                  <input
+                    type="text"
+                    value={data.displayName}
+                    onChange={(e) => setData(prev => ({ ...prev, displayName: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="Your name"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    @Username
+                  </label>
+                  <input
+                    type="text"
+                    value={data.username}
+                    onChange={(e) => setData(prev => ({ ...prev, username: e.target.value.replace(/\s/g, '') }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="username"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Bio
+                  </label>
+                  <textarea
+                    value={data.bio}
+                    onChange={(e) => setData(prev => ({ ...prev, bio: e.target.value }))}
+                    rows={3}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none resize-none"
+                    placeholder="Tell us about your tequila journey..."
+                  />
+                  <p className="text-xs text-gray-400 mt-1">{data.bio.length}/150 characters</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <MapPin className="w-4 h-4 inline mr-2" />
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={data.location}
+                    onChange={(e) => setData(prev => ({ ...prev, location: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="City, Country"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <LinkIcon className="w-4 h-4 inline mr-2" />
+                    Website
+                  </label>
+                  <input
+                    type="url"
+                    value={data.website}
+                    onChange={(e) => setData(prev => ({ ...prev, website: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="https://yourwebsite.com"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <Wine className="w-4 h-4 inline mr-2" />
+                    Favorite Tequila
+                  </label>
+                  <input
+                    type="text"
+                    value={data.favoriteTequila}
+                    onChange={(e) => setData(prev => ({ ...prev, favoriteTequila: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="Your go-to bottle"
+                  />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

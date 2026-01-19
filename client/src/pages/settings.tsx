@@ -1,7 +1,12 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Bell, Shield, Globe, Moon, Smartphone, ChevronRight } from "lucide-react";
+import { Bell, Shield, Globe, Moon, Sun, Smartphone, ChevronRight, Monitor } from "lucide-react";
+import { useTheme } from "@/components/theme-provider";
+import { hapticFeedback } from "@/lib/haptics";
+import { motion } from "framer-motion";
 
 export default function Settings() {
+  const { theme, setTheme, resolvedTheme } = useTheme();
+
   const settingsSections = [
     {
       title: "Notifications",
@@ -29,43 +34,75 @@ export default function Settings() {
         { name: "Currency", description: "Price display currency", value: "USD" },
         { name: "Measurement Units", description: "Imperial or Metric", value: "Imperial" }
       ]
-    },
-    {
-      title: "App Settings",
-      icon: Smartphone,
-      items: [
-        { name: "Dark Mode", description: "Use dark theme", enabled: false },
-        { name: "Offline Mode", description: "Download content for offline viewing", enabled: true },
-        { name: "Auto-Play Videos", description: "Automatically play masterclass previews", enabled: true }
-      ]
     }
   ];
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-gray-50">
-        {/* Header */}
-        <section className="bg-white px-4 py-6 border-b border-gray-100">
-          <h1 className="text-xl font-bold text-gray-900">Settings</h1>
+      <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
+        <section className="bg-white dark:bg-gray-800 px-4 py-6 border-b border-gray-100 dark:border-gray-700">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Settings</h1>
         </section>
 
-        {/* Settings Sections */}
         <div className="px-4 py-4 space-y-6">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+              <div className="flex items-center space-x-3">
+                {resolvedTheme === 'dark' ? (
+                  <Moon className="w-5 h-5 text-blue-400" />
+                ) : (
+                  <Sun className="w-5 h-5 text-amber-500" />
+                )}
+                <h2 className="font-semibold text-gray-900 dark:text-white">Appearance</h2>
+              </div>
+            </div>
+            
+            <div className="p-4">
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">Choose your preferred theme</p>
+              <div className="flex space-x-2">
+                {(['light', 'dark', 'system'] as const).map((t) => (
+                  <motion.button
+                    key={t}
+                    onClick={() => {
+                      hapticFeedback('light');
+                      setTheme(t);
+                    }}
+                    className={`flex-1 flex flex-col items-center justify-center py-4 rounded-xl border-2 transition-all ${
+                      theme === t
+                        ? 'border-brand-red bg-brand-red/10 dark:bg-brand-red/20'
+                        : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+                    }`}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    {t === 'light' && <Sun className={`w-6 h-6 mb-2 ${theme === t ? 'text-amber-500' : 'text-gray-400 dark:text-gray-500'}`} />}
+                    {t === 'dark' && <Moon className={`w-6 h-6 mb-2 ${theme === t ? 'text-blue-400' : 'text-gray-400 dark:text-gray-500'}`} />}
+                    {t === 'system' && <Monitor className={`w-6 h-6 mb-2 ${theme === t ? 'text-brand-red' : 'text-gray-400 dark:text-gray-500'}`} />}
+                    <span className={`text-sm font-medium capitalize ${
+                      theme === t ? 'text-brand-red' : 'text-gray-600 dark:text-gray-400'
+                    }`}>
+                      {t}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {settingsSections.map((section) => (
-            <div key={section.title} className="bg-white rounded-xl shadow-sm">
-              <div className="px-4 py-3 border-b border-gray-100">
+            <div key={section.title} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
+              <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
                 <div className="flex items-center space-x-3">
                   <section.icon className="w-5 h-5 brand-red" />
-                  <h2 className="font-semibold text-gray-900">{section.title}</h2>
+                  <h2 className="font-semibold text-gray-900 dark:text-white">{section.title}</h2>
                 </div>
               </div>
               
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-gray-100 dark:divide-gray-700">
                 {section.items.map((item, index) => (
                   <div key={index} className="px-4 py-4 flex items-center justify-between">
                     <div className="flex-1">
-                      <h3 className="font-medium text-gray-900">{item.name}</h3>
-                      <p className="text-gray-600 text-sm mt-1">{item.description}</p>
+                      <h3 className="font-medium text-gray-900 dark:text-white">{item.name}</h3>
+                      <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">{item.description}</p>
                     </div>
                     
                     <div className="flex items-center space-x-3">
@@ -76,11 +113,11 @@ export default function Settings() {
                             className="sr-only peer"
                             defaultChecked={item.enabled}
                           />
-                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
+                          <div className="w-11 h-6 bg-gray-200 dark:bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
                         </label>
                       ) : (
                         <div className="flex items-center space-x-2">
-                          <span className="text-gray-500 text-sm">{item.value}</span>
+                          <span className="text-gray-500 dark:text-gray-400 text-sm">{item.value}</span>
                           <ChevronRight className="w-4 h-4 text-gray-400" />
                         </div>
                       )}
@@ -90,17 +127,57 @@ export default function Settings() {
               </div>
             </div>
           ))}
+
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+              <div className="flex items-center space-x-3">
+                <Smartphone className="w-5 h-5 brand-red" />
+                <h2 className="font-semibold text-gray-900 dark:text-white">App Settings</h2>
+              </div>
+            </div>
+            <div className="divide-y divide-gray-100 dark:divide-gray-700">
+              <div className="px-4 py-4 flex items-center justify-between">
+                <div className="flex-1">
+                  <h3 className="font-medium text-gray-900 dark:text-white">Offline Mode</h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">Download content for offline viewing</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" defaultChecked />
+                  <div className="w-11 h-6 bg-gray-200 dark:bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
+                </label>
+              </div>
+              <div className="px-4 py-4 flex items-center justify-between">
+                <div className="flex-1">
+                  <h3 className="font-medium text-gray-900 dark:text-white">Auto-Play Videos</h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">Automatically play masterclass previews</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" defaultChecked />
+                  <div className="w-11 h-6 bg-gray-200 dark:bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
+                </label>
+              </div>
+              <div className="px-4 py-4 flex items-center justify-between">
+                <div className="flex-1">
+                  <h3 className="font-medium text-gray-900 dark:text-white">Reduce Motion</h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">Minimize animations for accessibility</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" />
+                  <div className="w-11 h-6 bg-gray-200 dark:bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Account Actions */}
         <section className="px-4 py-4">
-          <div className="bg-white rounded-xl shadow-sm">
-            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100">
-              <span className="font-medium text-gray-900">Export My Data</span>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
+            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700">
+              <span className="font-medium text-gray-900 dark:text-white">Export My Data</span>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
-            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100">
-              <span className="font-medium text-gray-900">Delete Account</span>
+            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700">
+              <span className="font-medium text-gray-900 dark:text-white">Delete Account</span>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
             <button className="w-full px-4 py-4 text-left">
@@ -109,9 +186,8 @@ export default function Settings() {
           </div>
         </section>
 
-        {/* App Info */}
         <section className="px-4 py-4">
-          <div className="text-center text-gray-500 text-sm space-y-1">
+          <div className="text-center text-gray-500 dark:text-gray-400 text-sm space-y-1">
             <p>Tequila High Club</p>
             <p>Version 1.0.0</p>
             <p>© 2025 Tequila High Club. All rights reserved.</p>

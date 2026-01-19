@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PlatformProvider } from "@/lib/platform";
+import { ThemeProvider } from "@/components/theme-provider";
 import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import { RouteGuard } from "@/components/route-guard";
 import OnboardingCarousel from "@/components/onboarding-carousel";
@@ -96,23 +97,25 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PlatformProvider>
-        <TooltipProvider>
-          <Toaster />
-          <PlatformDevToggle />
-          <AnimatePresence>
-            {showOnboarding && (
-              <OnboardingCarousel 
-                onComplete={handleOnboardingComplete}
-                onSkip={handleOnboardingComplete}
-              />
-            )}
-          </AnimatePresence>
-          <RouteGuard>
-            <Router />
-          </RouteGuard>
-        </TooltipProvider>
-      </PlatformProvider>
+      <ThemeProvider>
+        <PlatformProvider>
+          <TooltipProvider>
+            <Toaster />
+            <PlatformDevToggle />
+            <AnimatePresence>
+              {showOnboarding && (
+                <OnboardingCarousel 
+                  onComplete={handleOnboardingComplete}
+                  onSkip={handleOnboardingComplete}
+                />
+              )}
+            </AnimatePresence>
+            <RouteGuard>
+              <Router />
+            </RouteGuard>
+          </TooltipProvider>
+        </PlatformProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
