@@ -31,6 +31,38 @@ type PostsResponse = {
   hasMore: boolean;
 };
 
+const parseContent = (content: string) => {
+  const parts: (string | JSX.Element)[] = [];
+  const regex = /(@\w+|#\w+)/g;
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+
+  while ((match = regex.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(content.slice(lastIndex, match.index));
+    }
+    const text = match[0];
+    if (text.startsWith('@')) {
+      const username = text.slice(1);
+      parts.push(
+        <Link key={key++} href={`/user/${username}`}>
+          <span className="text-brand-red hover:underline cursor-pointer font-medium">{text}</span>
+        </Link>
+      );
+    } else if (text.startsWith('#')) {
+      parts.push(
+        <span key={key++} className="text-blue-500 dark:text-blue-400 cursor-pointer hover:underline">{text}</span>
+      );
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < content.length) {
+    parts.push(content.slice(lastIndex));
+  }
+  return parts;
+};
+
 export default function Community() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{
@@ -38,11 +70,23 @@ export default function Community() {
     initialIndex: number;
   } | null>(null);
   const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
+  const [savedPosts, setSavedPosts] = useState<Set<number>>(new Set());
   const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
   const [activeFilter, setActiveFilter] = useState<'latest' | 'popular' | 'reviews'>('latest');
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  const { data: savedData } = useQuery<{ savedPostIds: number[] }>({
+    queryKey: ["/api/community/saved"],
+    staleTime: 0,
+  });
+
+  useEffect(() => {
+    if (savedData?.savedPostIds) {
+      setSavedPosts(new Set(savedData.savedPostIds));
+    }
+  }, [savedData]);
   
   const {
     data,
@@ -106,6 +150,58 @@ export default function Community() {
     },
   });
 
+  const saveMutation = useMutation({
+    mutationFn: async (postId: number): Promise<{ saved: boolean; postId: number }> => {
+      const response = await apiRequest('POST', `/api/community/posts/${postId}/save`);
+      const data = await response.json();
+      return { ...data, postId };
+    },
+    onMutate: async (postId) => {
+      hapticFeedback('medium');
+    },
+    onSuccess: (data: { saved: boolean; postId: number }) => {
+      setSavedPosts(prev => {
+        const newSet = new Set(prev);
+        if (data.saved) {
+          newSet.add(data.postId);
+        } else {
+          newSet.delete(data.postId);
+        }
+        return newSet;
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/community/saved"] });
+      toast({
+        title: data.saved ? "Saved! 📌" : "Removed from saved",
+        description: data.saved ? "Post saved to your collection" : "Post removed from saved",
+      });
+    },
+  });
+
+  const handleShare = async (post: CommunityPostWithUser) => {
+    hapticFeedback('light');
+    const shareUrl = `${window.location.origin}/community?post=${post.id}`;
+    const shareData = {
+      title: `Post by @${post.username}`,
+      text: post.content.slice(0, 100) + (post.content.length > 100 ? '...' : ''),
+      url: shareUrl,
+    };
+    
+    if (navigator.share && navigator.canShare?.(shareData)) {
+      try {
+        await navigator.share(shareData);
+        toast({ title: "Shared! 🎉" });
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          await navigator.clipboard.writeText(shareUrl);
+          toast({ title: "Link copied! 📋" });
+        }
+      }
+    } else {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({ title: "Link copied! 📋" });
+    }
+  };
+
   const handleDoubleTap = (postId: number) => {
     const now = Date.now();
     if (lastTapRef.current?.postId === postId && now - lastTapRef.current.time < 300) {
@@ -140,19 +236,12 @@ export default function Community() {
     {
       label: 'Share Post',
       icon: <Share2 className="w-5 h-5" />,
-      onClick: () => {
-        if (navigator.share) {
-          navigator.share({ title: 'Check out this post!', url: window.location.href });
-        } else {
-          navigator.clipboard.writeText(window.location.href);
-          toast({ title: 'Link copied! 📋' });
-        }
-      },
+      onClick: () => handleShare(post),
     },
     {
-      label: 'Save Post',
-      icon: <Bookmark className="w-5 h-5" />,
-      onClick: () => toast({ title: 'Post saved! 📌' }),
+      label: savedPosts.has(post.id) ? 'Remove from Saved' : 'Save Post',
+      icon: <Bookmark className={`w-5 h-5 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />,
+      onClick: () => saveMutation.mutate(post.id),
     },
     {
       label: 'Copy Text',
@@ -346,13 +435,13 @@ export default function Community() {
                         <AnimatedHeart show={showHeartAnimation === post.id} />
                       </div>
                       
-                      <p className="text-gray-800 dark:text-gray-200 text-sm mb-3">{post.content}</p>
+                      <p className="text-gray-800 dark:text-gray-200 text-sm mb-3">{parseContent(post.content)}</p>
                       
                       <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
-                        <div className="flex items-center space-x-6">
+                        <div className="flex items-center space-x-5">
                           <motion.button 
                             onClick={() => handleLikeClick(post.id)}
-                            className={`flex items-center space-x-2 transition-colors ${
+                            className={`flex items-center space-x-1.5 transition-colors ${
                               likedPosts.has(post.id) 
                                 ? 'text-brand-red' 
                                 : 'text-gray-500 dark:text-gray-400 hover:text-brand-red'
@@ -369,7 +458,7 @@ export default function Community() {
                             <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
                           </motion.button>
                           <motion.button 
-                            className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
+                            className="flex items-center space-x-1.5 text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
                             data-testid={`button-comment-${post.id}`}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => hapticFeedback('light')}
@@ -377,25 +466,28 @@ export default function Community() {
                             <MessageCircle className="w-5 h-5" />
                             <span className="text-sm">{post.comments}</span>
                           </motion.button>
+                          <motion.button 
+                            className="text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
+                            data-testid={`button-share-${post.id}`}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => handleShare(post)}
+                          >
+                            <Share2 className="w-5 h-5" />
+                          </motion.button>
                         </div>
                         <div className="flex items-center space-x-3">
-                          <Link href={`/send-shot?to=${post.username}&post=${post.id}`}>
-                            <motion.button 
-                              className="flex items-center space-x-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors"
-                              data-testid={`button-send-shot-${post.id}`}
-                              whileTap={{ scale: 0.95 }}
-                              onClick={() => {
-                                hapticFeedback('light');
-                                toast({
-                                  title: "Send a Shot 🥃",
-                                  description: `Opening shot sender for @${post.username}`,
-                                });
-                              }}
-                            >
-                              <Gift className="w-4 h-4" />
-                              <span className="text-xs font-medium">Send Shot</span>
-                            </motion.button>
-                          </Link>
+                          <motion.button 
+                            className={`transition-colors ${
+                              savedPosts.has(post.id)
+                                ? 'text-brand-red'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-brand-red'
+                            }`}
+                            data-testid={`button-save-${post.id}`}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => saveMutation.mutate(post.id)}
+                          >
+                            <Bookmark className={`w-5 h-5 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                          </motion.button>
                         </div>
                       </div>
 

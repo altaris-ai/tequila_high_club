@@ -301,7 +301,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Create a comment
+  // Create a comment (supports replies with parentId)
   app.post("/api/community/posts/:postId/comments", async (req, res) => {
     try {
       const postId = parseInt(req.params.postId);
@@ -309,12 +309,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         postId,
         userId: req.body.userId || 1,
         content: req.body.content,
+        parentId: req.body.parentId ? parseInt(req.body.parentId) : null,
       };
       const comment = await storage.createPostComment(commentData);
       res.json(comment);
     } catch (error) {
       console.error("Error creating comment:", error);
       res.status(500).json({ message: "Failed to create comment" });
+    }
+  });
+
+  // Get replies for a comment
+  app.get("/api/community/comments/:commentId/replies", async (req, res) => {
+    try {
+      const commentId = parseInt(req.params.commentId);
+      const replies = await storage.getCommentReplies(commentId);
+      res.json(replies);
+    } catch (error) {
+      console.error("Error fetching replies:", error);
+      res.status(500).json({ message: "Failed to fetch replies" });
+    }
+  });
+
+  // Toggle save/bookmark post
+  app.post("/api/community/posts/:postId/save", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const currentUserId = 1; // Would come from authentication
+      const result = await storage.toggleSavedPost(currentUserId, postId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error toggling save:", error);
+      res.status(500).json({ message: "Failed to save/unsave post" });
+    }
+  });
+
+  // Get user's saved posts
+  app.get("/api/community/saved", async (req, res) => {
+    try {
+      const currentUserId = 1; // Would come from authentication
+      const savedPostIds = await storage.getSavedPosts(currentUserId);
+      res.json({ savedPostIds });
+    } catch (error) {
+      console.error("Error fetching saved posts:", error);
+      res.status(500).json({ message: "Failed to fetch saved posts" });
     }
   });
 

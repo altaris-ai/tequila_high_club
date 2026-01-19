@@ -7,6 +7,7 @@ import {
   communityPosts,
   communityPostMedia,
   postComments,
+  savedPosts,
   tequilaReviews,
   achievements,
   userAchievements,
@@ -83,7 +84,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and, sql, like, or, ilike } from "drizzle-orm";
+import { eq, desc, and, sql, like, or, ilike, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -128,8 +129,14 @@ export interface IStorage {
   getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]>;
   
   // Post Comments
-  getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string | null })[]>;
+  getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string | null; replies?: (PostComment & { username: string; avatar?: string | null })[] })[]>;
+  getCommentReplies(commentId: number): Promise<(PostComment & { username: string; avatar?: string | null })[]>;
   createPostComment(comment: InsertPostComment): Promise<PostComment>;
+  
+  // Saved Posts (Bookmarks)
+  toggleSavedPost(userId: number, postId: number): Promise<{ saved: boolean }>;
+  getSavedPosts(userId: number): Promise<number[]>;
+  isPostSaved(userId: number, postId: number): Promise<boolean>;
   
   // User Profiles
   getUserProfile(username: string): Promise<{
@@ -525,6 +532,10 @@ export class MemStorage implements IStorage {
   async createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia> { throw new Error("Not implemented"); }
   async getCommunityPostMedia(postId: number): Promise<CommunityPostMedia[]> { return []; }
   async getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string | null })[]> { return []; }
+  async getCommentReplies(commentId: number): Promise<(PostComment & { username: string; avatar?: string | null })[]> { return []; }
+  async toggleSavedPost(userId: number, postId: number): Promise<{ saved: boolean }> { return { saved: false }; }
+  async getSavedPosts(userId: number): Promise<number[]> { return []; }
+  async isPostSaved(userId: number, postId: number): Promise<boolean> { return false; }
   async createPostComment(comment: InsertPostComment): Promise<PostComment> { throw new Error("Not implemented"); }
   async getUserProfile(username: string): Promise<any> { return null; }
   async getUserPosts(username: string): Promise<any[]> { return []; }
@@ -818,6 +829,7 @@ export class DatabaseStorage implements IStorage {
         id: postComments.id,
         postId: postComments.postId,
         userId: postComments.userId,
+        parentId: postComments.parentId,
         content: postComments.content,
         likes: postComments.likes,
         createdAt: postComments.createdAt,
@@ -826,10 +838,34 @@ export class DatabaseStorage implements IStorage {
       })
       .from(postComments)
       .leftJoin(users, eq(postComments.userId, users.id))
-      .where(eq(postComments.postId, postId))
+      .where(and(eq(postComments.postId, postId), isNull(postComments.parentId)))
       .orderBy(desc(postComments.likes), desc(postComments.createdAt));
     
     const results = limit ? await query.limit(limit) : await query;
+    return results.map(r => ({
+      ...r,
+      username: r.username || 'Unknown User',
+    }));
+  }
+
+  async getCommentReplies(commentId: number): Promise<(PostComment & { username: string; avatar?: string | null })[]> {
+    const results = await db
+      .select({
+        id: postComments.id,
+        postId: postComments.postId,
+        userId: postComments.userId,
+        parentId: postComments.parentId,
+        content: postComments.content,
+        likes: postComments.likes,
+        createdAt: postComments.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      })
+      .from(postComments)
+      .leftJoin(users, eq(postComments.userId, users.id))
+      .where(eq(postComments.parentId, commentId))
+      .orderBy(postComments.createdAt);
+    
     return results.map(r => ({
       ...r,
       username: r.username || 'Unknown User',
@@ -849,6 +885,41 @@ export class DatabaseStorage implements IStorage {
       .where(eq(communityPosts.id, insertComment.postId));
     
     return comment;
+  }
+
+  async toggleSavedPost(userId: number, postId: number): Promise<{ saved: boolean }> {
+    const [existing] = await db
+      .select()
+      .from(savedPosts)
+      .where(and(eq(savedPosts.userId, userId), eq(savedPosts.postId, postId)));
+    
+    if (existing) {
+      await db
+        .delete(savedPosts)
+        .where(and(eq(savedPosts.userId, userId), eq(savedPosts.postId, postId)));
+      return { saved: false };
+    } else {
+      await db
+        .insert(savedPosts)
+        .values({ userId, postId });
+      return { saved: true };
+    }
+  }
+
+  async getSavedPosts(userId: number): Promise<number[]> {
+    const results = await db
+      .select({ postId: savedPosts.postId })
+      .from(savedPosts)
+      .where(eq(savedPosts.userId, userId));
+    return results.map(r => r.postId);
+  }
+
+  async isPostSaved(userId: number, postId: number): Promise<boolean> {
+    const [result] = await db
+      .select()
+      .from(savedPosts)
+      .where(and(eq(savedPosts.userId, userId), eq(savedPosts.postId, postId)));
+    return !!result;
   }
 
   async getUserProfile(username: string): Promise<{
