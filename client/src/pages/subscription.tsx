@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Check, Star, Sparkles, Calendar, Zap } from "lucide-react";
+import { Crown, Check, Star, Sparkles, Calendar, Zap, Wine, Gem } from "lucide-react";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
@@ -31,7 +31,7 @@ export default function Subscription() {
     },
     {
       name: "Premium",
-      tagline: "For dedicated aficionados",
+      tagline: "For dedicated enthusiasts",
       price: {
         monthly: "$9.99",
         annual: "$99"
@@ -51,24 +51,45 @@ export default function Subscription() {
       icon: Crown
     },
     {
+      name: "Aficionado",
+      tagline: "For passionate collectors",
+      price: {
+        monthly: "$29",
+        annual: "$290"
+      },
+      period: billingCycle === "monthly" ? "month" : "year",
+      features: [
+        "Everything in Premium",
+        "Priority customer support",
+        "Monthly virtual tastings",
+        "Exclusive member discounts (avg. $50/month savings)",
+        "Early access to new releases",
+        "Quarterly rare bottle raffles",
+        "Aficionado badge & recognition"
+      ],
+      color: "amber",
+      icon: Wine
+    },
+    {
       name: "Collector",
-      tagline: "For serious connoisseurs",
+      tagline: "For elite connoisseurs",
       price: {
         monthly: "$99",
         annual: "$999"
       },
       period: billingCycle === "monthly" ? "month" : "year",
+      savingsHighlight: "Members save avg. $500+/year on bottles",
       features: [
-        "Everything in Premium",
-        "Deals on new agave brands",
-        "Exclusive event invites",
-        "VIP distillery tours access",
-        "Expert 1-on-1 consultations",
-        "Early access to rare bottles",
-        "Private collector community"
+        "Everything in Aficionado",
+        "First access to limited releases before public",
+        "Exclusive brand partnerships (save $200+ on bottles)",
+        "VIP distillery tours & private tastings",
+        "1-on-1 expert consultations (4x/year)",
+        "Private collector community & networking",
+        "Collector concierge service"
       ],
       color: "purple",
-      icon: Sparkles
+      icon: Gem
     }
   ];
 
@@ -178,11 +199,13 @@ export default function Subscription() {
                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                       plan.name === "Enthusiast" ? "bg-gray-100 dark:bg-gray-700" :
                       plan.name === "Premium" ? "bg-red-100 dark:bg-red-900/30" :
+                      plan.name === "Aficionado" ? "bg-amber-100 dark:bg-amber-900/30" :
                       "bg-purple-100 dark:bg-purple-900/30"
                     }`}>
                       <IconComponent className={`w-6 h-6 ${
                         plan.name === "Enthusiast" ? "text-gray-600 dark:text-gray-400" :
                         plan.name === "Premium" ? "text-brand-red" :
+                        plan.name === "Aficionado" ? "text-amber-600 dark:text-amber-400" :
                         "text-purple-600 dark:text-purple-400"
                       }`} />
                     </div>
@@ -193,7 +216,7 @@ export default function Subscription() {
                   </div>
 
                   <div className="mb-4">
-                    <div className="flex items-baseline gap-1">
+                    <div className="flex items-baseline gap-1 flex-wrap">
                       <span className="text-3xl font-bold text-gray-900 dark:text-white">{getPrice(plan)}</span>
                       {plan.period !== "forever" && (
                         <span className="text-gray-500 dark:text-gray-400">/{plan.period}</span>
@@ -207,6 +230,12 @@ export default function Subscription() {
                     {billingCycle === "annual" && plan.price.monthly !== "$0" && (
                       <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
                         Billed annually
+                      </p>
+                    )}
+                    {'savingsHighlight' in plan && plan.savingsHighlight && (
+                      <p className="text-green-600 dark:text-green-400 text-sm font-medium mt-2 flex items-center gap-1">
+                        <Sparkles className="w-4 h-4" />
+                        {plan.savingsHighlight}
                       </p>
                     )}
                   </div>
