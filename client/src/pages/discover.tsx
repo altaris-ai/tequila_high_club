@@ -360,20 +360,20 @@ function MobileDiscover() {
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-white min-h-screen">
-        <section className="px-4 py-4 border-b border-gray-100">
-          <h1 className="text-xl font-bold text-gray-900">Discover</h1>
+      <main className="pb-20 bg-background min-h-screen">
+        <section className="px-4 py-4 border-b border-border/50">
+          <h1 className="text-xl font-bold text-foreground tracking-tight">Discover</h1>
         </section>
 
         <section className="px-4 py-4">
-          <div className="flex items-center space-x-2 mb-4">
+          <div className="flex items-center gap-2 mb-4">
             <button
               onClick={() => { setViewMode("brands"); setSearchQuery(""); }}
               data-testid="toggle-brands"
-              className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-colors ${
+              className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-all duration-200 ${
                 viewMode === "brands"
-                  ? "bg-brand-red text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  ? "bg-brand-red text-white shadow-sm"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
               Brands
@@ -381,33 +381,33 @@ function MobileDiscover() {
             <button
               onClick={() => { setViewMode("distilleries"); setSearchQuery(""); }}
               data-testid="toggle-distilleries"
-              className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-colors ${
+              className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-all duration-200 ${
                 viewMode === "distilleries"
-                  ? "bg-brand-red text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  ? "bg-brand-red text-white shadow-sm"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
               Distilleries
             </button>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-3">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <input
                 type="text"
                 placeholder={viewMode === "brands" ? "Search brands or NOM..." : "Search distilleries by NOM or name..."}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 data-testid="input-search"
-                className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                className="input-premium pl-11"
               />
             </div>
             {viewMode === "brands" && (
               <button 
                 onClick={() => setShowFilter(!showFilter)}
                 data-testid="button-filter"
-                className={`p-3 rounded-full transition-colors ${showFilter ? 'bg-brand-red text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
+                className={`p-3 rounded-xl transition-all duration-200 ${showFilter ? 'bg-brand-red text-white shadow-sm' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
               >
                 <Filter className="w-4 h-4" />
               </button>
@@ -471,11 +471,11 @@ function MobileDiscover() {
           </section>
         )}
 
-        <section className="px-4">
+        <section className="px-4 pb-4">
           {viewMode === "brands" ? (
             <>
               <div className="mb-4">
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted-foreground">
                   {searchQuery.trim() 
                     ? `${filteredBrands?.length || 0} results for "${searchQuery}"`
                     : `${filteredBrands?.length || 0} Tequila Brands`
@@ -485,22 +485,22 @@ function MobileDiscover() {
               </div>
 
               {isLoading ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {[...Array(10)].map((_, i) => (
-                    <div key={i} className="bg-white rounded-xl p-4 shadow-sm animate-pulse">
-                      <div className="flex items-center space-x-4">
-                        <div className="w-20 h-20 bg-gray-200 rounded-lg"></div>
+                    <div key={i} className="premium-card p-4 animate-pulse">
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 bg-muted rounded-xl"></div>
                         <div className="flex-1">
-                          <div className="h-4 bg-gray-200 rounded mb-2 w-32"></div>
-                          <div className="h-3 bg-gray-200 rounded w-24 mb-2"></div>
-                          <div className="h-3 bg-gray-200 rounded w-48"></div>
+                          <div className="h-4 bg-muted rounded mb-2 w-32"></div>
+                          <div className="h-3 bg-muted rounded w-24 mb-2"></div>
+                          <div className="h-3 bg-muted rounded w-20"></div>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {filteredBrands?.map((brand) => (
                     <div 
                       key={brand.id} 
@@ -508,35 +508,40 @@ function MobileDiscover() {
                       className="cursor-pointer"
                       data-testid={`card-brand-${brand.id}`}
                     >
-                      <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
-                        <div className="flex items-center space-x-4">
-                          <img 
-                            src={brand.imageUrl || "/api/placeholder/200/200"}
-                            alt={brand.name}
-                            className="w-20 h-20 object-cover rounded-lg"
-                          />
-                          <div className="flex-1">
-                            <h3 className="font-bold text-gray-900 text-lg mb-1">{brand.name}</h3>
-                            <div className="flex items-center space-x-2 text-sm text-gray-600 mb-1">
-                              <MapPin className="w-3 h-3" />
-                              <span>{brand.region}</span>
+                      <div className="premium-card-interactive p-4">
+                        <div className="flex items-center gap-4">
+                          <div className="w-16 h-16 rounded-xl bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 flex items-center justify-center flex-shrink-0">
+                            {brand.imageUrl ? (
+                              <img 
+                                src={brand.imageUrl}
+                                alt={brand.name}
+                                className="w-14 h-14 object-contain"
+                              />
+                            ) : (
+                              <Wine className="w-8 h-8 text-muted-foreground" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-foreground mb-1 truncate">{brand.name}</h3>
+                            <div className="flex items-center gap-1.5 text-sm text-muted-foreground mb-1">
+                              <MapPin className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate">{brand.region}</span>
                             </div>
-                            <div className="flex items-center space-x-4 text-sm text-gray-500">
+                            <div className="flex items-center gap-3 text-xs">
                               <Link href={`/nom/${brand.nom}`}>
-                                <div className="flex items-center space-x-1 hover:text-brand-red transition-colors cursor-pointer" onClick={(e) => e.stopPropagation()}>
-                                  <Award className="w-3 h-3" />
-                                  <span>NOM {brand.nom}</span>
-                                </div>
+                                <span className="text-brand-red font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                                  NOM {brand.nom}
+                                </span>
                               </Link>
-                              <div className="flex items-center space-x-1">
-                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                <span>{brand.status}</span>
+                              <div className="flex items-center gap-1">
+                                <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                <span className="text-muted-foreground">{brand.status}</span>
                               </div>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <div className="text-lg font-bold text-gray-900">{brand.likes}</div>
-                            <div className="text-xs text-gray-500">Likes</div>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-lg font-bold text-foreground">{brand.likes}</div>
+                            <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Likes</div>
                           </div>
                         </div>
                       </div>
@@ -548,7 +553,7 @@ function MobileDiscover() {
           ) : (
             <>
               <div className="mb-4">
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted-foreground">
                   {searchQuery.trim() 
                     ? `${distilleries?.length || 0} results for "${searchQuery}"`
                     : `${distilleries?.length || 0} Distilleries`
@@ -557,21 +562,21 @@ function MobileDiscover() {
               </div>
 
               {isLoading ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {[...Array(10)].map((_, i) => (
-                    <div key={i} className="bg-white rounded-xl p-4 shadow-sm animate-pulse">
-                      <div className="flex items-center space-x-4">
-                        <div className="w-16 h-16 bg-gray-200 rounded-lg"></div>
+                    <div key={i} className="premium-card p-4 animate-pulse">
+                      <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 bg-muted rounded-xl"></div>
                         <div className="flex-1">
-                          <div className="h-4 bg-gray-200 rounded mb-2 w-24"></div>
-                          <div className="h-3 bg-gray-200 rounded w-48"></div>
+                          <div className="h-4 bg-muted rounded mb-2 w-24"></div>
+                          <div className="h-3 bg-muted rounded w-48"></div>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {distilleries?.map((distillery) => (
                     <div 
                       key={distillery.id} 
@@ -579,25 +584,25 @@ function MobileDiscover() {
                       className="cursor-pointer"
                       data-testid={`card-distillery-${distillery.id}`}
                     >
-                      <div className="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border border-gray-100">
-                        <div className="flex items-center space-x-4">
-                          <div className="w-16 h-16 bg-brand-red/10 rounded-lg flex items-center justify-center">
-                            <Building2 className="w-8 h-8 text-brand-red" />
+                      <div className="premium-card-interactive p-4">
+                        <div className="flex items-center gap-4">
+                          <div className="w-14 h-14 bg-brand-red/10 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <Building2 className="w-7 h-7 text-brand-red" />
                           </div>
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-1">
-                              <span className="font-bold text-brand-red">NOM {distillery.nom}</span>
-                            </div>
-                            <h3 className="font-semibold text-gray-900 mb-1">{distillery.name}</h3>
-                            <div className="flex items-center space-x-2 text-sm text-gray-600">
-                              <MapPin className="w-3 h-3" />
-                              <span>{distillery.city}, {distillery.region}</span>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-xs font-bold text-brand-red">NOM {distillery.nom}</span>
+                            <h3 className="font-semibold text-foreground truncate">{distillery.name}</h3>
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+                              <MapPin className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate">{distillery.city}, {distillery.region}</span>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <div className={`text-sm font-medium ${distillery.status === 'Active' ? 'text-green-600' : 'text-gray-500'}`}>
-                              {distillery.status}
-                            </div>
+                          <div className={`text-xs font-medium px-2.5 py-1 rounded-full flex-shrink-0 ${
+                            distillery.status === 'Active' 
+                              ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400' 
+                              : 'bg-muted text-muted-foreground'
+                          }`}>
+                            {distillery.status}
                           </div>
                         </div>
                       </div>
