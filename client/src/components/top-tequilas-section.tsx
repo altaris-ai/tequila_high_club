@@ -43,8 +43,8 @@ export default function TopTequilasSection() {
 
   const getRankColor = (index: number) => {
     if (index === 0) return "bg-brand-red";
-    if (index === 1) return "bg-gray-400";
-    if (index === 2) return "bg-amber-600";
+    if (index === 1) return "bg-gray-500";
+    if (index === 2) return "bg-gray-600";
     return "bg-gray-300";
   };
 

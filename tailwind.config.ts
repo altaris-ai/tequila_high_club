@@ -61,6 +61,10 @@ export default {
           border: "var(--sidebar-border)",
           ring: "var(--sidebar-ring)",
         },
+        "brand-red": {
+          DEFAULT: "#e1573f",
+          dark: "#c44532",
+        },
       },
       keyframes: {
         "accordion-down": {
