@@ -108,30 +108,31 @@ export default function Subscription() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
-        {/* Header */}
-        <section className="bg-gradient-to-br from-brand-red via-red-600 to-red-800 px-4 py-8 text-white">
+        {/* Header - Refined & Minimal */}
+        <section className="bg-white dark:bg-gray-900 px-4 pt-6 pb-4">
           <div className="text-center">
-            <Crown className="w-12 h-12 mx-auto mb-3 text-white" />
-            <h1 className="text-2xl font-bold mb-2">Choose Your Journey</h1>
-            <p className="text-white/80">Unlock the full Tequila High Club experience</p>
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-red to-red-600 mb-4 shadow-lg shadow-red-500/20">
+              <Crown className="w-7 h-7 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Choose Your Plan</h1>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">Unlock premium features and exclusive perks</p>
           </div>
 
-          {/* Billing Toggle */}
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <div className="bg-white/10 backdrop-blur-sm rounded-full p-1 flex">
+          {/* Billing Toggle - Refined */}
+          <div className="mt-5 flex items-center justify-center">
+            <div className="bg-gray-100 dark:bg-gray-800 rounded-xl p-1 flex shadow-inner">
               <motion.button
                 onClick={() => {
                   setBillingCycle("monthly");
                   hapticFeedback("light");
                 }}
-                className={`px-5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
+                className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                   billingCycle === "monthly"
-                    ? "bg-white text-gray-900"
-                    : "text-white/80 hover:text-white"
+                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
+                    : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
                 }`}
                 whileTap={{ scale: 0.98 }}
               >
-                <Calendar className="w-4 h-4" />
                 Monthly
               </motion.button>
               <motion.button
@@ -139,17 +140,16 @@ export default function Subscription() {
                   setBillingCycle("annual");
                   hapticFeedback("light");
                 }}
-                className={`px-5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
+                className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 ${
                   billingCycle === "annual"
-                    ? "bg-white text-gray-900"
-                    : "text-white/80 hover:text-white"
+                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
+                    : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
                 }`}
                 whileTap={{ scale: 0.98 }}
               >
-                <Zap className="w-4 h-4" />
                 Annual
-                <span className="bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">
-                  Save
+                <span className="bg-green-500 text-white text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
+                  -17%
                 </span>
               </motion.button>
             </div>
