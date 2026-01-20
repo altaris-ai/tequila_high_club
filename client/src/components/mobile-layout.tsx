@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
-import { Menu, Bell, Search } from "lucide-react";
+import { Menu, Bell } from "lucide-react";
 import { motion } from "framer-motion";
 import HamburgerMenu from "./hamburger-menu";
 import BottomNavigation from "./bottom-navigation";
-import { NotificationCenter, NotificationBadge } from "./notification-center";
-import { GlobalSearch } from "./global-search";
+import { NotificationCenter } from "./notification-center";
 import { SkipLink } from "./accessibility";
 import { hapticFeedback } from "@/lib/haptics";
+import logoImage from "@assets/Crop THC_1751565329757.png";
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -17,10 +17,9 @@ interface MobileLayoutProps {
 export default function MobileLayout({ children, hideHeader = false, hideBottomNav = false }: MobileLayoutProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-  const unreadNotifications = 2;
+  const hasUnreadNotifications = true;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -66,37 +65,25 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
           </motion.button>
           
           <img 
-            src="/attached_assets/Crop THC_1751565329757.png" 
+            src={logoImage} 
             alt="Tequila High Club" 
-            className="h-12 w-auto"
+            className="h-10 w-auto"
           />
           
-          <div className="flex items-center space-x-1">
-            <motion.button
-              onClick={() => {
-                hapticFeedback('light');
-                setIsSearchOpen(true);
-              }}
-              className="p-2 touch-manipulation touch-target flex items-center justify-center"
-              whileTap={{ scale: 0.9 }}
-              aria-label="Open search"
-            >
-              <Search className="text-[#eee9de] w-5 h-5" />
-            </motion.button>
-            
-            <motion.button 
-              className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => {
-                hapticFeedback('light');
-                setIsNotificationsOpen(true);
-              }}
-              aria-label="Open notifications"
-            >
-              <Bell className="text-[#eee9de] w-5 h-5" />
-              <NotificationBadge count={unreadNotifications} />
-            </motion.button>
-          </div>
+          <motion.button 
+            className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => {
+              hapticFeedback('light');
+              setIsNotificationsOpen(true);
+            }}
+            aria-label="Open notifications"
+          >
+            <Bell className="text-[#eee9de] w-5 h-5" />
+            {hasUnreadNotifications && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-white rounded-full" />
+            )}
+          </motion.button>
         </motion.header>
       )}
       
@@ -111,11 +98,6 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
       <NotificationCenter 
         isOpen={isNotificationsOpen} 
         onClose={() => setIsNotificationsOpen(false)} 
-      />
-      
-      <GlobalSearch
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
       />
     </div>
   );
