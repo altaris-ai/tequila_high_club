@@ -499,7 +499,7 @@ export default function Scan() {
                     </div>
 
                     <p className="text-white/90 mb-6 leading-relaxed">
-                      See all your recent scans, get smarter about what you like (and don't), and go Ad-free.
+                      Unlimited AI bottle scans, save your scan history, get personalized recommendations, and track your tequila journey.
                     </p>
 
                     {/* Plan Options */}
