@@ -296,28 +296,28 @@ export default function Community() {
               </motion.button>
             </div>
             
-            <div className="grid grid-cols-3 gap-3">
-              <Link href="/messages">
+            <div className="flex gap-2">
+              <Link href="/messages" className="flex-1">
                 <motion.button 
-                  className="flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl py-3 px-2 transition-colors w-full"
+                  className="flex items-center justify-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 rounded-lg py-2.5 px-3 transition-all w-full"
                   data-testid="button-messages"
-                  whileTap={{ scale: 0.95 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => hapticFeedback('light')}
                 >
-                  <Send className="w-5 h-5 text-brand-red mb-1" />
-                  <span className="text-xs font-medium text-gray-700 dark:text-gray-300">Messages</span>
+                  <Send className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Messages</span>
                 </motion.button>
               </Link>
               
-              <Link href="/send-shot">
+              <Link href="/send-shot" className="flex-1">
                 <motion.button 
-                  className="flex flex-col items-center justify-center bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900/30 dark:to-orange-900/30 hover:from-amber-200 hover:to-orange-200 rounded-xl py-3 px-2 transition-colors w-full border border-amber-200 dark:border-amber-700"
+                  className="flex items-center justify-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 hover:border-brand-red rounded-lg py-2.5 px-3 transition-all w-full"
                   data-testid="button-send-shot"
-                  whileTap={{ scale: 0.95 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => hapticFeedback('light')}
                 >
-                  <Gift className="w-5 h-5 text-amber-600 dark:text-amber-400 mb-1" />
-                  <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Send a Shot</span>
+                  <Gift className="w-4 h-4 text-brand-red" />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Send Shot</span>
                 </motion.button>
               </Link>
               
@@ -326,12 +326,12 @@ export default function Community() {
                   hapticFeedback('medium');
                   setIsCreateModalOpen(true);
                 }}
-                className="flex flex-col items-center justify-center bg-brand-red hover:bg-red-600 rounded-xl py-3 px-2 transition-colors"
+                className="flex items-center justify-center gap-2 bg-brand-red hover:bg-red-600 rounded-lg py-2.5 px-4 transition-all text-white"
                 data-testid="button-create-post"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.97 }}
               >
-                <Edit3 className="w-5 h-5 text-white mb-1" />
-                <span className="text-xs font-medium text-white">Create Post</span>
+                <Edit3 className="w-4 h-4" />
+                <span className="text-sm font-medium">Post</span>
               </motion.button>
             </div>
           </section>
