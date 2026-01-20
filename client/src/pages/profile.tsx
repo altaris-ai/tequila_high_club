@@ -72,11 +72,11 @@ export default function Profile() {
         </section>
 
         <section className="px-4 py-4">
-          <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white">
+          <div className="bg-gradient-to-r from-brand-red to-red-600 rounded-2xl p-4 text-white">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center space-x-2">
                 <Crown className="w-5 h-5" />
-                <span className="font-semibold">Free Tier</span>
+                <span className="font-semibold">Enthusiast</span>
               </div>
               <Link href="/subscription">
                 <motion.button 
@@ -87,7 +87,7 @@ export default function Profile() {
                 </motion.button>
               </Link>
             </div>
-            <p className="text-white/90 text-sm">Unlock premium features and exclusive content</p>
+            <p className="text-white/90 text-sm">Upgrade to Premium or Collector for more features</p>
           </div>
         </section>
 

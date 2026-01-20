@@ -1,73 +1,149 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Check, Star } from "lucide-react";
+import { Crown, Check, Star, Sparkles, Calendar, Zap } from "lucide-react";
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { hapticFeedback } from "@/lib/haptics";
+
+type BillingCycle = "monthly" | "annual";
 
 export default function Subscription() {
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
+
   const plans = [
     {
-      name: "Free",
-      price: "$0",
+      name: "Enthusiast",
+      tagline: "For curious explorers",
+      price: {
+        monthly: "$0",
+        annual: "$0"
+      },
       period: "forever",
       current: true,
       features: [
-        "Basic tequila database access",
-        "Scan up to 5 bottles/month",
-        "Limited masterclass content",
-        "Community access"
+        "Full tequila database",
+        "Scan up to 10 bottles/month",
+        "Club access",
+        "Basic collection tracking",
+        "Community ratings & reviews"
       ],
-      color: "gray"
+      color: "gray",
+      icon: Star
     },
     {
       name: "Premium",
-      price: "$9.99",
-      period: "month",
+      tagline: "For dedicated aficionados",
+      price: {
+        monthly: "$9.99",
+        annual: "$99"
+      },
+      period: billingCycle === "monthly" ? "month" : "year",
       popular: true,
       features: [
-        "Full tequila database",
-        "Unlimited bottle scanning",
+        "Everything in Enthusiast",
+        "Unlimited AI bottle scanning",
         "All premium masterclasses",
         "Price alerts & notifications",
-        "Personal collection tracking",
-        "Wishlist management"
+        "Advanced collection analytics",
+        "Personalized recommendations",
+        "Scan history & insights"
       ],
-      color: "orange"
+      color: "red",
+      icon: Crown
     },
     {
-      name: "Pro",
-      price: "$19.99",
-      period: "month",
+      name: "Collector",
+      tagline: "For serious connoisseurs",
+      price: {
+        monthly: "$99",
+        annual: "$999"
+      },
+      period: billingCycle === "monthly" ? "month" : "year",
       features: [
         "Everything in Premium",
-        "Exclusive pro masterclasses",
+        "Deals on new agave brands",
+        "Exclusive event invites",
+        "VIP distillery tours access",
         "Expert 1-on-1 consultations",
-        "Early access to new features",
-        "VIP community access",
-        "Detailed analytics"
+        "Early access to rare bottles",
+        "Private collector community"
       ],
-      color: "purple"
+      color: "purple",
+      icon: Sparkles
     }
   ];
 
+  const getPrice = (plan: typeof plans[0]) => {
+    return plan.price[billingCycle];
+  };
+
+  const getAnnualSavings = (plan: typeof plans[0]) => {
+    if (plan.price.monthly === "$0") return null;
+    const monthly = parseFloat(plan.price.monthly.replace("$", ""));
+    const annual = parseFloat(plan.price.annual.replace("$", ""));
+    const savings = Math.round(((monthly * 12 - annual) / (monthly * 12)) * 100);
+    return savings > 0 ? savings : null;
+  };
+
   return (
     <MobileLayout>
-      <main className="pb-20 bg-gray-50">
+      <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
         {/* Header */}
-        <section className="bg-white px-4 py-6 border-b border-gray-100">
+        <section className="bg-gradient-to-br from-brand-red via-red-600 to-red-800 px-4 py-8 text-white">
           <div className="text-center">
-            <Crown className="w-12 h-12 brand-red mx-auto mb-3" />
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Choose Your Plan</h1>
-            <p className="text-gray-600">Unlock the full Tequila High Club experience</p>
+            <Crown className="w-12 h-12 mx-auto mb-3 text-white" />
+            <h1 className="text-2xl font-bold mb-2">Choose Your Journey</h1>
+            <p className="text-white/80">Unlock the full Tequila High Club experience</p>
+          </div>
+
+          {/* Billing Toggle */}
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <div className="bg-white/10 backdrop-blur-sm rounded-full p-1 flex">
+              <motion.button
+                onClick={() => {
+                  setBillingCycle("monthly");
+                  hapticFeedback("light");
+                }}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
+                  billingCycle === "monthly"
+                    ? "bg-white text-gray-900"
+                    : "text-white/80 hover:text-white"
+                }`}
+                whileTap={{ scale: 0.98 }}
+              >
+                <Calendar className="w-4 h-4" />
+                Monthly
+              </motion.button>
+              <motion.button
+                onClick={() => {
+                  setBillingCycle("annual");
+                  hapticFeedback("light");
+                }}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
+                  billingCycle === "annual"
+                    ? "bg-white text-gray-900"
+                    : "text-white/80 hover:text-white"
+                }`}
+                whileTap={{ scale: 0.98 }}
+              >
+                <Zap className="w-4 h-4" />
+                Annual
+                <span className="bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">
+                  Save
+                </span>
+              </motion.button>
+            </div>
           </div>
         </section>
 
         {/* Current Plan Status */}
         <section className="px-4 py-4">
-          <div className="bg-white rounded-xl p-4 border-l-4 border-brand-red">
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 border-l-4 border-brand-red shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-semibold text-gray-900">Current Plan</h3>
-                <p className="text-gray-600 text-sm">Free Tier</p>
+                <h3 className="font-semibold text-gray-900 dark:text-white">Current Plan</h3>
+                <p className="text-gray-600 dark:text-gray-400 text-sm">Enthusiast (Free)</p>
               </div>
-              <span className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-medium">
+              <span className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1 rounded-full text-sm font-medium">
                 Active
               </span>
             </div>
@@ -77,89 +153,126 @@ export default function Subscription() {
         {/* Plans */}
         <section className="px-4 pb-4">
           <div className="space-y-4">
-            {plans.map((plan) => (
-              <div 
-                key={plan.name}
-                className={`bg-white rounded-xl p-6 shadow-sm relative ${
-                  plan.popular ? 'ring-2 ring-brand-red' : ''
-                }`}
-              >
-                {plan.popular && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                    <span className="bg-brand-red text-white px-4 py-1 rounded-full text-sm font-semibold flex items-center space-x-1">
-                      <Star className="w-3 h-3 fill-current" />
-                      <span>Most Popular</span>
-                    </span>
-                  </div>
-                )}
-
-                <div className="text-center mb-6">
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">{plan.name}</h3>
-                  <div className="flex items-baseline justify-center space-x-1">
-                    <span className="text-3xl font-bold text-gray-900">{plan.price}</span>
-                    <span className="text-gray-600">/{plan.period}</span>
-                  </div>
-                </div>
-
-                <ul className="space-y-3 mb-6">
-                  {plan.features.map((feature, index) => (
-                    <li key={index} className="flex items-start space-x-3">
-                      <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                      <span className="text-gray-700 text-sm">{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button 
-                  className={`w-full py-3 rounded-xl font-semibold transition-colors ${
-                    plan.current
-                      ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
-                      : plan.popular
-                      ? 'bg-brand-red hover:bg-brand-red-dark text-white'
-                      : 'bg-gray-900 hover:bg-gray-800 text-white'
+            {plans.map((plan) => {
+              const IconComponent = plan.icon;
+              const savings = billingCycle === "annual" ? getAnnualSavings(plan) : null;
+              
+              return (
+                <motion.div 
+                  key={plan.name}
+                  className={`bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm relative ${
+                    plan.popular ? 'ring-2 ring-brand-red' : ''
                   }`}
-                  disabled={plan.current}
+                  whileTap={{ scale: 0.99 }}
                 >
-                  {plan.current ? 'Current Plan' : `Upgrade to ${plan.name}`}
-                </button>
-              </div>
-            ))}
+                  {plan.popular && (
+                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+                      <span className="bg-brand-red text-white px-4 py-1 rounded-full text-sm font-semibold flex items-center space-x-1">
+                        <Star className="w-3 h-3 fill-current" />
+                        <span>Most Popular</span>
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-start gap-4 mb-4">
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                      plan.name === "Enthusiast" ? "bg-gray-100 dark:bg-gray-700" :
+                      plan.name === "Premium" ? "bg-red-100 dark:bg-red-900/30" :
+                      "bg-purple-100 dark:bg-purple-900/30"
+                    }`}>
+                      <IconComponent className={`w-6 h-6 ${
+                        plan.name === "Enthusiast" ? "text-gray-600 dark:text-gray-400" :
+                        plan.name === "Premium" ? "text-brand-red" :
+                        "text-purple-600 dark:text-purple-400"
+                      }`} />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white">{plan.name}</h3>
+                      <p className="text-gray-500 dark:text-gray-400 text-sm">{plan.tagline}</p>
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-bold text-gray-900 dark:text-white">{getPrice(plan)}</span>
+                      {plan.period !== "forever" && (
+                        <span className="text-gray-500 dark:text-gray-400">/{plan.period}</span>
+                      )}
+                      {savings && (
+                        <span className="ml-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs px-2 py-0.5 rounded-full font-bold">
+                          Save {savings}%
+                        </span>
+                      )}
+                    </div>
+                    {billingCycle === "annual" && plan.price.monthly !== "$0" && (
+                      <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+                        Billed annually
+                      </p>
+                    )}
+                  </div>
+
+                  <ul className="space-y-2.5 mb-6">
+                    {plan.features.map((feature, index) => (
+                      <li key={index} className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                        <span className="text-gray-700 dark:text-gray-300 text-sm">{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <motion.button 
+                    className={`w-full py-3.5 rounded-xl font-semibold transition-colors ${
+                      plan.current
+                        ? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                        : plan.popular
+                        ? 'bg-brand-red hover:bg-brand-red-dark text-white shadow-lg shadow-red-500/20'
+                        : 'bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900'
+                    }`}
+                    disabled={plan.current}
+                    whileTap={plan.current ? {} : { scale: 0.98 }}
+                    onClick={() => !plan.current && hapticFeedback("medium")}
+                  >
+                    {plan.current ? 'Current Plan' : `Upgrade to ${plan.name}`}
+                  </motion.button>
+                </motion.div>
+              );
+            })}
           </div>
         </section>
 
-        {/* Features Comparison */}
+        {/* Why Upgrade */}
         <section className="px-4 py-4">
-          <div className="bg-white rounded-xl p-6">
-            <h3 className="font-bold text-gray-900 mb-4">Why Upgrade?</h3>
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm">
+            <h3 className="font-bold text-gray-900 dark:text-white mb-4">Why Upgrade?</h3>
             
             <div className="space-y-4">
               <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                  <Crown className="w-4 h-4 text-blue-600" />
+                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Sparkles className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-gray-900">Expert Knowledge</h4>
-                  <p className="text-gray-600 text-sm">Learn from master distillers and sommeliers</p>
+                  <h4 className="font-semibold text-gray-900 dark:text-white">AI-Powered Scanning</h4>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm">Instantly identify any tequila with our smart camera</p>
                 </div>
               </div>
               
               <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                  <Star className="w-4 h-4 text-green-600" />
+                <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Crown className="w-5 h-5 text-green-600 dark:text-green-400" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-gray-900">Premium Content</h4>
-                  <p className="text-gray-600 text-sm">Access exclusive reviews and tasting guides</p>
+                  <h4 className="font-semibold text-gray-900 dark:text-white">Expert Masterclasses</h4>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm">Learn from master distillers and sommeliers</p>
                 </div>
               </div>
               
               <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                  <Check className="w-4 h-4 text-purple-600" />
+                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Star className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-gray-900">Smart Tracking</h4>
-                  <p className="text-gray-600 text-sm">Organize your collection with advanced features</p>
+                  <h4 className="font-semibold text-gray-900 dark:text-white">Exclusive Access</h4>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm">Get VIP invites and deals on rare bottles</p>
                 </div>
               </div>
             </div>
@@ -169,7 +282,7 @@ export default function Subscription() {
         {/* Footer */}
         <section className="px-4 py-4">
           <div className="text-center">
-            <p className="text-gray-500 text-sm mb-2">
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-2">
               Cancel anytime • 7-day free trial • No hidden fees
             </p>
             <button className="text-brand-red font-medium text-sm">
