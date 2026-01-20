@@ -1,55 +1,78 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  /* Core Colors - Red, White, Black only */
   --background: hsl(0, 0%, 100%);
-  --foreground: hsl(20, 14.3%, 4.1%);
-  --muted: hsl(60, 4.8%, 95.9%);
-  --muted-foreground: hsl(25, 5.3%, 44.7%);
+  --foreground: hsl(0, 0%, 8%);
+  --muted: hsl(0, 0%, 96%);
+  --muted-foreground: hsl(0, 0%, 45%);
   --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(20, 14.3%, 4.1%);
+  --popover-foreground: hsl(0, 0%, 8%);
   --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(20, 14.3%, 4.1%);
-  --border: hsl(20, 5.9%, 90%);
-  --input: hsl(20, 5.9%, 90%);
-  --primary: hsl(207, 90%, 54%);
-  --primary-foreground: hsl(211, 100%, 99%);
-  --secondary: hsl(60, 4.8%, 95.9%);
-  --secondary-foreground: hsl(24, 9.8%, 10%);
-  --accent: hsl(60, 4.8%, 95.9%);
-  --accent-foreground: hsl(24, 9.8%, 10%);
-  --destructive: hsl(0, 84.2%, 60.2%);
-  --destructive-foreground: hsl(60, 9.1%, 97.8%);
-  --ring: hsl(20, 14.3%, 4.1%);
-  --radius: 0.5rem;
+  --card-foreground: hsl(0, 0%, 8%);
+  --border: hsl(0, 0%, 90%);
+  --input: hsl(0, 0%, 96%);
+  --primary: hsl(13, 73%, 57%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(0, 0%, 96%);
+  --secondary-foreground: hsl(0, 0%, 12%);
+  --accent: hsl(0, 0%, 96%);
+  --accent-foreground: hsl(0, 0%, 12%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --ring: hsl(13, 73%, 57%);
+  --radius: 0.75rem;
+  
+  /* Brand Colors */
   --brand-red: hsl(13, 73%, 57%);
-  --brand-red-dark: hsl(13, 73%, 52%);
+  --brand-red-dark: hsl(13, 73%, 50%);
+  --brand-red-light: hsl(13, 73%, 95%);
+  
+  /* Premium Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.03);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 8px 16px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
 }
 
 .dark {
-  --background: hsl(240, 10%, 3.9%);
+  --background: hsl(0, 0%, 7%);
   --foreground: hsl(0, 0%, 98%);
-  --muted: hsl(240, 3.7%, 15.9%);
-  --muted-foreground: hsl(240, 5%, 64.9%);
-  --popover: hsl(240, 10%, 3.9%);
+  --muted: hsl(0, 0%, 15%);
+  --muted-foreground: hsl(0, 0%, 64%);
+  --popover: hsl(0, 0%, 10%);
   --popover-foreground: hsl(0, 0%, 98%);
-  --card: hsl(240, 10%, 3.9%);
+  --card: hsl(0, 0%, 10%);
   --card-foreground: hsl(0, 0%, 98%);
-  --border: hsl(240, 3.7%, 15.9%);
-  --input: hsl(240, 3.7%, 15.9%);
-  --primary: hsl(207, 90%, 54%);
-  --primary-foreground: hsl(211, 100%, 99%);
-  --secondary: hsl(240, 3.7%, 15.9%);
+  --border: hsl(0, 0%, 20%);
+  --input: hsl(0, 0%, 15%);
+  --primary: hsl(13, 73%, 57%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(0, 0%, 15%);
   --secondary-foreground: hsl(0, 0%, 98%);
-  --accent: hsl(240, 3.7%, 15.9%);
+  --accent: hsl(0, 0%, 15%);
   --accent-foreground: hsl(0, 0%, 98%);
-  --destructive: hsl(0, 62.8%, 30.6%);
+  --destructive: hsl(0, 62%, 35%);
   --destructive-foreground: hsl(0, 0%, 98%);
-  --ring: hsl(240, 4.9%, 83.9%);
-  --radius: 0.5rem;
+  --ring: hsl(13, 73%, 57%);
   --brand-red: hsl(13, 73%, 57%);
-  --brand-red-dark: hsl(13, 73%, 52%);
+  --brand-red-dark: hsl(13, 73%, 50%);
+  --brand-red-light: hsl(13, 73%, 20%);
+  
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-card-hover: 0 8px 16px rgba(0, 0, 0, 0.4);
 }
 
 @layer base {
@@ -57,18 +80,201 @@
     @apply border-border;
   }
 
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-family: Arial, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+    letter-spacing: -0.011em;
+  }
+
+  /* Premium Typography Scale */
+  h1 {
+    @apply text-2xl font-bold tracking-tight;
+    letter-spacing: -0.025em;
+  }
+
+  h2 {
+    @apply text-xl font-semibold tracking-tight;
+    letter-spacing: -0.02em;
+  }
+
+  h3 {
+    @apply text-lg font-semibold;
+    letter-spacing: -0.015em;
+  }
+
+  h4 {
+    @apply text-base font-semibold;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    @apply text-base leading-relaxed;
+  }
+
+  small {
+    @apply text-sm text-muted-foreground;
+  }
+}
+
+@layer components {
+  /* Premium Card Component */
+  .premium-card {
+    @apply bg-card rounded-xl border border-border/50;
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .premium-card:hover {
+    box-shadow: var(--shadow-card-hover);
+    @apply border-border;
+  }
+
+  .premium-card-interactive {
+    @apply premium-card cursor-pointer;
+  }
+
+  .premium-card-interactive:hover {
+    transform: translateY(-1px);
+  }
+
+  .premium-card-interactive:active {
+    transform: translateY(0);
+  }
+
+  /* Premium Button Styles */
+  .btn-primary {
+    @apply bg-brand-red text-white font-medium rounded-lg px-4 py-2.5;
+    @apply hover:bg-brand-red-dark active:scale-[0.98];
+    @apply transition-all duration-150 ease-out;
+    box-shadow: 0 1px 2px rgba(225, 87, 63, 0.2);
+  }
+
+  .btn-primary:hover {
+    box-shadow: 0 4px 8px rgba(225, 87, 63, 0.25);
+  }
+
+  .btn-secondary {
+    @apply bg-white dark:bg-gray-800 text-foreground font-medium rounded-lg px-4 py-2.5;
+    @apply border border-border hover:border-gray-300 dark:hover:border-gray-600;
+    @apply active:scale-[0.98] transition-all duration-150 ease-out;
+  }
+
+  .btn-ghost {
+    @apply text-foreground font-medium rounded-lg px-4 py-2.5;
+    @apply hover:bg-muted active:scale-[0.98];
+    @apply transition-all duration-150 ease-out;
+  }
+
+  /* Premium Input Styles */
+  .input-premium {
+    @apply w-full px-4 py-3 bg-muted/50 border border-transparent rounded-xl;
+    @apply text-foreground placeholder:text-muted-foreground;
+    @apply focus:outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10;
+    @apply transition-all duration-150;
+  }
+
+  /* Premium Badge */
+  .badge-premium {
+    @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium;
+    @apply bg-muted text-muted-foreground;
+  }
+
+  .badge-primary {
+    @apply badge-premium bg-brand-red/10 text-brand-red;
+  }
+
+  /* Section Styles */
+  .section-header {
+    @apply flex items-center justify-between mb-4;
+  }
+
+  .section-title {
+    @apply text-lg font-semibold text-foreground tracking-tight;
+  }
+
+  .section-link {
+    @apply text-sm font-medium text-brand-red hover:text-brand-red-dark transition-colors;
+  }
+
+  /* Stat Card */
+  .stat-card {
+    @apply text-center p-3;
+  }
+
+  .stat-value {
+    @apply text-xl font-bold text-foreground tracking-tight;
+  }
+
+  .stat-label {
+    @apply text-xs text-muted-foreground font-medium uppercase tracking-wide;
+  }
+
+  /* Divider */
+  .divider {
+    @apply h-px bg-border my-4;
+  }
+
+  /* Avatar */
+  .avatar {
+    @apply rounded-full object-cover ring-2 ring-white dark:ring-gray-800;
+  }
+
+  .avatar-sm {
+    @apply w-8 h-8;
+  }
+
+  .avatar-md {
+    @apply w-10 h-10;
+  }
+
+  .avatar-lg {
+    @apply w-12 h-12;
+  }
+
+  /* Post Card Premium */
+  .post-card {
+    @apply premium-card p-4;
+  }
+
+  .post-header {
+    @apply flex items-start gap-3 mb-3;
+  }
+
+  .post-author {
+    @apply font-semibold text-foreground text-sm;
+  }
+
+  .post-time {
+    @apply text-xs text-muted-foreground;
+  }
+
+  .post-content {
+    @apply text-foreground text-sm leading-relaxed mb-3;
+  }
+
+  .post-actions {
+    @apply flex items-center gap-4 pt-3 border-t border-border/50;
+  }
+
+  .post-action-btn {
+    @apply flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors;
   }
 }
 
 @layer utilities {
   .mobile-container {
-    width: 375px;
-    max-width: 375px;
+    width: 100%;
+    max-width: 430px;
   }
 
   .touch-target {
@@ -90,6 +296,7 @@
     -webkit-tap-highlight-color: rgba(0,0,0,0);
   }
 
+  /* Brand Colors */
   .brand-red {
     color: var(--brand-red);
   }
@@ -98,66 +305,92 @@
     background-color: var(--brand-red);
   }
 
-  /* Tequila Slider Styling */
-  .agave-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    height: 12px;
-    border-radius: 6px;
-    outline: none;
-    opacity: 0.9;
-    transition: opacity 0.2s;
-  }
-
-  .agave-slider:hover {
-    opacity: 1;
-  }
-
-  /* Webkit browsers (Chrome, Safari) */
-  .agave-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #e2664b;
-    cursor: pointer;
-    border: 2px solid #ffffff;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  }
-
-  /* Firefox */
-  .agave-slider::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #e2664b;
-    cursor: pointer;
-    border: 2px solid #ffffff;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  }
-
-  /* Remove the track styling for Firefox */
-  .agave-slider::-moz-range-track {
-    background: transparent;
-    border: none;
-  }
-
   .bg-brand-red-dark {
     background-color: var(--brand-red-dark);
+  }
+
+  .bg-brand-red-light {
+    background-color: var(--brand-red-light);
   }
 
   .border-brand-red {
     border-color: var(--brand-red);
   }
 
-  @media (max-width: 375px) {
-    .mobile-container {
-      width: 100vw;
-    }
+  .ring-brand-red {
+    --tw-ring-color: var(--brand-red);
   }
 
-  /* Safe area utilities for notched devices (iPhone X+) */
+  /* Premium Shadows */
+  .shadow-premium-sm {
+    box-shadow: var(--shadow-sm);
+  }
+
+  .shadow-premium-md {
+    box-shadow: var(--shadow-md);
+  }
+
+  .shadow-premium-lg {
+    box-shadow: var(--shadow-lg);
+  }
+
+  .shadow-premium-card {
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Glass Effect */
+  .glass {
+    @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl;
+  }
+
+  .glass-strong {
+    @apply bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl;
+  }
+
+  /* Tequila Slider Styling */
+  .agave-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    outline: none;
+    background: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .agave-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--brand-red);
+    cursor: pointer;
+    border: 3px solid white;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    transition: transform 0.15s ease;
+  }
+
+  .agave-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+  }
+
+  .agave-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--brand-red);
+    cursor: pointer;
+    border: 3px solid white;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  }
+
+  .agave-slider::-moz-range-track {
+    background: transparent;
+    border: none;
+  }
+
+  /* Safe area utilities */
   .safe-area-top {
     padding-top: env(safe-area-inset-top, 0);
   }
@@ -209,5 +442,19 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border-width: 0;
+  }
+
+  /* Text utilities */
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-red to-red-500;
   }
 }
