@@ -21,16 +21,21 @@ function DesktopDiscover() {
   const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
     queryKey: ["/api/brands"],
     enabled: viewMode === "brands" && !searchQuery.trim(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const { data: searchedBrands, isLoading: searchBrandsLoading } = useQuery<Brand[]>({
     queryKey: [`/api/brands/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "brands" && !!searchQuery.trim(),
+    staleTime: 60 * 1000,
   });
 
   const { data: distilleries, isLoading: distilleriesLoading } = useQuery<Distillery[]>({
     queryKey: [`/api/distilleries/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "distilleries",
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const brands = searchQuery.trim() ? searchedBrands : allBrands;
@@ -319,16 +324,21 @@ function MobileDiscover() {
   const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
     queryKey: ["/api/brands"],
     enabled: viewMode === "brands" && !searchQuery.trim(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const { data: searchedBrands, isLoading: searchBrandsLoading } = useQuery<Brand[]>({
     queryKey: [`/api/brands/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "brands" && !!searchQuery.trim(),
+    staleTime: 60 * 1000,
   });
 
   const { data: distilleries, isLoading: distilleriesLoading } = useQuery<Distillery[]>({
     queryKey: [`/api/distilleries/search?q=${encodeURIComponent(searchQuery)}`],
     enabled: viewMode === "distilleries",
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const brands = searchQuery.trim() ? searchedBrands : allBrands;

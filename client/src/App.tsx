@@ -88,6 +88,16 @@ function App() {
     if (!hasSeenOnboarding) {
       setShowOnboarding(true);
     }
+    
+    // Prefetch brands and distilleries for instant discover page loading
+    queryClient.prefetchQuery({
+      queryKey: ["/api/brands"],
+      staleTime: 5 * 60 * 1000,
+    });
+    queryClient.prefetchQuery({
+      queryKey: [`/api/distilleries/search?q=${encodeURIComponent("")}`],
+      staleTime: 5 * 60 * 1000,
+    });
   }, []);
 
   const handleOnboardingComplete = () => {
