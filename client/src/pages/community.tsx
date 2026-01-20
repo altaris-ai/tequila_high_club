@@ -263,61 +263,61 @@ export default function Community() {
     <MobileLayout>
       <PageTransition>
         <main 
-          className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen"
+          className="pb-20 bg-gray-50/50 dark:bg-gray-900 min-h-screen"
         >
-          <section className="bg-white dark:bg-gray-800 px-4 py-4 border-b border-gray-100 dark:border-gray-700">
-            <div className="flex justify-around mb-4">
+          <section className="bg-white dark:bg-gray-900 px-4 py-5 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex justify-around mb-5">
               <motion.button 
-                className="text-center" 
+                className="stat-card" 
                 data-testid="stat-following"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="text-xl font-bold text-gray-900 dark:text-white">128</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">Following</div>
+                <div className="stat-value">128</div>
+                <div className="stat-label">Following</div>
               </motion.button>
               <motion.button 
-                className="text-center" 
+                className="stat-card" 
                 data-testid="stat-followers"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="text-xl font-bold text-gray-900 dark:text-white">1.2K</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">Followers</div>
+                <div className="stat-value">1.2K</div>
+                <div className="stat-label">Followers</div>
               </motion.button>
               <motion.button 
-                className="text-center" 
+                className="stat-card" 
                 data-testid="stat-likes"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="text-xl font-bold text-gray-900 dark:text-white">5.4K</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">Likes</div>
+                <div className="stat-value">5.4K</div>
+                <div className="stat-label">Likes</div>
               </motion.button>
             </div>
             
-            <div className="flex gap-2">
+            <div className="flex gap-2.5">
               <Link href="/messages" className="flex-1">
                 <motion.button 
-                  className="flex items-center justify-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 rounded-lg py-2.5 px-3 transition-all w-full"
+                  className="btn-secondary flex items-center justify-center gap-2 w-full"
                   data-testid="button-messages"
                   whileTap={{ scale: 0.97 }}
                   onClick={() => hapticFeedback('light')}
                 >
-                  <Send className="w-4 h-4 text-gray-700 dark:text-gray-300" />
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Messages</span>
+                  <Send className="w-4 h-4" />
+                  <span className="text-sm">Messages</span>
                 </motion.button>
               </Link>
               
               <Link href="/send-shot" className="flex-1">
                 <motion.button 
-                  className="flex items-center justify-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 hover:border-brand-red rounded-lg py-2.5 px-3 transition-all w-full"
+                  className="btn-secondary flex items-center justify-center gap-2 w-full hover:border-brand-red"
                   data-testid="button-send-shot"
                   whileTap={{ scale: 0.97 }}
                   onClick={() => hapticFeedback('light')}
                 >
                   <Gift className="w-4 h-4 text-brand-red" />
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Send Shot</span>
+                  <span className="text-sm">Send Shot</span>
                 </motion.button>
               </Link>
               
@@ -326,25 +326,25 @@ export default function Community() {
                   hapticFeedback('medium');
                   setIsCreateModalOpen(true);
                 }}
-                className="flex items-center justify-center gap-2 bg-brand-red hover:bg-red-600 rounded-lg py-2.5 px-4 transition-all text-white"
+                className="btn-primary flex items-center justify-center gap-2"
                 data-testid="button-create-post"
                 whileTap={{ scale: 0.97 }}
               >
                 <Edit3 className="w-4 h-4" />
-                <span className="text-sm font-medium">Post</span>
+                <span className="text-sm">Post</span>
               </motion.button>
             </div>
           </section>
 
-          <section className="bg-white dark:bg-gray-800 px-4 py-3 border-b border-gray-100 dark:border-gray-700 sticky top-16 z-30">
-            <div className="flex justify-center space-x-4">
+          <section className="bg-white dark:bg-gray-900 px-4 py-3 border-b border-gray-100 dark:border-gray-800 sticky top-16 z-30">
+            <div className="flex justify-center gap-2">
               {(['latest', 'popular', 'reviews'] as const).map((tab) => (
                 <motion.button
                   key={tab}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                  className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
                     activeFilter === tab 
-                      ? 'bg-brand-red text-white' 
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      ? 'bg-brand-red text-white shadow-sm' 
+                      : 'text-gray-500 dark:text-gray-400 hover:text-foreground hover:bg-gray-100 dark:hover:bg-gray-800'
                   }`}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => handleFilterChange(tab)}
@@ -368,37 +368,37 @@ export default function Community() {
                     items={getPostContextMenuItems(post)}
                   >
                     <motion.div 
-                      className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm dark:shadow-gray-900/20 relative"
+                      className="premium-card p-4 relative"
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.05, 0.5) }}
                     >
-                      <div className="flex items-center space-x-3 mb-3">
+                      <div className="post-header">
                         <Link href={`/user/${post.username}`}>
                           <motion.img 
                             src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
                             alt="User avatar"
-                            className="w-10 h-10 rounded-full object-cover cursor-pointer"
+                            className="avatar avatar-md cursor-pointer"
                             data-testid={`img-avatar-${post.id}`}
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
                           />
                         </Link>
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <Link href={`/user/${post.username}`}>
                             <h4 
-                              className="font-semibold text-gray-900 dark:text-white text-sm hover:text-brand-red cursor-pointer transition-colors"
+                              className="post-author hover:text-brand-red cursor-pointer transition-colors truncate"
                               data-testid={`link-username-${post.id}`}
                             >
                               @{post.username}
                             </h4>
                           </Link>
-                          <p className="text-gray-500 dark:text-gray-400 text-xs">{formatTimeAgo(post.createdAt)}</p>
+                          <p className="post-time">{formatTimeAgo(post.createdAt)}</p>
                         </div>
                         {post.rating && (
-                          <div className="flex items-center space-x-1">
+                          <div className="flex items-center gap-1 bg-brand-red/10 px-2.5 py-1 rounded-full">
                             <span className="text-brand-red text-sm font-semibold">{post.rating}</span>
-                            <Star className="text-brand-red w-4 h-4 fill-current" />
+                            <Star className="text-brand-red w-3.5 h-3.5 fill-current" />
                           </div>
                         )}
                       </div>
@@ -435,16 +435,14 @@ export default function Community() {
                         <AnimatedHeart show={showHeartAnimation === post.id} />
                       </div>
                       
-                      <p className="text-gray-800 dark:text-gray-200 text-sm mb-3">{parseContent(post.content)}</p>
+                      <p className="post-content">{parseContent(post.content)}</p>
                       
-                      <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
-                        <div className="flex items-center space-x-5">
+                      <div className="post-actions">
+                        <div className="flex items-center gap-5">
                           <motion.button 
                             onClick={() => handleLikeClick(post.id)}
-                            className={`flex items-center space-x-1.5 transition-colors ${
-                              likedPosts.has(post.id) 
-                                ? 'text-brand-red' 
-                                : 'text-gray-500 dark:text-gray-400 hover:text-brand-red'
+                            className={`post-action-btn ${
+                              likedPosts.has(post.id) ? 'text-brand-red' : ''
                             }`}
                             data-testid={`button-like-${post.id}`}
                             whileTap={{ scale: 1.2 }}
@@ -453,42 +451,38 @@ export default function Community() {
                               animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
                               transition={{ duration: 0.3 }}
                             >
-                              <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                              <Heart className={`w-[18px] h-[18px] ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
                             </motion.div>
-                            <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
+                            <span className="text-[13px] font-medium">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
                           </motion.button>
                           <motion.button 
-                            className="flex items-center space-x-1.5 text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
+                            className="post-action-btn"
                             data-testid={`button-comment-${post.id}`}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => hapticFeedback('light')}
                           >
-                            <MessageCircle className="w-5 h-5" />
-                            <span className="text-sm">{post.comments}</span>
+                            <MessageCircle className="w-[18px] h-[18px]" />
+                            <span className="text-[13px] font-medium">{post.comments}</span>
                           </motion.button>
                           <motion.button 
-                            className="text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors"
+                            className="post-action-btn"
                             data-testid={`button-share-${post.id}`}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => handleShare(post)}
                           >
-                            <Share2 className="w-5 h-5" />
+                            <Share2 className="w-[18px] h-[18px]" />
                           </motion.button>
                         </div>
-                        <div className="flex items-center space-x-3">
-                          <motion.button 
-                            className={`transition-colors ${
-                              savedPosts.has(post.id)
-                                ? 'text-brand-red'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-brand-red'
-                            }`}
-                            data-testid={`button-save-${post.id}`}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => saveMutation.mutate(post.id)}
-                          >
-                            <Bookmark className={`w-5 h-5 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                          </motion.button>
-                        </div>
+                        <motion.button 
+                          className={`post-action-btn ${
+                            savedPosts.has(post.id) ? 'text-brand-red' : ''
+                          }`}
+                          data-testid={`button-save-${post.id}`}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => saveMutation.mutate(post.id)}
+                        >
+                          <Bookmark className={`w-[18px] h-[18px] ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                        </motion.button>
                       </div>
 
                       {post.topComments && post.topComments.length > 0 && (

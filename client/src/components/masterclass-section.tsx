@@ -49,15 +49,15 @@ export default function MasterclassSection() {
   return (
     <>
       <section className="mb-6">
-        <div className="flex items-center justify-between px-4 mb-4">
-          <h2 className="text-lg font-bold text-gray-900">Masterclasses</h2>
+        <div className="section-header px-4">
+          <h2 className="section-title">Masterclasses</h2>
           {isApp ? (
             <Link href="/my-masterclasses">
-              <button className="brand-red font-semibold text-sm">See All</button>
+              <span className="section-link">See All</span>
             </Link>
           ) : (
             <button 
-              className="brand-red font-semibold text-sm"
+              className="section-link"
               onClick={() => setShowDownloadModal(true)}
             >
               See All
@@ -65,37 +65,37 @@ export default function MasterclassSection() {
           )}
         </div>
         
-        <div className="flex space-x-4 px-4 overflow-x-auto scrollbar-hide">
+        <div className="flex gap-3 px-4 overflow-x-auto scrollbar-hide pb-2">
           {masterclasses?.map((masterclass) => {
             const isPremium = masterclass.tier !== 'free';
             const isLockedOnWeb = isWeb && isPremium;
             
             const cardContent = (
-              <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer relative">
+              <div className="flex-shrink-0 w-[260px] premium-card-interactive overflow-hidden">
                 <div className="relative">
                   <img 
                     src={masterclass.imageUrl || tequilaTerroir} 
                     alt={`${masterclass.title} instructor`}
-                    className={`w-full h-32 object-cover rounded-t-xl ${isLockedOnWeb ? 'filter brightness-75' : ''}`}
+                    className={`w-full h-36 object-cover ${isLockedOnWeb ? 'filter brightness-75' : ''}`}
                   />
                   {isLockedOnWeb && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-t-xl">
-                      <div className="bg-white/90 rounded-full px-3 py-1.5 flex items-center gap-1.5">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                      <div className="glass-strong rounded-full px-3 py-1.5 flex items-center gap-1.5">
                         <Download className="w-4 h-4 text-brand-red" />
-                        <span className="text-xs font-semibold text-gray-900">Get App</span>
+                        <span className="text-xs font-semibold text-foreground">Get App</span>
                       </div>
                     </div>
                   )}
                 </div>
                 <div className="p-4">
-                  <h3 className="font-bold text-gray-900 text-sm mb-1">{masterclass.title}</h3>
-                  <p className="text-gray-600 text-xs mb-2">with {masterclass.instructor}</p>
+                  <h3 className="font-semibold text-foreground text-sm mb-1 line-clamp-1">{masterclass.title}</h3>
+                  <p className="text-muted-foreground text-xs mb-3">with {masterclass.instructor}</p>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">{masterclass.duration}</span>
-                    <span className={`text-xs px-2 py-1 rounded-full ${
+                    <span className="text-xs text-muted-foreground">{masterclass.duration}</span>
+                    <span className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${
                       masterclass.tier === 'free' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-amber-100 text-amber-800'
+                        ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400' 
+                        : 'bg-brand-red/10 text-brand-red'
                     }`}>
                       {masterclass.tier === 'free' ? 'Free' : 'Premium'}
                     </span>

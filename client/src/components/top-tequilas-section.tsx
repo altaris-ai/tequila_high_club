@@ -50,28 +50,35 @@ export default function TopTequilasSection() {
 
   return (
     <section className="px-4 mb-6">
-      <h2 className="text-lg font-bold text-gray-900 mb-4">This Week's Top 10</h2>
+      <div className="section-header mb-4">
+        <h2 className="section-title">This Week's Top 10</h2>
+        <Link href="/discover">
+          <span className="section-link">View All</span>
+        </Link>
+      </div>
       
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {topTequilas.slice(0, 10).map((tequila, index) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-            <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center space-x-4 hover:shadow-md transition-shadow cursor-pointer">
-              <div className={`w-8 h-8 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0`}>
-                <span className="text-white font-bold text-sm">{index + 1}</span>
+            <div className="premium-card-interactive p-3.5 flex items-center gap-3">
+              <div className={`w-7 h-7 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0 shadow-sm`}>
+                <span className="text-white font-bold text-xs">{index + 1}</span>
               </div>
-              <img 
-                src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
-                alt={`${tequila.name} bottle`}
-                className="w-16 h-16 object-contain rounded-lg flex-shrink-0 bg-gray-50"
-              />
+              <div className="w-14 h-14 rounded-lg bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 flex items-center justify-center flex-shrink-0">
+                <img 
+                  src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
+                  alt={`${tequila.name} bottle`}
+                  className="w-12 h-12 object-contain"
+                />
+              </div>
               <div className="flex-grow min-w-0">
-                <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
-                <p className="text-gray-600 text-xs truncate">{tequila.type}</p>
-                <p className="text-gray-500 text-xs">{tequila.priceRange}</p>
+                <h3 className="font-semibold text-foreground text-sm truncate">{tequila.name}</h3>
+                <p className="text-muted-foreground text-xs truncate">{tequila.type}</p>
+                <p className="text-muted-foreground/70 text-[11px]">{tequila.priceRange}</p>
               </div>
-              <div className="flex items-center space-x-1 flex-shrink-0">
-                <span className="brand-red font-bold text-sm">{tequila.rating}</span>
-                <Star className="brand-red w-4 h-4 fill-current" />
+              <div className="flex items-center gap-1 bg-brand-red/10 px-2 py-1 rounded-full flex-shrink-0">
+                <span className="text-brand-red font-bold text-sm">{tequila.rating}</span>
+                <Star className="text-brand-red w-3.5 h-3.5 fill-current" />
               </div>
             </div>
           </Link>

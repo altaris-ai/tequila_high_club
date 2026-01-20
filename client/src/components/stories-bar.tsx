@@ -144,34 +144,34 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
 
   return (
     <>
-      <div className="flex space-x-3 px-4 py-3 overflow-x-auto scrollbar-hide bg-white border-b">
-        <button className="flex flex-col items-center space-y-1 flex-shrink-0">
-          <div className="relative w-16 h-16 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center">
-            <Plus className="w-6 h-6 text-gray-400" />
+      <div className="flex space-x-4 px-4 py-4 overflow-x-auto scrollbar-hide bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+        <button className="flex flex-col items-center space-y-1.5 flex-shrink-0 group">
+          <div className="relative w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all group-hover:border-brand-red group-hover:scale-105 group-active:scale-95">
+            <Plus className="w-6 h-6 text-gray-400 group-hover:text-brand-red transition-colors" />
           </div>
-          <span className="text-xs text-gray-500">Your Story</span>
+          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Your Story</span>
         </button>
 
         {storyGroups.map((group, idx) => (
           <button
             key={group.userId}
             onClick={() => openStory(idx)}
-            className="flex flex-col items-center space-y-1 flex-shrink-0"
+            className="flex flex-col items-center space-y-1.5 flex-shrink-0 group"
           >
             <div
-              className={`w-16 h-16 rounded-full p-0.5 ${
+              className={`w-[68px] h-[68px] rounded-full p-[3px] transition-transform group-hover:scale-105 group-active:scale-95 ${
                 group.hasUnviewed
-                  ? "bg-gradient-to-tr from-amber-500 via-red-500 to-purple-500"
-                  : "bg-gray-300"
+                  ? "bg-gradient-to-br from-brand-red via-red-500 to-orange-400"
+                  : "bg-gray-200 dark:bg-gray-700"
               }`}
             >
               <img
                 src={group.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"}
                 alt={group.username}
-                className="w-full h-full rounded-full object-cover border-2 border-white"
+                className="w-full h-full rounded-full object-cover border-[3px] border-white dark:border-gray-900"
               />
             </div>
-            <span className="text-xs text-gray-700 truncate w-16 text-center">
+            <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate w-[68px] text-center">
               {group.username}
             </span>
           </button>

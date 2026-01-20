@@ -43,29 +43,33 @@ export default function FeaturedTequilasScroll() {
   }
 
   return (
-    <section className="mb-6">
-      <div className="px-4 mb-4">
-        <h2 className="text-lg font-bold text-gray-900">Featured Tequilas</h2>
+    <section className="mb-6 pt-4">
+      <div className="section-header px-4">
+        <h2 className="section-title">Featured Tequilas</h2>
+        <Link href="/discover">
+          <span className="section-link">See All</span>
+        </Link>
       </div>
       
-      <div className="flex space-x-3 pl-4 overflow-x-auto scrollbar-hide">
+      <div className="flex gap-3 pl-4 pr-4 overflow-x-auto scrollbar-hide pb-2">
         {tequilas.slice(0, 5).map((tequila) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-            <div className="flex-shrink-0 w-36 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
-              <div className="relative">
+            <div className="flex-shrink-0 w-[140px] premium-card-interactive overflow-hidden">
+              <div className="relative bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700">
                 <img 
                   src={tequila.imageUrl || "https://images.unsplash.com/photo-1613743983303-b3e89f8a2b80?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300"} 
                   alt={tequila.name}
-                  className="w-full h-52 object-contain rounded-t-xl bg-gray-50"
+                  className="w-full h-44 object-contain"
                 />
-                <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1">
-                  <span className="text-sm font-bold brand-red">{tequila.rating} ⭐</span>
+                <div className="absolute top-2 right-2 glass rounded-full px-2 py-0.5 flex items-center gap-0.5">
+                  <span className="text-xs font-bold text-foreground">{tequila.rating}</span>
+                  <span className="text-[10px]">⭐</span>
                 </div>
               </div>
               <div className="p-3">
-                <h3 className="font-bold text-gray-900 text-sm mb-1 line-clamp-1">{tequila.name}</h3>
-                <p className="text-gray-600 text-xs mb-1 line-clamp-1">{tequila.brand}</p>
-                <span className="text-xs text-gray-500">{tequila.type}</span>
+                <h3 className="font-semibold text-foreground text-sm mb-0.5 line-clamp-1">{tequila.name}</h3>
+                <p className="text-muted-foreground text-xs mb-1.5 line-clamp-1">{tequila.brand}</p>
+                <span className="badge-primary text-[10px]">{tequila.type}</span>
               </div>
             </div>
           </Link>
