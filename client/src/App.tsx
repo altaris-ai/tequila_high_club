@@ -39,6 +39,8 @@ import SendShot from "@/pages/send-shot";
 import VenueDashboard from "@/pages/venue-dashboard";
 import WhyGetApp from "@/pages/why-get-app";
 import UserProfile from "@/pages/user-profile";
+import TasteProfile from "@/pages/taste-profile";
+import AnalyticsDashboard from "@/pages/analytics-dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -75,6 +77,8 @@ function Router() {
       <Route path="/get-the-app" component={WhyGetApp} />
       <Route path="/why-get-app" component={WhyGetApp} />
       <Route path="/user/:username" component={UserProfile} />
+      <Route path="/taste-profile" component={TasteProfile} />
+      <Route path="/analytics" component={AnalyticsDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

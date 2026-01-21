@@ -420,13 +420,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tequilaId = parseInt(req.params.id);
       
       // For now, assume user ID is 1 (would come from authentication)
+      const userId = 1;
       const reviewData = {
-        userId: 1,
+        userId,
         tequilaId,
         ...req.body
       };
 
       const review = await storage.createTequilaReview(reviewData);
+      
+      // Update user's taste profile based on this rating
+      try {
+        const tequila = await storage.getTequila(tequilaId);
+        if (tequila) {
+          await storage.updateTasteProfileFromRating(userId, tequilaId, review.totalRating, tequila.type);
+        }
+      } catch (profileError) {
+        console.error('Failed to update taste profile:', profileError);
+      }
+      
+      // Log analytics event
+      try {
+        await storage.logAnalyticsEvent({
+          userId,
+          eventType: 'rating',
+          tequilaId,
+          eventData: { rating: review.totalRating }
+        });
+      } catch (analyticsError) {
+        console.error('Failed to log analytics:', analyticsError);
+      }
+      
       res.json(review);
     } catch (error) {
       res.status(500).json({ message: "Failed to create review" });
@@ -1045,6 +1069,54 @@ Respond ONLY with valid JSON in this exact format:
 
       console.log('Using world-class scanner...');
       const result = await worldClassScan(image);
+      
+      // Log analytics and update profile for scan
+      const userId = 1; // Would come from authentication
+      
+      // Log to scan history
+      try {
+        await storage.logScanHistory({
+          userId,
+          matchedTequilaId: result.primaryMatch?.tequila?.id || null,
+          matchedBrandId: result.primaryMatch?.brand?.id || null,
+          confidence: result.primaryMatch?.confidence || null,
+          wasConfirmed: null,
+          imageQuality: result.imageQuality?.score || null,
+          detectedBrand: result.primaryMatch?.brand?.name || null,
+          detectedType: result.primaryMatch?.tequila?.type || null,
+        });
+      } catch (historyError) {
+        console.error('Failed to log scan history:', historyError);
+      }
+      
+      // Log analytics event
+      try {
+        await storage.logAnalyticsEvent({
+          userId,
+          eventType: 'scan',
+          brandId: result.primaryMatch?.brand?.id,
+          tequilaId: result.primaryMatch?.tequila?.id,
+          eventData: { 
+            confidence: result.primaryMatch?.confidence,
+            detectedBrand: result.primaryMatch?.brand?.name
+          }
+        });
+      } catch (analyticsError) {
+        console.error('Failed to log scan analytics:', analyticsError);
+      }
+      
+      // Update taste profile from scan if tequila was identified
+      if (result.primaryMatch?.found && result.primaryMatch?.tequila?.id) {
+        try {
+          const tequila = await storage.getTequila(result.primaryMatch.tequila.id);
+          if (tequila) {
+            await storage.updateTasteProfileFromScan(userId, tequila.id, tequila.type);
+          }
+        } catch (profileError) {
+          console.error('Failed to update taste profile from scan:', profileError);
+        }
+      }
+      
       res.json(result);
     } catch (error: any) {
       console.error('World-class scan error:', error);
@@ -1052,6 +1124,81 @@ Respond ONLY with valid JSON in this exact format:
         success: false,
         message: error.message || "Scan failed"
       });
+    }
+  });
+
+  // ============= TASTE PROFILE & PERSONALIZED RECOMMENDATIONS =============
+  
+  // Get user's taste profile
+  app.get("/api/taste-profile/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const profile = await storage.getUserTasteProfile(userId);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching taste profile:", error);
+      res.status(500).json({ error: "Failed to fetch taste profile" });
+    }
+  });
+
+  // Update user's taste profile based on a rating
+  app.post("/api/taste-profile/update", async (req, res) => {
+    try {
+      const { userId, tequilaId, rating, type } = req.body;
+      const profile = await storage.updateTasteProfileFromRating(userId, tequilaId, rating, type);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating taste profile:", error);
+      res.status(500).json({ error: "Failed to update taste profile" });
+    }
+  });
+
+  // Get personalized "Tequilas You'll Love" recommendations
+  app.get("/api/recommendations/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 10;
+      const recommendations = await storage.getPersonalizedRecommendations(userId, limit);
+      res.json(recommendations);
+    } catch (error) {
+      console.error("Error fetching recommendations:", error);
+      res.status(500).json({ error: "Failed to fetch recommendations" });
+    }
+  });
+
+  // ============= ANALYTICS DASHBOARD =============
+  
+  // Log analytics event
+  app.post("/api/analytics/event", async (req, res) => {
+    try {
+      const event = await storage.logAnalyticsEvent(req.body);
+      res.json(event);
+    } catch (error) {
+      console.error("Error logging analytics event:", error);
+      res.status(500).json({ error: "Failed to log event" });
+    }
+  });
+
+  // Get analytics dashboard data
+  app.get("/api/analytics/dashboard", async (req, res) => {
+    try {
+      const dashboard = await storage.getAnalyticsDashboard();
+      res.json(dashboard);
+    } catch (error) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
+  });
+
+  // Get user analytics
+  app.get("/api/analytics/user/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const analytics = await storage.getUserAnalytics(userId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching user analytics:", error);
+      res.status(500).json({ error: "Failed to fetch user analytics" });
     }
   });
 

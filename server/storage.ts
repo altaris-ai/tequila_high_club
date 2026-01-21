@@ -27,8 +27,17 @@ import {
   venueMenuItems,
   paymentMethods,
   venueAnalytics,
+  userTasteProfiles,
+  analyticsEvents,
+  scanHistory,
   type User, 
   type InsertUser,
+  type UserTasteProfile,
+  type InsertUserTasteProfile,
+  type AnalyticsEvent,
+  type InsertAnalyticsEvent,
+  type ScanHistory,
+  type InsertScanHistory,
   type Brand,
   type InsertBrand,
   type Tequila,
@@ -334,6 +343,32 @@ export interface IStorage {
   isFollowingUser(followerId: number, followingId: number): Promise<boolean>;
   getFollowers(userId: number): Promise<User[]>;
   getFollowing(userId: number): Promise<User[]>;
+
+  // Taste Profiles & Personalized Recommendations
+  getUserTasteProfile(userId: number): Promise<UserTasteProfile | null>;
+  updateTasteProfileFromRating(userId: number, tequilaId: number, rating: number, type: string): Promise<UserTasteProfile>;
+  updateTasteProfileFromScan(userId: number, tequilaId: number, type: string): Promise<UserTasteProfile>;
+  getPersonalizedRecommendations(userId: number, limit?: number): Promise<Tequila[]>;
+  logScanHistory(data: InsertScanHistory): Promise<ScanHistory>;
+
+  // Analytics Dashboard
+  logAnalyticsEvent(event: InsertAnalyticsEvent): Promise<AnalyticsEvent>;
+  getAnalyticsDashboard(): Promise<{
+    totalScans: number;
+    totalRatings: number;
+    totalUsers: number;
+    activeUsers24h: number;
+    topTequilasByScans: { tequilaId: number; name: string; scanCount: number }[];
+    topBrandsByEngagement: { brandId: number; name: string; engagementCount: number }[];
+    recentEvents: AnalyticsEvent[];
+  }>;
+  getUserAnalytics(userId: number): Promise<{
+    totalScans: number;
+    totalRatings: number;
+    totalPosts: number;
+    favoriteType: string | null;
+    recentActivity: AnalyticsEvent[];
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -667,6 +702,21 @@ export class MemStorage implements IStorage {
   async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> { return []; }
   async sendMessage(message: InsertMessage): Promise<Message> { throw new Error("Not implemented"); }
   async markMessagesAsRead(conversationId: number, userId: number): Promise<void> {}
+  
+  // Stub implementations for new interface methods
+  async followUser(followerId: number, followingId: number): Promise<any> { throw new Error("Not implemented"); }
+  async unfollowUser(followerId: number, followingId: number): Promise<void> {}
+  async isFollowingUser(followerId: number, followingId: number): Promise<boolean> { return false; }
+  async getFollowers(userId: number): Promise<User[]> { return []; }
+  async getFollowing(userId: number): Promise<User[]> { return []; }
+  async getUserTasteProfile(userId: number): Promise<UserTasteProfile | null> { return null; }
+  async updateTasteProfileFromRating(userId: number, tequilaId: number, rating: number, type: string): Promise<UserTasteProfile> { throw new Error("Not implemented"); }
+  async updateTasteProfileFromScan(userId: number, tequilaId: number, type: string): Promise<UserTasteProfile> { throw new Error("Not implemented"); }
+  async getPersonalizedRecommendations(userId: number, limit?: number): Promise<Tequila[]> { return []; }
+  async logScanHistory(data: InsertScanHistory): Promise<ScanHistory> { throw new Error("Not implemented"); }
+  async logAnalyticsEvent(event: InsertAnalyticsEvent): Promise<AnalyticsEvent> { throw new Error("Not implemented"); }
+  async getAnalyticsDashboard(): Promise<any> { return { totalScans: 0, totalRatings: 0, totalUsers: 0, activeUsers24h: 0, topTequilasByScans: [], topBrandsByEngagement: [], recentEvents: [] }; }
+  async getUserAnalytics(userId: number): Promise<any> { return { totalScans: 0, totalRatings: 0, totalPosts: 0, favoriteType: null, recentActivity: [] }; }
 }
 
 // DatabaseStorage implementation
@@ -2573,6 +2623,360 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(users, eq(userFollows.followingId, users.id))
       .where(eq(userFollows.followerId, userId));
     return results.map(r => r.user);
+  }
+
+  // ============================================
+  // TASTE PROFILE & PERSONALIZED RECOMMENDATIONS
+  // ============================================
+  
+  async getUserTasteProfile(userId: number): Promise<UserTasteProfile | null> {
+    const [profile] = await db
+      .select()
+      .from(userTasteProfiles)
+      .where(eq(userTasteProfiles.userId, userId))
+      .limit(1);
+    return profile || null;
+  }
+
+  async updateTasteProfileFromRating(userId: number, tequilaId: number, rating: number, type: string): Promise<UserTasteProfile> {
+    // Get the tequila to extract flavor profiles
+    const tequila = await this.getTequila(tequilaId);
+    
+    // Get or create taste profile
+    let profile = await this.getUserTasteProfile(userId);
+    
+    if (!profile) {
+      // Create new profile
+      const [newProfile] = await db
+        .insert(userTasteProfiles)
+        .values({ userId })
+        .returning();
+      profile = newProfile;
+    }
+
+    // Calculate new preference scores based on rating (high rating = increase preference)
+    const ratingWeight = (rating - 50) / 50; // -1 to 1 scale
+    const updateAmount = Math.round(ratingWeight * 10); // -10 to +10 adjustment
+
+    // Update flavor preferences based on tequila's flavors
+    const flavors = (tequila?.flavors as string[]) || [];
+    const flavorUpdates: Record<string, number> = {};
+    
+    // Map common flavors to profile fields
+    const flavorMapping: Record<string, keyof typeof profile> = {
+      'agave': 'agaveForward',
+      'oak': 'oak',
+      'vanilla': 'vanilla',
+      'citrus': 'citrus',
+      'lemon': 'citrus',
+      'lime': 'citrus',
+      'pepper': 'pepper',
+      'spice': 'pepper',
+      'caramel': 'caramel',
+      'chocolate': 'chocolate',
+      'cocoa': 'chocolate',
+      'earth': 'earthy',
+      'mineral': 'earthy',
+      'floral': 'floral',
+      'flower': 'floral',
+      'herb': 'herbal',
+      'herbal': 'herbal',
+    };
+
+    for (const flavor of flavors) {
+      const lowerFlavor = flavor.toLowerCase();
+      for (const [key, field] of Object.entries(flavorMapping)) {
+        if (lowerFlavor.includes(key)) {
+          const currentValue = (profile[field] as number) || 50;
+          flavorUpdates[field] = Math.max(0, Math.min(100, currentValue + updateAmount));
+        }
+      }
+    }
+
+    // Update type preferences
+    const currentTypes = (profile.preferredTypes as string[]) || [];
+    if (rating >= 70 && !currentTypes.includes(type)) {
+      flavorUpdates['preferredTypes'] = JSON.stringify([...currentTypes, type].slice(-5));
+    }
+
+    // Update the profile
+    const [updatedProfile] = await db
+      .update(userTasteProfiles)
+      .set({
+        ...flavorUpdates,
+        totalRatings: sql`${userTasteProfiles.totalRatings} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(userTasteProfiles.userId, userId))
+      .returning();
+
+    return updatedProfile;
+  }
+
+  async updateTasteProfileFromScan(userId: number, tequilaId: number, type: string): Promise<UserTasteProfile> {
+    // Get the tequila to extract flavor profiles
+    const tequila = await this.getTequila(tequilaId);
+    
+    // Get or create taste profile
+    let profile = await this.getUserTasteProfile(userId);
+    
+    if (!profile) {
+      const [newProfile] = await db
+        .insert(userTasteProfiles)
+        .values({ userId })
+        .returning();
+      profile = newProfile;
+    }
+
+    // Moderate positive adjustment for scans (user showed interest)
+    const updateAmount = 5;
+    const flavors = (tequila?.flavors as string[]) || [];
+    const flavorUpdates: Record<string, any> = {};
+    
+    const flavorMapping: Record<string, keyof typeof profile> = {
+      'agave': 'agaveForward', 'oak': 'oak', 'vanilla': 'vanilla',
+      'citrus': 'citrus', 'lemon': 'citrus', 'lime': 'citrus',
+      'pepper': 'pepper', 'spice': 'pepper', 'caramel': 'caramel',
+      'chocolate': 'chocolate', 'cocoa': 'chocolate',
+      'earth': 'earthy', 'mineral': 'earthy', 'floral': 'floral',
+      'flower': 'floral', 'herb': 'herbal', 'herbal': 'herbal',
+    };
+
+    for (const flavor of flavors) {
+      const lowerFlavor = flavor.toLowerCase();
+      for (const [key, field] of Object.entries(flavorMapping)) {
+        if (lowerFlavor.includes(key)) {
+          const currentValue = (profile[field] as number) || 50;
+          flavorUpdates[field] = Math.max(0, Math.min(100, currentValue + updateAmount));
+        }
+      }
+    }
+
+    // Update type preferences
+    const currentTypes = (profile.preferredTypes as string[]) || [];
+    if (!currentTypes.includes(type)) {
+      flavorUpdates['preferredTypes'] = [...currentTypes, type].slice(-5);
+    }
+
+    const [updatedProfile] = await db
+      .update(userTasteProfiles)
+      .set({
+        ...flavorUpdates,
+        totalScans: sql`${userTasteProfiles.totalScans} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(userTasteProfiles.userId, userId))
+      .returning();
+
+    return updatedProfile;
+  }
+
+  async logScanHistory(data: InsertScanHistory): Promise<ScanHistory> {
+    const [entry] = await db
+      .insert(scanHistory)
+      .values(data)
+      .returning();
+    return entry;
+  }
+
+  async getPersonalizedRecommendations(userId: number, limit: number = 10): Promise<Tequila[]> {
+    const profile = await this.getUserTasteProfile(userId);
+    
+    // If no profile, return top-rated tequilas
+    if (!profile) {
+      return this.getTopTequilas(limit);
+    }
+
+    // Get all tequilas
+    const allTequilas = await this.getTequilas();
+    
+    // Score each tequila based on user's taste profile
+    const scoredTequilas = allTequilas.map(tequila => {
+      let score = 0;
+      const flavors = (tequila.flavors as string[]) || [];
+      
+      // Match flavors to profile preferences
+      for (const flavor of flavors) {
+        const lowerFlavor = flavor.toLowerCase();
+        if (lowerFlavor.includes('agave') && profile.agaveForward) score += profile.agaveForward;
+        if (lowerFlavor.includes('oak') && profile.oak) score += profile.oak;
+        if (lowerFlavor.includes('vanilla') && profile.vanilla) score += profile.vanilla;
+        if ((lowerFlavor.includes('citrus') || lowerFlavor.includes('lemon') || lowerFlavor.includes('lime')) && profile.citrus) score += profile.citrus;
+        if ((lowerFlavor.includes('pepper') || lowerFlavor.includes('spice')) && profile.pepper) score += profile.pepper;
+        if (lowerFlavor.includes('caramel') && profile.caramel) score += profile.caramel;
+        if ((lowerFlavor.includes('chocolate') || lowerFlavor.includes('cocoa')) && profile.chocolate) score += profile.chocolate;
+        if ((lowerFlavor.includes('earth') || lowerFlavor.includes('mineral')) && profile.earthy) score += profile.earthy;
+        if ((lowerFlavor.includes('floral') || lowerFlavor.includes('flower')) && profile.floral) score += profile.floral;
+        if ((lowerFlavor.includes('herb') || lowerFlavor.includes('herbal')) && profile.herbal) score += profile.herbal;
+      }
+      
+      // Bonus for preferred types
+      const preferredTypes = (profile.preferredTypes as string[]) || [];
+      if (preferredTypes.includes(tequila.type)) {
+        score += 50;
+      }
+      
+      // Bonus for high ratings
+      score += (tequila.rating || 0) * 2;
+      
+      return { tequila, score };
+    });
+
+    // Sort by score and return top recommendations
+    scoredTequilas.sort((a, b) => b.score - a.score);
+    return scoredTequilas.slice(0, limit).map(s => s.tequila);
+  }
+
+  // ============================================
+  // ANALYTICS DASHBOARD
+  // ============================================
+
+  async logAnalyticsEvent(event: InsertAnalyticsEvent): Promise<AnalyticsEvent> {
+    const [newEvent] = await db
+      .insert(analyticsEvents)
+      .values(event)
+      .returning();
+    return newEvent;
+  }
+
+  async getAnalyticsDashboard(): Promise<{
+    totalScans: number;
+    totalRatings: number;
+    totalUsers: number;
+    activeUsers24h: number;
+    topTequilasByScans: { tequilaId: number; name: string; scanCount: number }[];
+    topBrandsByEngagement: { brandId: number; name: string; engagementCount: number }[];
+    recentEvents: AnalyticsEvent[];
+  }> {
+    // Get total counts
+    const [scanCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(scanHistory);
+    
+    const [ratingCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(tequilaReviews);
+    
+    const [userCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(users);
+    
+    // Active users in last 24h
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [activeCount] = await db
+      .select({ count: sql<number>`count(DISTINCT user_id)` })
+      .from(analyticsEvents)
+      .where(sql`${analyticsEvents.createdAt} > ${yesterday}`);
+
+    // Top tequilas by scans
+    const topTequilasByScans = await db
+      .select({
+        tequilaId: scanHistory.matchedTequilaId,
+        scanCount: sql<number>`count(*)`,
+      })
+      .from(scanHistory)
+      .where(sql`${scanHistory.matchedTequilaId} IS NOT NULL`)
+      .groupBy(scanHistory.matchedTequilaId)
+      .orderBy(sql`count(*) DESC`)
+      .limit(10);
+
+    // Enrich with tequila names
+    const enrichedTequilas = await Promise.all(
+      topTequilasByScans.map(async (t) => {
+        const tequila = await this.getTequila(t.tequilaId!);
+        return {
+          tequilaId: t.tequilaId!,
+          name: tequila?.name || 'Unknown',
+          scanCount: Number(t.scanCount),
+        };
+      })
+    );
+
+    // Top brands by engagement
+    const topBrandsByEngagement = await db
+      .select({
+        brandId: analyticsEvents.brandId,
+        engagementCount: sql<number>`count(*)`,
+      })
+      .from(analyticsEvents)
+      .where(sql`${analyticsEvents.brandId} IS NOT NULL`)
+      .groupBy(analyticsEvents.brandId)
+      .orderBy(sql`count(*) DESC`)
+      .limit(10);
+
+    // Enrich with brand names
+    const enrichedBrands = await Promise.all(
+      topBrandsByEngagement.map(async (b) => {
+        const brand = await this.getBrand(b.brandId!);
+        return {
+          brandId: b.brandId!,
+          name: brand?.name || 'Unknown',
+          engagementCount: Number(b.engagementCount),
+        };
+      })
+    );
+
+    // Recent events
+    const recentEvents = await db
+      .select()
+      .from(analyticsEvents)
+      .orderBy(desc(analyticsEvents.createdAt))
+      .limit(20);
+
+    return {
+      totalScans: Number(scanCount?.count || 0),
+      totalRatings: Number(ratingCount?.count || 0),
+      totalUsers: Number(userCount?.count || 0),
+      activeUsers24h: Number(activeCount?.count || 0),
+      topTequilasByScans: enrichedTequilas,
+      topBrandsByEngagement: enrichedBrands,
+      recentEvents,
+    };
+  }
+
+  async getUserAnalytics(userId: number): Promise<{
+    totalScans: number;
+    totalRatings: number;
+    totalPosts: number;
+    favoriteType: string | null;
+    recentActivity: AnalyticsEvent[];
+  }> {
+    const [scanCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(scanHistory)
+      .where(eq(scanHistory.userId, userId));
+
+    const [ratingCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(tequilaReviews)
+      .where(eq(tequilaReviews.userId, userId));
+
+    const [postCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(communityPosts)
+      .where(eq(communityPosts.userId, userId));
+
+    // Get favorite type from taste profile
+    const profile = await this.getUserTasteProfile(userId);
+    const favoriteType = profile?.preferredTypes && (profile.preferredTypes as string[]).length > 0 
+      ? (profile.preferredTypes as string[])[0] 
+      : null;
+
+    // Recent activity
+    const recentActivity = await db
+      .select()
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.userId, userId))
+      .orderBy(desc(analyticsEvents.createdAt))
+      .limit(10);
+
+    return {
+      totalScans: Number(scanCount?.count || 0),
+      totalRatings: Number(ratingCount?.count || 0),
+      totalPosts: Number(postCount?.count || 0),
+      favoriteType,
+      recentActivity,
+    };
   }
 }
 

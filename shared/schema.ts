@@ -237,6 +237,56 @@ export const tequilaLikes = pgTable("tequila_likes", {
   userTequilaUnique: unique().on(table.userId, table.tequilaId),
 }));
 
+// User taste profiles for personalized recommendations
+export const userTasteProfiles = pgTable("user_taste_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull().unique(),
+  // Flavor preference scores (0-100, calculated from ratings/scans)
+  agaveForward: integer("agave_forward").default(50),
+  oak: integer("oak").default(50),
+  vanilla: integer("vanilla").default(50),
+  citrus: integer("citrus").default(50),
+  pepper: integer("pepper").default(50),
+  caramel: integer("caramel").default(50),
+  chocolate: integer("chocolate").default(50),
+  earthy: integer("earthy").default(50),
+  floral: integer("floral").default(50),
+  herbal: integer("herbal").default(50),
+  // Type preferences (derived from ratings)
+  preferredTypes: json("preferred_types").$type<string[]>().default([]),
+  // Price range preference
+  preferredPriceRange: text("preferred_price_range"),
+  // Total interactions for weighting
+  totalRatings: integer("total_ratings").default(0),
+  totalScans: integer("total_scans").default(0),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Analytics events for dashboard
+export const analyticsEvents = pgTable("analytics_events", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  eventType: text("event_type").notNull(), // scan, rating, view, search, purchase
+  eventData: json("event_data").$type<Record<string, any>>(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
+  brandId: integer("brand_id").references(() => brands.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Scan history for analytics
+export const scanHistory = pgTable("scan_history", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  matchedTequilaId: integer("matched_tequila_id").references(() => tequilas.id),
+  matchedBrandId: integer("matched_brand_id").references(() => brands.id),
+  confidence: real("confidence"),
+  wasConfirmed: boolean("was_confirmed"),
+  imageQuality: real("image_quality"),
+  detectedBrand: text("detected_brand"),
+  detectedType: text("detected_type"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -383,6 +433,21 @@ export const insertUserAchievementSchema = createInsertSchema(userAchievements).
   progress: true,
 });
 
+export const insertUserTasteProfileSchema = createInsertSchema(userTasteProfiles).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const insertAnalyticsEventSchema = createInsertSchema(analyticsEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertScanHistorySchema = createInsertSchema(scanHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -427,6 +492,15 @@ export type Achievement = typeof achievements.$inferSelect;
 
 export type InsertUserAchievement = z.infer<typeof insertUserAchievementSchema>;
 export type UserAchievement = typeof userAchievements.$inferSelect;
+
+export type InsertUserTasteProfile = z.infer<typeof insertUserTasteProfileSchema>;
+export type UserTasteProfile = typeof userTasteProfiles.$inferSelect;
+
+export type InsertAnalyticsEvent = z.infer<typeof insertAnalyticsEventSchema>;
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+
+export type InsertScanHistory = z.infer<typeof insertScanHistorySchema>;
+export type ScanHistory = typeof scanHistory.$inferSelect;
 
 // Messages
 export const conversations = pgTable("conversations", {
