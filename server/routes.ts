@@ -1212,32 +1212,56 @@ Respond ONLY with valid JSON in this exact format:
     try {
       const { image, images } = req.body;
       
-      if (!process.env.ANTHROPIC_API_KEY) {
-        return res.status(400).json({ 
-          success: false,
-          message: "AI Vision scanner not configured" 
-        });
-      }
-
-      const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
-      
-      // Multi-image scan for higher accuracy
-      if (images && (images.front || images.back || images.full)) {
-        console.log('Using multi-image world-class scanner...');
-        const result = await multiImageScan(images);
-        return res.json(result);
-      }
-      
       // Single image scan
-      if (!image) {
+      if (!image && !(images && (images.front || images.back || images.full))) {
         return res.status(400).json({ 
           success: false,
           message: "Image data required" 
         });
       }
 
-      console.log('Using world-class scanner...');
-      const result = await worldClassScan(image);
+      let result;
+      
+      // Try Anthropic first, fallback to OpenAI
+      if (process.env.ANTHROPIC_API_KEY) {
+        try {
+          const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
+          
+          if (images && (images.front || images.back || images.full)) {
+            console.log('Using multi-image world-class scanner (Anthropic)...');
+            result = await multiImageScan(images);
+          } else {
+            console.log('Using world-class scanner (Anthropic)...');
+            result = await worldClassScan(image);
+          }
+          
+          // Check if Anthropic failed due to credits/API issue
+          if (!result.success && result.visionAnalysis?.reasoning?.includes('credit balance')) {
+            throw new Error('Anthropic credits exhausted, falling back to OpenAI');
+          }
+        } catch (anthropicError: any) {
+          console.log('Anthropic scanner failed, trying OpenAI fallback...', anthropicError.message);
+          
+          // Fall through to OpenAI
+          if (process.env.OPENAI_API_KEY) {
+            const { openAIScan } = await import('./openai-scanner-fallback');
+            console.log('Using OpenAI fallback scanner...');
+            result = await openAIScan(image);
+          } else {
+            throw anthropicError;
+          }
+        }
+      } else if (process.env.OPENAI_API_KEY) {
+        // Use OpenAI directly if no Anthropic key
+        const { openAIScan } = await import('./openai-scanner-fallback');
+        console.log('Using OpenAI scanner (no Anthropic key)...');
+        result = await openAIScan(image);
+      } else {
+        return res.status(400).json({ 
+          success: false,
+          message: "AI Vision scanner not configured" 
+        });
+      }
       
       // Log analytics and update profile for scan
       const userId = 1; // Would come from authentication
