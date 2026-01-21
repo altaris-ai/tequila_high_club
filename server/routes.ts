@@ -570,6 +570,175 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // ENHANCED GAMIFICATION ROUTES
+  // ============================================
+
+  // Get active weekly challenges with user progress
+  app.get("/api/challenges/weekly", async (req, res) => {
+    try {
+      const challenges = await storage.getActiveWeeklyChallenges();
+      res.json(challenges);
+    } catch (error) {
+      console.error("Error fetching weekly challenges:", error);
+      res.status(500).json({ error: "Failed to fetch weekly challenges" });
+    }
+  });
+
+  // Get user's challenge progress
+  app.get("/api/user/:userId/challenges", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const progress = await storage.getUserChallengeProgress(userId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching user challenges:", error);
+      res.status(500).json({ error: "Failed to fetch user challenges" });
+    }
+  });
+
+  // Get leaderboard
+  app.get("/api/leaderboard/:type", async (req, res) => {
+    try {
+      const type = req.params.type as 'weekly' | 'monthly' | 'alltime';
+      const limit = parseInt(req.query.limit as string) || 10;
+      const leaderboard = await storage.getLeaderboard(type, limit);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // Get all level unlocks
+  app.get("/api/level-unlocks", async (req, res) => {
+    try {
+      const unlocks = await storage.getLevelUnlocks();
+      res.json(unlocks);
+    } catch (error) {
+      console.error("Error fetching level unlocks:", error);
+      res.status(500).json({ error: "Failed to fetch level unlocks" });
+    }
+  });
+
+  // Get user's unlocked rewards
+  app.get("/api/user/:userId/unlocks", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const unlocks = await storage.getUserUnlocks(userId);
+      res.json(unlocks);
+    } catch (error) {
+      console.error("Error fetching user unlocks:", error);
+      res.status(500).json({ error: "Failed to fetch user unlocks" });
+    }
+  });
+
+  // Get user's passport stamps
+  app.get("/api/user/:userId/passport", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const stamps = await storage.getPassportStamps(userId);
+      res.json(stamps);
+    } catch (error) {
+      console.error("Error fetching passport stamps:", error);
+      res.status(500).json({ error: "Failed to fetch passport stamps" });
+    }
+  });
+
+  // Get user's streak freeze inventory
+  app.get("/api/user/:userId/streak-freeze", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const freeze = await storage.getUserStreakFreeze(userId);
+      res.json(freeze || { quantity: 0 });
+    } catch (error) {
+      console.error("Error fetching streak freeze:", error);
+      res.status(500).json({ error: "Failed to fetch streak freeze" });
+    }
+  });
+
+  // Use a streak freeze
+  app.post("/api/user/:userId/streak-freeze/use", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const success = await storage.useStreakFreeze(userId);
+      res.json({ success });
+    } catch (error) {
+      console.error("Error using streak freeze:", error);
+      res.status(500).json({ error: "Failed to use streak freeze" });
+    }
+  });
+
+  // Get current XP multiplier
+  app.get("/api/xp-multiplier", async (req, res) => {
+    try {
+      const multiplier = await storage.getActiveXpMultiplier();
+      res.json({ multiplier, isActive: multiplier > 1.0 });
+    } catch (error) {
+      console.error("Error fetching XP multiplier:", error);
+      res.status(500).json({ error: "Failed to fetch XP multiplier" });
+    }
+  });
+
+  // Get enhanced user gamification stats
+  app.get("/api/user/:userId/gamification", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const [
+        userAchievements,
+        allAchievements,
+        challenges,
+        unlocks,
+        stamps,
+        streakFreeze,
+        xpMultiplier
+      ] = await Promise.all([
+        storage.getUserAchievements(userId),
+        storage.getAchievements(),
+        storage.getUserChallengeProgress(userId),
+        storage.getUserUnlocks(userId),
+        storage.getPassportStamps(userId),
+        storage.getUserStreakFreeze(userId),
+        storage.getActiveXpMultiplier()
+      ]);
+
+      // Calculate XP to next level
+      const currentLevelXp = storage.calculateExponentialLevelXp(user.level);
+      const nextLevelXp = storage.calculateExponentialLevelXp(user.level + 1);
+      const progressXp = user.xp - currentLevelXp;
+      const neededXp = nextLevelXp - currentLevelXp;
+
+      res.json({
+        xp: user.xp || 0,
+        level: user.level || 1,
+        streakDays: user.streakDays || 0,
+        lastCheckIn: user.lastCheckIn,
+        achievementsUnlocked: userAchievements.filter(a => a.unlockedAt).length,
+        totalAchievements: allAchievements.length,
+        currentLevelXp,
+        nextLevelXp,
+        progressXp,
+        neededXp,
+        progressPercentage: Math.min((progressXp / neededXp) * 100, 100),
+        activeChallenges: challenges.length,
+        completedChallenges: challenges.filter(c => c.completed).length,
+        unlockedRewards: unlocks.length,
+        passportStamps: stamps.length,
+        streakFreezes: streakFreeze?.quantity || 0,
+        xpMultiplier,
+        isDoubleXp: xpMultiplier > 1.0,
+      });
+    } catch (error) {
+      console.error("Error fetching gamification stats:", error);
+      res.status(500).json({ error: "Failed to fetch gamification stats" });
+    }
+  });
+
   // Messaging routes
   app.get("/api/messages/conversations", async (req, res) => {
     try {

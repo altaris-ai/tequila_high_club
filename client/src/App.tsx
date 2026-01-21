@@ -41,6 +41,7 @@ import WhyGetApp from "@/pages/why-get-app";
 import UserProfile from "@/pages/user-profile";
 import TasteProfile from "@/pages/taste-profile";
 import AnalyticsDashboard from "@/pages/analytics-dashboard";
+import Gamification from "@/pages/gamification";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -79,6 +80,7 @@ function Router() {
       <Route path="/user/:username" component={UserProfile} />
       <Route path="/taste-profile" component={TasteProfile} />
       <Route path="/analytics" component={AnalyticsDashboard} />
+      <Route path="/gamification" component={Gamification} />
       <Route component={NotFound} />
     </Switch>
   );

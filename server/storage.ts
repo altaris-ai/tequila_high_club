@@ -30,6 +30,14 @@ import {
   userTasteProfiles,
   analyticsEvents,
   scanHistory,
+  weeklyChallenges,
+  userChallengeProgress,
+  levelUnlocks,
+  userUnlocks,
+  streakFreezes,
+  xpMultiplierEvents,
+  passportStamps,
+  leaderboardSnapshots,
   type User, 
   type InsertUser,
   type UserTasteProfile,
@@ -38,6 +46,14 @@ import {
   type InsertAnalyticsEvent,
   type ScanHistory,
   type InsertScanHistory,
+  type WeeklyChallenge,
+  type UserChallengeProgress,
+  type LevelUnlock,
+  type UserUnlock,
+  type StreakFreeze,
+  type XpMultiplierEvent,
+  type PassportStamp,
+  type LeaderboardSnapshot,
   type Brand,
   type InsertBrand,
   type Tequila,
@@ -144,7 +160,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and, sql, like, or, ilike, isNull } from "drizzle-orm";
+import { eq, desc, and, sql, like, or, ilike, isNull, lte, gte } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -369,6 +385,24 @@ export interface IStorage {
     favoriteType: string | null;
     recentActivity: AnalyticsEvent[];
   }>;
+
+  // Enhanced Gamification
+  getActiveWeeklyChallenges(): Promise<WeeklyChallenge[]>;
+  getUserChallengeProgress(userId: number): Promise<(UserChallengeProgress & { challenge: WeeklyChallenge })[]>;
+  updateChallengeProgress(userId: number, challengeType: string, targetValue?: string): Promise<void>;
+  getLevelUnlocks(): Promise<LevelUnlock[]>;
+  getUserUnlocks(userId: number): Promise<(UserUnlock & { unlock: LevelUnlock })[]>;
+  checkAndAwardLevelUnlocks(userId: number, level: number): Promise<LevelUnlock[]>;
+  getActiveXpMultiplier(): Promise<number>;
+  addXpWithMultiplier(userId: number, baseXp: number, source: string): Promise<{ xpAwarded: number; multiplier: number; newLevel: number; leveledUp: boolean }>;
+  getUserStreakFreeze(userId: number): Promise<StreakFreeze | null>;
+  useStreakFreeze(userId: number): Promise<boolean>;
+  awardStreakFreeze(userId: number): Promise<void>;
+  getPassportStamps(userId: number): Promise<PassportStamp[]>;
+  awardPassportStamp(userId: number, region: string, stampType: string, stampName: string): Promise<PassportStamp>;
+  getLeaderboard(type: 'weekly' | 'monthly' | 'alltime', limit?: number): Promise<LeaderboardSnapshot[]>;
+  calculateExponentialLevelXp(level: number): number;
+  getUserLevelFromXp(xp: number): number;
 }
 
 export class MemStorage implements IStorage {
@@ -717,6 +751,26 @@ export class MemStorage implements IStorage {
   async logAnalyticsEvent(event: InsertAnalyticsEvent): Promise<AnalyticsEvent> { throw new Error("Not implemented"); }
   async getAnalyticsDashboard(): Promise<any> { return { totalScans: 0, totalRatings: 0, totalUsers: 0, activeUsers24h: 0, topTequilasByScans: [], topBrandsByEngagement: [], recentEvents: [] }; }
   async getUserAnalytics(userId: number): Promise<any> { return { totalScans: 0, totalRatings: 0, totalPosts: 0, favoriteType: null, recentActivity: [] }; }
+  
+  // Enhanced Gamification stubs
+  async getActiveWeeklyChallenges(): Promise<WeeklyChallenge[]> { return []; }
+  async getUserChallengeProgress(userId: number): Promise<(UserChallengeProgress & { challenge: WeeklyChallenge })[]> { return []; }
+  async updateChallengeProgress(userId: number, challengeType: string, targetValue?: string): Promise<void> {}
+  async getLevelUnlocks(): Promise<LevelUnlock[]> { return []; }
+  async getUserUnlocks(userId: number): Promise<(UserUnlock & { unlock: LevelUnlock })[]> { return []; }
+  async checkAndAwardLevelUnlocks(userId: number, level: number): Promise<LevelUnlock[]> { return []; }
+  async getActiveXpMultiplier(): Promise<number> { return 1.0; }
+  async addXpWithMultiplier(userId: number, baseXp: number, source: string): Promise<{ xpAwarded: number; multiplier: number; newLevel: number; leveledUp: boolean }> { 
+    return { xpAwarded: baseXp, multiplier: 1.0, newLevel: 1, leveledUp: false }; 
+  }
+  async getUserStreakFreeze(userId: number): Promise<StreakFreeze | null> { return null; }
+  async useStreakFreeze(userId: number): Promise<boolean> { return false; }
+  async awardStreakFreeze(userId: number): Promise<void> {}
+  async getPassportStamps(userId: number): Promise<PassportStamp[]> { return []; }
+  async awardPassportStamp(userId: number, region: string, stampType: string, stampName: string): Promise<PassportStamp> { throw new Error("Not implemented"); }
+  async getLeaderboard(type: 'weekly' | 'monthly' | 'alltime', limit?: number): Promise<LeaderboardSnapshot[]> { return []; }
+  calculateExponentialLevelXp(level: number): number { return level * 100; }
+  getUserLevelFromXp(xp: number): number { return Math.floor(xp / 100) + 1; }
 }
 
 // DatabaseStorage implementation
@@ -2977,6 +3031,361 @@ export class DatabaseStorage implements IStorage {
       favoriteType,
       recentActivity,
     };
+  }
+
+  // ============================================
+  // ENHANCED GAMIFICATION SYSTEM
+  // ============================================
+
+  // Calculate XP needed for a given level (exponential curve)
+  calculateExponentialLevelXp(level: number): number {
+    if (level <= 1) return 0;
+    if (level <= 5) return (level - 1) * 100;
+    if (level <= 10) return 400 + (level - 5) * 220;
+    if (level <= 25) return 1500 + (level - 10) * 550;
+    if (level <= 50) return 9750 + (level - 25) * 1600;
+    return 49750 + (level - 50) * 3000;
+  }
+
+  // Get user's level from their XP
+  getUserLevelFromXp(xp: number): number {
+    let level = 1;
+    while (this.calculateExponentialLevelXp(level + 1) <= xp) {
+      level++;
+    }
+    return level;
+  }
+
+  async getActiveWeeklyChallenges(): Promise<WeeklyChallenge[]> {
+    const now = new Date();
+    return db
+      .select()
+      .from(weeklyChallenges)
+      .where(
+        and(
+          eq(weeklyChallenges.isActive, true),
+          lte(weeklyChallenges.startDate, now),
+          gte(weeklyChallenges.endDate, now)
+        )
+      );
+  }
+
+  async getUserChallengeProgress(userId: number): Promise<(UserChallengeProgress & { challenge: WeeklyChallenge })[]> {
+    const challenges = await this.getActiveWeeklyChallenges();
+    const results: (UserChallengeProgress & { challenge: WeeklyChallenge })[] = [];
+
+    for (const challenge of challenges) {
+      const [progress] = await db
+        .select()
+        .from(userChallengeProgress)
+        .where(
+          and(
+            eq(userChallengeProgress.userId, userId),
+            eq(userChallengeProgress.challengeId, challenge.id)
+          )
+        );
+
+      if (progress) {
+        results.push({ ...progress, challenge });
+      } else {
+        // Create progress entry if doesn't exist
+        const [newProgress] = await db
+          .insert(userChallengeProgress)
+          .values({ userId, challengeId: challenge.id, progress: 0 })
+          .returning();
+        results.push({ ...newProgress, challenge });
+      }
+    }
+
+    return results;
+  }
+
+  async updateChallengeProgress(userId: number, challengeType: string, targetValue?: string): Promise<void> {
+    const challenges = await this.getActiveWeeklyChallenges();
+    
+    for (const challenge of challenges) {
+      if (challenge.challengeType !== challengeType) continue;
+      if (challenge.targetValue && targetValue && 
+          !targetValue.toLowerCase().includes(challenge.targetValue.toLowerCase())) continue;
+
+      // Get or create progress
+      let [progress] = await db
+        .select()
+        .from(userChallengeProgress)
+        .where(
+          and(
+            eq(userChallengeProgress.userId, userId),
+            eq(userChallengeProgress.challengeId, challenge.id)
+          )
+        );
+
+      if (!progress) {
+        [progress] = await db
+          .insert(userChallengeProgress)
+          .values({ userId, challengeId: challenge.id, progress: 0 })
+          .returning();
+      }
+
+      if (progress.completed) continue;
+
+      const newProgress = progress.progress + 1;
+      const completed = newProgress >= challenge.requirement;
+
+      await db
+        .update(userChallengeProgress)
+        .set({
+          progress: newProgress,
+          completed,
+          completedAt: completed ? new Date() : null,
+        })
+        .where(eq(userChallengeProgress.id, progress.id));
+
+      // Award XP if completed
+      if (completed && !progress.xpAwarded) {
+        await this.addXpWithMultiplier(userId, challenge.xpReward, 'challenge_complete');
+        await db
+          .update(userChallengeProgress)
+          .set({ xpAwarded: true })
+          .where(eq(userChallengeProgress.id, progress.id));
+      }
+    }
+  }
+
+  async getLevelUnlocks(): Promise<LevelUnlock[]> {
+    return db.select().from(levelUnlocks).orderBy(levelUnlocks.level);
+  }
+
+  async getUserUnlocks(userId: number): Promise<(UserUnlock & { unlock: LevelUnlock })[]> {
+    const unlocks = await db
+      .select()
+      .from(userUnlocks)
+      .innerJoin(levelUnlocks, eq(userUnlocks.levelUnlockId, levelUnlocks.id))
+      .where(eq(userUnlocks.userId, userId));
+
+    return unlocks.map(row => ({
+      ...row.user_unlocks,
+      unlock: row.level_unlocks,
+    }));
+  }
+
+  async checkAndAwardLevelUnlocks(userId: number, level: number): Promise<LevelUnlock[]> {
+    const allUnlocks = await this.getLevelUnlocks();
+    const newUnlocks: LevelUnlock[] = [];
+
+    for (const unlock of allUnlocks) {
+      if (unlock.level > level) continue;
+
+      // Check if already unlocked
+      const [existing] = await db
+        .select()
+        .from(userUnlocks)
+        .where(
+          and(
+            eq(userUnlocks.userId, userId),
+            eq(userUnlocks.levelUnlockId, unlock.id)
+          )
+        );
+
+      if (!existing) {
+        await db.insert(userUnlocks).values({
+          userId,
+          levelUnlockId: unlock.id,
+        });
+        newUnlocks.push(unlock);
+      }
+    }
+
+    return newUnlocks;
+  }
+
+  async getActiveXpMultiplier(): Promise<number> {
+    const now = new Date();
+    const [event] = await db
+      .select()
+      .from(xpMultiplierEvents)
+      .where(
+        and(
+          eq(xpMultiplierEvents.isActive, true),
+          lte(xpMultiplierEvents.startDate, now),
+          gte(xpMultiplierEvents.endDate, now)
+        )
+      )
+      .orderBy(desc(xpMultiplierEvents.multiplier))
+      .limit(1);
+
+    return event?.multiplier || 1.0;
+  }
+
+  async addXpWithMultiplier(userId: number, baseXp: number, source: string): Promise<{ xpAwarded: number; multiplier: number; newLevel: number; leveledUp: boolean }> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error('User not found');
+
+    const multiplier = await this.getActiveXpMultiplier();
+    
+    // Add streak multiplier
+    let streakMultiplier = 1.0;
+    if (user.streakDays >= 30) streakMultiplier = 1.5;
+    else if (user.streakDays >= 14) streakMultiplier = 1.25;
+    else if (user.streakDays >= 7) streakMultiplier = 1.1;
+
+    const totalMultiplier = multiplier * streakMultiplier;
+    const xpAwarded = Math.round(baseXp * totalMultiplier);
+    
+    const oldLevel = this.getUserLevelFromXp(user.xp);
+    const newXp = user.xp + xpAwarded;
+    const newLevel = this.getUserLevelFromXp(newXp);
+    const leveledUp = newLevel > oldLevel;
+
+    await db
+      .update(users)
+      .set({ xp: newXp, level: newLevel })
+      .where(eq(users.id, userId));
+
+    // Award level unlocks if leveled up
+    if (leveledUp) {
+      await this.checkAndAwardLevelUnlocks(userId, newLevel);
+      
+      // Award streak freeze at level milestones (every 7 days streak)
+      if (user.streakDays > 0 && user.streakDays % 7 === 0) {
+        await this.awardStreakFreeze(userId);
+      }
+    }
+
+    return { xpAwarded, multiplier: totalMultiplier, newLevel, leveledUp };
+  }
+
+  async getUserStreakFreeze(userId: number): Promise<StreakFreeze | null> {
+    const [freeze] = await db
+      .select()
+      .from(streakFreezes)
+      .where(eq(streakFreezes.userId, userId));
+    return freeze || null;
+  }
+
+  async useStreakFreeze(userId: number): Promise<boolean> {
+    const freeze = await this.getUserStreakFreeze(userId);
+    if (!freeze || freeze.quantity <= 0) return false;
+
+    await db
+      .update(streakFreezes)
+      .set({
+        quantity: freeze.quantity - 1,
+        lastUsed: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(streakFreezes.id, freeze.id));
+
+    return true;
+  }
+
+  async awardStreakFreeze(userId: number): Promise<void> {
+    const existing = await this.getUserStreakFreeze(userId);
+    
+    if (existing) {
+      await db
+        .update(streakFreezes)
+        .set({
+          quantity: existing.quantity + 1,
+          lastEarned: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(streakFreezes.id, existing.id));
+    } else {
+      await db.insert(streakFreezes).values({
+        userId,
+        quantity: 1,
+        lastEarned: new Date(),
+      });
+    }
+  }
+
+  async getPassportStamps(userId: number): Promise<PassportStamp[]> {
+    return db
+      .select()
+      .from(passportStamps)
+      .where(eq(passportStamps.userId, userId))
+      .orderBy(desc(passportStamps.earnedAt));
+  }
+
+  async awardPassportStamp(userId: number, region: string, stampType: string, stampName: string): Promise<PassportStamp> {
+    // Check if stamp exists
+    const [existing] = await db
+      .select()
+      .from(passportStamps)
+      .where(
+        and(
+          eq(passportStamps.userId, userId),
+          eq(passportStamps.region, region),
+          eq(passportStamps.stampType, stampType)
+        )
+      );
+
+    if (existing) {
+      // Update exploration count
+      const [updated] = await db
+        .update(passportStamps)
+        .set({ tequilasExplored: existing.tequilasExplored + 1 })
+        .where(eq(passportStamps.id, existing.id))
+        .returning();
+      return updated;
+    }
+
+    // Create new stamp
+    const [stamp] = await db
+      .insert(passportStamps)
+      .values({
+        userId,
+        region,
+        stampType,
+        stampName,
+        stampIcon: this.getRegionIcon(region),
+      })
+      .returning();
+
+    // Award XP for new stamp
+    await this.addXpWithMultiplier(userId, 50, 'passport_stamp');
+
+    return stamp;
+  }
+
+  private getRegionIcon(region: string): string {
+    const icons: Record<string, string> = {
+      'jalisco': '🌵',
+      'los altos': '⛰️',
+      'los valles': '🌄',
+      'guanajuato': '🏛️',
+      'michoacan': '🦋',
+      'nayarit': '🌴',
+      'tamaulipas': '🌾',
+    };
+    return icons[region.toLowerCase()] || '📍';
+  }
+
+  async getLeaderboard(type: 'weekly' | 'monthly' | 'alltime', limit: number = 10): Promise<LeaderboardSnapshot[]> {
+    // For real-time leaderboard, calculate from users
+    const topUsers = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        avatar: users.avatar,
+        xp: users.xp,
+        level: users.level,
+      })
+      .from(users)
+      .orderBy(desc(users.xp))
+      .limit(limit);
+
+    return topUsers.map((user, index) => ({
+      id: index + 1,
+      leaderboardType: type,
+      userId: user.id,
+      rank: index + 1,
+      score: user.xp,
+      username: user.username,
+      avatar: user.avatar,
+      level: user.level,
+      snapshotDate: new Date(),
+    }));
   }
 }
 

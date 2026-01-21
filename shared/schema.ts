@@ -1369,3 +1369,143 @@ export type InsertContentPurchase = z.infer<typeof insertContentPurchaseSchema>;
 
 export type UserFollow = typeof userFollows.$inferSelect;
 export type InsertUserFollow = z.infer<typeof insertUserFollowSchema>;
+
+// ============================================
+// ENHANCED GAMIFICATION SYSTEM
+// ============================================
+
+// Weekly Challenges - time-limited goals
+export const weeklyChallenges = pgTable("weekly_challenges", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(),
+  xpReward: integer("xp_reward").notNull().default(100),
+  requirement: integer("requirement").notNull().default(1),
+  challengeType: text("challenge_type").notNull(), // scan, rate, post, collect, region, type
+  targetValue: text("target_value"), // e.g., "anejo" for type challenges, "jalisco" for region
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User progress on weekly challenges
+export const userChallengeProgress = pgTable("user_challenge_progress", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  challengeId: integer("challenge_id").notNull().references(() => weeklyChallenges.id),
+  progress: integer("progress").notNull().default(0),
+  completed: boolean("completed").notNull().default(false),
+  completedAt: timestamp("completed_at"),
+  xpAwarded: boolean("xp_awarded").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userChallengeUnique: unique().on(table.userId, table.challengeId),
+}));
+
+// Level unlocks - rewards at specific levels
+export const levelUnlocks = pgTable("level_unlocks", {
+  id: serial("id").primaryKey(),
+  level: integer("level").notNull().unique(),
+  unlockType: text("unlock_type").notNull(), // badge_frame, feature, title, discount, event_access
+  unlockName: text("unlock_name").notNull(),
+  unlockDescription: text("unlock_description").notNull(),
+  unlockIcon: text("unlock_icon"),
+  unlockValue: text("unlock_value"), // JSON or specific value
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User unlocked rewards
+export const userUnlocks = pgTable("user_unlocks", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  levelUnlockId: integer("level_unlock_id").notNull().references(() => levelUnlocks.id),
+  unlockedAt: timestamp("unlocked_at").defaultNow(),
+  equipped: boolean("equipped").notNull().default(false), // For badge frames, titles
+}, (table) => ({
+  userUnlockUnique: unique().on(table.userId, table.levelUnlockId),
+}));
+
+// Streak freeze inventory
+export const streakFreezes = pgTable("streak_freezes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  quantity: integer("quantity").notNull().default(0),
+  lastEarned: timestamp("last_earned"),
+  lastUsed: timestamp("last_used"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// XP multiplier events (double XP days, etc.)
+export const xpMultiplierEvents = pgTable("xp_multiplier_events", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  multiplier: real("multiplier").notNull().default(2.0),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tequila Passport - regional exploration tracking
+export const passportStamps = pgTable("passport_stamps", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  region: text("region").notNull(),
+  stampType: text("stamp_type").notNull(), // region, distillery, type
+  stampName: text("stamp_name").notNull(),
+  stampIcon: text("stamp_icon"),
+  earnedAt: timestamp("earned_at").defaultNow(),
+  tequilasExplored: integer("tequilas_explored").notNull().default(1),
+}, (table) => ({
+  userStampUnique: unique().on(table.userId, table.region, table.stampType),
+}));
+
+// Leaderboard snapshots (cached for performance)
+export const leaderboardSnapshots = pgTable("leaderboard_snapshots", {
+  id: serial("id").primaryKey(),
+  leaderboardType: text("leaderboard_type").notNull(), // weekly, monthly, alltime
+  userId: integer("user_id").notNull().references(() => users.id),
+  rank: integer("rank").notNull(),
+  score: integer("score").notNull(),
+  username: text("username").notNull(),
+  avatar: text("avatar"),
+  level: integer("level").notNull().default(1),
+  snapshotDate: timestamp("snapshot_date").defaultNow(),
+});
+
+// Insert schemas
+export const insertWeeklyChallengeSchema = createInsertSchema(weeklyChallenges).omit({ id: true, createdAt: true });
+export const insertUserChallengeProgressSchema = createInsertSchema(userChallengeProgress).omit({ id: true, createdAt: true });
+export const insertLevelUnlockSchema = createInsertSchema(levelUnlocks).omit({ id: true, createdAt: true });
+export const insertUserUnlockSchema = createInsertSchema(userUnlocks).omit({ id: true, unlockedAt: true });
+export const insertStreakFreezeSchema = createInsertSchema(streakFreezes).omit({ id: true, updatedAt: true });
+export const insertXpMultiplierEventSchema = createInsertSchema(xpMultiplierEvents).omit({ id: true, createdAt: true });
+export const insertPassportStampSchema = createInsertSchema(passportStamps).omit({ id: true, earnedAt: true });
+export const insertLeaderboardSnapshotSchema = createInsertSchema(leaderboardSnapshots).omit({ id: true, snapshotDate: true });
+
+// Types
+export type WeeklyChallenge = typeof weeklyChallenges.$inferSelect;
+export type InsertWeeklyChallenge = z.infer<typeof insertWeeklyChallengeSchema>;
+
+export type UserChallengeProgress = typeof userChallengeProgress.$inferSelect;
+export type InsertUserChallengeProgress = z.infer<typeof insertUserChallengeProgressSchema>;
+
+export type LevelUnlock = typeof levelUnlocks.$inferSelect;
+export type InsertLevelUnlock = z.infer<typeof insertLevelUnlockSchema>;
+
+export type UserUnlock = typeof userUnlocks.$inferSelect;
+export type InsertUserUnlock = z.infer<typeof insertUserUnlockSchema>;
+
+export type StreakFreeze = typeof streakFreezes.$inferSelect;
+export type InsertStreakFreeze = z.infer<typeof insertStreakFreezeSchema>;
+
+export type XpMultiplierEvent = typeof xpMultiplierEvents.$inferSelect;
+export type InsertXpMultiplierEvent = z.infer<typeof insertXpMultiplierEventSchema>;
+
+export type PassportStamp = typeof passportStamps.$inferSelect;
+export type InsertPassportStamp = z.infer<typeof insertPassportStampSchema>;
+
+export type LeaderboardSnapshot = typeof leaderboardSnapshots.$inferSelect;
+export type InsertLeaderboardSnapshot = z.infer<typeof insertLeaderboardSnapshotSchema>;
