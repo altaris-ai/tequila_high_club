@@ -72,7 +72,6 @@ export default function Community() {
   const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
   const [savedPosts, setSavedPosts] = useState<Set<number>>(new Set());
   const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
-  const [activeFilter, setActiveFilter] = useState<'latest' | 'popular' | 'reviews'>('latest');
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -96,9 +95,9 @@ export default function Community() {
     isLoading,
     refetch
   } = useInfiniteQuery<PostsResponse>({
-    queryKey: ["/api/community/posts", activeFilter],
+    queryKey: ["/api/community/posts"],
     queryFn: async ({ pageParam = 0 }) => {
-      const response = await fetch(`/api/community/posts?limit=10&offset=${pageParam}&sortBy=${activeFilter}`);
+      const response = await fetch(`/api/community/posts?limit=10&offset=${pageParam}&sortBy=algorithmic`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       return response.json();
     },
@@ -128,11 +127,6 @@ export default function Community() {
     return () => observer.disconnect();
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  const handleFilterChange = (filter: 'latest' | 'popular' | 'reviews') => {
-    hapticFeedback('light');
-    setActiveFilter(filter);
-  };
-
   const likeMutation = useMutation({
     mutationFn: async (postId: number) => {
       return apiRequest('POST', `/api/community/posts/${postId}/like`);
@@ -142,7 +136,7 @@ export default function Community() {
       setLikedPosts(prev => new Set(prev).add(postId));
     },
     onSuccess: (_, postId) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/community/posts", activeFilter] });
+      queryClient.invalidateQueries({ queryKey: ["/api/community/posts"] });
       toast({
         title: "Liked! 🥃",
         description: "You liked this post",
@@ -333,25 +327,6 @@ export default function Community() {
                 <Edit3 className="w-4 h-4" />
                 <span className="text-sm">Post</span>
               </motion.button>
-            </div>
-          </section>
-
-          <section className="bg-white dark:bg-gray-900 px-4 py-3 border-b border-gray-100 dark:border-gray-800 sticky top-16 z-30">
-            <div className="flex justify-center gap-2">
-              {(['latest', 'popular', 'reviews'] as const).map((tab) => (
-                <motion.button
-                  key={tab}
-                  className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
-                    activeFilter === tab 
-                      ? 'bg-brand-red text-white shadow-sm' 
-                      : 'text-gray-500 dark:text-gray-400 hover:text-foreground hover:bg-gray-100 dark:hover:bg-gray-800'
-                  }`}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => handleFilterChange(tab)}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </motion.button>
-              ))}
             </div>
           </section>
 
