@@ -25,27 +25,79 @@ export default function Scan() {
 
   const startCamera = useCallback(async () => {
     try {
+      // Check if getUserMedia is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraError("Camera not supported on this browser");
+        return;
+      }
+
       const constraints: MediaStreamConstraints = {
         video: {
-          facingMode: "environment",
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
         },
         audio: false,
       };
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (firstError) {
+        // Fallback to simpler constraints
+        console.log("Trying simpler camera constraints...");
+        stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: "environment" }, 
+          audio: false 
+        });
+      }
+
       streamRef.current = stream;
       setCameraStream(stream);
       setCameraError(null);
 
+      // Wait for video element to be ready
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.setAttribute('webkit-playsinline', 'true');
+        
+        // Handle video play with retry
+        const playVideo = async () => {
+          try {
+            await videoRef.current?.play();
+          } catch (playError) {
+            console.log("Video play failed, retrying...", playError);
+            // Retry after a short delay
+            setTimeout(async () => {
+              try {
+                await videoRef.current?.play();
+              } catch (retryError) {
+                console.error("Video play retry failed:", retryError);
+              }
+            }, 100);
+          }
+        };
+        
+        // Wait for loadedmetadata before playing
+        videoRef.current.onloadedmetadata = () => {
+          playVideo();
+        };
+        
+        // Also try playing immediately in case metadata is already loaded
+        playVideo();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Camera error:", error);
-      setCameraError("Camera access denied or not available");
+      if (error.name === 'NotAllowedError') {
+        setCameraError("Camera permission denied. Please allow camera access.");
+      } else if (error.name === 'NotFoundError') {
+        setCameraError("No camera found on this device.");
+      } else if (error.name === 'NotReadableError') {
+        setCameraError("Camera is in use by another app.");
+      } else {
+        setCameraError("Camera not available. Try uploading a photo instead.");
+      }
     }
   }, []);
 

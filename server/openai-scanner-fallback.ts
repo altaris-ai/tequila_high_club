@@ -126,12 +126,57 @@ RESPOND IN THIS EXACT JSON FORMAT:
       throw new Error('No response from OpenAI');
     }
 
-    const jsonMatch = textContent.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return createEmptyVisionResult('Failed to parse AI response');
+    // Try to extract JSON from the response (handle various formats)
+    let parsed;
+    try {
+      // First try: find JSON block with regex
+      const jsonMatch = textContent.match(/\{[\s\S]*?\}(?=\s*$|\s*[^{])/);
+      if (jsonMatch) {
+        // Clean up potential issues in JSON
+        let jsonStr = jsonMatch[0]
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/,\s*}/g, '}')  // Remove trailing commas
+          .replace(/'/g, '"');     // Replace single quotes
+        parsed = JSON.parse(jsonStr);
+      }
+    } catch (firstParseError) {
+      console.log('First JSON parse attempt failed, trying alternative extraction...');
     }
 
-    const parsed = JSON.parse(jsonMatch[0]);
+    // Second try: extract JSON more aggressively
+    if (!parsed) {
+      try {
+        const startIdx = textContent.indexOf('{');
+        const endIdx = textContent.lastIndexOf('}');
+        if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+          const jsonStr = textContent.slice(startIdx, endIdx + 1);
+          parsed = JSON.parse(jsonStr);
+        }
+      } catch (secondParseError) {
+        console.log('Second JSON parse attempt failed');
+      }
+    }
+
+    if (!parsed) {
+      // Try to extract brand name from text if JSON parsing failed completely
+      console.log('JSON parsing failed, attempting text extraction');
+      const brandMatch = textContent.match(/brand["\s:]+([A-Za-z0-9\s]+)/i);
+      if (brandMatch) {
+        return {
+          brand: brandMatch[1].trim(),
+          productLine: null,
+          type: null,
+          nom: null,
+          agavePercentage: null,
+          bottleShape: null,
+          labelColors: [],
+          distinctiveFeatures: [],
+          confidence: 0.5,
+          reasoning: 'Extracted from text (JSON parse failed)'
+        };
+      }
+      return createEmptyVisionResult('Failed to parse AI response');
+    }
     
     return {
       brand: parsed.brand || null,
@@ -140,9 +185,9 @@ RESPOND IN THIS EXACT JSON FORMAT:
       nom: parsed.nom || null,
       agavePercentage: parsed.agavePercentage || null,
       bottleShape: parsed.bottleShape || null,
-      labelColors: parsed.labelColors || [],
-      distinctiveFeatures: parsed.distinctiveFeatures || [],
-      confidence: parsed.confidence || 0,
+      labelColors: Array.isArray(parsed.labelColors) ? parsed.labelColors : [],
+      distinctiveFeatures: Array.isArray(parsed.distinctiveFeatures) ? parsed.distinctiveFeatures : [],
+      confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0,
       reasoning: parsed.reasoning || ''
     };
 

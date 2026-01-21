@@ -1212,8 +1212,10 @@ Respond ONLY with valid JSON in this exact format:
     try {
       const { image, images } = req.body;
       
-      // Single image scan
-      if (!image && !(images && (images.front || images.back || images.full))) {
+      // Determine primary image to use for fallback
+      const primaryImage = image || images?.front || images?.back || images?.full;
+      
+      if (!primaryImage) {
         return res.status(400).json({ 
           success: false,
           message: "Image data required" 
@@ -1221,6 +1223,7 @@ Respond ONLY with valid JSON in this exact format:
       }
 
       let result;
+      let anthropicFailed = false;
       
       // Try Anthropic first, fallback to OpenAI
       if (process.env.ANTHROPIC_API_KEY) {
@@ -1235,31 +1238,52 @@ Respond ONLY with valid JSON in this exact format:
             result = await worldClassScan(image);
           }
           
-          // Check if Anthropic failed due to credits/API issue
-          if (!result.success && result.visionAnalysis?.reasoning?.includes('credit balance')) {
-            throw new Error('Anthropic credits exhausted, falling back to OpenAI');
+          // Check if Anthropic returned an error result (API issues, credits, etc.)
+          if (!result.success && result.visionAnalysis?.reasoning && (
+            result.visionAnalysis.reasoning.includes('credit balance') ||
+            result.visionAnalysis.reasoning.includes('error') ||
+            result.visionAnalysis.reasoning.includes('Error') ||
+            result.visionAnalysis.reasoning.includes('400') ||
+            result.visionAnalysis.reasoning.includes('401') ||
+            result.visionAnalysis.reasoning.includes('429')
+          )) {
+            anthropicFailed = true;
+            console.log('Anthropic returned error, will try OpenAI fallback...');
           }
         } catch (anthropicError: any) {
-          console.log('Anthropic scanner failed, trying OpenAI fallback...', anthropicError.message);
-          
-          // Fall through to OpenAI
-          if (process.env.OPENAI_API_KEY) {
-            const { openAIScan } = await import('./openai-scanner-fallback');
-            console.log('Using OpenAI fallback scanner...');
-            result = await openAIScan(image);
-          } else {
-            throw anthropicError;
-          }
+          console.log('Anthropic scanner threw exception, trying OpenAI fallback...', anthropicError.message);
+          anthropicFailed = true;
+        }
+        
+        // Use OpenAI fallback if Anthropic failed
+        if (anthropicFailed && process.env.OPENAI_API_KEY) {
+          const { openAIScan } = await import('./openai-scanner-fallback');
+          console.log('Using OpenAI fallback scanner...');
+          result = await openAIScan(primaryImage);
+        } else if (anthropicFailed) {
+          // No OpenAI fallback available
+          return res.status(500).json({
+            success: false,
+            message: "AI scanner temporarily unavailable. Please try again later."
+          });
         }
       } else if (process.env.OPENAI_API_KEY) {
         // Use OpenAI directly if no Anthropic key
         const { openAIScan } = await import('./openai-scanner-fallback');
         console.log('Using OpenAI scanner (no Anthropic key)...');
-        result = await openAIScan(image);
+        result = await openAIScan(primaryImage);
       } else {
         return res.status(400).json({ 
           success: false,
           message: "AI Vision scanner not configured" 
+        });
+      }
+      
+      // Ensure result is defined
+      if (!result) {
+        return res.status(500).json({
+          success: false,
+          message: "Scan failed - no result returned"
         });
       }
       
