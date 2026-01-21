@@ -989,6 +989,72 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // Scan feedback endpoint - collect user corrections to improve matching
+  app.post("/api/scan/feedback", async (req, res) => {
+    try {
+      const { scanId, brandId, tequilaId, isCorrect, confidence, detectedBrand, actualBrandId } = req.body;
+      
+      console.log('Scan feedback received:', {
+        isCorrect,
+        confidence,
+        detectedBrand,
+        matchedBrandId: brandId,
+        actualBrandId: actualBrandId || 'not provided'
+      });
+      
+      // In production, this would save to database for ML training
+      // For now, log and acknowledge
+      res.json({ 
+        success: true, 
+        message: isCorrect ? 'Thanks for confirming!' : 'Thanks for the correction, we\'ll improve!'
+      });
+    } catch (error) {
+      console.error('Feedback error:', error);
+      res.status(500).json({ success: false, message: 'Failed to save feedback' });
+    }
+  });
+
+  // World-class AI scanner endpoint (100/100 quality target)
+  app.post("/api/scan/world-class", async (req, res) => {
+    try {
+      const { image, images } = req.body;
+      
+      if (!process.env.ANTHROPIC_API_KEY) {
+        return res.status(400).json({ 
+          success: false,
+          message: "AI Vision scanner not configured" 
+        });
+      }
+
+      const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
+      
+      // Multi-image scan for higher accuracy
+      if (images && (images.front || images.back || images.full)) {
+        console.log('Using multi-image world-class scanner...');
+        const result = await multiImageScan(images);
+        return res.json(result);
+      }
+      
+      // Single image scan
+      if (!image) {
+        return res.status(400).json({ 
+          success: false,
+          message: "Image data required" 
+        });
+      }
+
+      console.log('Using world-class scanner...');
+      const result = await worldClassScan(image);
+      res.json(result);
+    } catch (error: any) {
+      console.error('World-class scan error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: error.message || "Scan failed"
+      });
+    }
+  });
+
   // Advertising routes
   
   // Create advertiser account

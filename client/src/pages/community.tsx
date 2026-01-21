@@ -97,13 +97,13 @@ export default function Community() {
   } = useInfiniteQuery<PostsResponse>({
     queryKey: ["/api/community/posts"],
     queryFn: async ({ pageParam = 0 }) => {
-      const response = await fetch(`/api/community/posts?limit=10&offset=${pageParam}&sortBy=algorithmic`);
+      const response = await fetch(`/api/community/posts?limit=10&offset=${pageParam}&sortBy=latest`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       return response.json();
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage.hasMore) return undefined;
-      return allPages.reduce((acc, page) => acc + page.posts.length, 0);
+      if (!lastPage || !lastPage.posts || !lastPage.hasMore) return undefined;
+      return allPages.reduce((acc, page) => acc + (page.posts?.length || 0), 0);
     },
     initialPageParam: 0,
   });
