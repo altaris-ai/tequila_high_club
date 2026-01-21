@@ -31,7 +31,17 @@ Preferred communication style: Simple, everyday language.
 - **Community**: User-generated posts, social features, and real-time, tier-based messaging.
 - **Mobile UI**: Bottom navigation, featured hero, masterclass carousels, community feed, and top tequila rankings.
 - **Bottle Scanning**: World-class AI scanning system with Claude Vision (120+ brand recognition), fuzzy matching (Levenshtein distance + word overlap), image quality analysis, top 5 alternatives display, and user feedback loop.
-- **Gamification**: XP/level progression, 21 achievement badges, and daily streak tracking.
+- **Gamification (World-Class)**: 
+  - Exponential level curve (Level 1: 100 XP → Level 50: 50,000 XP)
+  - 13 level-gated unlocks (badges, features, titles, discounts)
+  - Weekly challenges with time-limited goals and XP rewards
+  - Leaderboards (weekly, monthly, all-time rankings)
+  - Streak multipliers (1.1x at 7 days, 1.25x at 14 days, 1.5x at 30 days)
+  - Streak freeze protection system
+  - Double XP events
+  - Tequila Passport with regional stamps
+  - Celebration animations with confetti for level-ups and achievements
+  - Full gamification dashboard at /gamification
 - **NOM Lookup**: Distillery search and detail pages with production methods, activity, and location mapping.
 - **Rating System**: 5-category tequila rating with database integration.
 
