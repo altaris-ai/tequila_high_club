@@ -102,8 +102,8 @@ export default function Community() {
       return response.json();
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !lastPage.posts || !lastPage.hasMore) return undefined;
-      return allPages.reduce((acc, page) => acc + (page.posts?.length || 0), 0);
+      if (!lastPage?.posts?.length || !lastPage.hasMore) return undefined;
+      return allPages.reduce((acc, page) => acc + (page?.posts?.length || 0), 0);
     },
     initialPageParam: 0,
   });
