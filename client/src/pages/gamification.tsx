@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Timer } from "lucide-react";
+import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import MobileLayout from "@/components/mobile-layout";
 import PageTransition from "@/components/page-transition";
@@ -100,425 +100,293 @@ export default function Gamification() {
   };
 
   const getLevelTitle = (level: number) => {
-    if (level >= 50) return 'Master Aficionado';
-    if (level >= 40) return 'Grand Sommelier';
-    if (level >= 30) return 'Expert Taster';
-    if (level >= 25) return 'Connoisseur';
+    if (level >= 50) return 'Master';
+    if (level >= 40) return 'Expert';
+    if (level >= 30) return 'Specialist';
     if (level >= 20) return 'Aficionado';
-    if (level >= 15) return 'Enthusiast';
-    if (level >= 10) return 'Explorer';
-    if (level >= 5) return 'Apprentice';
-    return 'Novice';
+    if (level >= 10) return 'Enthusiast';
+    if (level >= 5) return 'Explorer';
+    return 'Beginner';
   };
 
   if (statsLoading) {
     return (
       <MobileLayout>
-        <div className="flex items-center justify-center min-h-screen bg-[#0a0a0a]">
-          <div className="relative">
-            <div className="w-16 h-16 rounded-full border-2 border-amber-500/20 border-t-amber-500 animate-spin" />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Star className="w-6 h-6 text-amber-500" />
-            </div>
-          </div>
+        <div className="flex items-center justify-center min-h-screen bg-white">
+          <div className="w-8 h-8 border-2 border-gray-200 border-t-brand-red rounded-full animate-spin" />
         </div>
       </MobileLayout>
     );
   }
 
   const currentLevel = stats?.level || 1;
-  const streakMultiplier = (stats?.streakDays || 0) >= 30 ? 1.5 : (stats?.streakDays || 0) >= 14 ? 1.25 : (stats?.streakDays || 0) >= 7 ? 1.1 : 1;
+  const progressPercent = stats?.progressPercentage || 0;
 
   return (
     <MobileLayout>
       <PageTransition>
-        <main className="pb-20 bg-[#0a0a0a] min-h-screen">
-          <section className="relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-amber-950/40 via-[#0a0a0a] to-[#0a0a0a]" />
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-amber-500/10 rounded-full blur-[100px]" />
-            
-            <div className="relative px-5 pt-6 pb-8">
-              <div className="flex items-center justify-between mb-6">
-                <h1 className="text-lg font-medium tracking-wide text-white/60 uppercase">Your Journey</h1>
-                {stats?.isDoubleXp && (
-                  <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 rounded-full"
-                  >
-                    <Zap className="w-3.5 h-3.5 text-black" />
-                    <span className="text-xs font-bold text-black">{stats.xpMultiplier}x BONUS</span>
-                  </motion.div>
-                )}
-              </div>
-              
-              <div className="flex items-center gap-5 mb-8">
-                <div className="relative">
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 p-0.5">
-                    <div className="w-full h-full rounded-full bg-[#0a0a0a] flex items-center justify-center">
-                      <span className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-500">
-                        {currentLevel}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0a0a0a] flex items-center justify-center border border-amber-500/30">
-                    <Star className="w-4 h-4 text-amber-500" fill="currentColor" />
-                  </div>
-                </div>
-                
-                <div className="flex-1">
-                  <p className="text-2xl font-semibold text-white mb-0.5">{getLevelTitle(currentLevel)}</p>
-                  <p className="text-sm text-white/40">{stats?.xp?.toLocaleString() || 0} total XP earned</p>
-                </div>
-              </div>
+        <main className="pb-24 bg-gray-50 min-h-screen">
+          <header className="bg-white px-5 pt-4 pb-6 border-b border-gray-100">
+            <div className="flex items-center justify-between mb-6">
+              <h1 className="text-xl font-bold text-gray-900">Progress</h1>
+              {stats?.isDoubleXp && (
+                <span className="inline-flex items-center gap-1 bg-brand-red text-white text-xs font-semibold px-2.5 py-1 rounded-full">
+                  <Zap className="w-3 h-3" />
+                  {stats.xpMultiplier}x XP
+                </span>
+              )}
+            </div>
 
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs text-white/50">Progress to Level {currentLevel + 1}</span>
-                  <span className="text-xs font-medium text-amber-500">
-                    {stats?.neededXp ? stats.neededXp - stats.progressXp : 100} XP needed
-                  </span>
-                </div>
-                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${stats?.progressPercentage || 0}%` }}
-                    transition={{ duration: 1, ease: "easeOut" }}
-                    className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full"
+            <div className="flex items-center gap-4">
+              <div className="relative flex-shrink-0">
+                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 100 100">
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="42"
+                    fill="none"
+                    stroke="#f3f4f6"
+                    strokeWidth="8"
                   />
-                </div>
-                <div className="flex justify-between mt-1.5">
-                  <span className="text-[10px] text-white/30">{stats?.currentLevelXp?.toLocaleString() || 0}</span>
-                  <span className="text-[10px] text-white/30">{stats?.nextLevelXp?.toLocaleString() || 100}</span>
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="42"
+                    fill="none"
+                    stroke="#e1573f"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={`${progressPercent * 2.64} 264`}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-2xl font-bold text-gray-900">{currentLevel}</span>
+                  <span className="text-[10px] text-gray-500 uppercase tracking-wide">Level</span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-3">
-                {[
-                  { icon: Flame, value: stats?.streakDays || 0, label: "Day Streak", color: "text-orange-400", active: (stats?.streakDays || 0) > 0 },
-                  { icon: Trophy, value: stats?.achievementsUnlocked || 0, label: "Badges", color: "text-amber-400", active: (stats?.achievementsUnlocked || 0) > 0 },
-                  { icon: Map, value: stats?.passportStamps || 0, label: "Stamps", color: "text-emerald-400", active: (stats?.passportStamps || 0) > 0 },
-                  { icon: Shield, value: stats?.streakFreezes || 0, label: "Freezes", color: "text-sky-400", active: (stats?.streakFreezes || 0) > 0 },
-                ].map((stat, index) => (
-                  <motion.div
-                    key={stat.label}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-3 text-center"
-                  >
-                    <stat.icon className={`w-5 h-5 mx-auto mb-2 ${stat.active ? stat.color : 'text-white/20'}`} />
-                    <p className={`text-xl font-semibold ${stat.active ? 'text-white' : 'text-white/30'}`}>{stat.value}</p>
-                    <p className="text-[10px] text-white/40 mt-0.5">{stat.label}</p>
-                  </motion.div>
-                ))}
+              <div className="flex-1">
+                <p className="text-lg font-semibold text-gray-900">{getLevelTitle(currentLevel)}</p>
+                <p className="text-sm text-gray-500 mb-2">{stats?.xp?.toLocaleString() || 0} XP total</p>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-brand-red rounded-full transition-all duration-500"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-gray-400">{Math.round(progressPercent)}%</span>
+                </div>
+                <p className="text-xs text-gray-400 mt-1">
+                  {stats?.neededXp ? stats.neededXp - stats.progressXp : 100} XP to level {currentLevel + 1}
+                </p>
               </div>
             </div>
-          </section>
+          </header>
 
-          <section className="px-5 py-6">
+          <div className="grid grid-cols-4 bg-white border-b border-gray-100">
+            {[
+              { icon: Flame, value: stats?.streakDays || 0, label: "Streak", color: "text-orange-500" },
+              { icon: Trophy, value: stats?.achievementsUnlocked || 0, label: "Badges", color: "text-amber-500" },
+              { icon: Map, value: stats?.passportStamps || 0, label: "Stamps", color: "text-emerald-500" },
+              { icon: Shield, value: stats?.streakFreezes || 0, label: "Freezes", color: "text-blue-500" },
+            ].map((stat) => (
+              <div key={stat.label} className="py-4 text-center border-r border-gray-100 last:border-r-0">
+                <stat.icon className={`w-5 h-5 mx-auto mb-1 ${stat.color}`} />
+                <p className="text-lg font-bold text-gray-900">{stat.value}</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wide">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <section className="p-5">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-brand-red/10 flex items-center justify-center">
-                  <Target className="w-4 h-4 text-brand-red" />
-                </div>
-                <h2 className="text-base font-semibold text-white">Weekly Challenges</h2>
-              </div>
-              <span className="text-xs text-white/40 bg-white/[0.03] px-2.5 py-1 rounded-full">
-                {stats?.completedChallenges || 0}/{stats?.activeChallenges || 0}
-              </span>
+              <h2 className="text-base font-bold text-gray-900">Weekly Challenges</h2>
+              <span className="text-xs text-gray-400">{stats?.completedChallenges || 0} of {stats?.activeChallenges || 0}</span>
             </div>
-            
+
             <div className="space-y-3">
-              {challenges?.map((item, index) => (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className={`relative bg-white/[0.02] border rounded-2xl p-4 overflow-hidden ${
-                    item.completed 
-                      ? 'border-emerald-500/30 bg-emerald-500/[0.03]' 
-                      : 'border-white/[0.06]'
-                  }`}
-                >
-                  {item.completed && (
-                    <div className="absolute top-3 right-3">
-                      <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center">
-                        <Check className="w-3.5 h-3.5 text-white" />
+              {challenges?.map((item) => {
+                const progress = Math.min((item.progress / item.challenge.requirement) * 100, 100);
+                return (
+                  <div
+                    key={item.id}
+                    className={`bg-white rounded-xl p-4 border ${item.completed ? 'border-green-200 bg-green-50/50' : 'border-gray-100'}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg ${item.completed ? 'bg-green-100' : 'bg-gray-100'}`}>
+                        {item.completed ? <Check className="w-5 h-5 text-green-600" /> : item.challenge.icon}
                       </div>
-                    </div>
-                  )}
-                  
-                  <div className="flex items-start gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-white/[0.05] flex items-center justify-center text-xl">
-                      {item.challenge.icon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-medium text-white truncate">{item.challenge.title}</h3>
-                      </div>
-                      <p className="text-sm text-white/40 mb-3 line-clamp-1">{item.challenge.description}</p>
-                      
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1">
-                          <div className="h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${Math.min((item.progress / item.challenge.requirement) * 100, 100)}%` }}
-                              className={`h-full rounded-full ${item.completed ? 'bg-emerald-500' : 'bg-brand-red'}`}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="font-semibold text-gray-900 text-sm">{item.challenge.title}</h3>
+                          <span className="flex-shrink-0 text-xs font-semibold text-brand-red">+{item.challenge.xpReward} XP</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3">{item.challenge.description}</p>
+                        
+                        <div className="flex items-center gap-3">
+                          <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full rounded-full transition-all ${item.completed ? 'bg-green-500' : 'bg-brand-red'}`}
+                              style={{ width: `${progress}%` }}
                             />
                           </div>
+                          <span className="text-xs font-medium text-gray-600">{item.progress}/{item.challenge.requirement}</span>
                         </div>
-                        <span className="text-xs text-white/50 font-medium">
-                          {item.progress}/{item.challenge.requirement}
-                        </span>
+                        
+                        {!item.completed && (
+                          <div className="flex items-center gap-1 mt-2 text-gray-400">
+                            <Clock className="w-3 h-3" />
+                            <span className="text-[10px]">{getTimeRemaining(item.challenge.endDate)} left</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
-                  
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/[0.04]">
-                    <div className="flex items-center gap-1.5 text-white/30">
-                      <Timer className="w-3.5 h-3.5" />
-                      <span className="text-xs">{getTimeRemaining(item.challenge.endDate)} left</span>
-                    </div>
-                    <div className="flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-full">
-                      <Zap className="w-3 h-3 text-amber-500" />
-                      <span className="text-xs font-semibold text-amber-500">+{item.challenge.xpReward}</span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-              
+                );
+              })}
+
               {(!challenges || challenges.length === 0) && (
-                <div className="text-center py-12 bg-white/[0.02] border border-white/[0.06] rounded-2xl">
-                  <Target className="w-10 h-10 mx-auto mb-3 text-white/10" />
-                  <p className="text-white/40 text-sm">No active challenges</p>
-                  <p className="text-white/20 text-xs mt-1">Check back soon for new goals</p>
+                <div className="bg-white rounded-xl p-8 border border-gray-100 text-center">
+                  <Target className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                  <p className="text-sm text-gray-500">No challenges available</p>
                 </div>
               )}
             </div>
           </section>
 
-          <section className="px-5 py-6">
+          <section className="px-5 pb-5">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                  <Award className="w-4 h-4 text-purple-400" />
-                </div>
-                <h2 className="text-base font-semibold text-white">Rewards</h2>
-              </div>
-              <button className="flex items-center gap-1 text-xs text-white/40">
-                View all <ChevronRight className="w-3.5 h-3.5" />
+              <h2 className="text-base font-bold text-gray-900">Level Rewards</h2>
+              <button className="text-xs text-brand-red font-medium flex items-center gap-0.5">
+                See all <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            
+
             <div className="overflow-x-auto -mx-5 px-5 scrollbar-hide">
-              <div className="flex gap-3" style={{ width: 'max-content' }}>
-                {levelUnlocks?.slice(0, 10).map((unlock, index) => {
+              <div className="flex gap-2.5" style={{ width: 'max-content' }}>
+                {levelUnlocks?.slice(0, 8).map((unlock) => {
                   const isUnlocked = currentLevel >= unlock.level;
-                  const isNext = !isUnlocked && levelUnlocks.findIndex(u => currentLevel < u.level) === index;
-                  
                   return (
-                    <motion.div
+                    <div
                       key={unlock.id}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: index * 0.03 }}
-                      className={`relative w-[100px] rounded-2xl p-3 text-center flex-shrink-0 transition-all ${
-                        isUnlocked 
-                          ? 'bg-gradient-to-b from-amber-500/10 to-transparent border border-amber-500/20'
-                          : isNext
-                          ? 'bg-white/[0.03] border border-white/10'
-                          : 'bg-white/[0.02] border border-white/[0.04] opacity-50'
+                      className={`w-20 flex-shrink-0 rounded-xl p-3 text-center border ${
+                        isUnlocked ? 'bg-white border-gray-100' : 'bg-gray-50 border-gray-100'
                       }`}
                     >
-                      {isUnlocked && (
-                        <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center">
-                          <Check className="w-3 h-3 text-black" />
-                        </div>
-                      )}
-                      
-                      <div className={`text-2xl mb-2 ${!isUnlocked ? 'grayscale opacity-50' : ''}`}>
+                      <div className={`text-2xl mb-1.5 ${!isUnlocked ? 'grayscale opacity-40' : ''}`}>
                         {unlock.unlockIcon || '🎁'}
                       </div>
-                      <p className={`text-xs font-medium mb-1 truncate ${isUnlocked ? 'text-white' : 'text-white/50'}`}>
+                      <p className={`text-[10px] font-medium truncate mb-0.5 ${isUnlocked ? 'text-gray-900' : 'text-gray-400'}`}>
                         {unlock.unlockName}
                       </p>
-                      <div className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full ${
-                        isUnlocked 
-                          ? 'bg-amber-500/20 text-amber-400' 
-                          : 'bg-white/[0.05] text-white/30'
-                      }`}>
-                        {!isUnlocked && <Lock className="w-2.5 h-2.5" />}
-                        Lvl {unlock.level}
-                      </div>
-                    </motion.div>
+                      <p className={`text-[9px] ${isUnlocked ? 'text-green-600 font-medium' : 'text-gray-400'}`}>
+                        {isUnlocked ? '✓ Unlocked' : `Level ${unlock.level}`}
+                      </p>
+                    </div>
                   );
                 })}
               </div>
             </div>
           </section>
 
-          <section className="px-5 py-6">
+          <section className="px-5 pb-5">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
-                  <Crown className="w-4 h-4 text-amber-400" />
-                </div>
-                <h2 className="text-base font-semibold text-white">Top Collectors</h2>
-              </div>
+              <h2 className="text-base font-bold text-gray-900">Leaderboard</h2>
+              <span className="text-xs text-gray-400">All time</span>
             </div>
-            
-            <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl overflow-hidden">
+
+            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
               {leaderboard?.slice(0, 5).map((entry, index) => (
-                <motion.div
+                <div
                   key={entry.rank}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: index * 0.05 }}
-                  className={`flex items-center p-3.5 ${
-                    index !== 0 ? 'border-t border-white/[0.04]' : ''
-                  }`}
+                  className={`flex items-center p-3 ${index !== 0 ? 'border-t border-gray-50' : ''}`}
                 >
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                    entry.rank === 1 
-                      ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-black' 
-                      : entry.rank === 2 
-                      ? 'bg-gradient-to-br from-slate-300 to-slate-400 text-slate-800' 
-                      : entry.rank === 3 
-                      ? 'bg-gradient-to-br from-orange-400 to-orange-600 text-orange-900'
-                      : 'bg-white/[0.05] text-white/40'
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                    entry.rank === 1 ? 'bg-amber-400 text-amber-900' :
+                    entry.rank === 2 ? 'bg-gray-300 text-gray-700' :
+                    entry.rank === 3 ? 'bg-orange-300 text-orange-800' :
+                    'bg-gray-100 text-gray-500'
                   }`}>
                     {entry.rank}
                   </div>
-                  
-                  <div className="w-10 h-10 rounded-full ml-3 overflow-hidden border border-white/10">
-                    <img
-                      src={entry.avatar || `https://ui-avatars.com/api/?name=${entry.username}&background=1a1a1a&color=fff`}
-                      alt={entry.username}
-                      className="w-full h-full object-cover"
-                    />
+                  <img
+                    src={entry.avatar || `https://ui-avatars.com/api/?name=${entry.username}&background=f3f4f6&color=374151&size=80`}
+                    alt=""
+                    className="w-9 h-9 rounded-full ml-2.5 border border-gray-100"
+                  />
+                  <div className="ml-2.5 flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">@{entry.username}</p>
+                    <p className="text-[10px] text-gray-400">Level {entry.level}</p>
                   </div>
-                  
-                  <div className="ml-3 flex-1">
-                    <p className="font-medium text-white text-sm">@{entry.username}</p>
-                    <p className="text-xs text-white/30">Level {entry.level}</p>
-                  </div>
-                  
                   <div className="text-right">
-                    <p className="font-semibold text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-400">
-                      {entry.score.toLocaleString()}
-                    </p>
-                    <p className="text-[10px] text-white/30">XP</p>
+                    <p className="text-sm font-bold text-gray-900">{entry.score.toLocaleString()}</p>
+                    <p className="text-[10px] text-gray-400">XP</p>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </section>
 
-          <section className="px-5 py-6">
+          <section className="px-5 pb-5">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                  <Map className="w-4 h-4 text-emerald-400" />
-                </div>
-                <h2 className="text-base font-semibold text-white">Tequila Passport</h2>
-              </div>
-              <span className="text-xs text-white/40">{passportStamps?.length || 0} stamps</span>
+              <h2 className="text-base font-bold text-gray-900">Tequila Passport</h2>
+              <span className="text-xs text-gray-400">{passportStamps?.length || 0} stamps</span>
             </div>
-            
-            <div className="relative bg-gradient-to-br from-amber-950/30 to-orange-950/20 border border-amber-500/10 rounded-2xl p-5 overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-3xl" />
-              
+
+            <div className="bg-white rounded-xl border border-gray-100 p-4">
               {passportStamps && passportStamps.length > 0 ? (
-                <div className="grid grid-cols-4 gap-3 relative">
-                  {passportStamps.map((stamp, index) => (
+                <div className="grid grid-cols-4 gap-2">
+                  {passportStamps.map((stamp) => (
                     <motion.div
                       key={stamp.id}
-                      initial={{ opacity: 0, rotate: -10 }}
-                      animate={{ opacity: 1, rotate: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      whileHover={{ scale: 1.1, rotate: 5 }}
-                      className="aspect-square bg-gradient-to-br from-white/[0.08] to-transparent border border-white/10 rounded-xl flex flex-col items-center justify-center p-2 cursor-pointer"
+                      whileTap={{ scale: 0.95 }}
+                      className="aspect-square bg-amber-50 rounded-lg flex flex-col items-center justify-center p-1.5 border border-amber-100"
                     >
-                      <span className="text-xl mb-1">{stamp.stampIcon || '📍'}</span>
-                      <p className="text-[9px] font-medium text-white/70 text-center leading-tight truncate w-full">
+                      <span className="text-lg">{stamp.stampIcon || '📍'}</span>
+                      <p className="text-[8px] text-amber-800 font-medium text-center truncate w-full mt-0.5">
                         {stamp.stampName}
                       </p>
                     </motion.div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 relative">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-amber-500/10 flex items-center justify-center">
-                    <Map className="w-8 h-8 text-amber-500/50" />
-                  </div>
-                  <p className="text-white/50 text-sm font-medium">Start Your Collection</p>
-                  <p className="text-white/30 text-xs mt-1 max-w-[200px] mx-auto">
-                    Explore tequilas from different regions to earn stamps
-                  </p>
+                <div className="text-center py-6">
+                  <Map className="w-8 h-8 mx-auto mb-2 text-gray-200" />
+                  <p className="text-sm text-gray-500 font-medium">No stamps yet</p>
+                  <p className="text-xs text-gray-400 mt-0.5">Explore tequilas to collect stamps</p>
                 </div>
               )}
             </div>
           </section>
 
-          <section className="px-5 py-6 pb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-yellow-500/10 flex items-center justify-center">
-                  <Zap className="w-4 h-4 text-yellow-400" />
-                </div>
-                <h2 className="text-base font-semibold text-white">XP Multipliers</h2>
-              </div>
-            </div>
+          <section className="px-5 pb-8">
+            <h2 className="text-base font-bold text-gray-900 mb-4">XP Bonuses</h2>
             
             <div className="grid grid-cols-2 gap-3">
-              <div className={`relative rounded-2xl p-4 overflow-hidden ${
-                stats?.isDoubleXp 
-                  ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/30' 
-                  : 'bg-white/[0.02] border border-white/[0.06]'
-              }`}>
-                {stats?.isDoubleXp && (
-                  <div className="absolute top-2 right-2">
-                    <motion.div 
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ repeat: Infinity, duration: 2 }}
-                      className="w-2 h-2 rounded-full bg-amber-400"
-                    />
-                  </div>
-                )}
-                <Zap className={`w-5 h-5 mb-2 ${stats?.isDoubleXp ? 'text-amber-400' : 'text-white/20'}`} />
-                <p className={`text-3xl font-bold mb-1 ${stats?.isDoubleXp ? 'text-amber-400' : 'text-white/30'}`}>
+              <div className={`rounded-xl p-4 border ${stats?.isDoubleXp ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-100'}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className={`w-4 h-4 ${stats?.isDoubleXp ? 'text-amber-600' : 'text-gray-300'}`} />
+                  <span className="text-xs font-medium text-gray-600">Event Bonus</span>
+                </div>
+                <p className={`text-2xl font-bold ${stats?.isDoubleXp ? 'text-amber-600' : 'text-gray-300'}`}>
                   {stats?.xpMultiplier || 1}x
                 </p>
-                <p className="text-xs text-white/40">Event Bonus</p>
-                <p className={`text-[10px] mt-1 ${stats?.isDoubleXp ? 'text-amber-400/70' : 'text-white/20'}`}>
-                  {stats?.isDoubleXp ? 'Active now!' : 'No event'}
+                <p className="text-[10px] text-gray-400 mt-0.5">
+                  {stats?.isDoubleXp ? 'Active now' : 'No event'}
                 </p>
               </div>
-              
-              <div className={`relative rounded-2xl p-4 overflow-hidden ${
-                streakMultiplier > 1 
-                  ? 'bg-gradient-to-br from-orange-500/20 to-red-500/10 border border-orange-500/30' 
-                  : 'bg-white/[0.02] border border-white/[0.06]'
-              }`}>
-                {streakMultiplier > 1 && (
-                  <div className="absolute top-2 right-2">
-                    <motion.div 
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ repeat: Infinity, duration: 2, delay: 0.5 }}
-                      className="w-2 h-2 rounded-full bg-orange-400"
-                    />
-                  </div>
-                )}
-                <Flame className={`w-5 h-5 mb-2 ${streakMultiplier > 1 ? 'text-orange-400' : 'text-white/20'}`} />
-                <p className={`text-3xl font-bold mb-1 ${streakMultiplier > 1 ? 'text-orange-400' : 'text-white/30'}`}>
-                  {streakMultiplier}x
+
+              <div className={`rounded-xl p-4 border ${(stats?.streakDays || 0) >= 7 ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100'}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <Flame className={`w-4 h-4 ${(stats?.streakDays || 0) >= 7 ? 'text-orange-500' : 'text-gray-300'}`} />
+                  <span className="text-xs font-medium text-gray-600">Streak Bonus</span>
+                </div>
+                <p className={`text-2xl font-bold ${(stats?.streakDays || 0) >= 7 ? 'text-orange-500' : 'text-gray-300'}`}>
+                  {(stats?.streakDays || 0) >= 30 ? '1.5x' : (stats?.streakDays || 0) >= 14 ? '1.25x' : (stats?.streakDays || 0) >= 7 ? '1.1x' : '1x'}
                 </p>
-                <p className="text-xs text-white/40">Streak Bonus</p>
-                <p className={`text-[10px] mt-1 ${streakMultiplier > 1 ? 'text-orange-400/70' : 'text-white/20'}`}>
-                  {streakMultiplier > 1 ? `${stats?.streakDays} day streak` : `${7 - (stats?.streakDays || 0)}d to unlock`}
+                <p className="text-[10px] text-gray-400 mt-0.5">
+                  {(stats?.streakDays || 0) >= 7 ? `${stats?.streakDays}d streak` : `${7 - (stats?.streakDays || 0)}d to unlock`}
                 </p>
               </div>
             </div>
