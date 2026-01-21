@@ -30,7 +30,7 @@ Preferred communication style: Simple, everyday language.
 - **Masterclasses**: Educational content with tier-based access.
 - **Community**: User-generated posts, social features, and real-time, tier-based messaging.
 - **Mobile UI**: Bottom navigation, featured hero, masterclass carousels, community feed, and top tequila rankings.
-- **Bottle Scanning**: Camera-based scanning with Google Cloud Vision OCR for accurate label recognition and database matching.
+- **Bottle Scanning**: World-class AI scanning system with Claude Vision (120+ brand recognition), fuzzy matching (Levenshtein distance + word overlap), image quality analysis, top 5 alternatives display, and user feedback loop.
 - **Gamification**: XP/level progression, 21 achievement badges, and daily streak tracking.
 - **NOM Lookup**: Distillery search and detail pages with production methods, activity, and location mapping.
 - **Rating System**: 5-category tequila rating with database integration.
