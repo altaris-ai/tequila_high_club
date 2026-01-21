@@ -42,6 +42,8 @@ import UserProfile from "@/pages/user-profile";
 import TasteProfile from "@/pages/taste-profile";
 import AnalyticsDashboard from "@/pages/analytics-dashboard";
 import Gamification from "@/pages/gamification";
+import ClubNews from "@/pages/club-news";
+import About from "@/pages/about";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -81,6 +83,8 @@ function Router() {
       <Route path="/taste-profile" component={TasteProfile} />
       <Route path="/analytics" component={AnalyticsDashboard} />
       <Route path="/gamification" component={Gamification} />
+      <Route path="/club-news" component={ClubNews} />
+      <Route path="/about" component={About} />
       <Route component={NotFound} />
     </Switch>
   );

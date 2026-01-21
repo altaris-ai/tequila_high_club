@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, Search, Download } from "lucide-react";
+import { Home, Search, Download, Newspaper, Users, Menu, X } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useState } from "react";
 
@@ -10,10 +10,13 @@ interface DesktopLayoutProps {
 export default function DesktopLayout({ children }: DesktopLayoutProps) {
   const [location] = useLocation();
   const [showAppDropdown, setShowAppDropdown] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   const navItems = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/discover", label: "Discover", icon: Search },
+    { href: "/discover", label: "Discover Agave Products", icon: Search },
+    { href: "/club-news", label: "Club News", icon: Newspaper },
+    { href: "/about", label: "About Us", icon: Users },
   ];
 
   return (
@@ -21,7 +24,15 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
       <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-4 md:gap-8">
+              <button 
+                onClick={() => setShowMobileMenu(!showMobileMenu)}
+                className="md:hidden p-2 -ml-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+                aria-label="Toggle menu"
+              >
+                {showMobileMenu ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+              
               <Link href="/">
                 <img 
                   src="/attached_assets/Crop THC_1751565329757.png" 
@@ -41,7 +52,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
                             ? "bg-brand-red/10 text-brand-red"
                             : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                         }`}
-                        data-testid={`nav-${label.toLowerCase()}`}
+                        data-testid={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                       >
                         <Icon className="w-4 h-4" />
                         {label}
@@ -99,6 +110,31 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
           </div>
         </div>
       </header>
+
+      {showMobileMenu && (
+        <div className="md:hidden fixed inset-0 top-16 z-40 bg-white border-t">
+          <nav className="p-4 space-y-2">
+            {navItems.map(({ href, label, icon: Icon }) => {
+              const isActive = location === href;
+              return (
+                <Link key={href} href={href}>
+                  <button
+                    onClick={() => setShowMobileMenu(false)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors ${
+                      isActive
+                        ? "bg-brand-red/10 text-brand-red"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    {label}
+                  </button>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      )}
 
       <main className="max-w-7xl mx-auto">
         {children}
