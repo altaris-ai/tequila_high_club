@@ -7,9 +7,9 @@ import EmptyState from "@/components/empty-state";
 import { PostSkeleton } from "@/components/shimmer-skeleton";
 import PageTransition from "@/components/page-transition";
 import ContextMenu from "@/components/context-menu";
-import { useQuery, useMutation, useInfiniteQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2 } from "lucide-react";
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -72,6 +72,10 @@ export default function Community() {
   const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
   const [savedPosts, setSavedPosts] = useState<Set<number>>(new Set());
   const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
+  const [allPosts, setAllPosts] = useState<CommunityPostWithUser[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const [isFetchingMore, setIsFetchingMore] = useState(false);
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -87,42 +91,50 @@ export default function Community() {
     }
   }, [savedData]);
   
-  const {
-    data,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading,
-    refetch
-  } = useInfiniteQuery<PostsResponse, Error, { pages: PostsResponse[]; pageParams: number[] }, string[], number>({
-    queryKey: ["/api/community/posts"],
-    queryFn: async ({ pageParam }) => {
-      const offset = pageParam ?? 0;
-      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=latest`);
+  const { data, isLoading, refetch } = useQuery<PostsResponse>({
+    queryKey: ["/api/community/posts", 0],
+    queryFn: async () => {
+      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=latest`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       return response.json();
     },
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !Array.isArray(lastPage.posts) || lastPage.posts.length === 0 || !lastPage.hasMore) {
-        return undefined;
-      }
-      let total = 0;
-      for (const page of allPages) {
-        if (page && Array.isArray(page.posts)) {
-          total += page.posts.length;
-        }
-      }
-      return total;
-    },
-    initialPageParam: 0,
   });
 
-  const posts = data?.pages?.flatMap(page => page?.posts || []) || [];
+  useEffect(() => {
+    if (data?.posts) {
+      setAllPosts(data.posts);
+      setHasMore(data.hasMore);
+      setOffset(data.posts.length);
+    }
+  }, [data]);
+
+  const fetchNextPage = async () => {
+    if (isFetchingMore || !hasMore) return;
+    setIsFetchingMore(true);
+    try {
+      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=latest`);
+      if (!response.ok) throw new Error('Failed to fetch posts');
+      const result: PostsResponse = await response.json();
+      if (result.posts && result.posts.length > 0) {
+        setAllPosts(prev => [...prev, ...result.posts]);
+        setOffset(prev => prev + result.posts.length);
+        setHasMore(result.hasMore);
+      } else {
+        setHasMore(false);
+      }
+    } catch (error) {
+      console.error('Error fetching more posts:', error);
+    } finally {
+      setIsFetchingMore(false);
+    }
+  };
+
+  const posts = allPosts;
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+        if (entries[0].isIntersecting && hasMore && !isFetchingMore) {
           fetchNextPage();
         }
       },
@@ -134,7 +146,7 @@ export default function Community() {
     }
 
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [hasMore, isFetchingMore, offset]);
 
   const likeMutation = useMutation({
     mutationFn: async (postId: number) => {
@@ -498,13 +510,13 @@ export default function Community() {
                 ))}
                 
                 <div ref={loadMoreRef} className="py-4 flex justify-center">
-                  {isFetchingNextPage && (
+                  {isFetchingMore && (
                     <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
                       <Loader2 className="w-5 h-5 animate-spin" />
                       <span className="text-sm">Loading more...</span>
                     </div>
                   )}
-                  {!hasNextPage && posts.length > 0 && (
+                  {!hasMore && posts.length > 0 && (
                     <p className="text-sm text-gray-500 dark:text-gray-400">You're all caught up! 🎉</p>
                   )}
                 </div>
