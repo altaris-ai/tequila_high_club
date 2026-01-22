@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Settings, Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap } from "lucide-react";
+import { Settings, Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap, Camera, Eye } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ProfileEditor } from "@/components/profile-editor";
@@ -26,48 +26,63 @@ export default function Profile() {
   const level = gamificationData?.level || 1;
   const xp = gamificationData?.xp || 5;
   const streak = gamificationData?.streak || 1;
-  const nextLevelXp = 100;
-  const xpProgress = Math.min((xp / nextLevelXp) * 100, 100);
+
+  const stats = {
+    posts: 3,
+    followers: 87,
+    following: 43,
+  };
 
   return (
     <MobileLayout>
       <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
-        <section className="bg-white dark:bg-gray-800 px-4 py-6">
-          <div className="flex items-start space-x-4 mb-4">
+        <section className="bg-white dark:bg-gray-800 px-4 pt-6 pb-5">
+          <div className="flex items-center justify-between mb-5">
             <div className="relative">
-              <img
-                src={profileData.avatar}
-                alt="Profile"
-                className="w-20 h-20 rounded-full object-cover border-3 border-brand-red/20"
-              />
+              <motion.button
+                onClick={() => {
+                  hapticFeedback('light');
+                  setIsEditing(true);
+                }}
+                className="relative"
+                whileTap={{ scale: 0.95 }}
+              >
+                <img
+                  src={profileData.avatar}
+                  alt="Profile"
+                  className="w-20 h-20 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700"
+                />
+                <div className="absolute bottom-0 right-0 w-7 h-7 bg-brand-red rounded-full flex items-center justify-center border-2 border-white dark:border-gray-800">
+                  <Camera className="w-3.5 h-3.5 text-white" />
+                </div>
+              </motion.button>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
-                  <p className="text-gray-500 dark:text-gray-400 text-sm">@{profileData.username}</p>
-                </div>
-                <Link href="/settings">
-                  <button className="p-2">
-                    <Settings className="w-5 h-5 text-gray-400" />
-                  </button>
-                </Link>
+
+            <div className="flex items-center gap-6">
+              <div className="text-center">
+                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.posts}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Posts</p>
               </div>
-              <div className="flex items-center gap-3 mt-2">
-                <div className="flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-full">
-                  <Trophy className="w-3 h-3" />
-                  <span>Level {level}</span>
-                </div>
-                <div className="flex items-center gap-1 text-xs bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 px-2 py-1 rounded-full">
-                  <Flame className="w-3 h-3" />
-                  <span>{streak} Day</span>
-                </div>
-                <div className="flex items-center gap-1 text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded-full">
-                  <Zap className="w-3 h-3" />
-                  <span>{xp} XP</span>
-                </div>
+              <div className="text-center">
+                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.followers}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Followers</p>
+              </div>
+              <div className="text-center">
+                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.following}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Following</p>
               </div>
             </div>
+
+            <Link href="/settings">
+              <button className="p-2">
+                <Settings className="w-5 h-5 text-gray-400" />
+              </button>
+            </Link>
+          </div>
+
+          <div className="mb-4">
+            <h1 className="text-lg font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">@{profileData.username}</p>
           </div>
           
           {profileData.bio && (
@@ -81,17 +96,43 @@ export default function Profile() {
             </div>
           )}
 
-          <motion.button
-            onClick={() => {
-              hapticFeedback('light');
-              setIsEditing(true);
-            }}
-            className="w-full py-2.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
-            whileTap={{ scale: 0.98 }}
-          >
-            <Edit2 className="w-4 h-4" />
-            Edit Profile
-          </motion.button>
+          <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
+              <Trophy className="w-3 h-3" />
+              <span className="font-medium">Level {level}</span>
+            </div>
+            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
+              <Flame className="w-3 h-3" />
+              <span className="font-medium">{streak} Day</span>
+            </div>
+            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
+              <Zap className="w-3 h-3" />
+              <span className="font-medium">{xp} XP</span>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <motion.button
+              onClick={() => {
+                hapticFeedback('light');
+                setIsEditing(true);
+              }}
+              className="flex-1 py-2.5 bg-brand-red text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+              whileTap={{ scale: 0.98 }}
+            >
+              <Edit2 className="w-4 h-4" />
+              Edit Profile
+            </motion.button>
+            <Link href={`/user/${profileData.username}`} className="flex-1">
+              <motion.button
+                className="w-full py-2.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
+                whileTap={{ scale: 0.98 }}
+              >
+                <Eye className="w-4 h-4" />
+                View Club Profile
+              </motion.button>
+            </Link>
+          </div>
         </section>
 
         <section className="px-4 py-4 space-y-3">
@@ -101,8 +142,8 @@ export default function Profile() {
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center">
-                  <Wine className="w-5 h-5 text-amber-600" />
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <Wine className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">My Collection</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -113,8 +154,8 @@ export default function Profile() {
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/30 flex items-center justify-center">
-                  <Heart className="w-5 h-5 text-red-500" />
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <Heart className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Wishlist</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -125,8 +166,8 @@ export default function Profile() {
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5 text-blue-600" />
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <GraduationCap className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">My Masterclasses</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -137,8 +178,8 @@ export default function Profile() {
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700"
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="w-10 h-10 rounded-full bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center">
-                  <Target className="w-5 h-5 text-purple-600" />
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <Target className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Challenges & Rewards</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -152,8 +193,8 @@ export default function Profile() {
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="w-10 h-10 rounded-full bg-green-50 dark:bg-green-900/30 flex items-center justify-center">
-                  <BarChart3 className="w-5 h-5 text-green-600" />
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <BarChart3 className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Advertiser Dashboard</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -165,7 +206,7 @@ export default function Profile() {
                 whileTap={{ scale: 0.98 }}
               >
                 <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                  <Settings className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <Settings className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Settings</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
@@ -177,7 +218,7 @@ export default function Profile() {
                 whileTap={{ scale: 0.98 }}
               >
                 <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                  <HelpCircle className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <HelpCircle className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Help & Support</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
