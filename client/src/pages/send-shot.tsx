@@ -2,10 +2,9 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
-  ArrowLeft, MapPin, Gift, Search, Loader2, 
-  ChevronRight, ChevronDown, Star, Users, Wine, Sparkles, X, Globe, Building
+  ArrowLeft, MapPin, Gift, Loader2, 
+  ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -32,7 +31,7 @@ L.Icon.Default.mergeOptions({
 
 const venueIcon = new L.DivIcon({
   className: 'custom-marker',
-  html: `<div style="background: #e05841; width: 24px; height: 24px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"></div>`,
+  html: `<div style="background: #e05841; width: 24px; height: 24px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); cursor: pointer;"></div>`,
   iconSize: [24, 24],
   iconAnchor: [12, 12],
 });
@@ -133,7 +132,7 @@ export default function SendShot() {
   }, [activeVenues]);
 
   const cities = useMemo(() => {
-    if (!selectedCountry) return [];
+    if (!selectedCountry || selectedCountry === "all") return [];
     const citySet = new Set(
       activeVenues.filter(v => v.country === selectedCountry).map(v => v.city)
     );
@@ -142,8 +141,8 @@ export default function SendShot() {
 
   const filteredVenues = useMemo(() => {
     return activeVenues.filter(v => {
-      if (selectedCountry && v.country !== selectedCountry) return false;
-      if (selectedCity && v.city !== selectedCity) return false;
+      if (selectedCountry && selectedCountry !== "all" && v.country !== selectedCountry) return false;
+      if (selectedCity && selectedCity !== "all" && v.city !== selectedCity) return false;
       return true;
     });
   }, [activeVenues, selectedCountry, selectedCity]);
@@ -155,16 +154,17 @@ export default function SendShot() {
   }, [filteredVenues]);
 
   const mapCenter = useMemo(() => {
-    if (selectedCity && cityCoordinates[selectedCity]) {
+    if (selectedCity && selectedCity !== "all" && cityCoordinates[selectedCity]) {
       return cityCoordinates[selectedCity];
     }
-    if (venuesWithCoords.length > 0) {
-      const avgLat = venuesWithCoords.reduce((sum, v) => sum + v.coords.lat, 0) / venuesWithCoords.length;
-      const avgLng = venuesWithCoords.reduce((sum, v) => sum + v.coords.lng, 0) / venuesWithCoords.length;
-      return { lat: avgLat, lng: avgLng };
-    }
     return { lat: 40.7128, lng: -74.0060 };
-  }, [selectedCity, venuesWithCoords]);
+  }, [selectedCity]);
+
+  const mapZoom = useMemo(() => {
+    if (selectedCity && selectedCity !== "all") return 13;
+    if (selectedCountry && selectedCountry !== "all") return 5;
+    return 11;
+  }, [selectedCity, selectedCountry]);
 
   useEffect(() => {
     setSelectedCity("");
@@ -182,7 +182,7 @@ export default function SendShot() {
     },
     onSuccess: (data: any) => {
       toast({
-        title: "Shot Sent! 🎉",
+        title: "Shot Sent!",
         description: `Your gift is on its way! Code: ${data.redemptionCode}`,
       });
       setLocation("/community");
@@ -223,7 +223,7 @@ export default function SendShot() {
   return (
     <MobileLayout>
       <div className="min-h-screen bg-gray-50 pb-20">
-        <header className="bg-white shadow-sm sticky top-0 z-20">
+        <header className="bg-white shadow-sm sticky top-0 z-30">
           <div className="flex items-center justify-between p-4">
             <Link href="/community">
               <button className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
@@ -238,40 +238,7 @@ export default function SendShot() {
           </div>
         </header>
 
-        <div className="h-40 relative">
-          {isLoading ? (
-            <div className="w-full h-full flex items-center justify-center bg-gray-100">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
-          ) : (
-            <MapContainer
-              key={`${mapCenter.lat}-${mapCenter.lng}`}
-              center={[mapCenter.lat, mapCenter.lng]}
-              zoom={selectedCity ? 12 : 4}
-              className="w-full h-full"
-              zoomControl={false}
-              scrollWheelZoom={false}
-              dragging={false}
-            >
-              <TileLayer
-                attribution='&copy; OpenStreetMap'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              {venuesWithCoords.map((venue) => (
-                <Marker
-                  key={venue.id}
-                  position={[venue.coords.lat, venue.coords.lng]}
-                  icon={venueIcon}
-                />
-              ))}
-            </MapContainer>
-          )}
-          <div className="absolute bottom-2 right-2 bg-white/90 px-2 py-1 rounded text-xs text-gray-600">
-            {venuesWithCoords.length} locations
-          </div>
-        </div>
-
-        <div className="p-4 space-y-4">
+        <div className="p-4 bg-white border-b relative z-20">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1.5">
@@ -282,7 +249,7 @@ export default function SendShot() {
                 <SelectTrigger className="bg-white">
                   <SelectValue placeholder="Select country" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-50">
                   <SelectItem value="all">All Countries</SelectItem>
                   {countries.map(country => (
                     <SelectItem key={country} value={country}>{country}</SelectItem>
@@ -303,7 +270,7 @@ export default function SendShot() {
                 <SelectTrigger className="bg-white">
                   <SelectValue placeholder="Select city" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-50">
                   <SelectItem value="all">All Cities</SelectItem>
                   {cities.map(city => (
                     <SelectItem key={city} value={city}>{city}</SelectItem>
@@ -312,171 +279,234 @@ export default function SendShot() {
               </Select>
             </div>
           </div>
+        </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#e05841]" />
-                Partner Bars
-              </h2>
-              <Badge variant="secondary" className="bg-[#e05841]/10 text-[#e05841]">
-                {filteredVenues.length} available
-              </Badge>
+        <div className="h-48 relative z-10">
+          {isLoading ? (
+            <div className="w-full h-full flex items-center justify-center bg-gray-100">
+              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
             </div>
-
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-              </div>
-            ) : filteredVenues.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <Wine className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                <p>No partner bars found</p>
-                <p className="text-sm">Try selecting a different location</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredVenues.map((venue) => (
-                  <motion.div
-                    key={venue.id}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => handleSelectVenue(venue)}
-                    className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-lg bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
+          ) : (
+            <MapContainer
+              key={`${mapCenter.lat}-${mapCenter.lng}-${mapZoom}`}
+              center={[mapCenter.lat, mapCenter.lng]}
+              zoom={mapZoom}
+              className="w-full h-full"
+              zoomControl={true}
+              scrollWheelZoom={true}
+              dragging={true}
+            >
+              <TileLayer
+                attribution='&copy; OpenStreetMap'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              {venuesWithCoords.map((venue) => (
+                <Marker
+                  key={venue.id}
+                  position={[venue.coords.lat, venue.coords.lng]}
+                  icon={venueIcon}
+                >
+                  <Popup>
+                    <div className="min-w-[180px] p-1">
+                      <div className="flex items-center gap-2 mb-2">
                         {venue.isFeatured ? (
-                          <Star className="w-6 h-6 text-yellow-500" />
+                          <Star className="w-4 h-4 text-yellow-500 flex-shrink-0" />
                         ) : (
-                          <Wine className="w-6 h-6 text-[#e05841]" />
+                          <Wine className="w-4 h-4 text-[#e05841] flex-shrink-0" />
+                        )}
+                        <h3 className="font-bold text-sm text-gray-900">{venue.name}</h3>
+                      </div>
+                      <p className="text-xs text-gray-600 mb-1">{venue.address}</p>
+                      <p className="text-xs text-gray-400 mb-3">{venue.city}, {venue.country}</p>
+                      <button
+                        onClick={() => handleSelectVenue(venue)}
+                        className="w-full py-2 bg-[#e05841] text-white text-xs font-semibold rounded-lg hover:bg-red-600 transition-colors"
+                      >
+                        Send Shot Here
+                      </button>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          )}
+          <div className="absolute bottom-2 right-2 bg-white/90 px-2 py-1 rounded text-xs text-gray-600 z-[400]">
+            {venuesWithCoords.length} locations
+          </div>
+        </div>
+
+        <div className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-semibold text-gray-900 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#e05841]" />
+              Partner Bars
+            </h2>
+            <Badge variant="secondary" className="bg-[#e05841]/10 text-[#e05841]">
+              {filteredVenues.length} available
+            </Badge>
+          </div>
+
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+            </div>
+          ) : filteredVenues.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <Wine className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p>No partner bars found</p>
+              <p className="text-sm">Try selecting a different location</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredVenues.map((venue) => (
+                <motion.div
+                  key={venue.id}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => handleSelectVenue(venue)}
+                  className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-lg bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
+                      {venue.isFeatured ? (
+                        <Star className="w-6 h-6 text-yellow-500" />
+                      ) : (
+                        <Wine className="w-6 h-6 text-[#e05841]" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-gray-900 truncate">{venue.name}</h3>
+                        {venue.isFeatured && (
+                          <Badge className="bg-yellow-100 text-yellow-700 text-xs">Featured</Badge>
                         )}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-semibold text-gray-900 truncate">{venue.name}</h3>
-                          {venue.isFeatured && (
-                            <Badge className="bg-yellow-100 text-yellow-700 text-xs">Featured</Badge>
-                          )}
-                        </div>
-                        <p className="text-sm text-gray-500 truncate">{venue.address}</p>
-                        <p className="text-xs text-gray-400">{venue.city}, {venue.country}</p>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                      <p className="text-sm text-gray-500 truncate">{venue.address}</p>
+                      <p className="text-xs text-gray-400">{venue.city}, {venue.country}</p>
                     </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </div>
+                    <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
         </div>
 
         <AnimatePresence>
           {showSendPanel && selectedVenue && (
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed inset-0 z-30 bg-white"
-            >
-              <div className="h-full flex flex-col">
-                <div className="flex items-center justify-between p-4 border-b">
-                  <button
-                    onClick={() => setShowSendPanel(false)}
-                    className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                  <div className="text-center">
-                    <h2 className="font-bold text-gray-900">{selectedVenue.name}</h2>
-                    <p className="text-xs text-gray-500">{selectedVenue.city}, {selectedVenue.country}</p>
-                  </div>
-                  <div className="w-10" />
-                </div>
-
-                <div className="flex-1 overflow-y-auto p-4 space-y-6">
-                  <div className="bg-gradient-to-br from-[#e05841] to-red-600 rounded-2xl p-6 text-white text-center">
-                    <Gift className="w-12 h-12 mx-auto mb-3 opacity-90" />
-                    <h3 className="text-xl font-bold mb-1">Send Tequila Magic</h3>
-                    <p className="text-white/80 text-sm">
-                      Your friend can redeem this shot at {selectedVenue.name}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      <Users className="w-4 h-4 inline mr-1" />
-                      Who's getting this shot?
-                    </label>
-                    <Input
-                      placeholder="@username or friend's name"
-                      value={recipientName}
-                      onChange={(e) => setRecipientName(e.target.value)}
-                      className="text-lg py-6"
-                    />
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/50 z-40"
+                onClick={() => setShowSendPanel(false)}
+              />
+              <motion.div
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "spring", damping: 25, stiffness: 200 }}
+                className="fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-3xl max-h-[90vh] overflow-hidden md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:max-w-md md:bottom-4 md:rounded-3xl"
+              >
+                <div className="h-full flex flex-col max-h-[90vh]">
+                  <div className="flex items-center justify-between p-4 border-b flex-shrink-0">
+                    <button
+                      onClick={() => setShowSendPanel(false)}
+                      className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                    <div className="text-center">
+                      <h2 className="font-bold text-gray-900">{selectedVenue.name}</h2>
+                      <p className="text-xs text-gray-500">{selectedVenue.city}, {selectedVenue.country}</p>
+                    </div>
+                    <div className="w-10" />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-3">
-                      <Sparkles className="w-4 h-4 inline mr-1" />
-                      Choose your gift
-                    </label>
-                    <div className="space-y-2">
-                      {shotOptions.map((shot) => (
-                        <motion.div
-                          key={shot.id}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => setSelectedShot(shot)}
-                          className={`p-4 rounded-xl cursor-pointer transition-all border-2 ${
-                            selectedShot?.id === shot.id
-                              ? 'border-[#e05841] bg-[#e05841]/5'
-                              : 'border-gray-100 hover:border-gray-200'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <span className="text-2xl">{shot.emoji}</span>
-                              <div>
-                                <h4 className="font-semibold text-gray-900">{shot.name}</h4>
-                                <p className="text-xs text-gray-500">{shot.description}</p>
+                  <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                    <div className="bg-gradient-to-br from-[#e05841] to-red-600 rounded-2xl p-5 text-white text-center">
+                      <Gift className="w-10 h-10 mx-auto mb-2 opacity-90" />
+                      <h3 className="text-lg font-bold mb-1">Send Tequila Magic</h3>
+                      <p className="text-white/80 text-sm">
+                        Redeem at {selectedVenue.name}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <Users className="w-4 h-4 inline mr-1" />
+                        Who's getting this shot?
+                      </label>
+                      <Input
+                        placeholder="@username or friend's name"
+                        value={recipientName}
+                        onChange={(e) => setRecipientName(e.target.value)}
+                        className="text-base py-5"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <Sparkles className="w-4 h-4 inline mr-1" />
+                        Choose your gift
+                      </label>
+                      <div className="space-y-2">
+                        {shotOptions.map((shot) => (
+                          <motion.div
+                            key={shot.id}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => setSelectedShot(shot)}
+                            className={`p-3 rounded-xl cursor-pointer transition-all border-2 ${
+                              selectedShot?.id === shot.id
+                                ? 'border-[#e05841] bg-[#e05841]/5'
+                                : 'border-gray-100 hover:border-gray-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <span className="text-xl">{shot.emoji}</span>
+                                <div>
+                                  <h4 className="font-semibold text-gray-900 text-sm">{shot.name}</h4>
+                                  <p className="text-xs text-gray-500">{shot.description}</p>
+                                </div>
                               </div>
+                              <span className="font-bold text-[#e05841]">${shot.price}</span>
                             </div>
-                            <span className="font-bold text-lg text-[#e05841]">${shot.price}</span>
-                          </div>
-                        </motion.div>
-                      ))}
+                          </motion.div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Add a message (optional)
+                      </label>
+                      <textarea
+                        placeholder="Enjoy this on me!"
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        className="w-full p-3 rounded-xl border border-gray-200 resize-none h-16 text-sm focus:outline-none focus:ring-2 focus:ring-[#e05841] focus:border-transparent"
+                      />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Add a message (optional)
-                    </label>
-                    <textarea
-                      placeholder="Enjoy this on me!"
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      className="w-full p-4 rounded-xl border border-gray-200 resize-none h-20 focus:outline-none focus:ring-2 focus:ring-[#e05841] focus:border-transparent"
-                    />
+                  <div className="p-4 border-t bg-white flex-shrink-0">
+                    <Button
+                      onClick={handleSendShot}
+                      disabled={!recipientName || !selectedShot || sendShotMutation.isPending}
+                      className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl"
+                    >
+                      {sendShotMutation.isPending ? (
+                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                      ) : (
+                        <Gift className="w-5 h-5 mr-2" />
+                      )}
+                      Send Shot {selectedShot ? `($${selectedShot.price})` : ''}
+                    </Button>
                   </div>
                 </div>
-
-                <div className="p-4 border-t bg-white">
-                  <Button
-                    onClick={handleSendShot}
-                    disabled={!recipientName || !selectedShot || sendShotMutation.isPending}
-                    className="w-full py-6 text-lg font-bold bg-[#e05841] hover:bg-red-600 rounded-xl"
-                  >
-                    {sendShotMutation.isPending ? (
-                      <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    ) : (
-                      <Gift className="w-5 h-5 mr-2" />
-                    )}
-                    Send Shot {selectedShot ? `($${selectedShot.price})` : ''}
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
       </div>
