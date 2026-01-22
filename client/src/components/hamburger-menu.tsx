@@ -1,4 +1,4 @@
-import { X, Wine, Heart, GraduationCap, Crown, Settings, HelpCircle, Search, Gift, Smartphone, Download, Newspaper, Users, Home } from "lucide-react";
+import { X, Wine, Heart, GraduationCap, Crown, Settings, HelpCircle, Search, Gift, Smartphone, Download, Newspaper, Users } from "lucide-react";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
 import { SiApple, SiGoogleplay } from "react-icons/si";
@@ -33,12 +33,6 @@ export default function HamburgerMenu({ isOpen, onClose }: HamburgerMenuProps) {
           </div>
           
           <nav className="space-y-4">
-            <Link href="/">
-              <div className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50" onClick={onClose}>
-                <Home className="brand-red w-5 h-5" />
-                <span className="font-medium text-gray-900">Home</span>
-              </div>
-            </Link>
             {isWeb && (
               <>
                 <Link href="/discover">
