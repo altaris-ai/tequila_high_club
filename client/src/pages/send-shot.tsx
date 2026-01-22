@@ -2,23 +2,42 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
-  ArrowLeft, MapPin, Gift, Clock, DollarSign, Search, Loader2, AlertCircle, 
-  Check, ChevronRight, Globe, Navigation, X, Star
+  ArrowLeft, MapPin, Gift, Search, Loader2, 
+  ChevronRight, Navigation, Star, Users, Wine, Sparkles, X
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { useLocation as useGeoLocation } from "@/hooks/use-location";
-import { regions, type Country, type Region, searchCountries, findCountryByCode, findRegionByCountryCode } from "@/data/countries";
+import { motion, AnimatePresence } from "framer-motion";
+import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+
+// Fix Leaflet default marker icon
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+// Custom marker icon for venues
+const venueIcon = new L.DivIcon({
+  className: 'custom-marker',
+  html: `<div style="background: #e05841; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
+    <div style="transform: rotate(45deg); display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2">
+        <path d="M8 2h8l4 8-4 4h-8l-4-4 4-8z"/>
+      </svg>
+    </div>
+  </div>`,
+  iconSize: [32, 32],
+  iconAnchor: [16, 32],
+  popupAnchor: [0, -32],
+});
 
 interface Venue {
   id: number;
@@ -27,7 +46,8 @@ interface Venue {
   city: string;
   country: string;
   countryCode?: string;
-  regionId?: string;
+  latitude?: string;
+  longitude?: string;
   logo?: string;
   isActive: boolean;
   isFeatured: boolean;
@@ -39,110 +59,89 @@ interface ShotOption {
   description: string;
   price: number;
   tier: 'house' | 'premium' | 'top-shelf';
+  emoji: string;
 }
 
 const shotOptions: ShotOption[] = [
-  { id: 'house', name: 'House Tequila Shot', description: 'Blanco • Well', price: 8, tier: 'house' },
-  { id: 'premium', name: 'Premium Shot', description: 'Don Julio Reposado', price: 12, tier: 'premium' },
-  { id: 'top-shelf', name: 'Top Shelf Shot', description: 'Clase Azul Reposado', price: 25, tier: 'top-shelf' }
+  { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', emoji: '🥃' },
+  { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', emoji: '✨' },
+  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', emoji: '👑' }
 ];
 
-type Step = 'region' | 'country' | 'venue' | 'details';
+// Map recenter component
+function MapRecenter({ lat, lng }: { lat: number; lng: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([lat, lng], 13);
+  }, [lat, lng, map]);
+  return null;
+}
+
+// Venue coordinates (real coordinates for major cities)
+const cityCoordinates: Record<string, { lat: number; lng: number }> = {
+  'New York': { lat: 40.7128, lng: -74.0060 },
+  'Los Angeles': { lat: 34.0522, lng: -118.2437 },
+  'Miami': { lat: 25.7617, lng: -80.1918 },
+  'Chicago': { lat: 41.8781, lng: -87.6298 },
+  'Las Vegas': { lat: 36.1699, lng: -115.1398 },
+  'Austin': { lat: 30.2672, lng: -97.7431 },
+  'London': { lat: 51.5074, lng: -0.1278 },
+  'Mexico City': { lat: 19.4326, lng: -99.1332 },
+  'Guadalajara': { lat: 20.6597, lng: -103.3496 },
+  'Sydney': { lat: -33.8688, lng: 151.2093 },
+  'Tokyo': { lat: 35.6762, lng: 139.6503 },
+  'Dubai': { lat: 25.2048, lng: 55.2708 },
+};
+
+function getVenueCoords(venue: Venue): { lat: number; lng: number } | null {
+  if (venue.latitude && venue.longitude) {
+    return { lat: parseFloat(venue.latitude), lng: parseFloat(venue.longitude) };
+  }
+  const cityCoords = cityCoordinates[venue.city];
+  if (cityCoords) {
+    // Add slight randomization for multiple venues in same city
+    return {
+      lat: cityCoords.lat + (Math.random() - 0.5) * 0.02,
+      lng: cityCoords.lng + (Math.random() - 0.5) * 0.02,
+    };
+  }
+  return null;
+}
 
 export default function SendShot() {
   const [, setLocation] = useLocation();
-  const [step, setStep] = useState<Step>('region');
-  const [selectedRegion, setSelectedRegion] = useState<Region | null>(null);
-  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
-  const [selectedCity, setSelectedCity] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [countrySearchTerm, setCountrySearchTerm] = useState("");
   const [selectedVenue, setSelectedVenue] = useState<Venue | null>(null);
-  const [selectedUser, setSelectedUser] = useState<string>("");
   const [selectedShot, setSelectedShot] = useState<ShotOption | null>(null);
+  const [recipientName, setRecipientName] = useState("");
   const [message, setMessage] = useState("");
-  const [hasManuallyNavigated, setHasManuallyNavigated] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showSendPanel, setShowSendPanel] = useState(false);
+  const [mapCenter, setMapCenter] = useState({ lat: 40.7128, lng: -74.0060 });
   const { toast } = useToast();
-  
-  const geoLocation = useGeoLocation();
-  
-  useEffect(() => {
-    if (geoLocation.countryCode && !selectedCountry && !hasManuallyNavigated) {
-      const country = findCountryByCode(geoLocation.countryCode);
-      const region = findRegionByCountryCode(geoLocation.countryCode);
-      if (country && region) {
-        setSelectedRegion(region);
-        setSelectedCountry(country);
-        setStep('venue');
-      }
-    }
-  }, [geoLocation.countryCode, selectedCountry, hasManuallyNavigated]);
-  
-  const { data: venues = [], isLoading: venuesLoading, error: venuesError } = useQuery<Venue[]>({
+
+  const { data: venues = [], isLoading } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
   });
 
+  const activeVenues = useMemo(() => {
+    return venues.filter(v => v.isActive);
+  }, [venues]);
+
+  const venuesWithCoords = useMemo(() => {
+    return activeVenues
+      .map(v => ({ ...v, coords: getVenueCoords(v) }))
+      .filter(v => v.coords !== null) as (Venue & { coords: { lat: number; lng: number } })[];
+  }, [activeVenues]);
+
   const filteredVenues = useMemo(() => {
-    let filtered = venues.filter(v => v.isActive);
-    
-    if (selectedCountry) {
-      const countryAliases: Record<string, string[]> = {
-        'US': ['united states', 'usa', 'u.s.', 'u.s.a.', 'america'],
-        'GB': ['united kingdom', 'uk', 'u.k.', 'britain', 'great britain', 'england'],
-        'CA': ['canada'],
-        'MX': ['mexico', 'méxico'],
-        'AU': ['australia'],
-        'NZ': ['new zealand'],
-        'JP': ['japan'],
-        'KR': ['south korea', 'korea'],
-        'SG': ['singapore'],
-        'TH': ['thailand'],
-        'ID': ['indonesia'],
-        'AE': ['united arab emirates', 'uae', 'dubai'],
-        'ZA': ['south africa'],
-        'BR': ['brazil', 'brasil'],
-        'FR': ['france'],
-        'DE': ['germany'],
-        'ES': ['spain', 'españa'],
-        'IT': ['italy', 'italia'],
-        'MV': ['maldives'],
-      };
-      
-      const aliases = countryAliases[selectedCountry.code] || [selectedCountry.name.toLowerCase()];
-      
-      filtered = filtered.filter(v => {
-        if (v.countryCode?.toUpperCase() === selectedCountry.code) return true;
-        const countryLower = v.country.toLowerCase();
-        return aliases.some(alias => countryLower === alias || countryLower.includes(alias));
-      });
-    }
-    
-    if (selectedCity) {
-      filtered = filtered.filter(v => 
-        v.city.toLowerCase() === selectedCity.toLowerCase()
-      );
-    }
-    
-    if (searchTerm) {
-      const lowerSearch = searchTerm.toLowerCase();
-      filtered = filtered.filter(v =>
-        v.name.toLowerCase().includes(lowerSearch) ||
-        v.city.toLowerCase().includes(lowerSearch) ||
-        v.address.toLowerCase().includes(lowerSearch)
-      );
-    }
-    
-    return filtered;
-  }, [venues, selectedCountry, selectedCity, searchTerm]);
-
-  const featuredVenues = useMemo(() => {
-    return filteredVenues.filter(v => v.isFeatured).slice(0, 3);
-  }, [filteredVenues]);
-
-  const countrySearchResults = useMemo(() => {
-    if (!countrySearchTerm) return [];
-    return searchCountries(countrySearchTerm).slice(0, 10);
-  }, [countrySearchTerm]);
+    if (!searchTerm) return venuesWithCoords;
+    const lower = searchTerm.toLowerCase();
+    return venuesWithCoords.filter(v => 
+      v.name.toLowerCase().includes(lower) ||
+      v.city.toLowerCase().includes(lower) ||
+      v.address.toLowerCase().includes(lower)
+    );
+  }, [venuesWithCoords, searchTerm]);
 
   const sendShotMutation = useMutation({
     mutationFn: async (giftData: any) => {
@@ -156,43 +155,31 @@ export default function SendShot() {
     },
     onSuccess: (data: any) => {
       toast({
-        title: "Shot sent successfully!",
-        description: `Redemption code: ${data.redemptionCode}`,
+        title: "Shot Sent! 🎉",
+        description: `Your gift is on its way! Code: ${data.redemptionCode}`,
       });
       setLocation("/community");
     },
     onError: () => {
       toast({
-        title: "Failed to send shot",
-        description: "Please try again later",
+        title: "Failed to send",
+        description: "Please try again",
         variant: "destructive",
       });
     },
   });
 
-  const handleSendShot = () => {
-    if (!selectedUser || !selectedUser.startsWith('@')) {
-      toast({
-        title: "Invalid username",
-        description: "Please enter a valid username starting with @",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    if (!selectedShot) {
-      toast({
-        title: "No shot selected",
-        description: "Please select a shot to send",
-        variant: "destructive",
-      });
-      return;
-    }
+  const handleSelectVenue = (venue: Venue & { coords: { lat: number; lng: number } }) => {
+    setSelectedVenue(venue);
+    setMapCenter(venue.coords);
+    setShowSendPanel(true);
+  };
 
-    if (!selectedVenue) {
+  const handleSendShot = () => {
+    if (!recipientName || !selectedShot || !selectedVenue) {
       toast({
-        title: "No venue selected",
-        description: "Please select a venue",
+        title: "Missing info",
+        description: "Please fill in all required fields",
         variant: "destructive",
       });
       return;
@@ -200,551 +187,302 @@ export default function SendShot() {
 
     sendShotMutation.mutate({
       venueId: selectedVenue.id,
-      recipientUsername: selectedUser,
+      recipientUsername: recipientName.startsWith('@') ? recipientName : `@${recipientName}`,
       shotType: selectedShot.id,
       price: selectedShot.price,
       message: message || null,
     });
   };
 
-  const handleSelectRegion = (region: Region) => {
-    setSelectedRegion(region);
-    setStep('country');
-  };
-
-  const handleSelectCountry = (country: Country) => {
-    setSelectedCountry(country);
-    setSelectedCity(null);
-    setStep('venue');
-  };
-
-  const handleSelectCity = (city: string) => {
-    setSelectedCity(city);
-    setSearchTerm("");
-  };
-
-  const handleSelectVenue = (venue: Venue) => {
-    setSelectedVenue(venue);
-    setStep('details');
-  };
-
-  const handleBack = () => {
-    if (step === 'details') {
-      setSelectedVenue(null);
-      setStep('venue');
-    } else if (step === 'venue') {
-      setSelectedCity(null);
-      setStep('country');
-    } else if (step === 'country') {
-      setStep('region');
+  // Get user's location on mount
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setMapCenter({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+        () => {
+          // Default to NYC if location denied
+        }
+      );
     }
-  };
-
-  const resetLocation = () => {
-    setHasManuallyNavigated(true);
-    setSelectedRegion(null);
-    setSelectedCountry(null);
-    setSelectedCity(null);
-    setSelectedVenue(null);
-    setStep('region');
-  };
-
-  const renderBreadcrumb = () => {
-    const parts = [];
-    if (selectedRegion) parts.push(selectedRegion.name);
-    if (selectedCountry) parts.push(selectedCountry.flag + ' ' + selectedCountry.name);
-    if (selectedCity) parts.push(selectedCity);
-    if (selectedVenue) parts.push(selectedVenue.name);
-    
-    return parts.length > 0 ? (
-      <div className="flex items-center gap-2 text-sm text-gray-600 px-4 py-2 bg-gray-50 overflow-x-auto">
-        <button 
-          onClick={resetLocation}
-          className="text-brand-red hover:underline whitespace-nowrap"
-        >
-          <Globe className="w-4 h-4 inline mr-1" />
-          World
-        </button>
-        {parts.map((part, i) => (
-          <span key={i} className="flex items-center gap-2 whitespace-nowrap">
-            <ChevronRight className="w-3 h-3 text-gray-400" />
-            <span>{part}</span>
-          </span>
-        ))}
-      </div>
-    ) : null;
-  };
+  }, []);
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-gray-50 min-h-screen">
-        {/* Header */}
-        <section className="bg-white border-b border-gray-100 sticky top-0 z-10">
+      <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+        {/* Elegant Header */}
+        <header className="bg-white shadow-sm z-20 relative">
           <div className="flex items-center justify-between p-4">
-            {step === 'region' ? (
-              <Link href="/community">
-                <button className="p-2 -ml-2" data-testid="button-back">
-                  <ArrowLeft className="w-5 h-5 text-gray-600" />
-                </button>
-              </Link>
-            ) : (
-              <button onClick={handleBack} className="p-2 -ml-2" data-testid="button-back-step">
-                <ArrowLeft className="w-5 h-5 text-gray-600" />
+            <Link href="/community">
+              <button className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
+                <ArrowLeft className="w-5 h-5 text-gray-700" />
               </button>
-            )}
-            <h1 className="font-bold text-gray-900">Send a Shot</h1>
-            <div className="w-9"></div>
+            </Link>
+            <div className="text-center">
+              <h1 className="font-bold text-lg text-gray-900">Send a Shot</h1>
+              <p className="text-xs text-gray-500">Gift tequila to friends anywhere</p>
+            </div>
+            <div className="w-10" />
           </div>
-        </section>
 
-        {/* Hero */}
-        <section className="bg-gradient-to-br from-brand-red to-red-600 text-white p-6">
-          <div className="text-center">
-            <Gift className="w-10 h-10 mx-auto mb-2" />
-            <h2 className="text-xl font-bold mb-1">Send Tequila Worldwide</h2>
-            <p className="text-white/90 text-sm">
-              {step === 'region' && 'Choose a region to find partner bars'}
-              {step === 'country' && `Select a country in ${selectedRegion?.name}`}
-              {step === 'venue' && `Find a bar in ${selectedCountry?.name}`}
-              {step === 'details' && 'Complete your gift details'}
-            </p>
-          </div>
-        </section>
-
-        {/* Auto-detect location banner */}
-        {step === 'region' && geoLocation.isLoading && (
-          <div className="bg-blue-50 border-b border-blue-100 p-3 flex items-center justify-center gap-2 text-blue-700">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span className="text-sm">Detecting your location...</span>
-          </div>
-        )}
-
-        {step === 'region' && geoLocation.countryCode && !geoLocation.isLoading && (
-          <div className="bg-green-50 border-b border-green-100 p-3">
-            <button 
-              onClick={() => {
-                const country = findCountryByCode(geoLocation.countryCode!);
-                const region = findRegionByCountryCode(geoLocation.countryCode!);
-                if (country && region) {
-                  setSelectedRegion(region);
-                  setSelectedCountry(country);
-                  setStep('venue');
-                }
-              }}
-              className="flex items-center justify-center gap-2 text-green-700 w-full"
-              data-testid="button-use-location"
-            >
-              <Navigation className="w-4 h-4" />
-              <span className="text-sm font-medium">
-                Use my location: {geoLocation.countryName}
-              </span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Breadcrumb */}
-        {renderBreadcrumb()}
-
-        {/* Step: Region Selection */}
-        {step === 'region' && (
-          <section className="p-4">
-            {/* Global Search */}
-            <div className="relative mb-6">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+          {/* Search Bar */}
+          <div className="px-4 pb-4">
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="Search any country or city..."
-                value={countrySearchTerm}
-                onChange={(e) => setCountrySearchTerm(e.target.value)}
-                className="pl-10"
-                data-testid="input-country-search"
-              />
-              
-              {countrySearchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 bg-white rounded-lg shadow-lg border mt-1 z-20 max-h-64 overflow-y-auto">
-                  {countrySearchResults.map((country) => (
-                    <button
-                      key={country.code}
-                      onClick={() => {
-                        const region = findRegionByCountryCode(country.code);
-                        if (region) {
-                          setSelectedRegion(region);
-                          setSelectedCountry(country);
-                          setCountrySearchTerm("");
-                          setStep('venue');
-                        }
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center gap-3 border-b last:border-b-0"
-                      data-testid={`search-result-${country.code}`}
-                    >
-                      <span className="text-2xl">{country.flag}</span>
-                      <span className="font-medium">{country.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <h3 className="font-semibold text-gray-900 mb-4">Select a Region</h3>
-            
-            <div className="grid grid-cols-2 gap-3">
-              {/* World option - shows all countries */}
-              <Card 
-                className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red col-span-2 bg-gradient-to-r from-brand-red/5 to-orange-50"
-                onClick={() => {
-                  const allCountries = regions.flatMap(r => r.countries).sort((a, b) => a.name.localeCompare(b.name));
-                  const worldRegion: Region = {
-                    id: 'world',
-                    name: 'All Countries',
-                    emoji: '🌍',
-                    countries: allCountries
-                  };
-                  setSelectedRegion(worldRegion);
-                  setStep('country');
-                }}
-                data-testid="region-world"
-              >
-                <CardContent className="p-4 flex items-center justify-center gap-3">
-                  <span className="text-3xl">🌍</span>
-                  <div>
-                    <h4 className="font-medium text-gray-900">View All Countries</h4>
-                    <p className="text-xs text-gray-500">{regions.reduce((sum, r) => sum + r.countries.length, 0)} countries worldwide</p>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              {regions.map((region) => (
-                <Card 
-                  key={region.id}
-                  className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red"
-                  onClick={() => handleSelectRegion(region)}
-                  data-testid={`region-${region.id}`}
-                >
-                  <CardContent className="p-4 text-center">
-                    <span className="text-3xl mb-2 block">{region.emoji}</span>
-                    <h4 className="font-medium text-gray-900 text-sm">{region.name}</h4>
-                    <p className="text-xs text-gray-500">{region.countries.length} countries</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Step: Country Selection */}
-        {step === 'country' && selectedRegion && (
-          <section className="p-4">
-            <h3 className="font-semibold text-gray-900 mb-4">
-              {selectedRegion.emoji} {selectedRegion.name}
-            </h3>
-            
-            <div className="space-y-2">
-              {selectedRegion.countries.map((country) => (
-                <Card 
-                  key={country.code}
-                  className="cursor-pointer hover:shadow-md transition-all hover:border-brand-red"
-                  onClick={() => handleSelectCountry(country)}
-                  data-testid={`country-${country.code}`}
-                >
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <span className="text-2xl">{country.flag}</span>
-                    <div className="flex-1">
-                      <h4 className="font-medium text-gray-900">{country.name}</h4>
-                      {country.cities && (
-                        <p className="text-xs text-gray-500">
-                          {country.cities.slice(0, 3).join(', ')}
-                          {country.cities.length > 3 && ` +${country.cities.length - 3} more`}
-                        </p>
-                      )}
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-gray-400" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Step: Venue Selection */}
-        {step === 'venue' && selectedCountry && (
-          <section className="p-4">
-            {/* City Filter */}
-            {selectedCountry.cities && selectedCountry.cities.length > 0 && (
-              <div className="mb-4">
-                <ScrollArea className="w-full whitespace-nowrap">
-                  <div className="flex gap-2 pb-2">
-                    <Button
-                      variant={!selectedCity ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setSelectedCity(null)}
-                      className={!selectedCity ? "bg-brand-red hover:bg-red-700" : ""}
-                    >
-                      All Cities
-                    </Button>
-                    {selectedCountry.cities.map((city) => (
-                      <Button
-                        key={city}
-                        variant={selectedCity === city ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => handleSelectCity(city)}
-                        className={selectedCity === city ? "bg-brand-red hover:bg-red-700" : ""}
-                      >
-                        {city}
-                      </Button>
-                    ))}
-                  </div>
-                </ScrollArea>
-              </div>
-            )}
-
-            {/* Search */}
-            <div className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                placeholder="Search bars by name or address..."
+                placeholder="Search bars near your friend..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-                data-testid="input-venue-search"
+                className="pl-11 pr-4 py-3 rounded-full border-gray-200 bg-gray-50 focus:bg-white transition-colors"
               />
             </div>
+          </div>
+        </header>
 
-            {/* Loading State */}
-            {venuesLoading && (
-              <div className="space-y-3">
-                {[1, 2, 3].map(i => (
-                  <Skeleton key={i} className="h-20 w-full" />
+        {/* Map Section */}
+        <div className="flex-1 relative">
+          {isLoading ? (
+            <div className="w-full h-full flex items-center justify-center bg-gray-100">
+              <div className="text-center">
+                <Loader2 className="w-8 h-8 animate-spin text-brand-red mx-auto mb-2" />
+                <p className="text-sm text-gray-500">Loading partner bars...</p>
+              </div>
+            </div>
+          ) : (
+            <MapContainer
+              center={[mapCenter.lat, mapCenter.lng]}
+              zoom={12}
+              className="w-full h-full"
+              zoomControl={false}
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              <MapRecenter lat={mapCenter.lat} lng={mapCenter.lng} />
+              
+              {filteredVenues.map((venue) => (
+                <Marker
+                  key={venue.id}
+                  position={[venue.coords.lat, venue.coords.lng]}
+                  icon={venueIcon}
+                  eventHandlers={{
+                    click: () => handleSelectVenue(venue),
+                  }}
+                >
+                  <Popup>
+                    <div className="text-center min-w-[150px]">
+                      <h3 className="font-bold text-sm">{venue.name}</h3>
+                      <p className="text-xs text-gray-500">{venue.city}</p>
+                      <button
+                        onClick={() => handleSelectVenue(venue)}
+                        className="mt-2 px-3 py-1 bg-[#e05841] text-white text-xs rounded-full hover:bg-red-600 transition-colors"
+                      >
+                        Send Shot Here
+                      </button>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          )}
+
+          {/* Venue Cards Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 z-10">
+            <div className="bg-gradient-to-t from-white via-white to-transparent pt-8 pb-4 px-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-brand-red" />
+                  Partner Bars Near You
+                </h3>
+                <Badge variant="secondary" className="bg-brand-red/10 text-brand-red">
+                  {filteredVenues.length} locations
+                </Badge>
+              </div>
+              
+              <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                {filteredVenues.slice(0, 8).map((venue) => (
+                  <motion.div
+                    key={venue.id}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => handleSelectVenue(venue)}
+                    className={`flex-shrink-0 w-48 p-3 rounded-xl cursor-pointer transition-all ${
+                      selectedVenue?.id === venue.id 
+                        ? 'bg-brand-red text-white shadow-lg' 
+                        : 'bg-white shadow-md hover:shadow-lg border border-gray-100'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        selectedVenue?.id === venue.id ? 'bg-white/20' : 'bg-brand-red/10'
+                      }`}>
+                        {venue.isFeatured ? (
+                          <Star className={`w-5 h-5 ${selectedVenue?.id === venue.id ? 'text-white' : 'text-yellow-500'}`} />
+                        ) : (
+                          <Wine className={`w-5 h-5 ${selectedVenue?.id === venue.id ? 'text-white' : 'text-brand-red'}`} />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className={`font-semibold text-sm truncate ${
+                          selectedVenue?.id === venue.id ? 'text-white' : 'text-gray-900'
+                        }`}>
+                          {venue.name}
+                        </h4>
+                        <p className={`text-xs truncate ${
+                          selectedVenue?.id === venue.id ? 'text-white/80' : 'text-gray-500'
+                        }`}>
+                          {venue.city}
+                        </p>
+                      </div>
+                    </div>
+                    {venue.isFeatured && (
+                      <Badge className={`mt-2 text-xs ${
+                        selectedVenue?.id === venue.id 
+                          ? 'bg-white/20 text-white' 
+                          : 'bg-yellow-100 text-yellow-700'
+                      }`}>
+                        Featured
+                      </Badge>
+                    )}
+                  </motion.div>
                 ))}
               </div>
-            )}
+            </div>
+          </div>
+        </div>
 
-            {/* Error State */}
-            {venuesError && (
-              <Alert className="mb-4">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Unable to load partner bars. Please try again later.
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {/* No venues found */}
-            {!venuesLoading && !venuesError && filteredVenues.length === 0 && (
-              <div className="text-center py-12">
-                <MapPin className="w-12 h-12 mx-auto text-gray-300 mb-4" />
-                <h4 className="font-medium text-gray-900 mb-2">No Partner Bars Yet</h4>
-                <p className="text-sm text-gray-500 mb-4">
-                  We're expanding to {selectedCountry.name} soon!
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={() => setStep('country')}
-                >
-                  Try Another Country
-                </Button>
-              </div>
-            )}
-
-            {/* Featured Venues */}
-            {!venuesLoading && !venuesError && featuredVenues.length > 0 && !searchTerm && (
-              <div className="mb-6">
-                <h4 className="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
-                  <Star className="w-4 h-4 text-yellow-500" />
-                  Featured Partners
-                </h4>
-                <div className="space-y-3">
-                  {featuredVenues.map((venue) => (
-                    <Card 
-                      key={venue.id}
-                      className="p-4 cursor-pointer hover:shadow-md transition-shadow border-2 border-yellow-200"
-                      onClick={() => handleSelectVenue(venue)}
-                      data-testid={`card-venue-featured-${venue.id}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        {venue.logo ? (
-                          <img src={venue.logo} alt={venue.name} className="w-12 h-12 rounded-lg object-cover" />
-                        ) : (
-                          <div className="w-12 h-12 bg-gradient-to-br from-brand-red to-red-600 rounded-lg flex items-center justify-center">
-                            <MapPin className="w-6 h-6 text-white" />
-                          </div>
-                        )}
-                        <div className="flex-1">
-                          <h5 className="font-semibold text-gray-900">{venue.name}</h5>
-                          <p className="text-sm text-gray-600">{venue.city}</p>
-                        </div>
-                        <Badge className="bg-yellow-500 text-white">Featured</Badge>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* All Venues */}
-            {!venuesLoading && !venuesError && filteredVenues.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-gray-600 mb-3">
-                  {searchTerm ? `Results for "${searchTerm}"` : "All Partner Bars"}
-                </h4>
-                <div className="space-y-3">
-                  {filteredVenues.filter(v => !v.isFeatured || searchTerm).map((venue) => (
-                    <Card 
-                      key={venue.id}
-                      className="p-4 cursor-pointer hover:shadow-md transition-shadow"
-                      onClick={() => handleSelectVenue(venue)}
-                      data-testid={`card-venue-${venue.id}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        {venue.logo ? (
-                          <img src={venue.logo} alt={venue.name} className="w-12 h-12 rounded-lg object-cover" />
-                        ) : (
-                          <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
-                            <MapPin className="w-6 h-6 text-gray-400" />
-                          </div>
-                        )}
-                        <div className="flex-1">
-                          <h5 className="font-semibold text-gray-900">{venue.name}</h5>
-                          <p className="text-sm text-gray-600">{venue.city}</p>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-gray-400" />
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Step: Gift Details */}
-        {step === 'details' && selectedVenue && (
-          <section className="p-4">
-            {/* Selected Venue */}
-            <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
-              <div className="flex items-center gap-3">
-                {selectedVenue.logo ? (
-                  <img src={selectedVenue.logo} alt={selectedVenue.name} className="w-12 h-12 rounded-lg object-cover" />
-                ) : (
-                  <div className="w-12 h-12 bg-gradient-to-br from-brand-red to-red-600 rounded-lg flex items-center justify-center">
-                    <MapPin className="w-6 h-6 text-white" />
+        {/* Send Shot Panel */}
+        <AnimatePresence>
+          {showSendPanel && selectedVenue && (
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="absolute inset-0 z-30 bg-white"
+            >
+              <div className="h-full flex flex-col">
+                {/* Panel Header */}
+                <div className="flex items-center justify-between p-4 border-b">
+                  <button
+                    onClick={() => setShowSendPanel(false)}
+                    className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                  <div className="text-center">
+                    <h2 className="font-bold text-gray-900">{selectedVenue.name}</h2>
+                    <p className="text-xs text-gray-500">{selectedVenue.address}</p>
                   </div>
-                )}
-                <div className="flex-1">
-                  <h5 className="font-semibold text-gray-900">{selectedVenue.name}</h5>
-                  <p className="text-sm text-gray-600">{selectedVenue.address}</p>
-                  <p className="text-xs text-gray-500">{selectedVenue.city}, {selectedVenue.country}</p>
+                  <div className="w-10" />
                 </div>
-                <button 
-                  onClick={() => setStep('venue')}
-                  className="text-sm text-brand-red hover:underline"
-                  data-testid="button-change-venue"
-                >
-                  Change
-                </button>
-              </div>
-            </div>
 
-            {/* Recipient Details */}
-            <div className="space-y-4">
-              <h3 className="font-semibold text-gray-900">Gift Details</h3>
-              
-              <div>
-                <Label htmlFor="recipient">Recipient Username *</Label>
-                <Input
-                  id="recipient"
-                  placeholder="@username"
-                  value={selectedUser}
-                  onChange={(e) => setSelectedUser(e.target.value)}
-                  data-testid="input-recipient"
-                  required
-                />
-                {selectedUser && !selectedUser.startsWith('@') && (
-                  <p className="text-sm text-red-500 mt-1">Username must start with @</p>
-                )}
-              </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                  {/* Hero Card */}
+                  <div className="bg-gradient-to-br from-brand-red to-red-600 rounded-2xl p-6 text-white text-center">
+                    <Gift className="w-12 h-12 mx-auto mb-3 opacity-90" />
+                    <h3 className="text-xl font-bold mb-1">Send Tequila Magic ✨</h3>
+                    <p className="text-white/80 text-sm">
+                      Your friend can redeem this shot at {selectedVenue.name}
+                    </p>
+                  </div>
 
-              <div>
-                <Label htmlFor="message">Personal Message (Optional)</Label>
-                <Textarea
-                  id="message"
-                  placeholder="Cheers! Enjoy this shot on me..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  rows={3}
-                  maxLength={200}
-                  data-testid="textarea-message"
-                />
-                <p className="text-xs text-gray-500 mt-1">{message.length}/200 characters</p>
-              </div>
+                  {/* Recipient Input */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <Users className="w-4 h-4 inline mr-1" />
+                      Who's getting this shot?
+                    </label>
+                    <Input
+                      placeholder="@username or friend's name"
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      className="text-lg py-6"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      💡 Tip: "Hey, you're near {selectedVenue.city}? I'm sending you a shot at {selectedVenue.name}!"
+                    </p>
+                  </div>
 
-              {/* Shot Selection */}
-              <div>
-                <h4 className="font-semibold text-gray-900 mb-3">Select a Shot *</h4>
-                <div className="space-y-3">
-                  {shotOptions.map((shot) => (
-                    <Card 
-                      key={shot.id}
-                      className={`p-4 cursor-pointer hover:shadow-md transition-all border-2 ${
-                        selectedShot?.id === shot.id 
-                          ? 'border-brand-red bg-red-50' 
-                          : 'border-transparent hover:border-brand-red'
-                      }`}
-                      onClick={() => setSelectedShot(shot)}
-                      data-testid={`card-shot-${shot.id}`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <h5 className="font-semibold">{shot.name}</h5>
-                          <p className="text-sm text-gray-600">{shot.description}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-lg">${shot.price}</span>
-                          {selectedShot?.id === shot.id && (
-                            <Check className="w-5 h-5 text-brand-red" />
-                          )}
-                        </div>
-                      </div>
-                    </Card>
-                  ))}
+                  {/* Shot Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                      <Sparkles className="w-4 h-4 inline mr-1" />
+                      Choose your gift
+                    </label>
+                    <div className="space-y-2">
+                      {shotOptions.map((shot) => (
+                        <motion.div
+                          key={shot.id}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setSelectedShot(shot)}
+                          className={`p-4 rounded-xl cursor-pointer transition-all border-2 ${
+                            selectedShot?.id === shot.id
+                              ? 'border-brand-red bg-brand-red/5'
+                              : 'border-gray-100 hover:border-gray-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <span className="text-2xl">{shot.emoji}</span>
+                              <div>
+                                <h4 className="font-semibold text-gray-900">{shot.name}</h4>
+                                <p className="text-xs text-gray-500">{shot.description}</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-bold text-lg text-brand-red">${shot.price}</span>
+                              {selectedShot?.id === shot.id && (
+                                <div className="w-5 h-5 bg-brand-red rounded-full flex items-center justify-center mt-1 ml-auto">
+                                  <ChevronRight className="w-3 h-3 text-white" />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Message */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Add a personal message (optional)
+                    </label>
+                    <textarea
+                      placeholder="Enjoy this on me! 🥃"
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      className="w-full p-4 rounded-xl border border-gray-200 resize-none h-24 focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
+                    />
+                  </div>
+                </div>
+
+                {/* Send Button */}
+                <div className="p-4 border-t bg-white">
+                  <Button
+                    onClick={handleSendShot}
+                    disabled={!recipientName || !selectedShot || sendShotMutation.isPending}
+                    className="w-full py-6 text-lg font-bold bg-brand-red hover:bg-red-600 rounded-xl"
+                  >
+                    {sendShotMutation.isPending ? (
+                      <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                    ) : (
+                      <Gift className="w-5 h-5 mr-2" />
+                    )}
+                    Send Shot {selectedShot ? `($${selectedShot.price})` : ''}
+                  </Button>
                 </div>
               </div>
-
-              {/* Gift Info */}
-              <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Clock className="w-4 h-4" />
-                  <span>Valid for 30 days</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Gift className="w-4 h-4" />
-                  <span>Recipient will receive a notification</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <DollarSign className="w-4 h-4" />
-                  <span>Includes service fee</span>
-                </div>
-              </div>
-
-              {/* Send Button */}
-              <Button 
-                className="w-full bg-brand-red hover:bg-red-700"
-                onClick={handleSendShot}
-                disabled={sendShotMutation.isPending}
-                data-testid="button-send-shot"
-              >
-                {sendShotMutation.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  `Send Shot ${selectedShot ? '($' + selectedShot.price + ')' : ''}`
-                )}
-              </Button>
-            </div>
-          </section>
-        )}
-      </main>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </MobileLayout>
   );
 }
