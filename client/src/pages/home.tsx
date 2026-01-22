@@ -8,7 +8,6 @@ import GamificationHeader from "@/components/gamification-header";
 import StoriesBar from "@/components/stories-bar";
 import LiveStreamsSection from "@/components/live-streams-section";
 import ForYouSection from "@/components/for-you-section";
-import RecommendationsSection from "@/components/recommendations-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
 import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight } from "lucide-react";
@@ -449,8 +448,6 @@ function MobileHome() {
         <MasterclassSection />
         
         {isApp && <ForYouSection userId={1} />}
-        
-        {isApp && <RecommendationsSection userId={1} />}
 
         {isApp ? (
           <CommunitySection />
