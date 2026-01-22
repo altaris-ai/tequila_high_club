@@ -46,6 +46,7 @@ import ClubNews from "@/pages/club-news";
 import About from "@/pages/about";
 import AdminDashboard from "@/pages/admin-dashboard";
 import ShotVoucher from "@/pages/shot-voucher";
+import ClubProfilePreview from "@/pages/club-profile-preview";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -89,6 +90,7 @@ function Router() {
       <Route path="/about" component={About} />
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/shot-voucher/:code" component={ShotVoucher} />
+      <Route path="/club-profile/:username" component={ClubProfilePreview} />
       <Route component={NotFound} />
     </Switch>
   );

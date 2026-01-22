@@ -198,6 +198,15 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
                     placeholder="Your go-to bottle"
                   />
                 </div>
+
+                <motion.button
+                  onClick={handleSave}
+                  disabled={isSubmitting}
+                  className="w-full py-4 bg-brand-red text-white rounded-xl font-semibold text-lg mt-6 disabled:opacity-50"
+                  whileTap={{ scale: 0.98 }}
+                >
+                  {isSubmitting ? 'Saving...' : 'Save Changes'}
+                </motion.button>
               </div>
             </div>
           </motion.div>

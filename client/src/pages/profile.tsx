@@ -123,7 +123,7 @@ export default function Profile() {
               <Edit2 className="w-4 h-4" />
               Edit Profile
             </motion.button>
-            <Link href="/user/tequila_mike" className="flex-1">
+            <Link href={`/club-profile/${profileData.username}`} className="flex-1">
               <motion.button
                 className="w-full py-2.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
                 whileTap={{ scale: 0.98 }}
