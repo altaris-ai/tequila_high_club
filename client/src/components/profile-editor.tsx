@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon } from 'lucide-react';
+import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon, RefreshCw } from 'lucide-react';
 import { hapticFeedback } from '@/lib/haptics';
 import { useToast } from '@/hooks/use-toast';
 
@@ -26,6 +26,12 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
+  useEffect(() => {
+    if (isOpen) {
+      setData(initialData);
+    }
+  }, [isOpen, initialData]);
+
   const handleSave = async () => {
     hapticFeedback('medium');
     setIsSubmitting(true);
@@ -41,14 +47,21 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
     onClose();
   };
 
+  const [isChangingAvatar, setIsChangingAvatar] = useState(false);
+
   const handleAvatarChange = () => {
     hapticFeedback('light');
-    const colors = ['amber', 'blue', 'green', 'purple', 'red'];
-    const randomColor = colors[Math.floor(Math.random() * colors.length)];
-    setData(prev => ({
-      ...prev,
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}&backgroundColor=${randomColor}`,
-    }));
+    setIsChangingAvatar(true);
+    
+    setTimeout(() => {
+      const seeds = ['happy', 'cool', 'fun', 'tequila', 'agave', 'jalisco', 'mezcal', 'blanco', 'reposado', 'anejo'];
+      const randomSeed = seeds[Math.floor(Math.random() * seeds.length)] + Date.now();
+      setData(prev => ({
+        ...prev,
+        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${randomSeed}&backgroundColor=f5f5f5`,
+      }));
+      setIsChangingAvatar(false);
+    }, 300);
   };
 
   return (
@@ -98,20 +111,32 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
 
             <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-10">
               <div className="flex flex-col items-center">
-                <div className="relative">
-                  <img
+                <motion.div 
+                  className="relative cursor-pointer"
+                  onClick={handleAvatarChange}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <motion.img
+                    key={data.avatar}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
                     src={data.avatar || '/api/placeholder/100/100'}
                     alt="Avatar"
-                    className="w-24 h-24 rounded-full object-cover border-4 border-gray-100 dark:border-gray-700"
+                    className={`w-24 h-24 rounded-full object-cover border-4 border-gray-100 dark:border-gray-700 ${isChangingAvatar ? 'opacity-50' : ''}`}
                   />
-                  <motion.button
-                    onClick={handleAvatarChange}
+                  <motion.div
                     className="absolute bottom-0 right-0 w-8 h-8 bg-brand-red rounded-full flex items-center justify-center shadow-lg"
                     whileTap={{ scale: 0.9 }}
+                    animate={isChangingAvatar ? { rotate: 360 } : {}}
+                    transition={isChangingAvatar ? { duration: 0.5, repeat: Infinity, ease: 'linear' } : {}}
                   >
-                    <Camera className="w-4 h-4 text-white" />
-                  </motion.button>
-                </div>
+                    {isChangingAvatar ? (
+                      <RefreshCw className="w-4 h-4 text-white" />
+                    ) : (
+                      <Camera className="w-4 h-4 text-white" />
+                    )}
+                  </motion.div>
+                </motion.div>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Tap to change avatar</p>
               </div>
 
