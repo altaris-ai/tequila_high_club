@@ -1,12 +1,9 @@
 import MobileLayout from "@/components/mobile-layout";
-import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
-import AnimatedHeart from "@/components/animated-heart";
-import EmptyState from "@/components/empty-state";
-import { ProfileSkeleton, PostSkeleton } from "@/components/shimmer-skeleton";
+import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, MessageCircle, Star, Send, Gift, UserPlus, UserCheck, Grid3X3, Bookmark } from "lucide-react";
-import { useState, useRef } from "react";
+import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, Settings, MoreHorizontal, UserPlus, UserCheck, Send, MessageCircle } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -32,21 +29,15 @@ export default function UserProfile() {
   const { username } = useParams<{ username: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<'posts' | 'liked'>('posts');
-  const [fullscreenMedia, setFullscreenMedia] = useState<{
-    media: CommunityPostMedia[];
-    initialIndex: number;
-  } | null>(null);
-  const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
-  const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
-  const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
+  const [activeTab, setActiveTab] = useState<'posts' | 'saved' | 'liked'>('posts');
+  const [selectedPost, setSelectedPost] = useState<UserPostWithMedia | null>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfileData>({
     queryKey: [`/api/users/${username}/profile`],
     enabled: !!username,
   });
 
-  const { data: posts, isLoading: postsLoading } = useQuery<UserPostWithMedia[]>({
+  const { data: posts = [], isLoading: postsLoading } = useQuery<UserPostWithMedia[]>({
     queryKey: [`/api/users/${username}/posts`],
     enabled: !!username,
   });
@@ -61,50 +52,16 @@ export default function UserProfile() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/profile`] });
       toast({
-        title: profile?.isFollowing ? "Unfollowed" : "Following! 🎉",
+        title: profile?.isFollowing ? "Unfollowed" : "Following!",
         description: profile?.isFollowing ? `You unfollowed @${username}` : `You're now following @${username}`,
       });
     },
   });
 
-  const likeMutation = useMutation({
-    mutationFn: async (postId: number) => {
-      return apiRequest('POST', `/api/community/posts/${postId}/like`);
-    },
-    onMutate: async (postId) => {
-      hapticSuccess();
-      setLikedPosts(prev => new Set(prev).add(postId));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/posts`] });
-      toast({
-        title: "Liked! 🥃",
-        description: "You liked this post",
-      });
-    },
-  });
-
-  const handleDoubleTap = (postId: number) => {
-    const now = Date.now();
-    if (lastTapRef.current?.postId === postId && now - lastTapRef.current.time < 300) {
-      if (!likedPosts.has(postId)) {
-        setShowHeartAnimation(postId);
-        likeMutation.mutate(postId);
-        setTimeout(() => setShowHeartAnimation(null), 800);
-      }
-      lastTapRef.current = null;
-    } else {
-      lastTapRef.current = { postId, time: now };
-    }
-  };
-
-  const formatTimeAgo = (createdAt: Date | null) => {
-    if (!createdAt) return '2h';
-    const hours = Math.floor((Date.now() - new Date(createdAt).getTime()) / (1000 * 60 * 60));
-    if (hours < 1) return 'now';
-    if (hours < 24) return `${hours}h`;
-    const days = Math.floor(hours / 24);
-    return `${days}d`;
+  const formatCount = (count: number) => {
+    if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
+    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+    return count.toString();
   };
 
   if (profileLoading) {
@@ -125,7 +82,7 @@ export default function UserProfile() {
             <h2 className="text-xl font-bold text-gray-900 mb-2">User not found</h2>
             <p className="text-gray-600 mb-4">@{username} doesn't exist</p>
             <Link href="/community">
-              <button className="bg-brand-red text-white px-6 py-2 rounded-full font-medium">
+              <button className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium">
                 Back to Community
               </button>
             </Link>
@@ -135,266 +92,282 @@ export default function UserProfile() {
     );
   }
 
+  const getTabPosts = () => {
+    switch (activeTab) {
+      case 'posts':
+        return posts;
+      case 'saved':
+        return [];
+      case 'liked':
+        return [];
+      default:
+        return posts;
+    }
+  };
+
+  const tabPosts = getTabPosts();
+
   return (
     <MobileLayout>
       <main className="pb-20 bg-white min-h-screen">
-        {/* Header */}
-        <section className="bg-gradient-to-br from-brand-red to-orange-500 px-4 pt-4 pb-16">
-          <div className="flex items-center justify-between mb-4">
+        <header className="sticky top-0 z-20 bg-white border-b border-gray-100">
+          <div className="flex items-center justify-between px-4 py-3">
             <button 
               onClick={() => setLocation('/community')}
-              className="p-2 -ml-2 text-white/90 hover:text-white"
-              data-testid="button-back"
+              className="p-1"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-6 h-6 text-gray-900" />
             </button>
-            <h1 className="text-white font-semibold">@{username}</h1>
-            <div className="w-9" />
+            <h1 className="text-base font-semibold text-gray-900">{username}</h1>
+            <button className="p-1">
+              <MoreHorizontal className="w-6 h-6 text-gray-900" />
+            </button>
           </div>
-        </section>
+        </header>
 
-        {/* Profile Info */}
-        <section className="px-4 -mt-12 mb-4">
-          <div className="flex items-end space-x-4 mb-4">
+        <section className="px-4 pt-4">
+          <div className="flex items-start gap-6">
             <img 
-              src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e2664b&color=fff&size=96`}
+              src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=96`}
               alt={`@${username}`}
-              className="w-24 h-24 rounded-full border-4 border-white shadow-lg object-cover"
-              data-testid="img-user-avatar"
+              className="w-20 h-20 rounded-full object-cover ring-2 ring-gray-100"
             />
-            <div className="flex-1 pb-2">
-              <h2 className="text-xl font-bold text-gray-900" data-testid="text-username">@{profile.username}</h2>
-              <p className="text-gray-600 text-sm">Level {profile.level} • {profile.xp} XP</p>
+            <div className="flex-1">
+              <div className="flex justify-around text-center">
+                <div>
+                  <div className="text-lg font-bold text-gray-900">{profile.postCount}</div>
+                  <div className="text-xs text-gray-500">Posts</div>
+                </div>
+                <div>
+                  <div className="text-lg font-bold text-gray-900">{formatCount(profile.followerCount)}</div>
+                  <div className="text-xs text-gray-500">Followers</div>
+                </div>
+                <div>
+                  <div className="text-lg font-bold text-gray-900">{formatCount(profile.followingCount)}</div>
+                  <div className="text-xs text-gray-500">Following</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Bio */}
-          {profile.bio && (
-            <p className="text-gray-700 text-sm mb-4" data-testid="text-bio">{profile.bio}</p>
-          )}
-
-          {/* Stats */}
-          <div className="flex justify-around py-4 border-y border-gray-100 mb-4">
-            <div className="text-center">
-              <div className="text-xl font-bold text-gray-900" data-testid="text-post-count">{profile.postCount}</div>
-              <div className="text-xs text-gray-500">Posts</div>
-            </div>
-            <div className="text-center">
-              <div className="text-xl font-bold text-gray-900" data-testid="text-follower-count">{profile.followerCount}</div>
-              <div className="text-xs text-gray-500">Followers</div>
-            </div>
-            <div className="text-center">
-              <div className="text-xl font-bold text-gray-900" data-testid="text-following-count">{profile.followingCount}</div>
-              <div className="text-xs text-gray-500">Following</div>
-            </div>
+          <div className="mt-3">
+            <h2 className="font-semibold text-gray-900">{username}</h2>
+            {profile.bio && (
+              <p className="text-sm text-gray-700 mt-1 whitespace-pre-line">{profile.bio}</p>
+            )}
+            <p className="text-xs text-gray-400 mt-1">Level {profile.level} • {profile.xp} XP</p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="flex gap-2 mt-4">
             <motion.button
               onClick={() => {
                 hapticFeedback('medium');
                 followMutation.mutate();
               }}
               disabled={followMutation.isPending}
-              className={`flex items-center justify-center space-x-2 py-2.5 rounded-lg font-medium transition-colors ${
+              className={`flex-1 py-2 rounded-lg font-semibold text-sm transition-colors ${
                 profile.isFollowing
-                  ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  : 'bg-brand-red text-white hover:bg-red-600'
+                  ? 'bg-gray-100 text-gray-900'
+                  : 'bg-[#e05841] text-white'
               }`}
-              data-testid="button-follow"
-              whileTap={{ scale: 0.95 }}
+              whileTap={{ scale: 0.97 }}
             >
-              {profile.isFollowing ? (
-                <>
-                  <UserCheck className="w-4 h-4" />
-                  <span>Following</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  <span>Follow</span>
-                </>
-              )}
+              {profile.isFollowing ? 'Following' : 'Follow'}
             </motion.button>
-            <Link href={`/messages/new?to=${username}`}>
+            <Link href={`/messages/new?to=${username}`} className="flex-1">
               <motion.button
-                className="w-full flex items-center justify-center space-x-2 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors"
-                data-testid="button-message"
-                whileTap={{ scale: 0.95 }}
+                className="w-full py-2 bg-gray-100 text-gray-900 rounded-lg font-semibold text-sm"
+                whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <Send className="w-4 h-4" />
-                <span>Message</span>
+                Message
               </motion.button>
             </Link>
-            <Link href={`/send-shot?to=${username}`}>
-              <motion.button
-                className="w-full flex items-center justify-center space-x-2 py-2.5 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 rounded-lg font-medium hover:from-amber-200 hover:to-orange-200 transition-colors border border-amber-200"
-                data-testid="button-send-shot"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                <Gift className="w-4 h-4" />
-                <span>Send Shot</span>
-              </motion.button>
-            </Link>
+            <motion.button
+              className="px-4 py-2 bg-gray-100 rounded-lg"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => hapticFeedback('light')}
+            >
+              <UserPlus className="w-4 h-4 text-gray-900" />
+            </motion.button>
           </div>
         </section>
 
-        {/* Content Tabs */}
-        <section className="border-b border-gray-100">
+        <section className="mt-4 border-t border-gray-100">
           <div className="flex">
             <button
               onClick={() => setActiveTab('posts')}
-              className={`flex-1 py-3 flex justify-center items-center space-x-2 border-b-2 transition-colors ${
+              className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
                 activeTab === 'posts'
-                  ? 'border-brand-red text-brand-red'
-                  : 'border-transparent text-gray-500'
+                  ? 'border-gray-900'
+                  : 'border-transparent'
               }`}
-              data-testid="tab-posts"
             >
-              <Grid3X3 className="w-5 h-5" />
-              <span className="font-medium">Posts</span>
+              <Grid3X3 className={`w-6 h-6 ${activeTab === 'posts' ? 'text-gray-900' : 'text-gray-400'}`} />
+            </button>
+            <button
+              onClick={() => setActiveTab('saved')}
+              className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
+                activeTab === 'saved'
+                  ? 'border-gray-900'
+                  : 'border-transparent'
+              }`}
+            >
+              <Bookmark className={`w-6 h-6 ${activeTab === 'saved' ? 'text-gray-900' : 'text-gray-400'}`} />
             </button>
             <button
               onClick={() => setActiveTab('liked')}
-              className={`flex-1 py-3 flex justify-center items-center space-x-2 border-b-2 transition-colors ${
+              className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
                 activeTab === 'liked'
-                  ? 'border-brand-red text-brand-red'
-                  : 'border-transparent text-gray-500'
+                  ? 'border-gray-900'
+                  : 'border-transparent'
               }`}
-              data-testid="tab-liked"
             >
-              <Bookmark className="w-5 h-5" />
-              <span className="font-medium">Liked</span>
+              <Heart className={`w-6 h-6 ${activeTab === 'liked' ? 'text-gray-900' : 'text-gray-400'}`} />
             </button>
           </div>
         </section>
 
-        {/* Posts Grid/Feed */}
-        <section className="px-4 py-4 space-y-4">
+        <section>
           {postsLoading ? (
-            [...Array(3)].map((_, i) => (
-              <PostSkeleton key={i} />
-            ))
-          ) : posts && posts.length > 0 ? (
-            posts.map((post, index) => (
-              <motion.div 
-                key={post.id} 
-                className="bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm relative"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                {/* Post Media - Double tap to like */}
-                <div 
-                  className="relative"
-                  onClick={() => handleDoubleTap(post.id)}
-                >
-                  {post.media && post.media.length > 0 ? (
-                    <MediaCarousel 
-                      media={post.media}
-                      postId={post.id}
-                      onMediaClick={(mediaItem) => {
-                        const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
-                        setFullscreenMedia({
-                          media: post.media || [],
-                          initialIndex: mediaIndex
-                        });
-                      }}
-                    />
-                  ) : post.imageUrl ? (
+            <div className="grid grid-cols-3 gap-0.5">
+              {[...Array(9)].map((_, i) => (
+                <div key={i} className="aspect-square bg-gray-100 animate-pulse" />
+              ))}
+            </div>
+          ) : tabPosts.length > 0 ? (
+            <div className="grid grid-cols-3 gap-0.5">
+              {tabPosts.map((post) => {
+                const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop';
+                const isVideo = post.media?.[0]?.mediaType === 'video';
+                const hasMultiple = (post.media?.length || 0) > 1;
+                
+                return (
+                  <motion.div
+                    key={post.id}
+                    className="aspect-square relative cursor-pointer group"
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setSelectedPost(post)}
+                  >
                     <img 
-                      src={post.imageUrl}
-                      alt="Post content"
-                      className="w-full aspect-square object-cover"
+                      src={thumbnail}
+                      alt=""
+                      className="w-full h-full object-cover"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
-                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop';
                       }}
                     />
-                  ) : null}
-                  
-                  <AnimatedHeart show={showHeartAnimation === post.id} />
-                </div>
+                    
+                    {isVideo && (
+                      <div className="absolute top-2 right-2">
+                        <Play className="w-5 h-5 text-white drop-shadow-lg" fill="white" />
+                      </div>
+                    )}
+                    
+                    {hasMultiple && !isVideo && (
+                      <div className="absolute top-2 right-2">
+                        <div className="w-5 h-5 flex items-center justify-center">
+                          <svg viewBox="0 0 24 24" className="w-5 h-5 text-white drop-shadow-lg" fill="currentColor">
+                            <path d="M4 6h12a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm0 2v12h12V8H4zm16-6v14h-2V4H6V2h14a2 2 0 012 2z" />
+                          </svg>
+                        </div>
+                      </div>
+                    )}
 
-                {/* Post Content */}
-                <div className="p-4">
-                  <p className="text-gray-800 text-sm mb-3">{post.content}</p>
-                  
-                  {/* Post Actions */}
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-                    <div className="flex items-center space-x-6">
-                      <motion.button 
-                        onClick={() => {
-                          hapticFeedback('medium');
-                          if (!likedPosts.has(post.id)) {
-                            likeMutation.mutate(post.id);
-                          }
-                        }}
-                        className={`flex items-center space-x-2 transition-colors ${
-                          likedPosts.has(post.id) 
-                            ? 'text-brand-red' 
-                            : 'text-gray-500 hover:text-brand-red'
-                        }`}
-                        data-testid={`button-like-${post.id}`}
-                        whileTap={{ scale: 1.2 }}
-                      >
-                        <motion.div
-                          animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
-                          transition={{ duration: 0.3 }}
-                        >
-                          <Heart className={`w-5 h-5 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                        </motion.div>
-                        <span className="text-sm">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
-                      </motion.button>
-                      <motion.button 
-                        className="flex items-center space-x-2 text-gray-500 hover:text-brand-red transition-colors"
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => hapticFeedback('light')}
-                      >
-                        <MessageCircle className="w-5 h-5" />
-                        <span className="text-sm">{post.comments}</span>
-                      </motion.button>
+                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                      <div className="flex items-center gap-1 text-white font-semibold">
+                        <Heart className="w-5 h-5" fill="white" />
+                        <span className="text-sm">{formatCount(post.likes || 0)}</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-white font-semibold">
+                        <MessageCircle className="w-5 h-5" fill="white" />
+                        <span className="text-sm">{formatCount(post.comments || 0)}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center space-x-3">
-                      <Link href={`/send-shot?to=${username}&post=${post.id}`}>
-                        <motion.button 
-                          className="flex items-center space-x-1 text-amber-600 hover:text-amber-700 transition-colors"
-                          data-testid={`button-send-shot-${post.id}`}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => {
-                            hapticFeedback('light');
-                            toast({
-                              title: "Send a Shot 🥃",
-                              description: `Opening shot sender for @${username}`,
-                            });
-                          }}
-                        >
-                          <Gift className="w-4 h-4" />
-                          <span className="text-xs font-medium">Send Shot</span>
-                        </motion.button>
-                      </Link>
-                      <span className="text-xs text-gray-400">{formatTimeAgo(post.createdAt)}</span>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            ))
+                  </motion.div>
+                );
+              })}
+            </div>
           ) : (
-            <EmptyState type="posts" username={username} />
+            <div className="py-16 text-center">
+              {activeTab === 'posts' && (
+                <>
+                  <Grid3X3 className="w-16 h-16 mx-auto text-gray-200 mb-4" />
+                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Posts Yet</h3>
+                  <p className="text-gray-500 text-sm">When {username} shares photos, you'll see them here.</p>
+                </>
+              )}
+              {activeTab === 'saved' && (
+                <>
+                  <Bookmark className="w-16 h-16 mx-auto text-gray-200 mb-4" />
+                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Saved Posts</h3>
+                  <p className="text-gray-500 text-sm">Posts you save will appear here.</p>
+                </>
+              )}
+              {activeTab === 'liked' && (
+                <>
+                  <Heart className="w-16 h-16 mx-auto text-gray-200 mb-4" />
+                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Liked Posts</h3>
+                  <p className="text-gray-500 text-sm">Posts you like will appear here.</p>
+                </>
+              )}
+            </div>
           )}
         </section>
       </main>
 
-      {/* Fullscreen Media Modal */}
-      <MediaFullscreenModal
-        isOpen={!!fullscreenMedia}
-        onClose={() => setFullscreenMedia(null)}
-        media={fullscreenMedia?.media || []}
-        initialIndex={fullscreenMedia?.initialIndex || 0}
-      />
+      {selectedPost && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col"
+          onClick={() => setSelectedPost(null)}
+        >
+          <header className="flex items-center justify-between px-4 py-3 text-white">
+            <button onClick={() => setSelectedPost(null)}>
+              <ArrowLeft className="w-6 h-6" />
+            </button>
+            <span className="font-semibold">Post</span>
+            <div className="w-6" />
+          </header>
+          
+          <div className="flex-1 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-xl overflow-hidden max-w-md w-full">
+              <div className="flex items-center gap-3 p-3 border-b">
+                <img 
+                  src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=40`}
+                  alt=""
+                  className="w-8 h-8 rounded-full"
+                />
+                <span className="font-semibold text-sm">{username}</span>
+              </div>
+              
+              <img 
+                src={selectedPost.media?.[0]?.mediaUrl || selectedPost.imageUrl || ''}
+                alt=""
+                className="w-full aspect-square object-cover"
+              />
+              
+              <div className="p-3">
+                <div className="flex items-center gap-4 mb-3">
+                  <Heart className="w-6 h-6 text-gray-900" />
+                  <MessageCircle className="w-6 h-6 text-gray-900" />
+                  <Send className="w-6 h-6 text-gray-900" />
+                  <div className="flex-1" />
+                  <Bookmark className="w-6 h-6 text-gray-900" />
+                </div>
+                <div className="font-semibold text-sm mb-1">{formatCount(selectedPost.likes || 0)} likes</div>
+                <p className="text-sm">
+                  <span className="font-semibold">{username}</span>{' '}
+                  {selectedPost.content}
+                </p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
     </MobileLayout>
   );
 }
