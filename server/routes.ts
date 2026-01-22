@@ -5,6 +5,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { runScraper } from "./scripts/scrape-tequilas";
 import { runFullScraper } from "./scripts/scrape-all-brands";
+import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register object storage routes for file uploads
@@ -3012,6 +3013,32 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Full scraper error:", error);
       res.status(500).json({ error: "Failed to run full scraper" });
+    }
+  });
+
+  // Admin: Run comprehensive scraper with individual brand pages
+  app.post("/api/admin/scrape-comprehensive", async (req, res) => {
+    try {
+      const startPage = parseInt(req.query.start as string) || 1;
+      const endPage = parseInt(req.query.end as string) || 77;
+      console.log(`Starting comprehensive scraper (pages ${startPage}-${endPage})...`);
+      const result = await runComprehensiveScraper(startPage, endPage);
+      res.json(result);
+    } catch (error) {
+      console.error("Comprehensive scraper error:", error);
+      res.status(500).json({ error: "Failed to run comprehensive scraper" });
+    }
+  });
+
+  // Admin: Scrape missing brand products
+  app.post("/api/admin/scrape-missing", async (req, res) => {
+    try {
+      console.log("Scraping missing brand products...");
+      const result = await scrapeMissingBrands();
+      res.json(result);
+    } catch (error) {
+      console.error("Missing brands scraper error:", error);
+      res.status(500).json({ error: "Failed to scrape missing brands" });
     }
   });
 

@@ -23,13 +23,29 @@ interface ShotGift {
   expiresAt: string;
 }
 
+interface Venue {
+  id: number;
+  name: string;
+  city: string;
+  country: string;
+  logo?: string;
+  isActive: boolean;
+  isFeatured: boolean;
+}
+
+interface VenueAnalytics {
+  todayRevenue: number;
+  todayRedeemed: number;
+  avgWaitTime: number;
+}
+
 export default function VenueDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [venueId] = useState(1); // Would come from auth
   const [redemptionCode, setRedemptionCode] = useState("");
   
-  const { data: venue } = useQuery({
+  const { data: venue } = useQuery<Venue>({
     queryKey: [`/api/venues/${venueId}`],
   });
   
@@ -37,7 +53,7 @@ export default function VenueDashboard() {
     queryKey: [`/api/venues/${venueId}/pending-shots`],
   });
   
-  const { data: analytics } = useQuery({
+  const { data: analytics } = useQuery<VenueAnalytics>({
     queryKey: [`/api/venues/${venueId}/analytics`],
   });
 

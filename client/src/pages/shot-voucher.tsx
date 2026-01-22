@@ -43,9 +43,7 @@ export default function ShotVoucher() {
   const confirmMutation = useMutation({
     mutationFn: async () => {
       if (!shot) return;
-      return await apiRequest(`/api/shots/confirm/${shot.id}`, {
-        method: "POST",
-      });
+      return await apiRequest("POST", `/api/shots/confirm/${shot.id}`);
     },
     onSuccess: () => {
       setRedeemed(true);
