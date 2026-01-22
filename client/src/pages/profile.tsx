@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import { Settings, Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap, Camera, Eye } from "lucide-react";
 import { Link } from "wouter";
@@ -7,17 +7,36 @@ import { ProfileEditor } from "@/components/profile-editor";
 import { hapticFeedback } from "@/lib/haptics";
 import { useQuery } from "@tanstack/react-query";
 
+const DEFAULT_PROFILE = {
+  displayName: 'Tequila Enthusiast',
+  username: 'agavelover',
+  bio: 'Exploring the world of fine tequilas one sip at a time.',
+  location: 'Los Angeles, CA',
+  website: '',
+  favoriteTequila: 'Fortaleza Still Strength',
+  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+};
+
+const PROFILE_STORAGE_KEY = 'thc_user_profile';
+
 export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);
-  const [profileData, setProfileData] = useState({
-    displayName: 'Tequila Enthusiast',
-    username: 'agavelover',
-    bio: 'Exploring the world of fine tequilas one sip at a time.',
-    location: 'Los Angeles, CA',
-    website: '',
-    favoriteTequila: 'Fortaleza Still Strength',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+  const [profileData, setProfileData] = useState(() => {
+    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return DEFAULT_PROFILE;
+      }
+    }
+    return DEFAULT_PROFILE;
   });
+
+  const handleProfileSave = (data: typeof DEFAULT_PROFILE) => {
+    setProfileData(data);
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data));
+  };
 
   const { data: gamificationData } = useQuery<any>({
     queryKey: ["/api/users/1/gamification"],
@@ -269,7 +288,7 @@ export default function Profile() {
         isOpen={isEditing}
         onClose={() => setIsEditing(false)}
         initialData={profileData}
-        onSave={(data) => setProfileData(data)}
+        onSave={handleProfileSave}
       />
     </MobileLayout>
   );

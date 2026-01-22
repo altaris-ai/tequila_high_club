@@ -4,19 +4,35 @@ import { Link, useParams } from "wouter";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
+const DEFAULT_PROFILE = {
+  displayName: 'Tequila Enthusiast',
+  username: 'agavelover',
+  bio: 'Exploring the world of fine tequilas one sip at a time.',
+  location: 'Los Angeles, CA',
+  website: '',
+  favoriteTequila: 'Fortaleza Still Strength',
+  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+};
+
+const PROFILE_STORAGE_KEY = 'thc_user_profile';
+
 export default function ClubProfilePreview() {
   const { username } = useParams<{ username: string }>();
   const [activeTab, setActiveTab] = useState<'posts' | 'saved' | 'liked'>('posts');
 
-  const profileData = {
-    displayName: 'Tequila Enthusiast',
-    username: username || 'agavelover',
-    bio: 'Exploring the world of fine tequilas one sip at a time.',
-    location: 'Los Angeles, CA',
-    website: '',
-    favoriteTequila: 'Fortaleza Still Strength',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+  const getStoredProfile = () => {
+    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return DEFAULT_PROFILE;
+      }
+    }
+    return DEFAULT_PROFILE;
   };
+
+  const profileData = getStoredProfile();
 
   const stats = {
     posts: 3,
