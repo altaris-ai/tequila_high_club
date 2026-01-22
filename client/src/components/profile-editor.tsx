@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon, RefreshCw } from 'lucide-react';
+import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon, Upload, Loader2 } from 'lucide-react';
 import { hapticFeedback } from '@/lib/haptics';
 import { useToast } from '@/hooks/use-toast';
+import { useUpload } from '@/hooks/use-upload';
 
 interface ProfileData {
   displayName: string;
@@ -47,21 +48,55 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
     onClose();
   };
 
-  const [isChangingAvatar, setIsChangingAvatar] = useState(false);
-
-  const handleAvatarChange = () => {
-    hapticFeedback('light');
-    setIsChangingAvatar(true);
-    
-    setTimeout(() => {
-      const seeds = ['happy', 'cool', 'fun', 'tequila', 'agave', 'jalisco', 'mezcal', 'blanco', 'reposado', 'anejo'];
-      const randomSeed = seeds[Math.floor(Math.random() * seeds.length)] + Date.now();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
       setData(prev => ({
         ...prev,
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${randomSeed}&backgroundColor=f5f5f5`,
+        avatar: response.objectPath,
       }));
-      setIsChangingAvatar(false);
-    }, 300);
+      toast({
+        title: "Photo uploaded!",
+        description: "Your profile picture has been updated.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAvatarClick = () => {
+    hapticFeedback('light');
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Invalid file",
+        description: "Please select an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Please select an image under 5MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    await uploadFile(file);
   };
 
   return (
@@ -111,33 +146,48 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
 
             <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-10">
               <div className="flex flex-col items-center">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
                 <motion.div 
                   className="relative cursor-pointer"
-                  onClick={handleAvatarChange}
+                  onClick={handleAvatarClick}
                   whileTap={{ scale: 0.95 }}
                 >
-                  <motion.img
+                  <motion.div
                     key={data.avatar}
                     initial={{ opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    src={data.avatar || '/api/placeholder/100/100'}
-                    alt="Avatar"
-                    className={`w-24 h-24 rounded-full object-cover border-4 border-gray-100 dark:border-gray-700 ${isChangingAvatar ? 'opacity-50' : ''}`}
-                  />
+                    className={`w-24 h-24 rounded-full overflow-hidden border-4 border-gray-100 dark:border-gray-700 ${isUploading ? 'opacity-50' : ''}`}
+                  >
+                    {data.avatar ? (
+                      <img
+                        src={data.avatar.startsWith('/objects/') ? data.avatar : data.avatar}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                        <User className="w-10 h-10 text-gray-400" />
+                      </div>
+                    )}
+                  </motion.div>
                   <motion.div
                     className="absolute bottom-0 right-0 w-8 h-8 bg-brand-red rounded-full flex items-center justify-center shadow-lg"
                     whileTap={{ scale: 0.9 }}
-                    animate={isChangingAvatar ? { rotate: 360 } : {}}
-                    transition={isChangingAvatar ? { duration: 0.5, repeat: Infinity, ease: 'linear' } : {}}
                   >
-                    {isChangingAvatar ? (
-                      <RefreshCw className="w-4 h-4 text-white" />
+                    {isUploading ? (
+                      <Loader2 className="w-4 h-4 text-white animate-spin" />
                     ) : (
-                      <Camera className="w-4 h-4 text-white" />
+                      <Upload className="w-4 h-4 text-white" />
                     )}
                   </motion.div>
                 </motion.div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Tap to change avatar</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Tap to upload your photo</p>
               </div>
 
               <div className="space-y-4">
