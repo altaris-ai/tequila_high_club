@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { runScraper } from "./scripts/scrape-tequilas";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register object storage routes for file uploads
@@ -2986,6 +2987,18 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error updating venue profile:", error);
       res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
+  // Admin: Run tequila database scraper
+  app.post("/api/admin/scrape-tequilas", async (req, res) => {
+    try {
+      console.log("Starting tequila database scraper...");
+      const result = await runScraper();
+      res.json(result);
+    } catch (error) {
+      console.error("Scraper error:", error);
+      res.status(500).json({ error: "Failed to run scraper" });
     }
   });
 
