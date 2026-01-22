@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
   ArrowLeft, MapPin, Gift, Loader2, 
-  ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building
+  ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building, Navigation
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -72,13 +72,43 @@ const cityCoordinates: Record<string, { lat: number; lng: number }> = {
   'Chicago': { lat: 41.8781, lng: -87.6298 },
   'Las Vegas': { lat: 36.1699, lng: -115.1398 },
   'Austin': { lat: 30.2672, lng: -97.7431 },
+  'San Diego': { lat: 32.7157, lng: -117.1611 },
+  'San Francisco': { lat: 37.7749, lng: -122.4194 },
+  'Houston': { lat: 29.7604, lng: -95.3698 },
+  'Dallas': { lat: 32.7767, lng: -96.7970 },
+  'Phoenix': { lat: 33.4484, lng: -112.0740 },
+  'Denver': { lat: 39.7392, lng: -104.9903 },
+  'Seattle': { lat: 47.6062, lng: -122.3321 },
+  'Boston': { lat: 42.3601, lng: -71.0589 },
+  'Atlanta': { lat: 33.7490, lng: -84.3880 },
   'London': { lat: 51.5074, lng: -0.1278 },
+  'Berlin': { lat: 52.5200, lng: 13.4050 },
+  'Paris': { lat: 48.8566, lng: 2.3522 },
+  'Madrid': { lat: 40.4168, lng: -3.7038 },
+  'Barcelona': { lat: 41.3851, lng: 2.1734 },
   'Mexico City': { lat: 19.4326, lng: -99.1332 },
   'Guadalajara': { lat: 20.6597, lng: -103.3496 },
+  'Cancun': { lat: 21.1619, lng: -86.8515 },
+  'Tulum': { lat: 20.2114, lng: -87.4654 },
   'Sydney': { lat: -33.8688, lng: 151.2093 },
+  'Melbourne': { lat: -37.8136, lng: 144.9631 },
   'Tokyo': { lat: 35.6762, lng: 139.6503 },
   'Dubai': { lat: 25.2048, lng: 55.2708 },
+  'Toronto': { lat: 43.6532, lng: -79.3832 },
+  'Vancouver': { lat: 49.2827, lng: -123.1207 },
+  'Montreal': { lat: 45.5017, lng: -73.5673 },
+  'Havana': { lat: 23.1136, lng: -82.3666 },
+  'Rio de Janeiro': { lat: -22.9068, lng: -43.1729 },
+  'Sao Paulo': { lat: -23.5505, lng: -46.6333 },
 };
+
+function MapUpdater({ center, zoom }: { center: { lat: number; lng: number }; zoom: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([center.lat, center.lng], zoom, { animate: true });
+  }, [center.lat, center.lng, zoom, map]);
+  return null;
+}
 
 function hashCode(str: string): number {
   let hash = 0;
@@ -116,7 +146,29 @@ export default function SendShot() {
   const [recipientName, setRecipientName] = useState("");
   const [message, setMessage] = useState("");
   const [showSendPanel, setShowSendPanel] = useState(false);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoLoading, setGeoLoading] = useState(true);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+          setGeoLoading(false);
+        },
+        () => {
+          setGeoLoading(false);
+        },
+        { timeout: 5000, enableHighAccuracy: false }
+      );
+    } else {
+      setGeoLoading(false);
+    }
+  }, []);
 
   const { data: venues = [], isLoading } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
@@ -157,8 +209,11 @@ export default function SendShot() {
     if (selectedCity && selectedCity !== "all" && cityCoordinates[selectedCity]) {
       return cityCoordinates[selectedCity];
     }
+    if (userLocation) {
+      return userLocation;
+    }
     return { lat: 40.7128, lng: -74.0060 };
-  }, [selectedCity]);
+  }, [selectedCity, userLocation]);
 
   const mapZoom = useMemo(() => {
     if (selectedCity && selectedCity !== "all") return 13;
@@ -288,7 +343,6 @@ export default function SendShot() {
             </div>
           ) : (
             <MapContainer
-              key={`${mapCenter.lat}-${mapCenter.lng}-${mapZoom}`}
               center={[mapCenter.lat, mapCenter.lng]}
               zoom={mapZoom}
               className="w-full h-full"
@@ -296,6 +350,7 @@ export default function SendShot() {
               scrollWheelZoom={true}
               dragging={true}
             >
+              <MapUpdater center={mapCenter} zoom={mapZoom} />
               <TileLayer
                 attribution='&copy; OpenStreetMap'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
