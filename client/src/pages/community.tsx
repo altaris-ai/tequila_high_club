@@ -102,13 +102,13 @@ export default function Community() {
       return response.json();
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage?.posts?.length || !lastPage.hasMore) return undefined;
+      if (!lastPage || !lastPage.posts || lastPage.posts.length === 0 || !lastPage.hasMore) return undefined;
       return allPages.reduce((acc, page) => acc + (page?.posts?.length || 0), 0);
     },
     initialPageParam: 0,
   });
 
-  const posts = data?.pages.flatMap(page => page.posts) || [];
+  const posts = data?.pages?.flatMap(page => page?.posts || []) || [];
 
   useEffect(() => {
     const observer = new IntersectionObserver(
