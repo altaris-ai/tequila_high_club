@@ -44,6 +44,26 @@ Preferred communication style: Simple, everyday language.
   - Full gamification dashboard at /gamification
 - **NOM Lookup**: Distillery search and detail pages with production methods, activity, and location mapping.
 - **Rating System**: 5-category tequila rating with database integration.
+- **Admin Dashboard** (at /admin):
+  - 8 sections: Overview, Users, Venues, Transactions, Advertising, Content, Analytics, Settings
+  - User management with search, tier filtering, and export
+  - Venue management with active/inactive status and featured flags
+  - Transaction monitoring with status filtering (pending/paid/redeemed/expired)
+  - Advertising placement management (featured_hero, featured_carousel, top_10, sponsored_post)
+  - Content management for tequilas and brands
+  - Analytics with chart placeholders for user growth, revenue, subscriptions
+  - Platform settings (30% commission, 90-day expiry, weekly payouts)
+- **Shot Gift System**:
+  - Send shots to friends at partner venues
+  - Three tiers: House Blanco ($8), Premium Reposado ($12), Top Shelf Anejo ($25)
+  - Stripe checkout integration (demo mode without keys)
+  - QR code vouchers with redemption codes (THC-XXXXXX-XXXX format)
+  - 5-second bartender confirmation flow with confetti animation
+  - 90-day voucher expiry
+  - Revenue split: 30% platform, 70% venue
+- **Venue Dashboard** (at /venue-dashboard):
+  - Overview of pending shots, revenue, and redemptions
+  - Real-time shot management for bartenders
 
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`

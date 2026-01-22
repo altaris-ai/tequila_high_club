@@ -878,6 +878,133 @@ export const venueAnalytics = pgTable("venue_analytics", {
   createdAt: timestamp("created_at").defaultNow()
 });
 
+// ============================================
+// VENUE USERS (Portal Access)
+// ============================================
+export const venueUsers = pgTable("venue_users", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().references(() => venues.id),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  password: text("password").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  role: varchar("role", { length: 50 }).notNull().default("staff"), // owner, manager, staff
+  phone: varchar("phone", { length: 50 }),
+  avatar: text("avatar"),
+  isActive: boolean("is_active").default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================
+// ADMIN USERS (Internal Dashboard Access)
+// ============================================
+export const adminUsers = pgTable("admin_users", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  password: text("password").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  role: varchar("role", { length: 50 }).notNull().default("admin"), // super_admin, admin, support, marketing
+  avatar: text("avatar"),
+  permissions: jsonb("permissions").$type<string[]>().default([]), // granular permissions
+  isActive: boolean("is_active").default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================
+// VENUE PAYOUTS (Payment Tracking)
+// ============================================
+export const venuePayouts = pgTable("venue_payouts", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().references(() => venues.id),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, processing, completed, failed
+  stripeTransferId: varchar("stripe_transfer_id", { length: 255 }),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  shotsIncluded: integer("shots_included").notNull().default(0),
+  processingFee: decimal("processing_fee", { precision: 10, scale: 2 }).default("0"),
+  notes: text("notes"),
+  processedAt: timestamp("processed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Payout line items (individual shots in a payout)
+export const venuePayoutItems = pgTable("venue_payout_items", {
+  id: serial("id").primaryKey(),
+  payoutId: integer("payout_id").notNull().references(() => venuePayouts.id),
+  shotGiftId: integer("shot_gift_id").notNull().references(() => shotGifts.id),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
+// AD PLACEMENTS (Home Page Featured/Top 10)
+// ============================================
+export const adPlacements = pgTable("ad_placements", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(), // "Featured Tequila Slot 1", "Top 10 Position 1"
+  slotType: varchar("slot_type", { length: 50 }).notNull(), // featured_hero, featured_carousel, top_10, sponsored_post
+  position: integer("position").notNull().default(1), // Position in the list/carousel
+  pageLocation: varchar("page_location", { length: 100 }).notNull().default("home"), // home, discover, brands, search
+  isActive: boolean("is_active").default(true),
+  pricePerDay: decimal("price_per_day", { precision: 10, scale: 2 }),
+  pricePerWeek: decimal("price_per_week", { precision: 10, scale: 2 }),
+  pricePerMonth: decimal("price_per_month", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Ad slot bookings (which tequila/brand is in which placement)
+export const adSlotBookings = pgTable("ad_slot_bookings", {
+  id: serial("id").primaryKey(),
+  placementId: integer("placement_id").notNull().references(() => adPlacements.id),
+  campaignId: integer("campaign_id").references(() => adCampaigns.id),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
+  brandId: integer("brand_id").references(() => brands.id),
+  advertiserId: integer("advertiser_id").references(() => advertisers.id),
+  customTitle: varchar("custom_title", { length: 255 }),
+  customDescription: text("custom_description"),
+  customImageUrl: text("custom_image_url"),
+  linkUrl: text("link_url"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, active, completed, cancelled
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  revenue: decimal("revenue", { precision: 10, scale: 2 }).default("0"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================
+// APP METRICS (For Admin Dashboard)
+// ============================================
+export const appMetrics = pgTable("app_metrics", {
+  id: serial("id").primaryKey(),
+  metricDate: date("metric_date").notNull(),
+  totalUsers: integer("total_users").default(0),
+  newUsers: integer("new_users").default(0),
+  activeUsers: integer("active_users").default(0), // DAU
+  totalScans: integer("total_scans").default(0),
+  totalRatings: integer("total_ratings").default(0),
+  totalPosts: integer("total_posts").default(0),
+  totalShotsPurchased: integer("total_shots_purchased").default(0),
+  totalShotsRedeemed: integer("total_shots_redeemed").default(0),
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default("0"),
+  adRevenue: decimal("ad_revenue", { precision: 12, scale: 2 }).default("0"),
+  subscriptionRevenue: decimal("subscription_revenue", { precision: 12, scale: 2 }).default("0"),
+  shotRevenue: decimal("shot_revenue", { precision: 12, scale: 2 }).default("0"),
+  freeUsers: integer("free_users").default(0),
+  premiumUsers: integer("premium_users").default(0),
+  proUsers: integer("pro_users").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  dateUnique: unique().on(table.metricDate),
+}));
+
 // Zod schemas for venues and shot gifts
 export const insertVenueSchema = createInsertSchema(venues).pick({
   name: true,
@@ -959,6 +1086,97 @@ export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
 
 export type VenueAnalytics = typeof venueAnalytics.$inferSelect;
 export type InsertVenueAnalytics = z.infer<typeof insertVenueAnalyticsSchema>;
+
+// Insert schemas for new admin/venue tables
+export const insertVenueUserSchema = createInsertSchema(venueUsers).pick({
+  venueId: true,
+  email: true,
+  password: true,
+  name: true,
+  role: true,
+  phone: true,
+  avatar: true,
+});
+
+export const insertAdminUserSchema = createInsertSchema(adminUsers).pick({
+  email: true,
+  password: true,
+  name: true,
+  role: true,
+  avatar: true,
+  permissions: true,
+});
+
+export const insertVenuePayoutSchema = createInsertSchema(venuePayouts).pick({
+  venueId: true,
+  amount: true,
+  currency: true,
+  status: true,
+  periodStart: true,
+  periodEnd: true,
+  shotsIncluded: true,
+  processingFee: true,
+  notes: true,
+});
+
+export const insertVenuePayoutItemSchema = createInsertSchema(venuePayoutItems).pick({
+  payoutId: true,
+  shotGiftId: true,
+  amount: true,
+});
+
+export const insertAdPlacementSchema = createInsertSchema(adPlacements).pick({
+  name: true,
+  slotType: true,
+  position: true,
+  pageLocation: true,
+  isActive: true,
+  pricePerDay: true,
+  pricePerWeek: true,
+  pricePerMonth: true,
+});
+
+export const insertAdSlotBookingSchema = createInsertSchema(adSlotBookings).pick({
+  placementId: true,
+  campaignId: true,
+  tequilaId: true,
+  brandId: true,
+  advertiserId: true,
+  customTitle: true,
+  customDescription: true,
+  customImageUrl: true,
+  linkUrl: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+});
+
+export const insertAppMetricsSchema = createInsertSchema(appMetrics).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Type exports for new tables
+export type VenueUser = typeof venueUsers.$inferSelect;
+export type InsertVenueUser = z.infer<typeof insertVenueUserSchema>;
+
+export type AdminUser = typeof adminUsers.$inferSelect;
+export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
+
+export type VenuePayout = typeof venuePayouts.$inferSelect;
+export type InsertVenuePayout = z.infer<typeof insertVenuePayoutSchema>;
+
+export type VenuePayoutItem = typeof venuePayoutItems.$inferSelect;
+export type InsertVenuePayoutItem = z.infer<typeof insertVenuePayoutItemSchema>;
+
+export type AdPlacement = typeof adPlacements.$inferSelect;
+export type InsertAdPlacement = z.infer<typeof insertAdPlacementSchema>;
+
+export type AdSlotBooking = typeof adSlotBookings.$inferSelect;
+export type InsertAdSlotBooking = z.infer<typeof insertAdSlotBookingSchema>;
+
+export type AppMetric = typeof appMetrics.$inferSelect;
+export type InsertAppMetric = z.infer<typeof insertAppMetricsSchema>;
 
 // ============================================
 // STORIES (24-hour disappearing content)

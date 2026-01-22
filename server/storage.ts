@@ -38,6 +38,13 @@ import {
   xpMultiplierEvents,
   passportStamps,
   leaderboardSnapshots,
+  venueUsers,
+  adminUsers,
+  venuePayouts,
+  venuePayoutItems,
+  adPlacements,
+  adSlotBookings,
+  appMetrics,
   type User, 
   type InsertUser,
   type UserTasteProfile,
@@ -106,6 +113,20 @@ import {
   type InsertPaymentMethod,
   type VenueAnalytics,
   type InsertVenueAnalytics,
+  type VenueUser,
+  type InsertVenueUser,
+  type AdminUser,
+  type InsertAdminUser,
+  type VenuePayout,
+  type InsertVenuePayout,
+  type VenuePayoutItem,
+  type InsertVenuePayoutItem,
+  type AdPlacement,
+  type InsertAdPlacement,
+  type AdSlotBooking,
+  type InsertAdSlotBooking,
+  type AppMetric,
+  type InsertAppMetric,
   stories,
   storyViews,
   storyReactions,
@@ -403,6 +424,62 @@ export interface IStorage {
   getLeaderboard(type: 'weekly' | 'monthly' | 'alltime', limit?: number): Promise<LeaderboardSnapshot[]>;
   calculateExponentialLevelXp(level: number): number;
   getUserLevelFromXp(xp: number): number;
+
+  // Admin Dashboard
+  getAdminStats(): Promise<{
+    totalUsers: number;
+    newUsersToday: number;
+    totalTequilas: number;
+    totalBrands: number;
+    totalVenues: number;
+    activeVenues: number;
+    totalTransactions: number;
+    pendingTransactions: number;
+    totalRevenue: number;
+    monthlyRevenue: number;
+    totalAdRevenue: number;
+    monthlyAdRevenue: number;
+  }>;
+  getAdminUsers(page: number, limit: number, search?: string, tier?: string): Promise<{ users: User[]; total: number }>;
+  getAdminTransactions(page: number, limit: number, status?: string): Promise<{ transactions: ShotGift[]; total: number }>;
+  getAdminVenues(page: number, limit: number, status?: string): Promise<{ venues: Venue[]; total: number }>;
+  updateVenue(id: number, data: Partial<InsertVenue>): Promise<Venue>;
+  updateTequila(id: number, data: Partial<InsertTequila>): Promise<Tequila>;
+  deleteTequila(id: number): Promise<void>;
+  updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand>;
+
+  // Ad Placements
+  getAdPlacements(): Promise<AdPlacement[]>;
+  createAdPlacement(placement: InsertAdPlacement): Promise<AdPlacement>;
+  updateAdPlacement(id: number, data: Partial<InsertAdPlacement>): Promise<AdPlacement>;
+  getAdSlotBookings(status?: string): Promise<(AdSlotBooking & { placement?: AdPlacement; tequila?: Tequila; brand?: Brand })[]>;
+  createAdSlotBooking(booking: InsertAdSlotBooking): Promise<AdSlotBooking>;
+  updateAdSlotBooking(id: number, data: Partial<InsertAdSlotBooking>): Promise<AdSlotBooking>;
+
+  // Venue Payouts
+  getVenuePayouts(venueId?: number, status?: string): Promise<VenuePayout[]>;
+  createVenuePayout(payout: InsertVenuePayout): Promise<VenuePayout>;
+  updateVenuePayout(id: number, data: Partial<InsertVenuePayout>): Promise<VenuePayout>;
+  
+  // App Metrics
+  getAppMetrics(days: number): Promise<AppMetric[]>;
+
+  // Shot Gift Management
+  createShotGift(gift: InsertShotGift): Promise<ShotGift>;
+  updateShotGift(id: number, data: Partial<ShotGift>): Promise<ShotGift>;
+  getSentShots(userId: number): Promise<ShotGift[]>;
+  getReceivedShots(userId: number): Promise<ShotGift[]>;
+  getShotByRedemptionCode(code: string): Promise<ShotGift | undefined>;
+
+  // Venue Portal
+  authenticateVenueUser(email: string, password: string): Promise<VenueUser | null>;
+  getVenueDashboard(venueId: number): Promise<{
+    pendingShots: number;
+    todayRedemptions: number;
+    weeklyRevenue: number;
+    pendingPayout: number;
+  }>;
+  getVenueRedemptions(venueId: number, page: number, limit: number): Promise<{ redemptions: ShotGift[]; total: number }>;
 }
 
 export class MemStorage implements IStorage {
@@ -3386,6 +3463,335 @@ export class DatabaseStorage implements IStorage {
       level: user.level,
       snapshotDate: new Date(),
     }));
+  }
+
+  // ============================================
+  // ADMIN DASHBOARD METHODS
+  // ============================================
+
+  async getAdminStats(): Promise<{
+    totalUsers: number;
+    newUsersToday: number;
+    totalTequilas: number;
+    totalBrands: number;
+    totalVenues: number;
+    activeVenues: number;
+    totalTransactions: number;
+    pendingTransactions: number;
+    totalRevenue: number;
+    monthlyRevenue: number;
+    totalAdRevenue: number;
+    monthlyAdRevenue: number;
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    const [
+      totalUsersResult,
+      totalTequilasResult,
+      totalBrandsResult,
+      totalVenuesResult,
+      activeVenuesResult,
+      totalTransactionsResult,
+      pendingTransactionsResult,
+    ] = await Promise.all([
+      db.select({ count: sql<number>`count(*)` }).from(users),
+      db.select({ count: sql<number>`count(*)` }).from(tequilas),
+      db.select({ count: sql<number>`count(*)` }).from(brands),
+      db.select({ count: sql<number>`count(*)` }).from(venues),
+      db.select({ count: sql<number>`count(*)` }).from(venues).where(eq(venues.isActive, true)),
+      db.select({ count: sql<number>`count(*)` }).from(shotGifts),
+      db.select({ count: sql<number>`count(*)` }).from(shotGifts).where(eq(shotGifts.status, 'pending')),
+    ]);
+
+    // Calculate revenue from shot gifts
+    const revenueResult = await db.select({
+      total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+    }).from(shotGifts).where(eq(shotGifts.status, 'redeemed'));
+
+    const monthlyRevenueResult = await db.select({
+      total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+    }).from(shotGifts).where(
+      and(
+        eq(shotGifts.status, 'redeemed'),
+        gte(shotGifts.createdAt, monthStart)
+      )
+    );
+
+    return {
+      totalUsers: totalUsersResult[0]?.count || 0,
+      newUsersToday: 0, // Would need createdAt on users
+      totalTequilas: totalTequilasResult[0]?.count || 0,
+      totalBrands: totalBrandsResult[0]?.count || 0,
+      totalVenues: totalVenuesResult[0]?.count || 0,
+      activeVenues: activeVenuesResult[0]?.count || 0,
+      totalTransactions: totalTransactionsResult[0]?.count || 0,
+      pendingTransactions: pendingTransactionsResult[0]?.count || 0,
+      totalRevenue: parseFloat(revenueResult[0]?.total || '0'),
+      monthlyRevenue: parseFloat(monthlyRevenueResult[0]?.total || '0'),
+      totalAdRevenue: 0,
+      monthlyAdRevenue: 0,
+    };
+  }
+
+  async getAdminUsers(page: number, limit: number, search?: string, tier?: string): Promise<{ users: User[]; total: number }> {
+    let query = db.select().from(users);
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(users);
+
+    if (search) {
+      query = query.where(ilike(users.username, `%${search}%`)) as any;
+      countQuery = countQuery.where(ilike(users.username, `%${search}%`)) as any;
+    }
+
+    if (tier) {
+      query = query.where(eq(users.subscriptionTier, tier)) as any;
+      countQuery = countQuery.where(eq(users.subscriptionTier, tier)) as any;
+    }
+
+    const offset = (page - 1) * limit;
+    const result = await query.limit(limit).offset(offset);
+    const totalResult = await countQuery;
+
+    return {
+      users: result,
+      total: totalResult[0]?.count || 0,
+    };
+  }
+
+  async getAdminTransactions(page: number, limit: number, status?: string): Promise<{ transactions: ShotGift[]; total: number }> {
+    let query = db.select().from(shotGifts);
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(shotGifts);
+
+    if (status) {
+      query = query.where(eq(shotGifts.status, status)) as any;
+      countQuery = countQuery.where(eq(shotGifts.status, status)) as any;
+    }
+
+    const offset = (page - 1) * limit;
+    const result = await query.orderBy(desc(shotGifts.createdAt)).limit(limit).offset(offset);
+    const totalResult = await countQuery;
+
+    return {
+      transactions: result,
+      total: totalResult[0]?.count || 0,
+    };
+  }
+
+  async getAdminVenues(page: number, limit: number, status?: string): Promise<{ venues: Venue[]; total: number }> {
+    let query = db.select().from(venues);
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(venues);
+
+    if (status === 'active') {
+      query = query.where(eq(venues.isActive, true)) as any;
+      countQuery = countQuery.where(eq(venues.isActive, true)) as any;
+    } else if (status === 'inactive') {
+      query = query.where(eq(venues.isActive, false)) as any;
+      countQuery = countQuery.where(eq(venues.isActive, false)) as any;
+    }
+
+    const offset = (page - 1) * limit;
+    const result = await query.limit(limit).offset(offset);
+    const totalResult = await countQuery;
+
+    return {
+      venues: result,
+      total: totalResult[0]?.count || 0,
+    };
+  }
+
+  async updateVenue(id: number, data: Partial<InsertVenue>): Promise<Venue> {
+    const [venue] = await db.update(venues).set(data).where(eq(venues.id, id)).returning();
+    return venue;
+  }
+
+  async updateTequila(id: number, data: Partial<InsertTequila>): Promise<Tequila> {
+    const [tequila] = await db.update(tequilas).set(data).where(eq(tequilas.id, id)).returning();
+    return tequila;
+  }
+
+  async deleteTequila(id: number): Promise<void> {
+    await db.delete(tequilas).where(eq(tequilas.id, id));
+  }
+
+  async updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand> {
+    const [brand] = await db.update(brands).set(data).where(eq(brands.id, id)).returning();
+    return brand;
+  }
+
+  // Ad Placements
+  async getAdPlacements(): Promise<AdPlacement[]> {
+    return await db.select().from(adPlacements).orderBy(adPlacements.position);
+  }
+
+  async createAdPlacement(placement: InsertAdPlacement): Promise<AdPlacement> {
+    const [result] = await db.insert(adPlacements).values(placement).returning();
+    return result;
+  }
+
+  async updateAdPlacement(id: number, data: Partial<InsertAdPlacement>): Promise<AdPlacement> {
+    const [result] = await db.update(adPlacements).set(data).where(eq(adPlacements.id, id)).returning();
+    return result;
+  }
+
+  async getAdSlotBookings(status?: string): Promise<(AdSlotBooking & { placement?: AdPlacement; tequila?: Tequila; brand?: Brand })[]> {
+    let query = db.select().from(adSlotBookings);
+    if (status) {
+      query = query.where(eq(adSlotBookings.status, status)) as any;
+    }
+    const bookings = await query.orderBy(desc(adSlotBookings.createdAt));
+    
+    // Enrich with related data
+    const enriched = await Promise.all(bookings.map(async (booking) => {
+      let placement, tequila, brand;
+      if (booking.placementId) {
+        [placement] = await db.select().from(adPlacements).where(eq(adPlacements.id, booking.placementId));
+      }
+      if (booking.tequilaId) {
+        [tequila] = await db.select().from(tequilas).where(eq(tequilas.id, booking.tequilaId));
+      }
+      if (booking.brandId) {
+        [brand] = await db.select().from(brands).where(eq(brands.id, booking.brandId));
+      }
+      return { ...booking, placement, tequila, brand };
+    }));
+    
+    return enriched;
+  }
+
+  async createAdSlotBooking(booking: InsertAdSlotBooking): Promise<AdSlotBooking> {
+    const [result] = await db.insert(adSlotBookings).values(booking).returning();
+    return result;
+  }
+
+  async updateAdSlotBooking(id: number, data: Partial<InsertAdSlotBooking>): Promise<AdSlotBooking> {
+    const [result] = await db.update(adSlotBookings).set(data).where(eq(adSlotBookings.id, id)).returning();
+    return result;
+  }
+
+  // Venue Payouts
+  async getVenuePayouts(venueId?: number, status?: string): Promise<VenuePayout[]> {
+    let query = db.select().from(venuePayouts);
+    if (venueId) {
+      query = query.where(eq(venuePayouts.venueId, venueId)) as any;
+    }
+    if (status) {
+      query = query.where(eq(venuePayouts.status, status)) as any;
+    }
+    return await query.orderBy(desc(venuePayouts.createdAt));
+  }
+
+  async createVenuePayout(payout: InsertVenuePayout): Promise<VenuePayout> {
+    const [result] = await db.insert(venuePayouts).values(payout).returning();
+    return result;
+  }
+
+  async updateVenuePayout(id: number, data: Partial<InsertVenuePayout>): Promise<VenuePayout> {
+    const [result] = await db.update(venuePayouts).set(data).where(eq(venuePayouts.id, id)).returning();
+    return result;
+  }
+
+  // App Metrics
+  async getAppMetrics(days: number): Promise<AppMetric[]> {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    return await db.select().from(appMetrics)
+      .where(gte(appMetrics.metricDate, startDate.toISOString().split('T')[0]))
+      .orderBy(desc(appMetrics.metricDate));
+  }
+
+  // Shot Gift Management
+  async updateShotGift(id: number, data: Partial<ShotGift>): Promise<ShotGift> {
+    const [result] = await db.update(shotGifts).set(data).where(eq(shotGifts.id, id)).returning();
+    return result;
+  }
+
+  async getSentShots(userId: number): Promise<ShotGift[]> {
+    return await db.select().from(shotGifts)
+      .where(eq(shotGifts.senderId, userId))
+      .orderBy(desc(shotGifts.createdAt));
+  }
+
+  async getReceivedShots(userId: number): Promise<ShotGift[]> {
+    return await db.select().from(shotGifts)
+      .where(eq(shotGifts.recipientId, userId))
+      .orderBy(desc(shotGifts.createdAt));
+  }
+
+  async getShotByRedemptionCode(code: string): Promise<ShotGift | undefined> {
+    const [result] = await db.select().from(shotGifts).where(eq(shotGifts.redemptionCode, code));
+    return result;
+  }
+
+  // Venue Portal
+  async authenticateVenueUser(email: string, password: string): Promise<VenueUser | null> {
+    const [user] = await db.select().from(venueUsers)
+      .where(and(eq(venueUsers.email, email), eq(venueUsers.password, password)));
+    return user || null;
+  }
+
+  async getVenueDashboard(venueId: number): Promise<{
+    pendingShots: number;
+    todayRedemptions: number;
+    weeklyRevenue: number;
+    pendingPayout: number;
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+
+    const [pendingResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(shotGifts)
+      .where(and(eq(shotGifts.venueId, venueId), eq(shotGifts.status, 'paid')));
+
+    const [todayResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(shotGifts)
+      .where(and(
+        eq(shotGifts.venueId, venueId),
+        eq(shotGifts.status, 'redeemed'),
+        gte(shotGifts.redeemedAt, today)
+      ));
+
+    const [weeklyResult] = await db.select({
+      total: sql<string>`COALESCE(SUM(CAST(venue_payout AS DECIMAL)), 0)`,
+    }).from(shotGifts).where(and(
+      eq(shotGifts.venueId, venueId),
+      eq(shotGifts.status, 'redeemed'),
+      gte(shotGifts.redeemedAt, weekAgo)
+    ));
+
+    const [pendingPayoutResult] = await db.select({
+      total: sql<string>`COALESCE(SUM(CAST(venue_payout AS DECIMAL)), 0)`,
+    }).from(shotGifts).where(and(
+      eq(shotGifts.venueId, venueId),
+      eq(shotGifts.status, 'redeemed')
+    ));
+
+    return {
+      pendingShots: pendingResult?.count || 0,
+      todayRedemptions: todayResult?.count || 0,
+      weeklyRevenue: parseFloat(weeklyResult?.total || '0'),
+      pendingPayout: parseFloat(pendingPayoutResult?.total || '0'),
+    };
+  }
+
+  async getVenueRedemptions(venueId: number, page: number, limit: number): Promise<{ redemptions: ShotGift[]; total: number }> {
+    const offset = (page - 1) * limit;
+    const result = await db.select().from(shotGifts)
+      .where(eq(shotGifts.venueId, venueId))
+      .orderBy(desc(shotGifts.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const [totalResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(shotGifts)
+      .where(eq(shotGifts.venueId, venueId));
+
+    return {
+      redemptions: result,
+      total: totalResult?.count || 0,
+    };
   }
 }
 

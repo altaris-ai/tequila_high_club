@@ -44,6 +44,8 @@ import AnalyticsDashboard from "@/pages/analytics-dashboard";
 import Gamification from "@/pages/gamification";
 import ClubNews from "@/pages/club-news";
 import About from "@/pages/about";
+import AdminDashboard from "@/pages/admin-dashboard";
+import ShotVoucher from "@/pages/shot-voucher";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -85,6 +87,8 @@ function Router() {
       <Route path="/gamification" component={Gamification} />
       <Route path="/club-news" component={ClubNews} />
       <Route path="/about" component={About} />
+      <Route path="/admin" component={AdminDashboard} />
+      <Route path="/shot-voucher/:code" component={ShotVoucher} />
       <Route component={NotFound} />
     </Switch>
   );

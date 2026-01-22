@@ -2450,6 +2450,542 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // ============================================
+  // ADMIN DASHBOARD ROUTES
+  // ============================================
+
+  // Admin Overview Stats
+  app.get("/api/admin/stats", async (req, res) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ error: "Failed to fetch admin stats" });
+    }
+  });
+
+  // Admin - All Users with pagination and filters
+  app.get("/api/admin/users", async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const search = req.query.search as string;
+      const tier = req.query.tier as string;
+      const users = await storage.getAdminUsers(page, limit, search, tier);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching admin users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Admin - All Transactions
+  app.get("/api/admin/transactions", async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const status = req.query.status as string;
+      const transactions = await storage.getAdminTransactions(page, limit, status);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching transactions:", error);
+      res.status(500).json({ error: "Failed to fetch transactions" });
+    }
+  });
+
+  // Admin - All Venues with management options
+  app.get("/api/admin/venues", async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const status = req.query.status as string;
+      const venues = await storage.getAdminVenues(page, limit, status);
+      res.json(venues);
+    } catch (error) {
+      console.error("Error fetching admin venues:", error);
+      res.status(500).json({ error: "Failed to fetch venues" });
+    }
+  });
+
+  // Admin - Create/Update Venue
+  app.post("/api/admin/venues", async (req, res) => {
+    try {
+      const venue = await storage.createVenue(req.body);
+      res.json(venue);
+    } catch (error) {
+      console.error("Error creating venue:", error);
+      res.status(500).json({ error: "Failed to create venue" });
+    }
+  });
+
+  app.patch("/api/admin/venues/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const venue = await storage.updateVenue(id, req.body);
+      res.json(venue);
+    } catch (error) {
+      console.error("Error updating venue:", error);
+      res.status(500).json({ error: "Failed to update venue" });
+    }
+  });
+
+  // Admin - Ad Placements
+  app.get("/api/admin/ad-placements", async (req, res) => {
+    try {
+      const placements = await storage.getAdPlacements();
+      res.json(placements);
+    } catch (error) {
+      console.error("Error fetching ad placements:", error);
+      res.status(500).json({ error: "Failed to fetch ad placements" });
+    }
+  });
+
+  app.post("/api/admin/ad-placements", async (req, res) => {
+    try {
+      const placement = await storage.createAdPlacement(req.body);
+      res.json(placement);
+    } catch (error) {
+      console.error("Error creating ad placement:", error);
+      res.status(500).json({ error: "Failed to create ad placement" });
+    }
+  });
+
+  app.patch("/api/admin/ad-placements/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const placement = await storage.updateAdPlacement(id, req.body);
+      res.json(placement);
+    } catch (error) {
+      console.error("Error updating ad placement:", error);
+      res.status(500).json({ error: "Failed to update ad placement" });
+    }
+  });
+
+  // Admin - Ad Slot Bookings
+  app.get("/api/admin/ad-bookings", async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const bookings = await storage.getAdSlotBookings(status);
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching ad bookings:", error);
+      res.status(500).json({ error: "Failed to fetch ad bookings" });
+    }
+  });
+
+  app.post("/api/admin/ad-bookings", async (req, res) => {
+    try {
+      const booking = await storage.createAdSlotBooking(req.body);
+      res.json(booking);
+    } catch (error) {
+      console.error("Error creating ad booking:", error);
+      res.status(500).json({ error: "Failed to create ad booking" });
+    }
+  });
+
+  app.patch("/api/admin/ad-bookings/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const booking = await storage.updateAdSlotBooking(id, req.body);
+      res.json(booking);
+    } catch (error) {
+      console.error("Error updating ad booking:", error);
+      res.status(500).json({ error: "Failed to update ad booking" });
+    }
+  });
+
+  // Admin - Payouts Management
+  app.get("/api/admin/payouts", async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const payouts = await storage.getVenuePayouts(undefined, status);
+      res.json(payouts);
+    } catch (error) {
+      console.error("Error fetching payouts:", error);
+      res.status(500).json({ error: "Failed to fetch payouts" });
+    }
+  });
+
+  app.post("/api/admin/payouts", async (req, res) => {
+    try {
+      const payout = await storage.createVenuePayout(req.body);
+      res.json(payout);
+    } catch (error) {
+      console.error("Error creating payout:", error);
+      res.status(500).json({ error: "Failed to create payout" });
+    }
+  });
+
+  app.patch("/api/admin/payouts/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const payout = await storage.updateVenuePayout(id, req.body);
+      res.json(payout);
+    } catch (error) {
+      console.error("Error updating payout:", error);
+      res.status(500).json({ error: "Failed to update payout" });
+    }
+  });
+
+  // Admin - App Metrics
+  app.get("/api/admin/metrics", async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const metrics = await storage.getAppMetrics(days);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Error fetching app metrics:", error);
+      res.status(500).json({ error: "Failed to fetch app metrics" });
+    }
+  });
+
+  // Admin - Content Management (Tequilas)
+  app.post("/api/admin/tequilas", async (req, res) => {
+    try {
+      const tequila = await storage.createTequila(req.body);
+      res.json(tequila);
+    } catch (error) {
+      console.error("Error creating tequila:", error);
+      res.status(500).json({ error: "Failed to create tequila" });
+    }
+  });
+
+  app.patch("/api/admin/tequilas/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const tequila = await storage.updateTequila(id, req.body);
+      res.json(tequila);
+    } catch (error) {
+      console.error("Error updating tequila:", error);
+      res.status(500).json({ error: "Failed to update tequila" });
+    }
+  });
+
+  app.delete("/api/admin/tequilas/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteTequila(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting tequila:", error);
+      res.status(500).json({ error: "Failed to delete tequila" });
+    }
+  });
+
+  // Admin - Brand Management
+  app.post("/api/admin/brands", async (req, res) => {
+    try {
+      const brand = await storage.createBrand(req.body);
+      res.json(brand);
+    } catch (error) {
+      console.error("Error creating brand:", error);
+      res.status(500).json({ error: "Failed to create brand" });
+    }
+  });
+
+  app.patch("/api/admin/brands/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const brand = await storage.updateBrand(id, req.body);
+      res.json(brand);
+    } catch (error) {
+      console.error("Error updating brand:", error);
+      res.status(500).json({ error: "Failed to update brand" });
+    }
+  });
+
+  // ============================================
+  // SEND A SHOT PAYMENT ROUTES
+  // ============================================
+
+  // Create shot purchase (with Stripe checkout)
+  app.post("/api/shots/purchase", async (req, res) => {
+    try {
+      const { senderId, recipientId, venueId, tequilaId, shotTier, message, amount } = req.body;
+      
+      // Validate required fields
+      if (!senderId || !recipientId || !venueId || !amount) {
+        return res.status(400).json({ error: "Missing required fields: senderId, recipientId, venueId, amount" });
+      }
+      
+      // Calculate fees (platform takes 30%)
+      const platformFee = parseFloat((amount * 0.30).toFixed(2));
+      const venuePayout = parseFloat((amount - platformFee).toFixed(2));
+      
+      // Generate unique redemption code
+      const redemptionCode = `THC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      
+      // Create expiry date (90 days from now)
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 90);
+      
+      // Check if Stripe is configured
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      
+      if (stripeSecretKey) {
+        // Create Stripe checkout session
+        const Stripe = (await import('stripe')).default;
+        const stripe = new Stripe(stripeSecretKey, { apiVersion: '2025-01-27.acacia' });
+        
+        // Create pending shot gift first
+        const shotGift = await storage.createShotGift({
+          senderId,
+          recipientId,
+          venueId,
+          tequilaId,
+          message,
+          amount: amount.toString(),
+          platformFee: platformFee.toString(),
+          venuePayout: venuePayout.toString(),
+          expiresAt,
+        });
+        
+        // Update with redemption code (status stays pending until payment)
+        await storage.updateShotGift(shotGift.id, { redemptionCode });
+        
+        const session = await stripe.checkout.sessions.create({
+          payment_method_types: ['card'],
+          line_items: [{
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: shotTier || 'Tequila Shot Gift',
+                description: `Gift a shot at the venue - includes 5 second bartender confirmation`,
+              },
+              unit_amount: Math.round(amount * 100), // Stripe uses cents
+            },
+            quantity: 1,
+          }],
+          mode: 'payment',
+          success_url: `${req.headers.origin || 'https://localhost:5000'}/shot-voucher/${redemptionCode}?success=true`,
+          cancel_url: `${req.headers.origin || 'https://localhost:5000'}/send-shot?cancelled=true`,
+          metadata: {
+            shotGiftId: shotGift.id.toString(),
+            redemptionCode,
+          },
+        });
+        
+        // Store Stripe session ID
+        await storage.updateShotGift(shotGift.id, {
+          stripeSessionId: session.id
+        });
+        
+        res.json({ 
+          checkoutUrl: session.url,
+          shotGiftId: shotGift.id,
+          redemptionCode 
+        });
+      } else {
+        // Demo mode: mark as paid immediately
+        const shotGift = await storage.createShotGift({
+          senderId,
+          recipientId,
+          venueId,
+          tequilaId,
+          message,
+          amount: amount.toString(),
+          platformFee: platformFee.toString(),
+          venuePayout: venuePayout.toString(),
+          expiresAt,
+        });
+        
+        const updatedGift = await storage.updateShotGift(shotGift.id, {
+          redemptionCode,
+          status: 'paid'
+        });
+        
+        res.json({ 
+          shotGift: updatedGift,
+          redemptionCode,
+          demoMode: true
+        });
+      }
+    } catch (error) {
+      console.error("Error creating shot purchase:", error);
+      res.status(500).json({ error: "Failed to create shot purchase" });
+    }
+  });
+  
+  // Stripe webhook for payment confirmation
+  app.post("/api/webhooks/stripe", async (req, res) => {
+    const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    
+    if (!stripeSecretKey) {
+      return res.status(200).json({ received: true, note: 'Stripe not configured' });
+    }
+    
+    try {
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(stripeSecretKey, { apiVersion: '2025-01-27.acacia' });
+      
+      const sig = req.headers['stripe-signature'] as string;
+      let event: any;
+      
+      if (webhookSecret && sig) {
+        event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      } else {
+        event = req.body;
+      }
+      
+      if (event.type === 'checkout.session.completed') {
+        const session = event.data.object;
+        const shotGiftId = parseInt(session.metadata?.shotGiftId);
+        
+        if (shotGiftId) {
+          await storage.updateShotGift(shotGiftId, {
+            status: 'paid',
+            stripePaymentId: session.payment_intent
+          });
+        }
+      }
+      
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Webhook error:', error);
+      res.status(400).json({ error: 'Webhook error' });
+    }
+  });
+
+  // Get user's sent shots
+  app.get("/api/shots/sent/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const shots = await storage.getSentShots(userId);
+      res.json(shots);
+    } catch (error) {
+      console.error("Error fetching sent shots:", error);
+      res.status(500).json({ error: "Failed to fetch sent shots" });
+    }
+  });
+
+  // Get user's received shots
+  app.get("/api/shots/received/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const shots = await storage.getReceivedShots(userId);
+      res.json(shots);
+    } catch (error) {
+      console.error("Error fetching received shots:", error);
+      res.status(500).json({ error: "Failed to fetch received shots" });
+    }
+  });
+
+  // Get shot by redemption code (for voucher display)
+  app.get("/api/shots/redeem/:code", async (req, res) => {
+    try {
+      const code = req.params.code;
+      const shot = await storage.getShotByRedemptionCode(code);
+      if (!shot) {
+        return res.status(404).json({ error: "Shot not found" });
+      }
+      res.json(shot);
+    } catch (error) {
+      console.error("Error fetching shot:", error);
+      res.status(500).json({ error: "Failed to fetch shot" });
+    }
+  });
+
+  // Confirm shot redemption (bartender taps button)
+  app.post("/api/shots/confirm/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const shot = await storage.getShotGift(id);
+      
+      if (!shot) {
+        return res.status(404).json({ error: "Shot not found" });
+      }
+      
+      if (shot.status === 'redeemed') {
+        return res.status(400).json({ error: "Shot already redeemed" });
+      }
+      
+      if (shot.status === 'expired') {
+        return res.status(400).json({ error: "Shot has expired" });
+      }
+      
+      const updatedShot = await storage.updateShotGift(id, {
+        status: 'redeemed',
+        redeemedAt: new Date()
+      });
+      
+      res.json(updatedShot);
+    } catch (error) {
+      console.error("Error confirming shot:", error);
+      res.status(500).json({ error: "Failed to confirm shot redemption" });
+    }
+  });
+
+  // ============================================
+  // VENUE PORTAL ROUTES
+  // ============================================
+
+  // Venue login
+  app.post("/api/venue/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      const venueUser = await storage.authenticateVenueUser(email, password);
+      if (!venueUser) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      res.json(venueUser);
+    } catch (error) {
+      console.error("Error logging in venue user:", error);
+      res.status(500).json({ error: "Failed to login" });
+    }
+  });
+
+  // Venue dashboard stats
+  app.get("/api/venue/:venueId/dashboard", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const dashboard = await storage.getVenueDashboard(venueId);
+      res.json(dashboard);
+    } catch (error) {
+      console.error("Error fetching venue dashboard:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard" });
+    }
+  });
+
+  // Venue redemptions
+  app.get("/api/venue/:venueId/redemptions", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const redemptions = await storage.getVenueRedemptions(venueId, page, limit);
+      res.json(redemptions);
+    } catch (error) {
+      console.error("Error fetching venue redemptions:", error);
+      res.status(500).json({ error: "Failed to fetch redemptions" });
+    }
+  });
+
+  // Venue payouts
+  app.get("/api/venue/:venueId/payouts", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const payouts = await storage.getVenuePayouts(venueId);
+      res.json(payouts);
+    } catch (error) {
+      console.error("Error fetching venue payouts:", error);
+      res.status(500).json({ error: "Failed to fetch payouts" });
+    }
+  });
+
+  // Update venue profile
+  app.patch("/api/venue/:venueId/profile", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const venue = await storage.updateVenue(venueId, req.body);
+      res.json(venue);
+    } catch (error) {
+      console.error("Error updating venue profile:", error);
+      res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
