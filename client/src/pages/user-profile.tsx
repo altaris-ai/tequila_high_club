@@ -81,9 +81,9 @@ export default function UserProfile() {
           <div className="text-center px-4">
             <h2 className="text-xl font-bold text-gray-900 mb-2">User not found</h2>
             <p className="text-gray-600 mb-4">@{username} doesn't exist</p>
-            <Link href="/community">
+            <Link href="/profile">
               <button className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium">
-                Back to Community
+                Back to Profile
               </button>
             </Link>
           </div>
