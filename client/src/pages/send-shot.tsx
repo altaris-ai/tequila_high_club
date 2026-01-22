@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
@@ -68,12 +68,17 @@ const shotOptions: ShotOption[] = [
   { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', emoji: '👑' }
 ];
 
-// Map recenter component
-function MapRecenter({ lat, lng }: { lat: number; lng: number }) {
+// Map recenter component - centers when recenterToken changes (increment to trigger)
+function MapRecenter({ lat, lng, recenterToken }: { lat: number; lng: number; recenterToken: number }) {
   const map = useMap();
+  const lastTokenRef = useRef(0);
+  
   useEffect(() => {
-    map.setView([lat, lng], 13);
-  }, [lat, lng, map]);
+    if (recenterToken > lastTokenRef.current) {
+      map.setView([lat, lng], map.getZoom() || 12, { animate: true });
+      lastTokenRef.current = recenterToken;
+    }
+  }, [lat, lng, map, recenterToken]);
   return null;
 }
 
@@ -93,16 +98,30 @@ const cityCoordinates: Record<string, { lat: number; lng: number }> = {
   'Dubai': { lat: 25.2048, lng: 55.2708 },
 };
 
+// Deterministic hash function for stable venue offsets
+function hashCode(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return hash;
+}
+
 function getVenueCoords(venue: Venue): { lat: number; lng: number } | null {
   if (venue.latitude && venue.longitude) {
     return { lat: parseFloat(venue.latitude), lng: parseFloat(venue.longitude) };
   }
   const cityCoords = cityCoordinates[venue.city];
   if (cityCoords) {
-    // Add slight randomization for multiple venues in same city
+    // Use deterministic offset based on venue id and name for stable positions
+    const hash = hashCode(`${venue.id}-${venue.name}`);
+    const latOffset = ((hash % 100) / 100 - 0.5) * 0.02;
+    const lngOffset = (((hash >> 8) % 100) / 100 - 0.5) * 0.02;
     return {
-      lat: cityCoords.lat + (Math.random() - 0.5) * 0.02,
-      lng: cityCoords.lng + (Math.random() - 0.5) * 0.02,
+      lat: cityCoords.lat + latOffset,
+      lng: cityCoords.lng + lngOffset,
     };
   }
   return null;
@@ -117,6 +136,7 @@ export default function SendShot() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showSendPanel, setShowSendPanel] = useState(false);
   const [mapCenter, setMapCenter] = useState({ lat: 40.7128, lng: -74.0060 });
+  const [recenterToken, setRecenterToken] = useState(1);
   const { toast } = useToast();
 
   const { data: venues = [], isLoading } = useQuery<Venue[]>({
@@ -171,7 +191,7 @@ export default function SendShot() {
 
   const handleSelectVenue = (venue: Venue & { coords: { lat: number; lng: number } }) => {
     setSelectedVenue(venue);
-    setMapCenter(venue.coords);
+    // Don't recenter when selecting - let user explore the map freely
     setShowSendPanel(true);
   };
 
@@ -194,7 +214,7 @@ export default function SendShot() {
     });
   };
 
-  // Get user's location on mount
+  // Get user's location on mount for initial map centering
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -203,10 +223,13 @@ export default function SendShot() {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
           });
+          // Increment token to trigger recenter after geolocation resolves
+          setRecenterToken(prev => prev + 1);
         },
         () => {
-          // Default to NYC if location denied
-        }
+          // Keep default NYC center if location denied/unavailable
+        },
+        { timeout: 5000, enableHighAccuracy: false }
       );
     }
   }, []);
@@ -263,7 +286,7 @@ export default function SendShot() {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
-              <MapRecenter lat={mapCenter.lat} lng={mapCenter.lng} />
+              <MapRecenter lat={mapCenter.lat} lng={mapCenter.lng} recenterToken={recenterToken} />
               
               {filteredVenues.map((venue) => (
                 <Marker
