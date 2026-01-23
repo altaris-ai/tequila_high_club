@@ -6,6 +6,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { runScraper } from "./scripts/scrape-tequilas";
 import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
+import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register object storage routes for file uploads
@@ -3039,6 +3040,30 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Missing brands scraper error:", error);
       res.status(500).json({ error: "Failed to scrape missing brands" });
+    }
+  });
+
+  // Admin: Run distillery scraper
+  app.post("/api/admin/scrape-distilleries", async (req, res) => {
+    try {
+      console.log("Starting distillery scraper...");
+      const result = await runDistilleryScraper();
+      res.json(result);
+    } catch (error) {
+      console.error("Distillery scraper error:", error);
+      res.status(500).json({ error: "Failed to run distillery scraper" });
+    }
+  });
+
+  // Admin: Update existing distilleries with missing data
+  app.post("/api/admin/update-distilleries", async (req, res) => {
+    try {
+      console.log("Updating existing distilleries...");
+      const result = await updateExistingDistilleries();
+      res.json(result);
+    } catch (error) {
+      console.error("Update distilleries error:", error);
+      res.status(500).json({ error: "Failed to update distilleries" });
     }
   });
 
