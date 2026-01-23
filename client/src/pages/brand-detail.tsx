@@ -81,7 +81,8 @@ export default function BrandDetail() {
     if (selectedType === "All" && filtered.length > 0) {
       filtered = [...filtered].sort((a, b) => {
         // Extract numeric price from price range strings like "$110 - $165"
-        const getPriceValue = (priceRange: string) => {
+        const getPriceValue = (priceRange: string | null | undefined) => {
+          if (!priceRange) return 0;
           const match = priceRange.match(/\$(\d+)/);
           return match ? parseInt(match[1]) : 0;
         };
