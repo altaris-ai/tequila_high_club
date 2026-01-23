@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { brands, tequilas } from '@shared/schema';
 import { eq, lt, sql, and, like, ilike } from 'drizzle-orm';
+import * as fs from 'fs';
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -129,16 +130,35 @@ function normalizeName(name: string): string {
     .trim();
 }
 
+const PROGRESS_FILE = '/tmp/scraper_progress.json';
+
+function saveProgress(index: number) {
+  fs.writeFileSync(PROGRESS_FILE, JSON.stringify({ lastIndex: index, timestamp: Date.now() }));
+}
+
+function loadProgress(): number {
+  try {
+    if (fs.existsSync(PROGRESS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf-8'));
+      console.log(`Resuming from index ${data.lastIndex}...`);
+      return data.lastIndex;
+    }
+  } catch (e) {}
+  return 0;
+}
+
 async function main() {
-  console.log('=== Brand Page Scraper ===');
+  const startIndex = loadProgress();
+  console.log('=== Brand Page Scraper (Full Verification Mode) ===');
   console.log(`Started at: ${new Date().toISOString()}`);
+  if (startIndex > 0) console.log(`Resuming from brand #${startIndex}`);
   
   // Get all brand URLs from AgaveMatchmaker
   console.log('\nStep 1: Fetching brand URLs from AgaveMatchmaker...');
   const agaveBrands = await getBrandUrls();
   console.log(`Found ${agaveBrands.length} brands on AgaveMatchmaker`);
   
-  // Get our brands that need products
+  // Get ALL our brands to do a full verification
   const ourBrands = await db
     .select({
       id: brands.id,
@@ -146,10 +166,9 @@ async function main() {
       productCount: sql<number>`(SELECT COUNT(*) FROM ${tequilas} WHERE ${tequilas.brandId} = ${brands.id})`
     })
     .from(brands)
-    .where(sql`(SELECT COUNT(*) FROM ${tequilas} WHERE ${tequilas.brandId} = ${brands.id}) < 2`)
     .orderBy(brands.name);
   
-  console.log(`\nStep 2: Found ${ourBrands.length} brands needing products`);
+  console.log(`\nStep 2: Found ${ourBrands.length} total brands to verify (full scan mode)`);
   
   // Create lookup map for agave brands
   const agaveMap = new Map<string, AgaveBrand>();
@@ -159,18 +178,19 @@ async function main() {
   
   let totalAdded = 0;
   let brandsMatched = 0;
-  let brandsProcessed = 0;
+  let brandsProcessed = startIndex;
   
   console.log('\nStep 3: Scraping products for matching brands...\n');
   
-  for (const brand of ourBrands) {
+  for (let i = startIndex; i < ourBrands.length; i++) {
+    const brand = ourBrands[i];
     brandsProcessed++;
     const normalizedName = normalizeName(brand.name);
     const agaveBrand = agaveMap.get(normalizedName);
     
     if (agaveBrand) {
       brandsMatched++;
-      console.log(`[${brandsProcessed}/${ourBrands.length}] ${brand.name} -> ${agaveBrand.url}`);
+      console.log(`[${i + 1}/${ourBrands.length}] ${brand.name} -> ${agaveBrand.url}`);
       
       const products = await scrapeProductsFromBrandPage(agaveBrand.url);
       
@@ -209,11 +229,19 @@ async function main() {
       await delay(1500); // Rate limit
     }
     
+    // Save progress after each brand
+    saveProgress(i + 1);
+    
     // Progress update every 100 brands
-    if (brandsProcessed % 100 === 0) {
+    if ((i + 1) % 100 === 0) {
       const currentCount = await db.select({ count: sql<number>`COUNT(*)` }).from(tequilas);
-      console.log(`\n--- Progress: ${brandsProcessed}/${ourBrands.length} brands, ${brandsMatched} matched, ${currentCount[0].count} total products ---\n`);
+      console.log(`\n--- Progress: ${i + 1}/${ourBrands.length} brands, ${brandsMatched} matched, ${currentCount[0].count} total products ---\n`);
     }
+  }
+  
+  // Clear progress file on completion
+  if (fs.existsSync(PROGRESS_FILE)) {
+    fs.unlinkSync(PROGRESS_FILE);
   }
   
   const finalCount = await db.select({ count: sql<number>`COUNT(*)` }).from(tequilas);
