@@ -427,14 +427,11 @@ function PartnershipModal({
     setIsSubmitting(true);
     
     try {
-      await apiRequest("/api/partnership-inquiries", {
-        method: "POST",
-        body: JSON.stringify({
-          distilleryNom: nom,
-          distilleryName: distillery?.name || `NOM ${nom}`,
-          distilleryId: distillery?.id || null,
-          ...formData,
-        }),
+      await apiRequest("POST", "/api/partnership-inquiries", {
+        distilleryNom: nom,
+        distilleryName: distillery?.name || `NOM ${nom}`,
+        distilleryId: distillery?.id || null,
+        ...formData,
       });
       onSuccess();
     } catch (error) {
