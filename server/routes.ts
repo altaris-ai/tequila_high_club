@@ -7,6 +7,9 @@ import { runScraper } from "./scripts/scrape-tequilas";
 import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
+import { db } from "./db";
+import { partnershipInquiries, brands } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register object storage routes for file uploads
@@ -204,7 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get brands by distillery
+  // Get brands by distillery ID
   app.get("/api/distilleries/:id/brands", async (req, res) => {
     try {
       const distilleryId = parseInt(req.params.id);
@@ -212,6 +215,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(brands);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch distillery brands" });
+    }
+  });
+
+  // Get brands by NOM number (for distilleries where brands may not have distilleryId set)
+  app.get("/api/distilleries/nom/:nom/brands", async (req, res) => {
+    try {
+      const nom = req.params.nom;
+      const result = await db.select().from(brands).where(eq(brands.nom, nom)).orderBy(brands.name);
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching brands by NOM:", error);
+      res.status(500).json({ message: "Failed to fetch distillery brands" });
+    }
+  });
+
+  // Submit partnership inquiry for distillery
+  app.post("/api/partnership-inquiries", async (req, res) => {
+    try {
+      const { distilleryNom, distilleryName, inquiryType, name, email, phone, company, message, userId, distilleryId } = req.body;
+      
+      if (!distilleryNom || !distilleryName || !inquiryType || !name || !email) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      
+      const [inquiry] = await db.insert(partnershipInquiries).values({
+        userId: userId || null,
+        distilleryId: distilleryId || null,
+        distilleryNom,
+        distilleryName,
+        inquiryType,
+        name,
+        email,
+        phone: phone || null,
+        company: company || null,
+        message: message || null,
+        status: "pending",
+      }).returning();
+      
+      res.status(201).json(inquiry);
+    } catch (error) {
+      console.error("Error creating partnership inquiry:", error);
+      res.status(500).json({ message: "Failed to submit partnership inquiry" });
     }
   });
 

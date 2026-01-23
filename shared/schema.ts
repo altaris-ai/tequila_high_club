@@ -62,6 +62,27 @@ export const distilleries = pgTable("distilleries", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Partnership inquiries from users interested in private labels or tours
+export const partnershipInquiries = pgTable("partnership_inquiries", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  distilleryId: integer("distillery_id").references(() => distilleries.id),
+  distilleryNom: text("distillery_nom").notNull(),
+  distilleryName: text("distillery_name").notNull(),
+  inquiryType: text("inquiry_type").notNull(), // "private_label", "tour", "both"
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  company: text("company"),
+  message: text("message"),
+  status: text("status").notNull().default("pending"), // pending, contacted, closed
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPartnershipInquirySchema = createInsertSchema(partnershipInquiries).omit({ id: true, createdAt: true });
+export type InsertPartnershipInquiry = z.infer<typeof insertPartnershipInquirySchema>;
+export type PartnershipInquiry = typeof partnershipInquiries.$inferSelect;
+
 // Brands table for organizing tequilas by brand
 export const brands = pgTable("brands", {
   id: serial("id").primaryKey(),
