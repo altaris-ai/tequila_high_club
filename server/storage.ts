@@ -927,7 +927,7 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(distilleries.nom)
-      .limit(50);
+      .limit(100);
   }
 
   async getDistillery(id: number): Promise<Distillery | undefined> {

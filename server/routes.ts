@@ -138,7 +138,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const query = (req.query.q as string) || "";
       if (!query.trim()) {
         const distilleries = await storage.getDistilleries();
-        return res.json(distilleries.slice(0, 100));
+        return res.json(distilleries);
       }
       const distilleries = await storage.searchDistilleries(query);
       res.json(distilleries);
