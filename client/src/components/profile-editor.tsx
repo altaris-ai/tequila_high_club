@@ -234,6 +234,20 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <Wine className="w-4 h-4 inline mr-2" />
+                    Favorite Tequila
+                  </label>
+                  <input
+                    type="text"
+                    value={data.favoriteTequila}
+                    onChange={(e) => setData(prev => ({ ...prev, favoriteTequila: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
+                    placeholder="Your go-to bottle"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     <MapPin className="w-4 h-4 inline mr-2" />
                     Location
                   </label>
@@ -257,20 +271,6 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
                     onChange={(e) => setData(prev => ({ ...prev, website: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
                     placeholder="https://yourwebsite.com"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    <Wine className="w-4 h-4 inline mr-2" />
-                    Favorite Tequila
-                  </label>
-                  <input
-                    type="text"
-                    value={data.favoriteTequila}
-                    onChange={(e) => setData(prev => ({ ...prev, favoriteTequila: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-red focus:border-transparent outline-none"
-                    placeholder="Your go-to bottle"
                   />
                 </div>
 
