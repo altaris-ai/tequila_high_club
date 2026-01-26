@@ -41,23 +41,42 @@ async function getChannelId(handle: string): Promise<string | null> {
 }
 
 async function getChannelVideos(channelId: string): Promise<YouTubeVideo[]> {
-  const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&maxResults=50&order=date&type=video&key=${YOUTUBE_API_KEY}`;
+  const allVideos: YouTubeVideo[] = [];
   
-  const response = await fetch(url);
-  const data = await response.json() as any;
+  // Get medium duration videos (4-20 minutes)
+  const mediumUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&maxResults=50&order=date&type=video&videoDuration=medium&key=${YOUTUBE_API_KEY}`;
+  const mediumResponse = await fetch(mediumUrl);
+  const mediumData = await mediumResponse.json() as any;
   
-  if (!data.items) {
-    console.error('Error fetching videos:', data);
-    return [];
+  if (mediumData.items) {
+    allVideos.push(...mediumData.items.map((item: any) => ({
+      id: item.id.videoId,
+      title: item.snippet.title,
+      description: item.snippet.description,
+      thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.medium?.url || item.snippet.thumbnails.default?.url,
+      publishedAt: item.snippet.publishedAt,
+    })));
   }
   
-  return data.items.map((item: any) => ({
-    id: item.id.videoId,
-    title: item.snippet.title,
-    description: item.snippet.description,
-    thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.medium?.url || item.snippet.thumbnails.default?.url,
-    publishedAt: item.snippet.publishedAt,
-  }));
+  // Get long duration videos (20+ minutes)
+  const longUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&maxResults=50&order=date&type=video&videoDuration=long&key=${YOUTUBE_API_KEY}`;
+  const longResponse = await fetch(longUrl);
+  const longData = await longResponse.json() as any;
+  
+  if (longData.items) {
+    allVideos.push(...longData.items.map((item: any) => ({
+      id: item.id.videoId,
+      title: item.snippet.title,
+      description: item.snippet.description,
+      thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.medium?.url || item.snippet.thumbnails.default?.url,
+      publishedAt: item.snippet.publishedAt,
+    })));
+  }
+  
+  // Sort by date descending
+  allVideos.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  
+  return allVideos;
 }
 
 async function main() {

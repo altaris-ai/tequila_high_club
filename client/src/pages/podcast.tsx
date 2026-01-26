@@ -8,52 +8,76 @@ const YOUTUBE_VIDEOS = "https://www.youtube.com/@tequilahighclub/videos";
 
 const episodes = [
   {
-    id: "UbWqISMIbk0",
-    title: "Dan Bilzerian's SHOCKING Texts REVEALED: Brand vs. Real Life",
-    guest: "Featured Episode",
-    description: "Exploring the gap between public image and true self, using Dan Bilzerian as a case study. How do we reconcile outward perception with reality?",
-    thumbnail: "https://i.ytimg.com/vi/UbWqISMIbk0/hqdefault.jpg",
-    videoId: "UbWqISMIbk0"
+    id: "pP58YfGbyu4",
+    title: "Launching a Tequila Brand? (WATCH THIS FIRST)",
+    guest: "Season 2 Premiere",
+    description: "Season Two is bigger and better where we continue the podcast but we have now partnered with Ignite to launch their tequila into Indonesia.",
+    thumbnail: "https://i.ytimg.com/vi/pP58YfGbyu4/hqdefault.jpg",
+    videoId: "pP58YfGbyu4"
   },
   {
-    id: "Bs7Tbx7Ktes",
-    title: "King's Decree: The Secret Behind Mexico's Oldest Tequila!",
-    guest: "Tequila History",
-    description: "Discover the origins and traditions of tequila production in Mexico, from King Fernand VI's land grants to the family traditions.",
-    thumbnail: "https://i.ytimg.com/vi/Bs7Tbx7Ktes/hqdefault.jpg",
-    videoId: "Bs7Tbx7Ktes"
+    id: "9B_Py0AvciQ",
+    title: "Ranking the World's Worst Tequila with Blake's Twin Brother Montano",
+    guest: "EP.18 - Season Finale",
+    description: "On the final episode of Season One, Blake's twin brother Montano stops by to take over the tequila show and interview Blake.",
+    thumbnail: "https://i.ytimg.com/vi/9B_Py0AvciQ/hqdefault.jpg",
+    videoId: "9B_Py0AvciQ"
   },
   {
-    id: "QEdmOI1v6OA",
-    title: "Don't Live a Life of MEDIOCRITY! Take the LEAP!",
-    guest: "Motivation",
-    description: "The host confronts his fear of not pursuing his podcast, driven by the desire to avoid a mediocre life and support his family.",
-    thumbnail: "https://i.ytimg.com/vi/QEdmOI1v6OA/hqdefault.jpg",
-    videoId: "QEdmOI1v6OA"
+    id: "BxlkCB5Il_Y",
+    title: "How Eddie Manifests Success FAST: Law of Attraction Secrets",
+    guest: "Eddie",
+    description: "We dive into the Law of Attraction and talk about how we can attract everything we ever dreamed of. Also we taste some wild tequila.",
+    thumbnail: "https://i.ytimg.com/vi/BxlkCB5Il_Y/hqdefault.jpg",
+    videoId: "BxlkCB5Il_Y"
   },
   {
-    id: "D0zZJwGqeGY",
-    title: "Unlock Tequila's Flavor: The Mind-Blowing Breath Technique!",
-    guest: "Tequila Tasting",
-    description: "Enhance your tequila tasting experience with a simple deep breath. Focus on the aroma, unlock the nuanced flavors, and elevate your experience.",
-    thumbnail: "https://i.ytimg.com/vi/D0zZJwGqeGY/hqdefault.jpg",
-    videoId: "D0zZJwGqeGY"
+    id: "ySVKwEIIfJM",
+    title: "From Bali to Dubai: DJ Alice Deren's Journey to Global Domination",
+    guest: "DJ Alice Deren",
+    description: "Alice Deren is an up and coming DJ who started in Bali and is now a resident in Dubai. The struggles with a Russian passport and incredible hustle.",
+    thumbnail: "https://i.ytimg.com/vi/ySVKwEIIfJM/hqdefault.jpg",
+    videoId: "ySVKwEIIfJM"
   },
   {
-    id: "KI4V7cVj0Ps",
-    title: "Best Tequila EVER? This Drink Is Out Of This World!",
-    guest: "Tequila Review",
-    description: "A man and a woman sample and review tequila, offering high praise for its quality. One describes it as a unique and otherworldly experience.",
-    thumbnail: "https://i.ytimg.com/vi/KI4V7cVj0Ps/hqdefault.jpg",
-    videoId: "KI4V7cVj0Ps"
+    id: "O3WtBt-0MOk",
+    title: "How Alexandra Gets Paid to Travel the World",
+    guest: "Alexandra",
+    description: "We learn about Avion Tequila that is one of the best tasting tequilas and it comes with an insane story of hustle to success.",
+    thumbnail: "https://i.ytimg.com/vi/O3WtBt-0MOk/hqdefault.jpg",
+    videoId: "O3WtBt-0MOk"
   },
   {
-    id: "ZPlbzY3uChE",
-    title: "Start Your Passion NOW! Don't Wait, The Time Is Always Today!",
-    guest: "Lifestyle",
-    description: "Guest speaker urges viewers to dive in headfirst and chase their passions without delay. Don't wait for the perfect moment; create it.",
-    thumbnail: "https://i.ytimg.com/vi/ZPlbzY3uChE/hqdefault.jpg",
-    videoId: "ZPlbzY3uChE"
+    id: "yYIwNl19lUM",
+    title: "Love Island's Gabby Allen Spills Wild Drama, Money & Love Secrets",
+    guest: "Gabby Allen",
+    description: "On this pilot episode we dive into the taste of 1800 Reposado Tequila with Love Island star Gabby Allen sharing wild stories.",
+    thumbnail: "https://i.ytimg.com/vi/yYIwNl19lUM/hqdefault.jpg",
+    videoId: "yYIwNl19lUM"
+  },
+  {
+    id: "PzMg6CPz504",
+    title: "How to Make Money as a Tour Manager for MIGOS",
+    guest: "Garrett Cagni",
+    description: "We get to taste smooth El Espolon Tequila while we hear about the life of a tour manager for one of the biggest hip-hop groups.",
+    thumbnail: "https://i.ytimg.com/vi/PzMg6CPz504/hqdefault.jpg",
+    videoId: "PzMg6CPz504"
+  },
+  {
+    id: "oNEb3DQwy_0",
+    title: "How She Got FAMOUS as a Playboy Model",
+    guest: "Sarah Harris",
+    description: "The beautiful Sarah Harris shares her incredible journey to becoming a Playboy model while we taste premium tequila.",
+    thumbnail: "https://i.ytimg.com/vi/oNEb3DQwy_0/hqdefault.jpg",
+    videoId: "oNEb3DQwy_0"
+  },
+  {
+    id: "RRNqdtZThl8",
+    title: "Edward Maradona's $1M Fashion Blueprint: From Concept to Cashflow",
+    guest: "Edward Maradona",
+    description: "Fashion Mogul and Co-Founder of Tequila High Club flies to Bali to share his blueprint for building a million-dollar fashion brand.",
+    thumbnail: "https://i.ytimg.com/vi/RRNqdtZThl8/hqdefault.jpg",
+    videoId: "RRNqdtZThl8"
   }
 ];
 
