@@ -84,9 +84,13 @@ export class IAPService {
 
       const data: AppleVerifyReceiptResponse = await response.json();
 
-      // Status 0 = valid, 21007 = sandbox receipt on production (retry on sandbox)
+      // Status 21007 = sandbox receipt on production - retry with sandbox URL
       if (data.status === 21007) {
-        return this.verifyAppleReceipt(receiptData, userId); // Retry on sandbox
+        return this.verifyAppleReceiptWithUrl(receiptData, userId, 'https://sandbox.itunes.apple.com/verifyReceipt');
+      }
+      // Status 21008 = production receipt on sandbox - retry with production URL
+      if (data.status === 21008) {
+        return this.verifyAppleReceiptWithUrl(receiptData, userId, 'https://buy.itunes.apple.com/verifyReceipt');
       }
 
       if (data.status !== 0) {
@@ -108,6 +112,66 @@ export class IAPService {
       const isValid = expiresAt > new Date();
 
       // Store the subscription in database
+      await this.storeSubscription({
+        userId,
+        platform: 'ios',
+        productId,
+        transactionId,
+        tier,
+        expiresAt,
+        status: isValid ? 'active' : 'expired',
+        rawReceipt: receiptData
+      });
+
+      return {
+        valid: isValid,
+        tier: isValid ? tier : 'free',
+        expiresAt,
+        transactionId
+      };
+    } catch (error) {
+      console.error('Apple receipt verification error:', error);
+      return { valid: false, tier: 'free', expiresAt: null, transactionId: null };
+    }
+  }
+
+  // Helper method to verify Apple receipt with a specific URL (for sandbox/production retry)
+  private async verifyAppleReceiptWithUrl(receiptData: string, userId: number, verifyUrl: string): Promise<{
+    valid: boolean;
+    tier: string;
+    expiresAt: Date | null;
+    transactionId: string | null;
+  }> {
+    try {
+      const response = await fetch(verifyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          'receipt-data': receiptData,
+          'password': process.env.APPLE_SHARED_SECRET,
+          'exclude-old-transactions': true
+        })
+      });
+
+      const data: AppleVerifyReceiptResponse = await response.json();
+
+      if (data.status !== 0) {
+        console.error('Apple receipt verification failed:', data.status);
+        return { valid: false, tier: 'free', expiresAt: null, transactionId: null };
+      }
+
+      const latestReceipt = data.latest_receipt_info?.[0];
+      if (!latestReceipt) {
+        return { valid: false, tier: 'free', expiresAt: null, transactionId: null };
+      }
+
+      const productId = latestReceipt.product_id;
+      const expiresDateMs = parseInt(latestReceipt.expires_date_ms);
+      const transactionId = latestReceipt.original_transaction_id;
+      const tier = getSubscriptionTierFromProductId(productId);
+      const expiresAt = new Date(expiresDateMs);
+      const isValid = expiresAt > new Date();
+
       await this.storeSubscription({
         userId,
         platform: 'ios',

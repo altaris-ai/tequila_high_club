@@ -21,6 +21,65 @@ export const users = pgTable("users", {
   lastCheckIn: timestamp("last_check_in"),
 });
 
+// App subscriptions table - tracks subscriptions across all platforms (iOS, Android, Web)
+export const appSubscriptions = pgTable("app_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  platform: text("platform").notNull(), // 'ios', 'android', 'stripe'
+  tier: text("tier").notNull(), // 'premium', 'aficionado', 'collector'
+  status: text("status").notNull().default("active"), // 'active', 'expired', 'cancelled', 'grace_period'
+  originalTransactionId: text("original_transaction_id"), // For iOS/Android
+  productId: text("product_id"),
+  receiptData: text("receipt_data"), // Encrypted receipt for verification
+  stripeSubscriptionId: text("stripe_subscription_id"), // For web subscriptions
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// B2B payments table - tracks payments from brands and venues
+export const b2bPayments = pgTable("b2b_payments", {
+  id: serial("id").primaryKey(),
+  entityType: text("entity_type").notNull(), // 'brand', 'venue'
+  entityId: integer("entity_id").notNull(),
+  paymentType: text("payment_type").notNull(), // 'featured_hero', 'sponsored_post', 'top_10', 'advertising'
+  amount: integer("amount").notNull(), // Amount in cents
+  currency: text("currency").default("usd"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  status: text("status").notNull().default("pending"), // 'pending', 'paid', 'failed', 'refunded'
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Venue payouts table - tracks commission payouts to venues for shot gifts
+export const venuePayouts = pgTable("venue_payouts", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  periodStart: date("period_start").notNull(),
+  periodEnd: date("period_end").notNull(),
+  shotCount: integer("shot_count").notNull().default(0),
+  grossAmount: integer("gross_amount").notNull(), // Total shot value in cents
+  platformFee: integer("platform_fee").notNull(), // 30% commission in cents
+  netPayout: integer("net_payout").notNull(), // Amount to venue in cents
+  stripeTransferId: text("stripe_transfer_id"),
+  status: text("status").notNull().default("pending"), // 'pending', 'processing', 'paid', 'failed'
+  createdAt: timestamp("created_at").defaultNow(),
+  paidAt: timestamp("paid_at"),
+});
+
+// Insert schemas for payment tables
+export const insertAppSubscriptionSchema = createInsertSchema(appSubscriptions).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertB2bPaymentSchema = createInsertSchema(b2bPayments).omit({ id: true, createdAt: true });
+export const insertVenuePayoutSchema = createInsertSchema(venuePayouts).omit({ id: true, createdAt: true });
+
+// Types for payment tables
+export type InsertAppSubscription = z.infer<typeof insertAppSubscriptionSchema>;
+export type AppSubscription = typeof appSubscriptions.$inferSelect;
+export type InsertB2bPayment = z.infer<typeof insertB2bPaymentSchema>;
+export type B2bPayment = typeof b2bPayments.$inferSelect;
+export type InsertVenuePayout = z.infer<typeof insertVenuePayoutSchema>;
+export type VenuePayout = typeof venuePayouts.$inferSelect;
+
 // Achievements table for gamification badges
 export const achievements = pgTable("achievements", {
   id: serial("id").primaryKey(),
@@ -1120,24 +1179,6 @@ export const adminUsers = pgTable("admin_users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// ============================================
-// VENUE PAYOUTS (Payment Tracking)
-// ============================================
-export const venuePayouts = pgTable("venue_payouts", {
-  id: serial("id").primaryKey(),
-  venueId: integer("venue_id").notNull().references(() => venues.id),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  currency: varchar("currency", { length: 3 }).notNull().default("USD"),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, processing, completed, failed
-  stripeTransferId: varchar("stripe_transfer_id", { length: 255 }),
-  periodStart: timestamp("period_start").notNull(),
-  periodEnd: timestamp("period_end").notNull(),
-  shotsIncluded: integer("shots_included").notNull().default(0),
-  processingFee: decimal("processing_fee", { precision: 10, scale: 2 }).default("0"),
-  notes: text("notes"),
-  processedAt: timestamp("processed_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
 
 // Payout line items (individual shots in a payout)
 export const venuePayoutItems = pgTable("venue_payout_items", {
@@ -1186,52 +1227,7 @@ export const adSlotBookings = pgTable("ad_slot_bookings", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// ============================================
-// APP SUBSCRIPTIONS (Cross-platform: iOS, Android, Stripe)
-// ============================================
-export const appSubscriptions = pgTable("app_subscriptions", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id),
-  platform: varchar("platform", { length: 20 }).notNull(), // ios, android, stripe
-  productId: varchar("product_id", { length: 255 }).notNull(),
-  transactionId: varchar("transaction_id", { length: 255 }),
-  tier: varchar("tier", { length: 50 }).notNull(), // premium, aficionado, collector
-  status: varchar("status", { length: 50 }).notNull().default("active"), // active, expired, cancelled, refunded
-  expiresAt: timestamp("expires_at"),
-  rawReceipt: text("raw_receipt"),
-  purchaseToken: text("purchase_token"), // For Google Play
-  priceAmount: decimal("price_amount", { precision: 10, scale: 2 }),
-  currency: varchar("currency", { length: 10 }).default("USD"),
-  billingInterval: varchar("billing_interval", { length: 20 }), // monthly, annual
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => ({
-  userPlatformUnique: unique().on(table.userId, table.platform),
-}));
 
-// ============================================
-// B2B PAYMENTS (Brand & Venue payments via Stripe)
-// ============================================
-export const b2bPayments = pgTable("b2b_payments", {
-  id: serial("id").primaryKey(),
-  entityType: varchar("entity_type", { length: 50 }).notNull(), // brand, venue
-  entityId: integer("entity_id").notNull(),
-  paymentType: varchar("payment_type", { length: 100 }).notNull(), // advertising, featured_placement, commission, etc.
-  description: text("description"),
-  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
-  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }),
-  netAmount: decimal("net_amount", { precision: 12, scale: 2 }),
-  currency: varchar("currency", { length: 10 }).default("USD"),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, paid, failed, refunded
-  stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
-  stripeInvoiceId: varchar("stripe_invoice_id", { length: 255 }),
-  invoiceUrl: text("invoice_url"),
-  paidAt: timestamp("paid_at"),
-  dueDate: timestamp("due_date"),
-  metadata: jsonb("metadata"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
 
 // ============================================
 // APP METRICS (For Admin Dashboard)
