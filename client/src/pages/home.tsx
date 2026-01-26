@@ -236,7 +236,7 @@ function DesktopHome() {
                   style={{ scrollSnapAlign: 'start' }}
                 >
                   {isPremium ? (
-                    <div className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 relative">
+                    <div className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 relative h-full flex flex-col">
                       <div className="relative">
                         <img 
                           src={masterclass.imageUrl || tequilaPlaceholder} 
@@ -244,31 +244,37 @@ function DesktopHome() {
                           className="w-full h-44 object-cover brightness-75"
                         />
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="bg-white/95 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
-                            <Download className="w-4 h-4 text-brand-red" />
-                            <span className="text-sm font-semibold text-gray-900">Get App to Unlock</span>
+                          <div className="bg-white/95 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
+                            <Download className="w-3 h-3 text-brand-red" />
+                            <span className="text-xs font-semibold text-gray-900">Get App to Unlock</span>
                           </div>
                         </div>
                       </div>
-                      <div className="p-4">
-                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full font-medium">Premium</span>
-                        <h3 className="font-bold text-gray-900 mt-3 mb-1">{masterclass.title}</h3>
+                      <div className="p-4 flex-1 flex flex-col">
+                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full font-medium w-fit">Premium</span>
+                        <h3 className="font-bold text-gray-900 mt-3 mb-1 line-clamp-2">{masterclass.title}</h3>
                         <p className="text-gray-500 text-sm">with {masterclass.instructor}</p>
+                        <div className="flex-1"></div>
+                        <div className="flex items-center justify-between text-sm text-gray-500 mt-2">
+                          <span>&nbsp;</span>
+                          <span className="text-amber-600 font-medium">Premium Only</span>
+                        </div>
                       </div>
                     </div>
                   ) : (
                     <Link href={`/masterclass/${masterclass.id}`}>
-                      <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer border border-gray-200">
+                      <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer border border-gray-200 h-full flex flex-col">
                         <img 
                           src={masterclass.imageUrl || tequilaPlaceholder} 
                           alt={masterclass.title}
                           className="w-full h-44 object-cover"
                         />
-                        <div className="p-4">
-                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full font-medium">Free</span>
-                          <h3 className="font-bold text-gray-900 mt-3 mb-1">{masterclass.title}</h3>
-                          <p className="text-gray-600 text-sm mb-2">with {masterclass.instructor}</p>
-                          <div className="flex items-center justify-between text-sm text-gray-500">
+                        <div className="p-4 flex-1 flex flex-col">
+                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full font-medium w-fit">Free</span>
+                          <h3 className="font-bold text-gray-900 mt-3 mb-1 line-clamp-2">{masterclass.title}</h3>
+                          <p className="text-gray-600 text-sm">with {masterclass.instructor}</p>
+                          <div className="flex-1"></div>
+                          <div className="flex items-center justify-between text-sm text-gray-500 mt-2">
                             <span>{masterclass.duration}</span>
                             <span className="text-brand-red font-medium">Start Learning →</span>
                           </div>
@@ -334,23 +340,32 @@ function DesktopHome() {
             ].map((post) => (
               <div 
                 key={post.id} 
-                className="flex-shrink-0 w-[160px] md:w-[220px] relative rounded-xl overflow-hidden"
+                className="flex-shrink-0 w-[240px] md:w-[300px] relative rounded-xl overflow-hidden bg-white shadow-sm border border-gray-200"
                 style={{ scrollSnapAlign: 'start' }}
               >
-                <div className="aspect-square relative">
+                <div className="relative h-44">
                   <img 
                     src={post.image} 
                     alt={`Post by ${post.username}`}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover brightness-75"
                   />
-                  <div className="absolute bottom-0 left-0 right-0 p-2 md:p-3 bg-gradient-to-t from-black/70 to-transparent">
-                    <p className="text-white text-xs md:text-sm font-medium">{post.username}</p>
-                    <p className="text-white/70 text-xs">{post.likes} likes</p>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="bg-white/95 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
+                      <Download className="w-3 h-3 text-brand-red" />
+                      <span className="text-xs font-semibold text-gray-900">Get App to Unlock</span>
+                    </div>
                   </div>
                 </div>
-                <div className="bg-gray-100 px-2 py-1.5 flex items-center justify-center gap-1">
-                  <Download className="w-3 h-3 text-brand-red" />
-                  <span className="text-xs font-medium text-gray-700">Get App</span>
+                <div className="p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-red to-orange-400 flex items-center justify-center text-white text-xs font-bold">
+                      {post.username.charAt(1).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">{post.username}</p>
+                      <p className="text-xs text-gray-500">{post.likes} likes</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
