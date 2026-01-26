@@ -9,12 +9,20 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles, Image, Smile, Mic, Camera, Heart, ThumbsUp, Plus, Phone, Video, X, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles, Image, Smile, Mic, Camera, Heart, ThumbsUp, Plus, Phone, Video, X, Play, Pause, Loader2 } from "lucide-react";
 import { Link, useRoute, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useUpload } from "@/hooks/use-upload";
 import type { Conversation, Message, User, MessageReaction } from "@shared/schema";
+
+interface GifResult {
+  id: string;
+  url: string;
+  preview: string;
+  title?: string;
+}
 
 interface ConversationWithDetails extends Conversation {
   participants: Array<{ id: number; conversationId: number; userId: number; user: User }>;
@@ -34,25 +42,45 @@ export default function Messages() {
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceRecordingTime, setVoiceRecordingTime] = useState(0);
   const [selectedMessage, setSelectedMessage] = useState<number | null>(null);
-  const [mediaPreview, setMediaPreview] = useState<{ url: string; type: 'image' | 'video' | 'gif' } | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<{ url: string; type: 'image' | 'video' | 'gif' | 'voice'; file?: File } | null>(null);
   const [gifSearchQuery, setGifSearchQuery] = useState("");
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
   const voiceTimerRef = useRef<NodeJS.Timeout>();
 
-  const TRENDING_GIFS = [
-    "https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif",
-    "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif",
-    "https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/giphy.gif",
-    "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif",
-    "https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif",
-    "https://media.giphy.com/media/3oz8xLd9DJq2l2VFtu/giphy.gif",
-    "https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif",
-    "https://media.giphy.com/media/l0MYC0LajbaPoEADu/giphy.gif",
-    "https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif",
-    "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif",
-    "https://media.giphy.com/media/l4Ho0At2UD2d7WyD6/giphy.gif",
-    "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif",
-  ];
+  const { uploadFile, isUploading: uploadHookLoading } = useUpload({
+    onSuccess: (response) => {
+      console.log("Upload successful:", response.objectPath);
+    },
+    onError: (error) => {
+      console.error("Upload failed:", error);
+    },
+  });
+
+  const { data: trendingGifs = [], isLoading: gifsLoading } = useQuery<GifResult[]>({
+    queryKey: ["/api/gifs/trending"],
+    queryFn: async () => {
+      const res = await fetch("/api/gifs/trending?limit=12");
+      const data = await res.json();
+      return data.gifs || [];
+    },
+    enabled: showGifPicker && !gifSearchQuery,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: searchedGifs = [], isLoading: searchGifsLoading } = useQuery<GifResult[]>({
+    queryKey: ["/api/gifs/search", gifSearchQuery],
+    queryFn: async () => {
+      const res = await fetch(`/api/gifs/search?q=${encodeURIComponent(gifSearchQuery)}&limit=20`);
+      const data = await res.json();
+      return data.gifs || [];
+    },
+    enabled: showGifPicker && gifSearchQuery.length > 1,
+  });
+
+  const displayedGifs = gifSearchQuery ? searchedGifs : trendingGifs;
+
   const [remoteTypingUsers, setRemoteTypingUsers] = useState<Set<number>>(new Set());
   const [messageReactions, setMessageReactions] = useState<Map<number, string[]>>(new Map());
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -166,19 +194,19 @@ export default function Messages() {
     }
   };
 
-  const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMediaSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     
     const isVideo = file.type.startsWith('video/');
     const url = URL.createObjectURL(file);
-    setMediaPreview({ url, type: isVideo ? 'video' : 'image' });
+    setMediaPreview({ url, type: isVideo ? 'video' : 'image', file });
     setShowMediaOptions(false);
     hapticFeedback('light');
   };
 
-  const handleGifSelect = (gifUrl: string) => {
-    setMediaPreview({ url: gifUrl, type: 'gif' });
+  const handleGifSelect = (gif: GifResult) => {
+    setMediaPreview({ url: gif.url, type: 'gif' });
     setShowGifPicker(false);
     setShowMediaOptions(false);
     hapticFeedback('medium');
@@ -187,24 +215,25 @@ export default function Messages() {
   const startVoiceRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      const chunks: BlobPart[] = [];
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      audioChunksRef.current = [];
       
-      mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' });
-        const url = URL.createObjectURL(blob);
-        if (conversationId) {
-          sendMessageMutation.mutate({
-            conversationId,
-            content: `🎤 Voice message (${voiceRecordingTime}s)`,
-          });
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
         }
+      };
+      
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        const file = new File([blob], `voice-${Date.now()}.webm`, { type: 'audio/webm' });
+        setMediaPreview({ url, type: 'voice', file });
         stream.getTracks().forEach(track => track.stop());
       };
       
       mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start();
+      mediaRecorder.start(1000);
       setIsRecordingVoice(true);
       setVoiceRecordingTime(0);
       
@@ -234,24 +263,44 @@ export default function Messages() {
       mediaRecorderRef.current.stop();
       setIsRecordingVoice(false);
       setVoiceRecordingTime(0);
+      audioChunksRef.current = [];
       if (voiceTimerRef.current) {
         clearInterval(voiceTimerRef.current);
       }
+      setMediaPreview(null);
     }
   };
 
-  const sendMediaMessage = () => {
+  const sendMediaMessage = async () => {
     if (!conversationId || !mediaPreview) return;
     
-    const contentPrefix = mediaPreview.type === 'gif' ? '🎬 GIF: ' : 
-                          mediaPreview.type === 'video' ? '🎥 Video: ' : '📷 Photo: ';
-    
-    sendMessageMutation.mutate({
-      conversationId,
-      content: `${contentPrefix}${mediaPreview.url}`,
-    });
-    setMediaPreview(null);
-    hapticSuccess();
+    setIsUploadingMedia(true);
+    try {
+      let mediaUrl = mediaPreview.url;
+      
+      if (mediaPreview.file && (mediaPreview.type === 'image' || mediaPreview.type === 'video' || mediaPreview.type === 'voice')) {
+        const uploadResult = await uploadFile(mediaPreview.file);
+        if (uploadResult?.objectPath) {
+          mediaUrl = `/api/object-storage/public/${uploadResult.objectPath}`;
+        }
+      }
+      
+      const contentPrefix = mediaPreview.type === 'gif' ? '🎬 ' : 
+                            mediaPreview.type === 'video' ? '🎥 ' : 
+                            mediaPreview.type === 'voice' ? '🎤 ' : '📷 ';
+      
+      sendMessageMutation.mutate({
+        conversationId,
+        content: contentPrefix,
+        imageUrl: mediaUrl,
+      });
+      setMediaPreview(null);
+      hapticSuccess();
+    } catch (error) {
+      console.error('Failed to upload media:', error);
+    } finally {
+      setIsUploadingMedia(false);
+    }
   };
 
   const sendQuickReaction = (emoji: string) => {
@@ -676,14 +725,27 @@ export default function Messages() {
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-2 max-h-[300px] overflow-y-auto">
-                    {TRENDING_GIFS.map((gif, idx) => (
+                    {(gifsLoading || searchGifsLoading) ? (
+                      <div className="col-span-3 flex justify-center py-8">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#e05841]" />
+                      </div>
+                    ) : displayedGifs.length === 0 ? (
+                      <div className="col-span-3 text-center py-8 text-gray-500">
+                        {gifSearchQuery ? 'No GIFs found' : 'Loading GIFs...'}
+                      </div>
+                    ) : displayedGifs.map((gif) => (
                       <motion.button
-                        key={idx}
+                        key={gif.id}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => handleGifSelect(gif)}
-                        className="aspect-square rounded-lg overflow-hidden"
+                        className="aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800"
                       >
-                        <img src={gif} alt="GIF" className="w-full h-full object-cover" />
+                        <img 
+                          src={gif.preview || gif.url} 
+                          alt={gif.title || "GIF"} 
+                          className="w-full h-full object-cover" 
+                          loading="lazy"
+                        />
                       </motion.button>
                     ))}
                   </div>

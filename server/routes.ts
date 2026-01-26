@@ -813,6 +813,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GIF search using Tenor API (with Google API key)
+  app.get("/api/gifs/search", async (req, res) => {
+    try {
+      const query = req.query.q as string || "tequila";
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      
+      const apiKey = process.env.GOOGLE_API_KEY;
+      if (!apiKey) {
+        // Return curated fallback GIFs for tequila/celebration theme
+        const fallbackGifs = [
+          { id: "1", url: "https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif", preview: "https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/200w.gif" },
+          { id: "2", url: "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif", preview: "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/200w.gif" },
+          { id: "3", url: "https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/giphy.gif", preview: "https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/200w.gif" },
+          { id: "4", url: "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif", preview: "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/200w.gif" },
+          { id: "5", url: "https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif", preview: "https://media.giphy.com/media/l3q2K5jinAlChoCLS/200w.gif" },
+          { id: "6", url: "https://media.giphy.com/media/3oz8xLd9DJq2l2VFtu/giphy.gif", preview: "https://media.giphy.com/media/3oz8xLd9DJq2l2VFtu/200w.gif" },
+          { id: "7", url: "https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif", preview: "https://media.giphy.com/media/26ufdipQqU2lhNA4g/200w.gif" },
+          { id: "8", url: "https://media.giphy.com/media/l0MYC0LajbaPoEADu/giphy.gif", preview: "https://media.giphy.com/media/l0MYC0LajbaPoEADu/200w.gif" },
+          { id: "9", url: "https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif", preview: "https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/200w.gif" },
+          { id: "10", url: "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif", preview: "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/200w.gif" },
+          { id: "11", url: "https://media.giphy.com/media/l4Ho0At2UD2d7WyD6/giphy.gif", preview: "https://media.giphy.com/media/l4Ho0At2UD2d7WyD6/200w.gif" },
+          { id: "12", url: "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif", preview: "https://media.giphy.com/media/26BRv0ThflsHCqDrG/200w.gif" },
+        ];
+        return res.json({ gifs: fallbackGifs.slice(0, limit), source: "fallback" });
+      }
+      
+      // Use Tenor API v2
+      const tenorUrl = `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${apiKey}&limit=${limit}&media_filter=minimal`;
+      const response = await fetch(tenorUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Tenor API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const gifs = data.results?.map((result: any) => ({
+        id: result.id,
+        url: result.media_formats?.gif?.url || result.media_formats?.mediumgif?.url,
+        preview: result.media_formats?.tinygif?.url || result.media_formats?.nanogif?.url,
+        title: result.title || "",
+      })) || [];
+      
+      res.json({ gifs, source: "tenor" });
+    } catch (error) {
+      console.error("GIF search error:", error);
+      res.status(500).json({ error: "Failed to search GIFs" });
+    }
+  });
+
+  // Get trending GIFs
+  app.get("/api/gifs/trending", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      
+      const apiKey = process.env.GOOGLE_API_KEY;
+      if (!apiKey) {
+        const fallbackGifs = [
+          { id: "1", url: "https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif", preview: "https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/200w.gif" },
+          { id: "2", url: "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif", preview: "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/200w.gif" },
+          { id: "3", url: "https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/giphy.gif", preview: "https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/200w.gif" },
+        ];
+        return res.json({ gifs: fallbackGifs, source: "fallback" });
+      }
+      
+      const tenorUrl = `https://tenor.googleapis.com/v2/featured?key=${apiKey}&limit=${limit}&media_filter=minimal`;
+      const response = await fetch(tenorUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Tenor API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const gifs = data.results?.map((result: any) => ({
+        id: result.id,
+        url: result.media_formats?.gif?.url || result.media_formats?.mediumgif?.url,
+        preview: result.media_formats?.tinygif?.url || result.media_formats?.nanogif?.url,
+        title: result.title || "",
+      })) || [];
+      
+      res.json({ gifs, source: "tenor" });
+    } catch (error) {
+      console.error("Trending GIFs error:", error);
+      res.status(500).json({ error: "Failed to get trending GIFs" });
+    }
+  });
+
   // Messaging routes
   app.get("/api/messages/conversations", async (req, res) => {
     try {
