@@ -458,30 +458,24 @@ export default function Community() {
               </div>
             )}
             
-            {/* Gamification stats - Level, XP, Streak */}
-            <div className="flex items-center gap-4 mb-4 p-3 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl">
+            {/* Compact Gamification stats */}
+            <div className="flex items-center gap-4 mb-4 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-100 dark:border-gray-700">
               <div className="flex items-center gap-1.5">
-                <span className="text-[#e05841] font-bold">🏆</span>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
-                  <p className="font-bold text-gray-900 dark:text-white">{userProfile.level || 1}</p>
-                </div>
+                <span>🏆</span>
+                <span className="text-sm text-gray-600 dark:text-gray-400">Level</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{userProfile.level || 1}</span>
               </div>
-              <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+              <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
               <div className="flex items-center gap-1.5">
-                <span className="text-orange-500 font-bold">⚡</span>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
-                  <p className="font-bold text-gray-900 dark:text-white">{(userProfile.xp || 0).toLocaleString()}</p>
-                </div>
+                <span>⚡</span>
+                <span className="text-sm text-gray-600 dark:text-gray-400">XP</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{(userProfile.xp || 0).toLocaleString()}</span>
               </div>
-              <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+              <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
               <div className="flex items-center gap-1.5">
-                <span className="text-red-500 font-bold">🔥</span>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
-                  <p className="font-bold text-gray-900 dark:text-white">{userProfile.streak || 0} days</p>
-                </div>
+                <span>🔥</span>
+                <span className="text-sm text-gray-600 dark:text-gray-400">Streak</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{userProfile.streak || 0} days</span>
               </div>
             </div>
             

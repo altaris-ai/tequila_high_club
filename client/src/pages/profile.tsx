@@ -88,40 +88,29 @@ export default function Profile() {
             </motion.button>
           </div>
 
-          {/* Elegant Gamification Stats */}
-          <div className="bg-gradient-to-br from-gray-900 to-gray-800 dark:from-gray-950 dark:to-gray-900 rounded-2xl p-5 shadow-xl">
-            <div className="flex justify-around items-center">
-              {/* Level */}
-              <div className="text-center">
-                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-[#e05841] to-[#ff7b5c] flex items-center justify-center shadow-lg">
-                  <span className="text-2xl">🏆</span>
-                </div>
-                <p className="text-2xl font-bold text-white">{level}</p>
-                <p className="text-xs text-gray-400 uppercase tracking-wider">Level</p>
+          {/* Compact Gamification Stats */}
+          <div className="flex items-center justify-center gap-6 py-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏆</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{level}</p>
               </div>
-              
-              {/* Divider */}
-              <div className="w-px h-16 bg-gray-700" />
-              
-              {/* XP */}
-              <div className="text-center">
-                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center shadow-lg">
-                  <span className="text-2xl">⚡</span>
-                </div>
-                <p className="text-2xl font-bold text-white">{xp.toLocaleString()}</p>
-                <p className="text-xs text-gray-400 uppercase tracking-wider">XP</p>
+            </div>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-2">
+              <span className="text-lg">⚡</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{xp.toLocaleString()}</p>
               </div>
-              
-              {/* Divider */}
-              <div className="w-px h-16 bg-gray-700" />
-              
-              {/* Streak */}
-              <div className="text-center">
-                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-red-500 to-rose-400 flex items-center justify-center shadow-lg">
-                  <span className="text-2xl">🔥</span>
-                </div>
-                <p className="text-2xl font-bold text-white">{streak}</p>
-                <p className="text-xs text-gray-400 uppercase tracking-wider">Day Streak</p>
+            </div>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🔥</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{streak} days</p>
               </div>
             </div>
           </div>
