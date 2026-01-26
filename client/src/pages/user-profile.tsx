@@ -280,9 +280,17 @@ export default function UserProfile() {
             <motion.button
               className="px-4 py-2 bg-gray-100 rounded-lg"
               whileTap={{ scale: 0.97 }}
-              onClick={() => hapticFeedback('light')}
+              onClick={() => {
+                hapticFeedback('light');
+                followMutation.mutate();
+              }}
+              disabled={followMutation.isPending}
             >
-              <UserPlus className="w-4 h-4 text-gray-900" />
+              {profile.isFollowing ? (
+                <UserCheck className="w-4 h-4 text-[#e05841]" />
+              ) : (
+                <UserPlus className="w-4 h-4 text-gray-900" />
+              )}
             </motion.button>
           </div>
         </section>
