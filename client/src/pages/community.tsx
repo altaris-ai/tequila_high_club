@@ -429,12 +429,7 @@ export default function Community() {
               </Link>
             </div>
             
-            {/* Bio */}
-            {userProfile.bio && (
-              <p className="text-gray-700 dark:text-gray-300 text-sm mb-4">{userProfile.bio}</p>
-            )}
-            
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 mt-2">
               <Link href="/messages" className="flex-1">
                 <motion.button 
                   className="btn-secondary flex items-center justify-center gap-2 w-full"
