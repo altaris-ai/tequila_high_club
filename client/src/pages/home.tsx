@@ -282,17 +282,17 @@ function DesktopHome() {
           </div>
         </section>
 
-        {/* Club Section - Desktop only */}
-        <section className="hidden md:block px-6 lg:px-8 py-12 bg-gray-50">
-          <div className="flex items-center justify-between mb-6">
+        {/* Club Section */}
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-50">
+          <div className="flex items-center justify-between mb-4 md:mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-                <Users className="w-7 h-7 text-brand-red" />
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2 md:gap-3">
+                <Users className="w-5 h-5 md:w-7 md:h-7 text-brand-red" />
                 Club
               </h2>
-              <p className="text-gray-600">Connect with tequila enthusiasts worldwide</p>
+              <p className="text-sm md:text-base text-gray-600">Connect with tequila enthusiasts worldwide</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-3">
               <button
                 onClick={() => {
                   const el = document.getElementById('club-scroll');
@@ -312,11 +312,14 @@ function DesktopHome() {
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
             </div>
+            <Link href="/community" className="md:hidden">
+              <span className="text-brand-red text-sm font-semibold">See All</span>
+            </Link>
           </div>
           
           <div 
             id="club-scroll"
-            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            className="flex gap-3 md:gap-5 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 md:mx-0 md:px-0"
             style={{ scrollSnapType: 'x mandatory' }}
           >
             {[
@@ -331,7 +334,7 @@ function DesktopHome() {
             ].map((post) => (
               <div 
                 key={post.id} 
-                className="flex-shrink-0 w-[220px] relative rounded-xl overflow-hidden aspect-square"
+                className="flex-shrink-0 w-[160px] md:w-[220px] relative rounded-xl overflow-hidden aspect-square"
                 style={{ scrollSnapAlign: 'start' }}
               >
                 <img 
@@ -407,81 +410,82 @@ function DesktopHome() {
           </div>
         </section>
 
-        {/* Desktop only - Download app promotion sections */}
-        <section className="hidden md:block px-6 lg:px-8 py-12 bg-gray-900">
+        {/* Download app promotion section */}
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-900">
           <div className="max-w-4xl mx-auto text-center">
-            <h2 className="text-3xl lg:text-4xl font-bold text-white mb-4">
+            <h2 className="text-xl md:text-3xl lg:text-4xl font-bold text-white mb-3 md:mb-4">
               Ready for the Full Experience?
             </h2>
-            <p className="text-gray-400 text-lg mb-8 max-w-2xl mx-auto">
+            <p className="text-gray-400 text-sm md:text-lg mb-6 md:mb-8 max-w-2xl mx-auto">
               Scan bottles, join the community, message collectors, attend exclusive events, and unlock everything Tequila High Club has to offer.
             </p>
             <Link href="/why-get-app">
-              <button className="bg-brand-red hover:bg-red-600 text-white px-8 py-4 rounded-xl font-bold text-lg transition-colors inline-flex items-center gap-3" data-testid="button-why-get-app">
+              <button className="bg-brand-red hover:bg-red-600 text-white px-6 md:px-8 py-3 md:py-4 rounded-xl font-bold text-base md:text-lg transition-colors inline-flex items-center gap-2 md:gap-3" data-testid="button-why-get-app">
                 See Why You Need the App
-                <ArrowRight className="w-5 h-5" />
+                <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
               </button>
             </Link>
           </div>
         </section>
 
-        <section className="hidden md:block px-6 lg:px-8 py-16">
-          <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-3xl p-8 lg:p-12 text-white">
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
+        {/* Big red download app box */}
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-16">
+          <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-2xl md:rounded-3xl p-6 md:p-8 lg:p-12 text-white">
+            <div className="grid lg:grid-cols-2 gap-6 md:gap-8 items-center">
               <div>
-                <h2 className="text-3xl lg:text-4xl font-bold mb-4">
+                <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-3 md:mb-4">
                   Download the App
                 </h2>
-                <p className="text-white/90 text-lg mb-6">
+                <p className="text-white/90 text-sm md:text-lg mb-4 md:mb-6">
                   Get instant access to premium masterclasses, bottle scanning, community features, and exclusive content.
                 </p>
-                <div className="grid grid-cols-2 gap-4 mb-8">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <BookOpen className="w-5 h-5" />
+                <div className="grid grid-cols-2 gap-3 md:gap-4 mb-6 md:mb-8">
+                  <div className="flex items-center gap-2 md:gap-3">
+                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <BookOpen className="w-4 h-4 md:w-5 md:h-5" />
                     </div>
-                    <span className="font-medium">Premium Masterclasses</span>
+                    <span className="font-medium text-xs md:text-base">Premium Masterclasses</span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Users className="w-5 h-5" />
+                  <div className="flex items-center gap-2 md:gap-3">
+                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <Users className="w-4 h-4 md:w-5 md:h-5" />
                     </div>
-                    <span className="font-medium">Club Access</span>
+                    <span className="font-medium text-xs md:text-base">Club Access</span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Smartphone className="w-5 h-5" />
+                  <div className="flex items-center gap-2 md:gap-3">
+                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <Smartphone className="w-4 h-4 md:w-5 md:h-5" />
                     </div>
-                    <span className="font-medium">Bottle Scanner</span>
+                    <span className="font-medium text-xs md:text-base">Bottle Scanner</span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Wine className="w-5 h-5" />
+                  <div className="flex items-center gap-2 md:gap-3">
+                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <Wine className="w-4 h-4 md:w-5 md:h-5" />
                     </div>
-                    <span className="font-medium">Collection Tracker</span>
+                    <span className="font-medium text-xs md:text-base">Collection Tracker</span>
                   </div>
                 </div>
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
                   <button 
-                    className="flex items-center gap-3 bg-black text-white px-6 py-3 rounded-xl hover:bg-gray-900 transition-colors"
+                    className="flex items-center justify-center gap-2 md:gap-3 bg-black text-white px-4 md:px-6 py-3 rounded-xl hover:bg-gray-900 transition-colors"
                     onClick={() => window.open('https://apps.apple.com', '_blank')}
                     data-testid="button-app-store"
                   >
-                    <SiApple className="w-6 h-6" />
+                    <SiApple className="w-5 h-5 md:w-6 md:h-6" />
                     <div className="text-left">
                       <div className="text-xs text-gray-400">Download on the</div>
-                      <div className="font-semibold">App Store</div>
+                      <div className="font-semibold text-sm md:text-base">App Store</div>
                     </div>
                   </button>
                   <button 
-                    className="flex items-center gap-3 bg-white text-gray-900 px-6 py-3 rounded-xl hover:bg-gray-100 transition-colors"
+                    className="flex items-center justify-center gap-2 md:gap-3 bg-white text-gray-900 px-4 md:px-6 py-3 rounded-xl hover:bg-gray-100 transition-colors"
                     onClick={() => window.open('https://play.google.com', '_blank')}
                     data-testid="button-google-play"
                   >
-                    <SiGoogleplay className="w-6 h-6" />
+                    <SiGoogleplay className="w-5 h-5 md:w-6 md:h-6" />
                     <div className="text-left">
                       <div className="text-xs text-gray-500">Get it on</div>
-                      <div className="font-semibold">Google Play</div>
+                      <div className="font-semibold text-sm md:text-base">Google Play</div>
                     </div>
                   </button>
                 </div>
