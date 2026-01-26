@@ -141,6 +141,7 @@ interface AdminDistillery {
   id: number;
   nom: string;
   name: string;
+  region: string;
   location: string | null;
   state: string | null;
   city: string | null;
@@ -149,6 +150,36 @@ interface AdminDistillery {
   status: string | null;
   productionMethods: string | null;
   notes: string | null;
+  activeBrands: number;
+  privateLabelsAvailable: boolean;
+  toursAvailable: boolean;
+}
+
+interface AdminTequila {
+  id: number;
+  name: string;
+  brand: string;
+  type: string;
+  category: string;
+  description: string | null;
+  rating: number;
+  priceRange: string | null;
+  imageUrl: string | null;
+  isFeatured: boolean;
+  nom: string | null;
+  agaveType: string | null;
+  region: string | null;
+}
+
+interface AdminBrand {
+  id: number;
+  name: string;
+  region: string;
+  nom: string;
+  status: string;
+  imageUrl: string | null;
+  description: string | null;
+  likes: number;
 }
 
 const defaultEventForm = {
@@ -175,6 +206,42 @@ const defaultEventForm = {
   isFeatured: false,
 };
 
+const defaultDistilleryForm = {
+  nom: "",
+  name: "",
+  region: "",
+  city: "",
+  state: "",
+  status: "Active",
+  activeBrands: "",
+  privateLabelsAvailable: false,
+  toursAvailable: false,
+};
+
+const defaultTequilaForm = {
+  name: "",
+  brand: "",
+  type: "Blanco",
+  category: "Tequila",
+  description: "",
+  rating: "",
+  priceRange: "",
+  imageUrl: "",
+  isFeatured: false,
+  nom: "",
+  agaveType: "Tequilana Weber",
+  region: "",
+};
+
+const defaultBrandForm = {
+  name: "",
+  region: "",
+  nom: "",
+  status: "In Production",
+  imageUrl: "",
+  description: "",
+};
+
 export default function AdminDashboard() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
@@ -191,6 +258,20 @@ export default function AdminDashboard() {
   const [eventForm, setEventForm] = useState(defaultEventForm);
   const [eventSearch, setEventSearch] = useState("");
   const [eventTypeFilter, setEventTypeFilter] = useState("");
+
+  const [showEditDistilleryDialog, setShowEditDistilleryDialog] = useState(false);
+  const [selectedDistillery, setSelectedDistillery] = useState<AdminDistillery | null>(null);
+  const [distilleryForm, setDistilleryForm] = useState(defaultDistilleryForm);
+
+  const [showAddTequilaDialog, setShowAddTequilaDialog] = useState(false);
+  const [showEditTequilaDialog, setShowEditTequilaDialog] = useState(false);
+  const [selectedTequila, setSelectedTequila] = useState<AdminTequila | null>(null);
+  const [tequilaForm, setTequilaForm] = useState(defaultTequilaForm);
+
+  const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
+  const [showEditBrandDialog, setShowEditBrandDialog] = useState(false);
+  const [selectedBrand, setSelectedBrand] = useState<AdminBrand | null>(null);
+  const [brandForm, setBrandForm] = useState(defaultBrandForm);
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
@@ -292,6 +373,167 @@ export default function AdminDashboard() {
       toast({ title: "Failed to delete event", variant: "destructive" });
     },
   });
+
+  const updateDistilleryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof defaultDistilleryForm }) => {
+      return apiRequest("PATCH", `/api/admin/distilleries/${id}`, {
+        ...data,
+        activeBrands: data.activeBrands ? parseInt(data.activeBrands) : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/distilleries"] });
+      setShowEditDistilleryDialog(false);
+      setSelectedDistillery(null);
+      setDistilleryForm(defaultDistilleryForm);
+      toast({ title: "Distillery updated successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update distillery", variant: "destructive" });
+    },
+  });
+
+  const createTequilaMutation = useMutation({
+    mutationFn: async (data: typeof defaultTequilaForm) => {
+      return apiRequest("POST", "/api/admin/tequilas", {
+        ...data,
+        rating: data.rating ? parseFloat(data.rating) : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
+      setShowAddTequilaDialog(false);
+      setTequilaForm(defaultTequilaForm);
+      toast({ title: "Tequila created successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create tequila", variant: "destructive" });
+    },
+  });
+
+  const updateTequilaMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof defaultTequilaForm }) => {
+      return apiRequest("PATCH", `/api/admin/tequilas/${id}`, {
+        ...data,
+        rating: data.rating ? parseFloat(data.rating) : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
+      setShowEditTequilaDialog(false);
+      setSelectedTequila(null);
+      setTequilaForm(defaultTequilaForm);
+      toast({ title: "Tequila updated successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update tequila", variant: "destructive" });
+    },
+  });
+
+  const deleteTequilaMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/admin/tequilas/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
+      toast({ title: "Tequila deleted successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete tequila", variant: "destructive" });
+    },
+  });
+
+  const createBrandMutation = useMutation({
+    mutationFn: async (data: typeof defaultBrandForm) => {
+      return apiRequest("POST", "/api/admin/brands", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+      setShowAddBrandDialog(false);
+      setBrandForm(defaultBrandForm);
+      toast({ title: "Brand created successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create brand", variant: "destructive" });
+    },
+  });
+
+  const updateBrandMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof defaultBrandForm }) => {
+      return apiRequest("PATCH", `/api/admin/brands/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+      setShowEditBrandDialog(false);
+      setSelectedBrand(null);
+      setBrandForm(defaultBrandForm);
+      toast({ title: "Brand updated successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update brand", variant: "destructive" });
+    },
+  });
+
+  const deleteBrandMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/admin/brands/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+      toast({ title: "Brand deleted successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete brand", variant: "destructive" });
+    },
+  });
+
+  const handleEditDistillery = (distillery: AdminDistillery) => {
+    setSelectedDistillery(distillery);
+    setDistilleryForm({
+      nom: distillery.nom,
+      name: distillery.name,
+      region: distillery.region || "",
+      city: distillery.city || "",
+      state: distillery.state || "",
+      status: distillery.status || "Active",
+      activeBrands: distillery.activeBrands?.toString() || "",
+      privateLabelsAvailable: distillery.privateLabelsAvailable || false,
+      toursAvailable: distillery.toursAvailable || false,
+    });
+    setShowEditDistilleryDialog(true);
+  };
+
+  const handleEditTequila = (tequila: AdminTequila) => {
+    setSelectedTequila(tequila);
+    setTequilaForm({
+      name: tequila.name,
+      brand: tequila.brand,
+      type: tequila.type,
+      category: tequila.category || "Tequila",
+      description: tequila.description || "",
+      rating: tequila.rating?.toString() || "",
+      priceRange: tequila.priceRange || "",
+      imageUrl: tequila.imageUrl || "",
+      isFeatured: tequila.isFeatured || false,
+      nom: tequila.nom || "",
+      agaveType: tequila.agaveType || "Tequilana Weber",
+      region: tequila.region || "",
+    });
+    setShowEditTequilaDialog(true);
+  };
+
+  const handleEditBrand = (brand: AdminBrand) => {
+    setSelectedBrand(brand);
+    setBrandForm({
+      name: brand.name,
+      region: brand.region,
+      nom: brand.nom,
+      status: brand.status,
+      imageUrl: brand.imageUrl || "",
+      description: brand.description || "",
+    });
+    setShowEditBrandDialog(true);
+  };
 
   const handleEditEvent = (event: AdminEvent) => {
     setSelectedEvent(event);
@@ -1166,17 +1408,18 @@ export default function AdminDashboard() {
                       <TableHead>Location</TableHead>
                       <TableHead>State</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Founded</TableHead>
+                      <TableHead>Tours</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {distilleriesLoading ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8">Loading distilleries...</TableCell>
+                        <TableCell colSpan={7} className="text-center py-8">Loading distilleries...</TableCell>
                       </TableRow>
                     ) : distilleriesData?.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-gray-500">No distilleries found</TableCell>
+                        <TableCell colSpan={7} className="text-center py-8 text-gray-500">No distilleries found</TableCell>
                       </TableRow>
                     ) : (
                       distilleriesData?.slice(0, 50).map((distillery) => (
@@ -1190,7 +1433,18 @@ export default function AdminDashboard() {
                               {distillery.status || 'Unknown'}
                             </Badge>
                           </TableCell>
-                          <TableCell>{distillery.founded || '-'}</TableCell>
+                          <TableCell>
+                            {distillery.toursAvailable ? (
+                              <Badge className="bg-blue-100 text-blue-800">Available</Badge>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditDistillery(distillery)}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))
                     )}
@@ -1450,7 +1704,7 @@ export default function AdminDashboard() {
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <CardTitle>Tequila Catalog</CardTitle>
-                      <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+                      <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddTequilaDialog(true)}>
                         <Plus className="w-4 h-4" /> Add Tequila
                       </Button>
                     </div>
@@ -1481,10 +1735,10 @@ export default function AdminDashboard() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">
-                                <Button variant="ghost" size="sm">
+                                <Button variant="ghost" size="sm" onClick={() => handleEditTequila(tequila)}>
                                   <Edit className="w-4 h-4" />
                                 </Button>
-                                <Button variant="ghost" size="sm" className="text-red-500">
+                                <Button variant="ghost" size="sm" className="text-red-500" onClick={() => deleteTequilaMutation.mutate(tequila.id)}>
                                   <Trash2 className="w-4 h-4" />
                                 </Button>
                               </div>
@@ -1507,7 +1761,7 @@ export default function AdminDashboard() {
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <CardTitle>Brand Catalog</CardTitle>
-                      <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+                      <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddBrandDialog(true)}>
                         <Plus className="w-4 h-4" /> Add Brand
                       </Button>
                     </div>
@@ -1534,8 +1788,11 @@ export default function AdminDashboard() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">
-                                <Button variant="ghost" size="sm">
+                                <Button variant="ghost" size="sm" onClick={() => handleEditBrand(brand)}>
                                   <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button variant="ghost" size="sm" className="text-red-500" onClick={() => deleteBrandMutation.mutate(brand.id)}>
+                                  <Trash2 className="w-4 h-4" />
                                 </Button>
                               </div>
                             </TableCell>
@@ -1672,6 +1929,346 @@ export default function AdminDashboard() {
           </div>
         )}
       </main>
+
+      {/* Edit Distillery Dialog */}
+      <Dialog open={showEditDistilleryDialog} onOpenChange={setShowEditDistilleryDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Distillery</DialogTitle>
+            <DialogDescription>Update distillery information</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>NOM</Label>
+                <Input value={distilleryForm.nom} onChange={(e) => setDistilleryForm({ ...distilleryForm, nom: e.target.value })} />
+              </div>
+              <div>
+                <Label>Name</Label>
+                <Input value={distilleryForm.name} onChange={(e) => setDistilleryForm({ ...distilleryForm, name: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Region</Label>
+                <Input value={distilleryForm.region} onChange={(e) => setDistilleryForm({ ...distilleryForm, region: e.target.value })} />
+              </div>
+              <div>
+                <Label>City</Label>
+                <Input value={distilleryForm.city} onChange={(e) => setDistilleryForm({ ...distilleryForm, city: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>State</Label>
+                <Input value={distilleryForm.state} onChange={(e) => setDistilleryForm({ ...distilleryForm, state: e.target.value })} />
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={distilleryForm.status} onValueChange={(v) => setDistilleryForm({ ...distilleryForm, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Non Active">Non Active</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Active Brands</Label>
+                <Input type="number" value={distilleryForm.activeBrands} onChange={(e) => setDistilleryForm({ ...distilleryForm, activeBrands: e.target.value })} />
+              </div>
+              <div className="flex items-center gap-4 pt-6">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={distilleryForm.toursAvailable} onChange={(e) => setDistilleryForm({ ...distilleryForm, toursAvailable: e.target.checked })} />
+                  Tours Available
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={distilleryForm.privateLabelsAvailable} onChange={(e) => setDistilleryForm({ ...distilleryForm, privateLabelsAvailable: e.target.checked })} />
+                  Private Labels
+                </label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDistilleryDialog(false)}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => selectedDistillery && updateDistilleryMutation.mutate({ id: selectedDistillery.id, data: distilleryForm })} disabled={updateDistilleryMutation.isPending}>
+              {updateDistilleryMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Tequila Dialog */}
+      <Dialog open={showAddTequilaDialog} onOpenChange={setShowAddTequilaDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add New Tequila</DialogTitle>
+            <DialogDescription>Add a new tequila to the catalog</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Name *</Label>
+                <Input value={tequilaForm.name} onChange={(e) => setTequilaForm({ ...tequilaForm, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Brand *</Label>
+                <Input value={tequilaForm.brand} onChange={(e) => setTequilaForm({ ...tequilaForm, brand: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Type *</Label>
+                <Select value={tequilaForm.type} onValueChange={(v) => setTequilaForm({ ...tequilaForm, type: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Blanco">Blanco</SelectItem>
+                    <SelectItem value="Reposado">Reposado</SelectItem>
+                    <SelectItem value="Añejo">Añejo</SelectItem>
+                    <SelectItem value="Extra Añejo">Extra Añejo</SelectItem>
+                    <SelectItem value="Cristalino">Cristalino</SelectItem>
+                    <SelectItem value="Rosa">Rosa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Select value={tequilaForm.category} onValueChange={(v) => setTequilaForm({ ...tequilaForm, category: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Tequila">Tequila</SelectItem>
+                    <SelectItem value="Mezcal">Mezcal</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>NOM</Label>
+                <Input value={tequilaForm.nom} onChange={(e) => setTequilaForm({ ...tequilaForm, nom: e.target.value })} />
+              </div>
+              <div>
+                <Label>Rating (0-5)</Label>
+                <Input type="number" step="0.1" min="0" max="5" value={tequilaForm.rating} onChange={(e) => setTequilaForm({ ...tequilaForm, rating: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Price Range</Label>
+                <Select value={tequilaForm.priceRange} onValueChange={(v) => setTequilaForm({ ...tequilaForm, priceRange: v })}>
+                  <SelectTrigger><SelectValue placeholder="Select range" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="$">$ (Under $30)</SelectItem>
+                    <SelectItem value="$$">$$ ($30-60)</SelectItem>
+                    <SelectItem value="$$$">$$$ ($60-100)</SelectItem>
+                    <SelectItem value="$$$$">$$$$ (Over $100)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Region</Label>
+                <Input value={tequilaForm.region} onChange={(e) => setTequilaForm({ ...tequilaForm, region: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <Label>Image URL</Label>
+              <Input value={tequilaForm.imageUrl} onChange={(e) => setTequilaForm({ ...tequilaForm, imageUrl: e.target.value })} />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={tequilaForm.description} onChange={(e) => setTequilaForm({ ...tequilaForm, description: e.target.value })} rows={3} />
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" checked={tequilaForm.isFeatured} onChange={(e) => setTequilaForm({ ...tequilaForm, isFeatured: e.target.checked })} />
+              <Label>Featured Tequila</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddTequilaDialog(false); setTequilaForm(defaultTequilaForm); }}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => createTequilaMutation.mutate(tequilaForm)} disabled={createTequilaMutation.isPending || !tequilaForm.name || !tequilaForm.brand}>
+              {createTequilaMutation.isPending ? "Creating..." : "Create Tequila"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Tequila Dialog */}
+      <Dialog open={showEditTequilaDialog} onOpenChange={setShowEditTequilaDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Tequila</DialogTitle>
+            <DialogDescription>Update tequila information</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Name *</Label>
+                <Input value={tequilaForm.name} onChange={(e) => setTequilaForm({ ...tequilaForm, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Brand *</Label>
+                <Input value={tequilaForm.brand} onChange={(e) => setTequilaForm({ ...tequilaForm, brand: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Type *</Label>
+                <Select value={tequilaForm.type} onValueChange={(v) => setTequilaForm({ ...tequilaForm, type: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Blanco">Blanco</SelectItem>
+                    <SelectItem value="Reposado">Reposado</SelectItem>
+                    <SelectItem value="Añejo">Añejo</SelectItem>
+                    <SelectItem value="Extra Añejo">Extra Añejo</SelectItem>
+                    <SelectItem value="Cristalino">Cristalino</SelectItem>
+                    <SelectItem value="Rosa">Rosa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Rating (0-5)</Label>
+                <Input type="number" step="0.1" min="0" max="5" value={tequilaForm.rating} onChange={(e) => setTequilaForm({ ...tequilaForm, rating: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Price Range</Label>
+                <Select value={tequilaForm.priceRange} onValueChange={(v) => setTequilaForm({ ...tequilaForm, priceRange: v })}>
+                  <SelectTrigger><SelectValue placeholder="Select range" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="$">$ (Under $30)</SelectItem>
+                    <SelectItem value="$$">$$ ($30-60)</SelectItem>
+                    <SelectItem value="$$$">$$$ ($60-100)</SelectItem>
+                    <SelectItem value="$$$$">$$$$ (Over $100)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Region</Label>
+                <Input value={tequilaForm.region} onChange={(e) => setTequilaForm({ ...tequilaForm, region: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={tequilaForm.description} onChange={(e) => setTequilaForm({ ...tequilaForm, description: e.target.value })} rows={3} />
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" checked={tequilaForm.isFeatured} onChange={(e) => setTequilaForm({ ...tequilaForm, isFeatured: e.target.checked })} />
+              <Label>Featured Tequila</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowEditTequilaDialog(false); setSelectedTequila(null); setTequilaForm(defaultTequilaForm); }}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => selectedTequila && updateTequilaMutation.mutate({ id: selectedTequila.id, data: tequilaForm })} disabled={updateTequilaMutation.isPending}>
+              {updateTequilaMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Brand Dialog */}
+      <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add New Brand</DialogTitle>
+            <DialogDescription>Add a new tequila brand to the catalog</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Brand Name *</Label>
+                <Input value={brandForm.name} onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>NOM *</Label>
+                <Input value={brandForm.nom} onChange={(e) => setBrandForm({ ...brandForm, nom: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Region *</Label>
+                <Input value={brandForm.region} onChange={(e) => setBrandForm({ ...brandForm, region: e.target.value })} placeholder="e.g., Jalisco (Los Valles)" />
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={brandForm.status} onValueChange={(v) => setBrandForm({ ...brandForm, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="In Production">In Production</SelectItem>
+                    <SelectItem value="Discontinued">Discontinued</SelectItem>
+                    <SelectItem value="Limited">Limited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label>Image URL</Label>
+              <Input value={brandForm.imageUrl} onChange={(e) => setBrandForm({ ...brandForm, imageUrl: e.target.value })} />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={brandForm.description} onChange={(e) => setBrandForm({ ...brandForm, description: e.target.value })} rows={3} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddBrandDialog(false); setBrandForm(defaultBrandForm); }}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => createBrandMutation.mutate(brandForm)} disabled={createBrandMutation.isPending || !brandForm.name || !brandForm.nom || !brandForm.region}>
+              {createBrandMutation.isPending ? "Creating..." : "Create Brand"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Brand Dialog */}
+      <Dialog open={showEditBrandDialog} onOpenChange={setShowEditBrandDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Brand</DialogTitle>
+            <DialogDescription>Update brand information</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Brand Name *</Label>
+                <Input value={brandForm.name} onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>NOM *</Label>
+                <Input value={brandForm.nom} onChange={(e) => setBrandForm({ ...brandForm, nom: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Region *</Label>
+                <Input value={brandForm.region} onChange={(e) => setBrandForm({ ...brandForm, region: e.target.value })} />
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={brandForm.status} onValueChange={(v) => setBrandForm({ ...brandForm, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="In Production">In Production</SelectItem>
+                    <SelectItem value="Discontinued">Discontinued</SelectItem>
+                    <SelectItem value="Limited">Limited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={brandForm.description} onChange={(e) => setBrandForm({ ...brandForm, description: e.target.value })} rows={3} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowEditBrandDialog(false); setSelectedBrand(null); setBrandForm(defaultBrandForm); }}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => selectedBrand && updateBrandMutation.mutate({ id: selectedBrand.id, data: brandForm })} disabled={updateBrandMutation.isPending}>
+              {updateBrandMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

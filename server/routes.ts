@@ -9,7 +9,7 @@ import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 
 // WebSocket clients map: userId -> WebSocket
@@ -3115,6 +3115,44 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error updating brand:", error);
       res.status(500).json({ error: "Failed to update brand" });
+    }
+  });
+
+  app.delete("/api/admin/brands/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(brands).where(eq(brands.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting brand:", error);
+      res.status(500).json({ error: "Failed to delete brand" });
+    }
+  });
+
+  // Admin - Distillery Management
+  app.patch("/api/admin/distilleries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updateData: any = {};
+      if (req.body.nom !== undefined) updateData.nom = req.body.nom;
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.region !== undefined) updateData.region = req.body.region;
+      if (req.body.city !== undefined) updateData.city = req.body.city;
+      if (req.body.state !== undefined) updateData.state = req.body.state;
+      if (req.body.status !== undefined) updateData.status = req.body.status;
+      if (req.body.activeBrands !== undefined) updateData.activeBrands = req.body.activeBrands;
+      if (req.body.ranking !== undefined) updateData.ranking = req.body.ranking;
+      if (req.body.latitude !== undefined) updateData.latitude = req.body.latitude;
+      if (req.body.longitude !== undefined) updateData.longitude = req.body.longitude;
+      if (req.body.heroImageUrl !== undefined) updateData.heroImageUrl = req.body.heroImageUrl;
+      if (req.body.privateLabelsAvailable !== undefined) updateData.privateLabelsAvailable = req.body.privateLabelsAvailable;
+      if (req.body.toursAvailable !== undefined) updateData.toursAvailable = req.body.toursAvailable;
+      
+      const [distillery] = await db.update(distilleries).set(updateData).where(eq(distilleries.id, id)).returning();
+      res.json(distillery);
+    } catch (error) {
+      console.error("Error updating distillery:", error);
+      res.status(500).json({ error: "Failed to update distillery" });
     }
   });
 
