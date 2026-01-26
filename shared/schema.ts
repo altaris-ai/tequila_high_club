@@ -1929,3 +1929,78 @@ export type InsertPassportStamp = z.infer<typeof insertPassportStampSchema>;
 
 export type LeaderboardSnapshot = typeof leaderboardSnapshots.$inferSelect;
 export type InsertLeaderboardSnapshot = z.infer<typeof insertLeaderboardSnapshotSchema>;
+
+// Events table for launch parties and brand events (Partiful-style)
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  shortDescription: text("short_description"), // One-line teaser
+  eventType: text("event_type").notNull().default("party"), // party, masterclass, tasting, launch
+  coverImage: text("cover_image"), // Main event poster/flyer image
+  eventDate: timestamp("event_date").notNull(),
+  endTime: timestamp("end_time"),
+  timezone: text("timezone").default("UTC"),
+  venueName: text("venue_name"),
+  venueAddress: text("venue_address"),
+  city: text("city"),
+  country: text("country"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  hostName: text("host_name").notNull().default("Tequila High Club"),
+  hostAvatar: text("host_avatar"),
+  hostId: integer("host_id").references(() => users.id), // Optional brand/user host
+  maxCapacity: integer("max_capacity"),
+  currentGuests: integer("current_guests").notNull().default(0),
+  isPrivate: boolean("is_private").notNull().default(false),
+  requiresApproval: boolean("requires_approval").notNull().default(false),
+  dressCode: text("dress_code"),
+  specialNotes: text("special_notes"), // e.g., "Complimentary drinks included"
+  ticketPrice: decimal("ticket_price", { precision: 10, scale: 2 }),
+  ticketCurrency: text("ticket_currency").default("USD"),
+  isFeatured: boolean("is_featured").notNull().default(false),
+  status: text("status").notNull().default("upcoming"), // upcoming, ongoing, ended, cancelled
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Event RSVPs / Guest List
+export const eventRsvps = pgTable("event_rsvps", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  status: text("status").notNull().default("pending"), // pending, approved, on_the_list, waitlist, declined, attended
+  rsvpDate: timestamp("rsvp_date").defaultNow(),
+  approvedAt: timestamp("approved_at"),
+  attendedAt: timestamp("attended_at"),
+  plusOnes: integer("plus_ones").notNull().default(0),
+  note: text("note"), // User's note when requesting access
+}, (table) => ({
+  eventUserUnique: unique().on(table.eventId, table.userId),
+}));
+
+// Event activity feed (comments, updates, message blasts)
+export const eventActivity = pgTable("event_activity", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id),
+  userId: integer("user_id").references(() => users.id),
+  activityType: text("activity_type").notNull(), // comment, message_blast, rsvp_update, photo_upload
+  content: text("content"),
+  imageUrl: text("image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for events
+export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, updatedAt: true, currentGuests: true });
+export const insertEventRsvpSchema = createInsertSchema(eventRsvps).omit({ id: true, rsvpDate: true, approvedAt: true, attendedAt: true });
+export const insertEventActivitySchema = createInsertSchema(eventActivity).omit({ id: true, createdAt: true });
+
+// Types for events
+export type Event = typeof events.$inferSelect;
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+
+export type EventRsvp = typeof eventRsvps.$inferSelect;
+export type InsertEventRsvp = z.infer<typeof insertEventRsvpSchema>;
+
+export type EventActivity = typeof eventActivity.$inferSelect;
+export type InsertEventActivity = z.infer<typeof insertEventActivitySchema>;

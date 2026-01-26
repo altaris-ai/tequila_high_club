@@ -9,7 +9,7 @@ import LiveStreamsSection from "@/components/live-streams-section";
 import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
-import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight } from "lucide-react";
+import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef } from "react";
@@ -504,6 +504,144 @@ function DesktopHome() {
   );
 }
 
+interface Event {
+  id: number;
+  title: string;
+  shortDescription: string | null;
+  eventType: string;
+  coverImage: string | null;
+  eventDate: string;
+  city: string | null;
+  country: string | null;
+  hostName: string;
+  currentGuests: number;
+  isFeatured: boolean;
+}
+
+function UpcomingEventsSection() {
+  const { data: events, isLoading } = useQuery<Event[]>({
+    queryKey: ["/api/events/upcoming"],
+  });
+
+  const featuredEvent = events?.[0];
+
+  if (isLoading) {
+    return (
+      <section className="px-4 mb-6">
+        <h2 className="text-lg font-bold text-gray-900 mb-4">Upcoming Events</h2>
+        <div className="bg-gray-100 rounded-2xl h-48 animate-pulse" />
+      </section>
+    );
+  }
+
+  if (!featuredEvent) {
+    return (
+      <section className="px-4 mb-6">
+        <h2 className="text-lg font-bold text-gray-900 mb-4">Upcoming Events</h2>
+        <div className="bg-gray-900 rounded-2xl p-6 text-center">
+          <div className="text-4xl mb-3">📅</div>
+          <p className="text-white font-medium mb-1">No upcoming events</p>
+          <p className="text-gray-400 text-sm">Check back soon for parties & masterclasses!</p>
+        </div>
+      </section>
+    );
+  }
+
+  const eventDate = new Date(featuredEvent.eventDate);
+  const formatDate = (date: Date) => {
+    const day = date.getDate();
+    const month = date.toLocaleDateString('en-US', { month: 'short' });
+    return { day, month };
+  };
+  const { day, month } = formatDate(eventDate);
+
+  return (
+    <section className="px-4 mb-6">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold text-gray-900">Upcoming Events</h2>
+        <Link href="/events">
+          <span className="text-brand-red text-sm font-medium flex items-center gap-1">
+            See all <ChevronRight className="w-4 h-4" />
+          </span>
+        </Link>
+      </div>
+      
+      <Link href={`/events/${featuredEvent.id}`}>
+        <div className="relative rounded-2xl overflow-hidden bg-gray-900 group cursor-pointer">
+          <div className="aspect-[16/9] relative">
+            {featuredEvent.coverImage ? (
+              <img 
+                src={featuredEvent.coverImage} 
+                alt={featuredEvent.title}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-brand-red to-orange-600 flex items-center justify-center">
+                <Calendar className="w-16 h-16 text-white/30" />
+              </div>
+            )}
+            
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+            
+            <div className="absolute top-3 left-3 bg-white rounded-lg px-3 py-2 text-center shadow-lg">
+              <p className="text-brand-red font-bold text-lg leading-none">{day}</p>
+              <p className="text-gray-600 text-xs uppercase">{month}</p>
+            </div>
+            
+            {featuredEvent.isFeatured && (
+              <div className="absolute top-3 right-3 bg-yellow-500 text-black px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1">
+                <Star className="w-3 h-3" /> Featured
+              </div>
+            )}
+            
+            <div className="absolute bottom-0 left-0 right-0 p-4">
+              <h3 className="text-white font-bold text-lg mb-1">{featuredEvent.title}</h3>
+              {featuredEvent.city && (
+                <div className="flex items-center gap-1 text-white/80 text-sm">
+                  <MapPin className="w-3 h-3" />
+                  {featuredEvent.city}{featuredEvent.country && `, ${featuredEvent.country}`}
+                </div>
+              )}
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-white/70 text-sm">{featuredEvent.currentGuests} going</span>
+                <span className="text-brand-red bg-white/20 backdrop-blur-sm px-2 py-1 rounded-full text-xs font-medium">
+                  {featuredEvent.eventType === 'masterclass' ? 'Masterclass' : featuredEvent.eventType === 'tasting' ? 'Tasting' : 'Party'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Link>
+      
+      {events && events.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
+          {events.slice(1, 4).map(event => (
+            <Link key={event.id} href={`/events/${event.id}`}>
+              <div className="flex-shrink-0 w-36 bg-gray-100 rounded-xl overflow-hidden">
+                <div className="aspect-square relative">
+                  {event.coverImage ? (
+                    <img src={event.coverImage} alt={event.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-gray-300 flex items-center justify-center">
+                      <Calendar className="w-8 h-8 text-gray-400" />
+                    </div>
+                  )}
+                </div>
+                <div className="p-2">
+                  <p className="font-medium text-gray-900 text-xs truncate">{event.title}</p>
+                  <p className="text-gray-500 text-[10px]">
+                    {new Date(event.eventDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </p>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MobileHome() {
   const { isApp } = usePlatform();
 
@@ -563,25 +701,7 @@ function MobileHome() {
 
         <TopTequilasSection />
 
-        {isApp && (
-          <section className="px-4 mb-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Member Exclusive Offers</h2>
-            
-            <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-6 text-white">
-              <div className="flex items-center justify-between mb-3">
-                <span className="bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-sm font-semibold">Premium Only</span>
-                <span className="text-sm opacity-90">Ends in 2 days</span>
-              </div>
-              <h3 className="text-xl font-bold mb-2">30% Off Premium Tastings</h3>
-              <p className="text-white/90 text-sm mb-4">Get exclusive access to limited edition bottles and masterclass content</p>
-              <Link href="/subscription">
-                <button className="bg-white text-orange-600 px-6 py-3 rounded-full font-bold touch-manipulation touch-target">
-                  Claim Offer
-                </button>
-              </Link>
-            </div>
-          </section>
-        )}
+        {isApp && <UpcomingEventsSection />}
       </main>
     </MobileLayout>
   );

@@ -15,6 +15,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
   const navItems = [
     { href: "/", label: "Home" },
     { href: "/discover", label: "Discover" },
+    { href: "/events", label: "Events" },
     { href: "/podcast", label: "Podcast" },
     { href: "/club-news", label: "Club News" },
     { href: "/about", label: "About Us" },

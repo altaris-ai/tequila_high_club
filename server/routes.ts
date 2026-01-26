@@ -9,8 +9,8 @@ import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity } from "@shared/schema";
+import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
@@ -3480,6 +3480,286 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Update distilleries error:", error);
       res.status(500).json({ error: "Failed to update distilleries" });
+    }
+  });
+
+  // ============= EVENTS API =============
+  
+  // Get all events
+  app.get("/api/events", async (req, res) => {
+    try {
+      const allEvents = await db.select().from(events).orderBy(desc(events.eventDate));
+      res.json(allEvents);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+      res.status(500).json({ error: "Failed to fetch events" });
+    }
+  });
+
+  // Get upcoming events only
+  app.get("/api/events/upcoming", async (req, res) => {
+    try {
+      const now = new Date();
+      const upcomingEvents = await db.select()
+        .from(events)
+        .where(and(gte(events.eventDate, now), eq(events.status, 'upcoming')))
+        .orderBy(events.eventDate)
+        .limit(10);
+      res.json(upcomingEvents);
+    } catch (error) {
+      console.error("Error fetching upcoming events:", error);
+      res.status(500).json({ error: "Failed to fetch upcoming events" });
+    }
+  });
+
+  // Get featured event
+  app.get("/api/events/featured", async (req, res) => {
+    try {
+      const now = new Date();
+      const [featured] = await db.select()
+        .from(events)
+        .where(and(eq(events.isFeatured, true), gte(events.eventDate, now)))
+        .orderBy(events.eventDate)
+        .limit(1);
+      res.json(featured || null);
+    } catch (error) {
+      console.error("Error fetching featured event:", error);
+      res.status(500).json({ error: "Failed to fetch featured event" });
+    }
+  });
+
+  // Get single event by ID
+  app.get("/api/events/:id", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const [event] = await db.select().from(events).where(eq(events.id, eventId));
+      if (!event) {
+        return res.status(404).json({ error: "Event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      console.error("Error fetching event:", error);
+      res.status(500).json({ error: "Failed to fetch event" });
+    }
+  });
+
+  // Get RSVPs for an event
+  app.get("/api/events/:id/rsvps", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const rsvps = await db.select().from(eventRsvps).where(eq(eventRsvps.eventId, eventId));
+      res.json(rsvps);
+    } catch (error) {
+      console.error("Error fetching RSVPs:", error);
+      res.status(500).json({ error: "Failed to fetch RSVPs" });
+    }
+  });
+
+  // Get user's RSVP for an event
+  app.get("/api/events/:id/my-rsvp", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const userId = 1; // Default user for now
+      const [rsvp] = await db.select()
+        .from(eventRsvps)
+        .where(and(eq(eventRsvps.eventId, eventId), eq(eventRsvps.userId, userId)));
+      res.json(rsvp || null);
+    } catch (error) {
+      console.error("Error fetching user RSVP:", error);
+      res.status(500).json({ error: "Failed to fetch user RSVP" });
+    }
+  });
+
+  // RSVP to an event
+  app.post("/api/events/:id/rsvp", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const { userId = 1, note } = req.body;
+      
+      // Check if event exists
+      const [event] = await db.select().from(events).where(eq(events.id, eventId));
+      if (!event) {
+        return res.status(404).json({ error: "Event not found" });
+      }
+
+      // Check if already RSVP'd
+      const [existingRsvp] = await db.select()
+        .from(eventRsvps)
+        .where(and(eq(eventRsvps.eventId, eventId), eq(eventRsvps.userId, userId)));
+      
+      if (existingRsvp) {
+        return res.status(400).json({ error: "Already RSVP'd to this event" });
+      }
+
+      // Create RSVP
+      const status = event.requiresApproval ? 'pending' : 'on_the_list';
+      const [newRsvp] = await db.insert(eventRsvps)
+        .values({ eventId, userId, status, note })
+        .returning();
+
+      // Update guest count
+      await db.update(events)
+        .set({ currentGuests: sql`${events.currentGuests} + 1` })
+        .where(eq(events.id, eventId));
+
+      res.json(newRsvp);
+    } catch (error) {
+      console.error("Error creating RSVP:", error);
+      res.status(500).json({ error: "Failed to RSVP" });
+    }
+  });
+
+  // Get event activity feed
+  app.get("/api/events/:id/activity", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const activity = await db.select()
+        .from(eventActivity)
+        .where(eq(eventActivity.eventId, eventId))
+        .orderBy(desc(eventActivity.createdAt));
+      res.json(activity);
+    } catch (error) {
+      console.error("Error fetching activity:", error);
+      res.status(500).json({ error: "Failed to fetch activity" });
+    }
+  });
+
+  // Admin: Create event
+  app.post("/api/admin/events", async (req, res) => {
+    try {
+      const [newEvent] = await db.insert(events).values(req.body).returning();
+      res.json(newEvent);
+    } catch (error) {
+      console.error("Error creating event:", error);
+      res.status(500).json({ error: "Failed to create event" });
+    }
+  });
+
+  // Seed sample events (for demo)
+  app.post("/api/admin/seed-events", async (req, res) => {
+    try {
+      const sampleEvents = [
+        {
+          title: "Tequila High Club Launch Party",
+          shortDescription: "The official launch of Tequila High Club in Miami",
+          description: "Join us for the official launch of Tequila High Club! Experience an exclusive evening featuring premium tequila tastings, live music, and networking with fellow tequila enthusiasts.\n\nComplimentary drinks included.\n\nDress Code: Smart Casual\nNo sneakers or sandals.",
+          eventType: "party",
+          coverImage: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800",
+          eventDate: new Date("2026-02-15T20:00:00Z"),
+          endTime: new Date("2026-02-16T02:00:00Z"),
+          timezone: "EST",
+          venueName: "The Rooftop at 1 Hotel",
+          venueAddress: "2341 Collins Ave",
+          city: "Miami Beach",
+          country: "USA",
+          hostName: "Tequila High Club",
+          maxCapacity: 200,
+          currentGuests: 87,
+          isPrivate: false,
+          requiresApproval: false,
+          dressCode: "Smart Casual - No sneakers or sandals",
+          specialNotes: "Complimentary tequila tastings for first 100 guests",
+          isFeatured: true,
+          status: "upcoming"
+        },
+        {
+          title: "Don Julio 1942 Masterclass",
+          shortDescription: "Learn the art of premium tequila from master distillers",
+          description: "An intimate masterclass experience with Don Julio's master distiller. Learn about the 60-year heritage, production process, and tasting notes of the iconic 1942.\n\nLimited to 30 guests.",
+          eventType: "masterclass",
+          coverImage: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=800",
+          eventDate: new Date("2026-02-22T18:00:00Z"),
+          endTime: new Date("2026-02-22T21:00:00Z"),
+          timezone: "PST",
+          venueName: "The Whiskey House",
+          venueAddress: "456 Sunset Blvd",
+          city: "Los Angeles",
+          country: "USA",
+          hostName: "Don Julio",
+          maxCapacity: 30,
+          currentGuests: 24,
+          isPrivate: true,
+          requiresApproval: true,
+          dressCode: "Business Casual",
+          ticketPrice: "150.00",
+          ticketCurrency: "USD",
+          isFeatured: false,
+          status: "upcoming"
+        },
+        {
+          title: "Casa Dragones Tasting Experience",
+          shortDescription: "Exclusive tasting of rare Casa Dragones expressions",
+          description: "Experience the ultra-premium world of Casa Dragones with an exclusive tasting of their rare expressions, including the limited-edition Barrel Blend.\n\nEach guest receives a tasting flight and commemorative glass.",
+          eventType: "tasting",
+          coverImage: "https://images.unsplash.com/photo-1516997121675-4c2d1684aa3e?w=800",
+          eventDate: new Date("2026-03-08T19:00:00Z"),
+          endTime: new Date("2026-03-08T22:00:00Z"),
+          timezone: "CST",
+          venueName: "The Agave Room",
+          venueAddress: "789 Main St",
+          city: "Austin",
+          country: "USA",
+          hostName: "Casa Dragones",
+          maxCapacity: 50,
+          currentGuests: 12,
+          isPrivate: false,
+          requiresApproval: false,
+          ticketPrice: "75.00",
+          ticketCurrency: "USD",
+          isFeatured: false,
+          status: "upcoming"
+        },
+        {
+          title: "Fortaleza Distillery Tour",
+          shortDescription: "Visit the legendary Fortaleza distillery in Jalisco",
+          description: "Join us for an exclusive tour of the Fortaleza distillery in Tequila, Jalisco. See traditional tahona production methods and taste directly from the barrel.\n\nIncludes round-trip transportation from Guadalajara.",
+          eventType: "tasting",
+          coverImage: "https://images.unsplash.com/photo-1578911373434-0cb395d2cbfb?w=800",
+          eventDate: new Date("2026-03-22T10:00:00Z"),
+          endTime: new Date("2026-03-22T17:00:00Z"),
+          timezone: "CST",
+          venueName: "Destilería Fortaleza",
+          city: "Tequila, Jalisco",
+          country: "Mexico",
+          hostName: "Tequila High Club",
+          maxCapacity: 20,
+          currentGuests: 8,
+          isPrivate: true,
+          requiresApproval: true,
+          ticketPrice: "350.00",
+          ticketCurrency: "USD",
+          specialNotes: "Transportation included from Guadalajara. Passport required.",
+          isFeatured: false,
+          status: "upcoming"
+        },
+        {
+          title: "THC Members Meetup - NYC",
+          shortDescription: "Connect with fellow tequila enthusiasts in New York",
+          description: "Monthly meetup for Tequila High Club members in New York City. Casual networking, tequila flights, and great conversation.\n\nOpen to all premium members.",
+          eventType: "party",
+          coverImage: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=800",
+          eventDate: new Date("2026-02-28T19:00:00Z"),
+          endTime: new Date("2026-02-28T23:00:00Z"),
+          timezone: "EST",
+          venueName: "Leyenda Brooklyn",
+          venueAddress: "221 Smith St",
+          city: "Brooklyn",
+          country: "USA",
+          hostName: "Tequila High Club",
+          maxCapacity: 60,
+          currentGuests: 34,
+          isPrivate: false,
+          requiresApproval: false,
+          isFeatured: false,
+          status: "upcoming"
+        }
+      ];
+
+      const inserted = await db.insert(events).values(sampleEvents).returning();
+      res.json({ success: true, count: inserted.length, events: inserted });
+    } catch (error) {
+      console.error("Error seeding events:", error);
+      res.status(500).json({ error: "Failed to seed events" });
     }
   });
 

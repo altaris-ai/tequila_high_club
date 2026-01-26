@@ -1,4 +1,4 @@
-import { Home, Search, Camera, Users, User, Download } from "lucide-react";
+import { Home, Search, Camera, Users, User, Download, Calendar } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { usePlatform } from "@/lib/platform";
