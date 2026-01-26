@@ -12,7 +12,7 @@ interface PlatformContextType {
 
 const PlatformContext = createContext<PlatformContextType | null>(null);
 
-const WEB_ONLY_ROUTES = ['/', '/discover', '/masterclasses', '/club-news'];
+const WEB_ONLY_ROUTES = ['/', '/discover', '/masterclasses', '/club-news', '/about'];
 const APP_ONLY_ROUTES = ['/scan', '/community', '/messages', '/send-shot', '/collections', '/profile', '/settings', '/achievements', '/nom'];
 
 export function getWebAllowedRoutes() {
