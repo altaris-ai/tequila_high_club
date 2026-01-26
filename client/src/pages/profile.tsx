@@ -55,8 +55,16 @@ export default function Profile() {
             
             {/* Name and Username - Centered */}
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">@{profileData.username}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-3">@{profileData.username}</p>
             
+            <Link href={`/club-profile/${profileData.username}`}>
+              <motion.button
+                className="px-6 py-2 bg-brand-red text-white rounded-full text-sm font-medium"
+                whileTap={{ scale: 0.95 }}
+              >
+                View Profile
+              </motion.button>
+            </Link>
             </div>
 
           {/* Compact Gamification Stats */}
