@@ -5,8 +5,12 @@ import {
   Wine, TrendingUp, Settings, ChevronRight, Search, Filter,
   DollarSign, ShoppingCart, Eye, Plus, Edit, Trash2, Check, X,
   BarChart3, PieChart, Activity, Calendar, MapPin, Star,
-  ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical
+  ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
+  Image, Clock, Ticket, Globe
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -105,7 +109,74 @@ interface AdBooking {
   clicks: number;
 }
 
+interface AdminEvent {
+  id: number;
+  title: string;
+  description: string | null;
+  shortDescription: string | null;
+  eventType: string;
+  coverImage: string | null;
+  eventDate: string;
+  endTime: string | null;
+  timezone: string | null;
+  venueName: string | null;
+  venueAddress: string | null;
+  city: string | null;
+  country: string | null;
+  hostName: string;
+  hostAvatar: string | null;
+  maxCapacity: number | null;
+  currentGuests: number;
+  isPrivate: boolean;
+  requiresApproval: boolean;
+  dressCode: string | null;
+  specialNotes: string | null;
+  ticketPrice: string | null;
+  ticketCurrency: string | null;
+  isFeatured: boolean;
+  status: string;
+}
+
+interface AdminDistillery {
+  id: number;
+  nom: string;
+  name: string;
+  location: string | null;
+  state: string | null;
+  city: string | null;
+  owner: string | null;
+  founded: number | null;
+  status: string | null;
+  productionMethods: string | null;
+  notes: string | null;
+}
+
+const defaultEventForm = {
+  title: "",
+  description: "",
+  shortDescription: "",
+  eventType: "party",
+  coverImage: "",
+  eventDate: "",
+  endTime: "",
+  timezone: "America/New_York",
+  venueName: "",
+  venueAddress: "",
+  city: "",
+  country: "",
+  hostName: "Tequila High Club",
+  maxCapacity: "",
+  isPrivate: false,
+  requiresApproval: false,
+  dressCode: "",
+  specialNotes: "",
+  ticketPrice: "",
+  ticketCurrency: "USD",
+  isFeatured: false,
+};
+
 export default function AdminDashboard() {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
   const [userSearch, setUserSearch] = useState("");
   const [userTierFilter, setUserTierFilter] = useState("");
@@ -114,6 +185,12 @@ export default function AdminDashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [showAddPlacementDialog, setShowAddPlacementDialog] = useState(false);
   const [showAddBookingDialog, setShowAddBookingDialog] = useState(false);
+  const [showAddEventDialog, setShowAddEventDialog] = useState(false);
+  const [showEditEventDialog, setShowEditEventDialog] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<AdminEvent | null>(null);
+  const [eventForm, setEventForm] = useState(defaultEventForm);
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventTypeFilter, setEventTypeFilter] = useState("");
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
@@ -153,6 +230,104 @@ export default function AdminDashboard() {
     queryKey: ["/api/brands"],
     enabled: activeTab === "content",
   });
+
+  const { data: eventsData, isLoading: eventsLoading } = useQuery<AdminEvent[]>({
+    queryKey: ["/api/events"],
+    enabled: activeTab === "events",
+  });
+
+  const { data: distilleriesData, isLoading: distilleriesLoading } = useQuery<AdminDistillery[]>({
+    queryKey: ["/api/distilleries"],
+    enabled: activeTab === "distilleries",
+  });
+
+  const createEventMutation = useMutation({
+    mutationFn: async (data: typeof defaultEventForm) => {
+      return apiRequest("POST", "/api/admin/events", {
+        ...data,
+        maxCapacity: data.maxCapacity ? parseInt(data.maxCapacity) : null,
+        ticketPrice: data.ticketPrice || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      setShowAddEventDialog(false);
+      setEventForm(defaultEventForm);
+      toast({ title: "Event created successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create event", variant: "destructive" });
+    },
+  });
+
+  const updateEventMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof defaultEventForm }) => {
+      return apiRequest("PATCH", `/api/admin/events/${id}`, {
+        ...data,
+        maxCapacity: data.maxCapacity ? parseInt(data.maxCapacity) : null,
+        ticketPrice: data.ticketPrice || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      setShowEditEventDialog(false);
+      setSelectedEvent(null);
+      setEventForm(defaultEventForm);
+      toast({ title: "Event updated successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update event", variant: "destructive" });
+    },
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/admin/events/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      toast({ title: "Event deleted successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete event", variant: "destructive" });
+    },
+  });
+
+  const handleEditEvent = (event: AdminEvent) => {
+    setSelectedEvent(event);
+    setEventForm({
+      title: event.title,
+      description: event.description || "",
+      shortDescription: event.shortDescription || "",
+      eventType: event.eventType,
+      coverImage: event.coverImage || "",
+      eventDate: event.eventDate ? event.eventDate.slice(0, 16) : "",
+      endTime: event.endTime || "",
+      timezone: event.timezone || "America/New_York",
+      venueName: event.venueName || "",
+      venueAddress: event.venueAddress || "",
+      city: event.city || "",
+      country: event.country || "",
+      hostName: event.hostName,
+      maxCapacity: event.maxCapacity?.toString() || "",
+      isPrivate: event.isPrivate,
+      requiresApproval: event.requiresApproval,
+      dressCode: event.dressCode || "",
+      specialNotes: event.specialNotes || "",
+      ticketPrice: event.ticketPrice || "",
+      ticketCurrency: event.ticketCurrency || "USD",
+      isFeatured: event.isFeatured,
+    });
+    setShowEditEventDialog(true);
+  };
+
+  const filteredEvents = eventsData?.filter(event => {
+    const matchesSearch = event.title.toLowerCase().includes(eventSearch.toLowerCase()) ||
+                          event.city?.toLowerCase().includes(eventSearch.toLowerCase()) ||
+                          event.hostName.toLowerCase().includes(eventSearch.toLowerCase());
+    const matchesType = !eventTypeFilter || event.eventType === eventTypeFilter;
+    return matchesSearch && matchesType;
+  }) || [];
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
@@ -216,7 +391,9 @@ export default function AdminDashboard() {
         <nav className="space-y-1">
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
+          <NavItem id="events" label="Events" icon={Calendar} />
           <NavItem id="venues" label="Venues" icon={Building2} />
+          <NavItem id="distilleries" label="Distilleries" icon={Factory} />
           <NavItem id="transactions" label="Transactions" icon={CreditCard} />
           <NavItem id="advertising" label="Advertising" icon={Megaphone} />
           <NavItem id="content" label="Content" icon={Wine} />
@@ -316,6 +493,9 @@ export default function AdminDashboard() {
                   <CardTitle className="text-lg">Quick Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
+                  <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("events")}>
+                    <Calendar className="w-4 h-4" /> Create Event
+                  </Button>
                   <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("venues")}>
                     <Plus className="w-4 h-4" /> Add New Venue
                   </Button>
@@ -420,6 +600,461 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {activeTab === "events" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Events Management</h2>
+                <p className="text-gray-500">Create and manage events, parties, and masterclasses</p>
+              </div>
+              <Dialog open={showAddEventDialog} onOpenChange={setShowAddEventDialog}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setEventForm(defaultEventForm)}>
+                    <Plus className="w-4 h-4" /> Create Event
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Create New Event</DialogTitle>
+                    <DialogDescription>Fill in the details for your new event</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Event Title *</Label>
+                        <Input 
+                          value={eventForm.title} 
+                          onChange={(e) => setEventForm({...eventForm, title: e.target.value})}
+                          placeholder="e.g., Tequila Tasting Night"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Event Type</Label>
+                        <Select value={eventForm.eventType} onValueChange={(v) => setEventForm({...eventForm, eventType: v})}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="party">Party / Launch</SelectItem>
+                            <SelectItem value="masterclass">Masterclass</SelectItem>
+                            <SelectItem value="tasting">Tasting</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Short Description</Label>
+                      <Input 
+                        value={eventForm.shortDescription} 
+                        onChange={(e) => setEventForm({...eventForm, shortDescription: e.target.value})}
+                        placeholder="Brief tagline for the event"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Full Description</Label>
+                      <Textarea 
+                        value={eventForm.description} 
+                        onChange={(e) => setEventForm({...eventForm, description: e.target.value})}
+                        placeholder="Detailed event description..."
+                        rows={3}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Event Date & Time *</Label>
+                        <Input 
+                          type="datetime-local"
+                          value={eventForm.eventDate} 
+                          onChange={(e) => setEventForm({...eventForm, eventDate: e.target.value})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>End Time (Optional)</Label>
+                        <Input 
+                          type="datetime-local"
+                          value={eventForm.endTime} 
+                          onChange={(e) => setEventForm({...eventForm, endTime: e.target.value})}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Venue Name</Label>
+                        <Input 
+                          value={eventForm.venueName} 
+                          onChange={(e) => setEventForm({...eventForm, venueName: e.target.value})}
+                          placeholder="e.g., The Grand Ballroom"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Venue Address</Label>
+                        <Input 
+                          value={eventForm.venueAddress} 
+                          onChange={(e) => setEventForm({...eventForm, venueAddress: e.target.value})}
+                          placeholder="123 Main St"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>City</Label>
+                        <Input 
+                          value={eventForm.city} 
+                          onChange={(e) => setEventForm({...eventForm, city: e.target.value})}
+                          placeholder="Miami"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Country</Label>
+                        <Input 
+                          value={eventForm.country} 
+                          onChange={(e) => setEventForm({...eventForm, country: e.target.value})}
+                          placeholder="USA"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Host Name</Label>
+                        <Input 
+                          value={eventForm.hostName} 
+                          onChange={(e) => setEventForm({...eventForm, hostName: e.target.value})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Max Capacity</Label>
+                        <Input 
+                          type="number"
+                          value={eventForm.maxCapacity} 
+                          onChange={(e) => setEventForm({...eventForm, maxCapacity: e.target.value})}
+                          placeholder="100"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Cover Image URL</Label>
+                      <Input 
+                        value={eventForm.coverImage} 
+                        onChange={(e) => setEventForm({...eventForm, coverImage: e.target.value})}
+                        placeholder="https://..."
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Ticket Price (leave empty for free)</Label>
+                        <Input 
+                          value={eventForm.ticketPrice} 
+                          onChange={(e) => setEventForm({...eventForm, ticketPrice: e.target.value})}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Dress Code</Label>
+                        <Input 
+                          value={eventForm.dressCode} 
+                          onChange={(e) => setEventForm({...eventForm, dressCode: e.target.value})}
+                          placeholder="Smart Casual"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-4">
+                      <label className="flex items-center gap-2">
+                        <input 
+                          type="checkbox" 
+                          checked={eventForm.isPrivate}
+                          onChange={(e) => setEventForm({...eventForm, isPrivate: e.target.checked})}
+                          className="rounded"
+                        />
+                        <span className="text-sm">Private Event</span>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input 
+                          type="checkbox" 
+                          checked={eventForm.requiresApproval}
+                          onChange={(e) => setEventForm({...eventForm, requiresApproval: e.target.checked})}
+                          className="rounded"
+                        />
+                        <span className="text-sm">Requires Approval</span>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input 
+                          type="checkbox" 
+                          checked={eventForm.isFeatured}
+                          onChange={(e) => setEventForm({...eventForm, isFeatured: e.target.checked})}
+                          className="rounded"
+                        />
+                        <span className="text-sm">Featured Event</span>
+                      </label>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowAddEventDialog(false)}>Cancel</Button>
+                    <Button 
+                      onClick={() => createEventMutation.mutate(eventForm)}
+                      disabled={!eventForm.title || !eventForm.eventDate || createEventMutation.isPending}
+                      className="bg-[#e05841] hover:bg-[#c94a36]"
+                    >
+                      {createEventMutation.isPending ? "Creating..." : "Create Event"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-4">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <Input 
+                      placeholder="Search events..." 
+                      value={eventSearch}
+                      onChange={(e) => setEventSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                  <Select value={eventTypeFilter} onValueChange={setEventTypeFilter}>
+                    <SelectTrigger className="w-40">
+                      <SelectValue placeholder="All Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">All Types</SelectItem>
+                      <SelectItem value="party">Party / Launch</SelectItem>
+                      <SelectItem value="masterclass">Masterclass</SelectItem>
+                      <SelectItem value="tasting">Tasting</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Event</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Guests</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {eventsLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8">Loading events...</TableCell>
+                      </TableRow>
+                    ) : filteredEvents.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-gray-500">No events found</TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredEvents.map((event) => (
+                        <TableRow key={event.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              {event.coverImage ? (
+                                <img src={event.coverImage} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                              ) : (
+                                <div className="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center">
+                                  <Calendar className="w-6 h-6 text-gray-400" />
+                                </div>
+                              )}
+                              <div>
+                                <p className="font-medium">{event.title}</p>
+                                <p className="text-sm text-gray-500">{event.hostName}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">{event.eventType}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            {event.eventDate ? new Date(event.eventDate).toLocaleDateString() : 'TBD'}
+                          </TableCell>
+                          <TableCell>{event.city}{event.country ? `, ${event.country}` : ''}</TableCell>
+                          <TableCell>
+                            {event.currentGuests}{event.maxCapacity ? ` / ${event.maxCapacity}` : ''}
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={
+                              event.status === 'active' ? 'bg-green-100 text-green-800' :
+                              event.status === 'draft' ? 'bg-gray-100 text-gray-800' :
+                              event.status === 'ended' ? 'bg-red-100 text-red-800' :
+                              'bg-yellow-100 text-yellow-800'
+                            }>
+                              {event.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => handleEditEvent(event)}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                onClick={() => {
+                                  if (confirm('Are you sure you want to delete this event?')) {
+                                    deleteEventMutation.mutate(event.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4 text-red-500" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Dialog open={showEditEventDialog} onOpenChange={setShowEditEventDialog}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Edit Event</DialogTitle>
+                  <DialogDescription>Update the event details</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Event Title *</Label>
+                      <Input 
+                        value={eventForm.title} 
+                        onChange={(e) => setEventForm({...eventForm, title: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Event Type</Label>
+                      <Select value={eventForm.eventType} onValueChange={(v) => setEventForm({...eventForm, eventType: v})}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="party">Party / Launch</SelectItem>
+                          <SelectItem value="masterclass">Masterclass</SelectItem>
+                          <SelectItem value="tasting">Tasting</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Short Description</Label>
+                    <Input 
+                      value={eventForm.shortDescription} 
+                      onChange={(e) => setEventForm({...eventForm, shortDescription: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Full Description</Label>
+                    <Textarea 
+                      value={eventForm.description} 
+                      onChange={(e) => setEventForm({...eventForm, description: e.target.value})}
+                      rows={3}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Event Date & Time *</Label>
+                      <Input 
+                        type="datetime-local"
+                        value={eventForm.eventDate} 
+                        onChange={(e) => setEventForm({...eventForm, eventDate: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>End Time</Label>
+                      <Input 
+                        type="datetime-local"
+                        value={eventForm.endTime} 
+                        onChange={(e) => setEventForm({...eventForm, endTime: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Venue Name</Label>
+                      <Input 
+                        value={eventForm.venueName} 
+                        onChange={(e) => setEventForm({...eventForm, venueName: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>City</Label>
+                      <Input 
+                        value={eventForm.city} 
+                        onChange={(e) => setEventForm({...eventForm, city: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Host Name</Label>
+                      <Input 
+                        value={eventForm.hostName} 
+                        onChange={(e) => setEventForm({...eventForm, hostName: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Max Capacity</Label>
+                      <Input 
+                        type="number"
+                        value={eventForm.maxCapacity} 
+                        onChange={(e) => setEventForm({...eventForm, maxCapacity: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Cover Image URL</Label>
+                    <Input 
+                      value={eventForm.coverImage} 
+                      onChange={(e) => setEventForm({...eventForm, coverImage: e.target.value})}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-4">
+                    <label className="flex items-center gap-2">
+                      <input 
+                        type="checkbox" 
+                        checked={eventForm.isPrivate}
+                        onChange={(e) => setEventForm({...eventForm, isPrivate: e.target.checked})}
+                        className="rounded"
+                      />
+                      <span className="text-sm">Private Event</span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input 
+                        type="checkbox" 
+                        checked={eventForm.requiresApproval}
+                        onChange={(e) => setEventForm({...eventForm, requiresApproval: e.target.checked})}
+                        className="rounded"
+                      />
+                      <span className="text-sm">Requires Approval</span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input 
+                        type="checkbox" 
+                        checked={eventForm.isFeatured}
+                        onChange={(e) => setEventForm({...eventForm, isFeatured: e.target.checked})}
+                        className="rounded"
+                      />
+                      <span className="text-sm">Featured Event</span>
+                    </label>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setShowEditEventDialog(false)}>Cancel</Button>
+                  <Button 
+                    onClick={() => selectedEvent && updateEventMutation.mutate({ id: selectedEvent.id, data: eventForm })}
+                    disabled={!eventForm.title || !eventForm.eventDate || updateEventMutation.isPending}
+                    className="bg-[#e05841] hover:bg-[#c94a36]"
+                  >
+                    {updateEventMutation.isPending ? "Saving..." : "Save Changes"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
+
         {activeTab === "venues" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -504,6 +1139,68 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {activeTab === "distilleries" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Distilleries (NOM Registry)</h2>
+                <p className="text-gray-500">View and manage distillery information</p>
+              </div>
+              <div className="flex gap-2">
+                <Badge className="bg-green-100 text-green-800">{distilleriesData?.length || 0} Distilleries</Badge>
+              </div>
+            </div>
+
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>NOM</TableHead>
+                      <TableHead>Distillery Name</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>State</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Founded</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {distilleriesLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8">Loading distilleries...</TableCell>
+                      </TableRow>
+                    ) : distilleriesData?.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-gray-500">No distilleries found</TableCell>
+                      </TableRow>
+                    ) : (
+                      distilleriesData?.slice(0, 50).map((distillery) => (
+                        <TableRow key={distillery.id}>
+                          <TableCell className="font-mono font-bold">{distillery.nom}</TableCell>
+                          <TableCell>{distillery.name}</TableCell>
+                          <TableCell>{distillery.city || distillery.location || '-'}</TableCell>
+                          <TableCell>{distillery.state || '-'}</TableCell>
+                          <TableCell>
+                            <Badge className={distillery.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
+                              {distillery.status || 'Unknown'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{distillery.founded || '-'}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+                {distilleriesData && distilleriesData.length > 50 && (
+                  <div className="p-4 text-center text-sm text-gray-500 border-t">
+                    Showing 50 of {distilleriesData.length} distilleries
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

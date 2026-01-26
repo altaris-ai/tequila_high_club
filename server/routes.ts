@@ -3118,6 +3118,89 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // Admin - Event Management
+  app.post("/api/admin/events", async (req, res) => {
+    try {
+      const eventData = {
+        title: req.body.title,
+        description: req.body.description || null,
+        shortDescription: req.body.shortDescription || null,
+        eventType: req.body.eventType || 'party',
+        coverImage: req.body.coverImage || null,
+        eventDate: req.body.eventDate ? new Date(req.body.eventDate) : new Date(),
+        endTime: req.body.endTime ? new Date(req.body.endTime) : null,
+        timezone: req.body.timezone || 'America/New_York',
+        venueName: req.body.venueName || null,
+        venueAddress: req.body.venueAddress || null,
+        city: req.body.city || null,
+        country: req.body.country || null,
+        hostName: req.body.hostName || 'Tequila High Club',
+        hostAvatar: req.body.hostAvatar || null,
+        maxCapacity: req.body.maxCapacity || null,
+        currentGuests: 0,
+        isPrivate: req.body.isPrivate || false,
+        requiresApproval: req.body.requiresApproval || false,
+        dressCode: req.body.dressCode || null,
+        specialNotes: req.body.specialNotes || null,
+        ticketPrice: req.body.ticketPrice || null,
+        ticketCurrency: req.body.ticketCurrency || 'USD',
+        isFeatured: req.body.isFeatured || false,
+        status: 'active',
+      };
+      const [event] = await db.insert(events).values(eventData).returning();
+      res.json(event);
+    } catch (error) {
+      console.error("Error creating event:", error);
+      res.status(500).json({ error: "Failed to create event" });
+    }
+  });
+
+  app.patch("/api/admin/events/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.shortDescription !== undefined) updateData.shortDescription = req.body.shortDescription;
+      if (req.body.eventType !== undefined) updateData.eventType = req.body.eventType;
+      if (req.body.coverImage !== undefined) updateData.coverImage = req.body.coverImage;
+      if (req.body.eventDate !== undefined) updateData.eventDate = new Date(req.body.eventDate);
+      if (req.body.endTime !== undefined) updateData.endTime = req.body.endTime ? new Date(req.body.endTime) : null;
+      if (req.body.timezone !== undefined) updateData.timezone = req.body.timezone;
+      if (req.body.venueName !== undefined) updateData.venueName = req.body.venueName;
+      if (req.body.venueAddress !== undefined) updateData.venueAddress = req.body.venueAddress;
+      if (req.body.city !== undefined) updateData.city = req.body.city;
+      if (req.body.country !== undefined) updateData.country = req.body.country;
+      if (req.body.hostName !== undefined) updateData.hostName = req.body.hostName;
+      if (req.body.maxCapacity !== undefined) updateData.maxCapacity = req.body.maxCapacity;
+      if (req.body.isPrivate !== undefined) updateData.isPrivate = req.body.isPrivate;
+      if (req.body.requiresApproval !== undefined) updateData.requiresApproval = req.body.requiresApproval;
+      if (req.body.dressCode !== undefined) updateData.dressCode = req.body.dressCode;
+      if (req.body.specialNotes !== undefined) updateData.specialNotes = req.body.specialNotes;
+      if (req.body.ticketPrice !== undefined) updateData.ticketPrice = req.body.ticketPrice;
+      if (req.body.ticketCurrency !== undefined) updateData.ticketCurrency = req.body.ticketCurrency;
+      if (req.body.isFeatured !== undefined) updateData.isFeatured = req.body.isFeatured;
+      if (req.body.status !== undefined) updateData.status = req.body.status;
+      
+      const [event] = await db.update(events).set(updateData).where(eq(events.id, id)).returning();
+      res.json(event);
+    } catch (error) {
+      console.error("Error updating event:", error);
+      res.status(500).json({ error: "Failed to update event" });
+    }
+  });
+
+  app.delete("/api/admin/events/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(events).where(eq(events.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ error: "Failed to delete event" });
+    }
+  });
+
   // ============================================
   // SEND A SHOT PAYMENT ROUTES
   // ============================================
