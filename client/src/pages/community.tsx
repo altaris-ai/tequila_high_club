@@ -8,6 +8,8 @@ import { PostSkeleton } from "@/components/shimmer-skeleton";
 import PageTransition from "@/components/page-transition";
 import ContextMenu from "@/components/context-menu";
 import StoriesBar from "@/components/stories-bar";
+import { ShareToStoryModal } from "@/components/share-to-story-modal";
+import { CommentsModal } from "@/components/comments-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
@@ -80,6 +82,8 @@ export default function Community() {
   const [offset, setOffset] = useState(0);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [feedSort, setFeedSort] = useState<FeedSort>('latest');
+  const [sharePost, setSharePost] = useState<CommunityPostWithUser | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -260,8 +264,13 @@ export default function Community() {
 
   const getPostContextMenuItems = (post: CommunityPostWithUser) => [
     {
+      label: 'Share to Story',
+      icon: <Share2 className="w-5 h-5 text-[#e05841]" />,
+      onClick: () => setSharePost(post),
+    },
+    {
       label: 'Share Post',
-      icon: <Share2 className="w-5 h-5" />,
+      icon: <Send className="w-5 h-5" />,
       onClick: () => handleShare(post),
     },
     {
@@ -274,7 +283,7 @@ export default function Community() {
       icon: <Copy className="w-5 h-5" />,
       onClick: () => {
         navigator.clipboard.writeText(post.content || '');
-        toast({ title: 'Text copied! 📋' });
+        toast({ title: 'Text copied!' });
       },
     },
     {
@@ -485,7 +494,10 @@ export default function Community() {
                               className="text-gray-700 dark:text-gray-300"
                               data-testid={`button-comment-${post.id}`}
                               whileTap={{ scale: 0.95 }}
-                              onClick={() => hapticFeedback('light')}
+                              onClick={() => {
+                                hapticFeedback('light');
+                                setCommentsPostId(post.id);
+                              }}
                             >
                               <MessageCircle className="w-6 h-6" />
                             </motion.button>
@@ -568,6 +580,21 @@ export default function Community() {
         onClose={() => setFullscreenMedia(null)}
         media={fullscreenMedia?.media || []}
         initialIndex={fullscreenMedia?.initialIndex || 0}
+      />
+      
+      <ShareToStoryModal
+        isOpen={!!sharePost}
+        onClose={() => setSharePost(null)}
+        postId={sharePost?.id || 0}
+        postImage={sharePost?.media?.[0]?.url}
+        postContent={sharePost?.content}
+        postUsername={sharePost?.username}
+      />
+      
+      <CommentsModal
+        isOpen={!!commentsPostId}
+        onClose={() => setCommentsPostId(null)}
+        postId={commentsPostId || 0}
       />
     </MobileLayout>
   );

@@ -1111,7 +1111,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(communityPostMedia.orderIndex);
   }
 
-  async getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string })[]> {
+  async getPostComments(postId: number, limit?: number): Promise<(PostComment & { username: string; avatar?: string; replyCount?: number; replies?: (PostComment & { username: string; avatar?: string })[] })[]> {
     const query = db
       .select({
         id: postComments.id,
@@ -1130,10 +1130,20 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(postComments.likes), desc(postComments.createdAt));
     
     const results = limit ? await query.limit(limit) : await query;
-    return results.map(r => ({
-      ...r,
-      username: r.username || 'Unknown User',
-    }));
+    
+    const commentsWithReplies = await Promise.all(
+      results.map(async (r) => {
+        const replies = await this.getCommentReplies(r.id);
+        return {
+          ...r,
+          username: r.username || 'Unknown User',
+          replyCount: replies.length,
+          replies: replies.length > 0 ? replies : undefined,
+        };
+      })
+    );
+    
+    return commentsWithReplies;
   }
 
   async getCommentReplies(commentId: number): Promise<(PostComment & { username: string; avatar?: string | null })[]> {
