@@ -23,12 +23,35 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
   const [location, setLocation] = useState("");
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [musicTrack, setMusicTrack] = useState("");
+  const [musicArtist, setMusicArtist] = useState("");
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+  const [showTagInput, setShowTagInput] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const popularLocations = [
+    "Jalisco, Mexico", "Guadalajara, Mexico", "Tequila, Mexico",
+    "Los Angeles, CA", "New York, NY", "Miami, FL", "Chicago, IL",
+    "Austin, TX", "San Diego, CA", "Las Vegas, NV"
+  ];
+
+  const musicTracks = [
+    { name: "Cielito Lindo", artist: "Traditional" },
+    { name: "La Bamba", artist: "Ritchie Valens" },
+    { name: "Smooth", artist: "Santana" },
+    { name: "Despacito", artist: "Luis Fonsi" },
+    { name: "Bailando", artist: "Enrique Iglesias" },
+    { name: "Vivir Mi Vida", artist: "Marc Anthony" },
+    { name: "Suavemente", artist: "Elvis Crespo" },
+  ];
+
   const createPostMutation = useMutation({
-    mutationFn: async (data: { content: string; mediaItems: MediaItem[] }) => {
+    mutationFn: async (data: { content: string; mediaItems: MediaItem[]; location: string; musicTrack: string; musicArtist: string; tags: string[] }) => {
       const postResponse = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -36,6 +59,10 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           userId: 1,
           content: data.content,
           imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
+          location: data.location || null,
+          musicTrack: data.musicTrack || null,
+          musicArtist: data.musicArtist || null,
+          tags: data.tags.length > 0 ? data.tags : null,
         }),
       });
 
@@ -186,7 +213,26 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
     setCurrentMediaIndex(0);
     setStep('select');
     setLocation("");
+    setMusicTrack("");
+    setMusicArtist("");
+    setTags([]);
+    setTagInput("");
+    setShowLocationPicker(false);
+    setShowMusicPicker(false);
+    setShowTagInput(false);
     onClose();
+  };
+
+  const addTag = (tag: string) => {
+    const cleanTag = tag.replace(/^#/, '').trim();
+    if (cleanTag && !tags.includes(cleanTag) && tags.length < 30) {
+      setTags([...tags, cleanTag]);
+      setTagInput("");
+    }
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    setTags(tags.filter(t => t !== tagToRemove));
   };
 
   const getAspectRatioClass = (aspectRatio: string) => {
@@ -227,7 +273,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
             </button>
           ) : (
             <button 
-              onClick={() => createPostMutation.mutate({ content, mediaItems })}
+              onClick={() => createPostMutation.mutate({ content, mediaItems, location, musicTrack, musicArtist, tags })}
               disabled={createPostMutation.isPending}
               className="text-[#e05841] font-semibold disabled:opacity-50"
             >
@@ -382,29 +428,157 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
+              <button 
+                onClick={() => setShowLocationPicker(!showLocationPicker)}
+                className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5"
+              >
                 <div className="flex items-center gap-3">
-                  <MapPin className="w-5 h-5 text-white/60" />
-                  <span>Add location</span>
+                  <MapPin className={`w-5 h-5 ${location ? 'text-[#e05841]' : 'text-white/60'}`} />
+                  <span>{location || 'Add location'}</span>
+                </div>
+                {location ? (
+                  <button onClick={(e) => { e.stopPropagation(); setLocation(''); }} className="text-white/40 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
+                )}
+              </button>
+
+              {showLocationPicker && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="bg-black/50 border-b border-white/10"
+                >
+                  <div className="p-3">
+                    <input
+                      type="text"
+                      placeholder="Search locations..."
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="w-full bg-white/10 text-white placeholder:text-white/40 rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="px-3 pb-3 space-y-1 max-h-32 overflow-y-auto">
+                    {popularLocations.map((loc) => (
+                      <button
+                        key={loc}
+                        onClick={() => { setLocation(loc); setShowLocationPicker(false); hapticFeedback('light'); }}
+                        className="w-full text-left px-3 py-2 text-white/80 hover:bg-white/10 rounded text-sm"
+                      >
+                        {loc}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              <button 
+                onClick={() => setShowMusicPicker(!showMusicPicker)}
+                className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5"
+              >
+                <div className="flex items-center gap-3">
+                  <Music2 className={`w-5 h-5 ${musicTrack ? 'text-[#e05841]' : 'text-white/60'}`} />
+                  <span>{musicTrack ? `${musicTrack} - ${musicArtist}` : 'Add music'}</span>
+                </div>
+                {musicTrack ? (
+                  <button onClick={(e) => { e.stopPropagation(); setMusicTrack(''); setMusicArtist(''); }} className="text-white/40 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
+                )}
+              </button>
+
+              {showMusicPicker && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="bg-black/50 border-b border-white/10 max-h-40 overflow-y-auto"
+                >
+                  {musicTracks.map((track) => (
+                    <button
+                      key={track.name}
+                      onClick={() => { 
+                        setMusicTrack(track.name); 
+                        setMusicArtist(track.artist); 
+                        setShowMusicPicker(false); 
+                        hapticFeedback('light'); 
+                      }}
+                      className={`w-full flex items-center gap-3 p-3 hover:bg-white/10 ${musicTrack === track.name ? 'bg-[#e05841]/20' : ''}`}
+                    >
+                      <Music2 className="w-4 h-4 text-white/60" />
+                      <div className="text-left">
+                        <p className="text-white text-sm">{track.name}</p>
+                        <p className="text-white/50 text-xs">{track.artist}</p>
+                      </div>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+
+              <button 
+                onClick={() => setShowTagInput(!showTagInput)}
+                className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5"
+              >
+                <div className="flex items-center gap-3">
+                  <Hash className={`w-5 h-5 ${tags.length > 0 ? 'text-[#e05841]' : 'text-white/60'}`} />
+                  <span>{tags.length > 0 ? `${tags.length} tags` : 'Add hashtags'}</span>
                 </div>
                 <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
               </button>
 
-              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
-                <div className="flex items-center gap-3">
-                  <AtSign className="w-5 h-5 text-white/60" />
-                  <span>Tag people</span>
-                </div>
-                <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
-              </button>
-
-              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
-                <div className="flex items-center gap-3">
-                  <Music2 className="w-5 h-5 text-white/60" />
-                  <span>Add music</span>
-                </div>
-                <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
-              </button>
+              {showTagInput && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="bg-black/50 border-b border-white/10 p-3"
+                >
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      type="text"
+                      placeholder="Add a hashtag..."
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && addTag(tagInput)}
+                      className="flex-1 bg-white/10 text-white placeholder:text-white/40 rounded-lg px-3 py-2 text-sm"
+                    />
+                    <button
+                      onClick={() => addTag(tagInput)}
+                      disabled={!tagInput.trim()}
+                      className="bg-[#e05841] text-white px-4 py-2 rounded-lg text-sm disabled:opacity-50"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {tags.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {tags.map((tag) => (
+                        <span key={tag} className="bg-[#e05841]/20 text-[#e05841] px-3 py-1 rounded-full text-sm flex items-center gap-1">
+                          #{tag}
+                          <button onClick={() => removeTag(tag)}>
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {['tequila', 'mezcal', 'agave', 'cocktails', 'shots', 'cheers', 'bar', 'nightlife'].map((suggestion) => (
+                      !tags.includes(suggestion) && (
+                        <button
+                          key={suggestion}
+                          onClick={() => addTag(suggestion)}
+                          className="bg-white/10 text-white/60 px-3 py-1 rounded-full text-xs hover:bg-white/20"
+                        >
+                          #{suggestion}
+                        </button>
+                      )
+                    ))}
+                  </div>
+                </motion.div>
+              )}
             </div>
 
             <div className="p-4 text-white/40 text-xs text-right border-t border-white/10">

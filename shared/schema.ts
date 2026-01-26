@@ -190,6 +190,11 @@ export const communityPosts = pgTable("community_posts", {
   rating: real("rating"),
   likes: integer("likes").default(0),
   comments: integer("comments").default(0),
+  location: text("location"),
+  musicTrack: text("music_track"),
+  musicArtist: text("music_artist"),
+  tags: text("tags").array(),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -410,6 +415,11 @@ export const insertCommunityPostSchema = createInsertSchema(communityPosts).pick
   content: true,
   imageUrl: true,
   rating: true,
+  location: true,
+  musicTrack: true,
+  musicArtist: true,
+  tags: true,
+  tequilaId: true,
 });
 
 export const insertCommunityPostMediaSchema = createInsertSchema(communityPostMedia).pick({
