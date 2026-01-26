@@ -709,7 +709,10 @@ export default function Community() {
                               <div className="w-5 h-5 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] border border-white dark:border-gray-800" />
                             </div>
                             <p className="text-sm text-gray-900 dark:text-white">
-                              Liked by <span className="font-semibold">tequila_lover</span>
+                              Liked by{' '}
+                              <Link href="/user/tequila_lover">
+                                <span className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors">tequila_lover</span>
+                              </Link>
                               {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 1 && (
                                 <> and <span className="font-semibold">{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) - 1} others</span></>
                               )}
