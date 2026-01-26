@@ -87,6 +87,17 @@ Preferred communication style: Simple, everyday language.
 - **Venue Dashboard** (at /venue-dashboard):
   - Overview of pending shots, revenue, and redemptions
   - Real-time shot management for bartenders
+- **Events Platform** (at /events):
+  - Partiful-inspired design with dark theme for mobile, light for desktop
+  - Event cards with date badges (day/month overlay on cover images)
+  - Event types: party, masterclass, tasting, launch
+  - Event detail pages with RSVP functionality
+  - Guest list display with avatars
+  - Private events with approval workflow
+  - Ticket pricing support (free or paid)
+  - Integration with home page "Upcoming Events" section
+  - Company/brand-managed events only (not user-generated)
+  - 5 sample events seeded (launch parties, masterclasses, tastings in Miami, LA, Austin, NYC, Mexico)
 
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
