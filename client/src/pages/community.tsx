@@ -429,34 +429,29 @@ export default function Community() {
               </Link>
             </div>
             
-            {/* Bio and location info */}
+            {/* Bio and profile info */}
             {userProfile.bio && (
               <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{userProfile.bio}</p>
             )}
-            {(userProfile.location || userProfile.website) && (
-              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-2">
-                {userProfile.location && (
-                  <span>📍 {userProfile.location}</span>
-                )}
-                {userProfile.website && (
-                  <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} 
-                     target="_blank" 
-                     rel="noopener noreferrer"
-                     className="text-[#e05841] hover:underline"
-                  >
-                    🔗 {userProfile.website}
-                  </a>
-                )}
-              </div>
-            )}
             
-            {/* Favourite tequila */}
-            {userProfile.favoriteTequila && (
-              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
-                <span>🥃</span>
-                <span>Favourite: <span className="font-medium text-gray-900 dark:text-white">{userProfile.favoriteTequila}</span></span>
-              </div>
-            )}
+            {/* Favourite tequila, Location, Website - in order */}
+            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-3">
+              {userProfile.favoriteTequila && (
+                <span>🥃 Favourite: <span className="font-medium text-gray-900 dark:text-white">{userProfile.favoriteTequila}</span></span>
+              )}
+              {userProfile.location && (
+                <span>📍 {userProfile.location}</span>
+              )}
+              {userProfile.website && (
+                <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} 
+                   target="_blank" 
+                   rel="noopener noreferrer"
+                   className="text-[#e05841] hover:underline"
+                >
+                  🔗 {userProfile.website}
+                </a>
+              )}
+            </div>
             
             {/* Compact Gamification stats */}
             <div className="flex items-center gap-4 mb-4 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-100 dark:border-gray-700">
