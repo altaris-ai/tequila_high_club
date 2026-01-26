@@ -424,7 +424,7 @@ export default function Community() {
                   className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300"
                   whileTap={{ scale: 0.95 }}
                 >
-                  Edit Profile
+                  View Profile
                 </motion.button>
               </Link>
             </div>

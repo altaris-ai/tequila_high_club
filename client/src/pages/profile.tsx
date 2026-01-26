@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Settings, Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap, Camera, Eye } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap, Camera, Settings } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ProfileEditor } from "@/components/profile-editor";
@@ -46,142 +46,84 @@ export default function Profile() {
   const xp = gamificationData?.xp || 5;
   const streak = gamificationData?.streak || 1;
 
-  const stats = {
-    posts: 3,
-    followers: 87,
-    following: 43,
-  };
-
   return (
     <MobileLayout>
       <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
-        <section className="bg-white dark:bg-gray-800 px-4 pt-6 pb-5">
-          <div className="flex items-center justify-between mb-5">
-            <div className="relative">
-              <motion.button
-                onClick={() => {
-                  hapticFeedback('light');
-                  setIsEditing(true);
-                }}
-                className="relative"
-                whileTap={{ scale: 0.95 }}
-              >
-                <img
-                  src={profileData.avatar}
-                  alt="Profile"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700"
-                />
-                <div className="absolute bottom-0 right-0 w-7 h-7 bg-brand-red rounded-full flex items-center justify-center border-2 border-white dark:border-gray-800">
-                  <Camera className="w-3.5 h-3.5 text-white" />
-                </div>
-              </motion.button>
-            </div>
-
-            <div className="flex items-center gap-6">
-              <div className="text-center">
-                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.posts}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Posts</p>
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.followers}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Followers</p>
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.following}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Following</p>
-              </div>
-            </div>
-
-            <Link href="/settings">
-              <button className="p-2">
-                <Settings className="w-5 h-5 text-gray-400" />
-              </button>
-            </Link>
-          </div>
-
-          <div className="mb-4">
-            <h1 className="text-lg font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">@{profileData.username}</p>
-          </div>
-          
-          {profileData.bio && (
-            <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{profileData.bio}</p>
-          )}
-          
-          {/* Location and website */}
-          {(profileData.location || profileData.website) && (
-            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-2">
-              {profileData.location && (
-                <span>📍 {profileData.location}</span>
-              )}
-              {profileData.website && (
-                <a href={profileData.website.startsWith('http') ? profileData.website : `https://${profileData.website}`} 
-                   target="_blank" 
-                   rel="noopener noreferrer"
-                   className="text-[#e05841] hover:underline"
-                >
-                  🔗 {profileData.website}
-                </a>
-              )}
-            </div>
-          )}
-          
-          {/* Favourite tequila */}
-          {profileData.favoriteTequila && (
-            <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
-              <span>🥃</span>
-              <span>Favourite: <span className="font-medium text-gray-900 dark:text-white">{profileData.favoriteTequila}</span></span>
-            </div>
-          )}
-
-          {/* Gamification stats - Level, XP, Streak */}
-          <div className="flex items-center gap-4 mb-4 p-3 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[#e05841] font-bold">🏆</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
-                <p className="font-bold text-gray-900 dark:text-white">{level}</p>
-              </div>
-            </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-orange-500 font-bold">⚡</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
-                <p className="font-bold text-gray-900 dark:text-white">{xp.toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-red-500 font-bold">🔥</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
-                <p className="font-bold text-gray-900 dark:text-white">{streak} days</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex gap-2">
+        <section className="bg-white dark:bg-gray-800 px-4 pt-8 pb-6">
+          {/* Centered Profile Picture */}
+          <div className="flex flex-col items-center mb-6">
             <motion.button
               onClick={() => {
                 hapticFeedback('light');
                 setIsEditing(true);
               }}
-              className="flex-1 py-2.5 bg-brand-red text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2"
-              whileTap={{ scale: 0.98 }}
+              className="relative mb-4"
+              whileTap={{ scale: 0.95 }}
+            >
+              <img
+                src={profileData.avatar}
+                alt="Profile"
+                className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20"
+              />
+              <div className="absolute bottom-0 right-0 w-8 h-8 bg-[#e05841] rounded-full flex items-center justify-center border-3 border-white dark:border-gray-800 shadow-lg">
+                <Camera className="w-4 h-4 text-white" />
+              </div>
+            </motion.button>
+            
+            {/* Name and Username - Centered */}
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">@{profileData.username}</p>
+            
+            {/* Edit Profile Button */}
+            <motion.button
+              onClick={() => {
+                hapticFeedback('light');
+                setIsEditing(true);
+              }}
+              className="px-6 py-2 bg-[#e05841] text-white rounded-full text-sm font-medium flex items-center gap-2 shadow-md"
+              whileTap={{ scale: 0.95 }}
             >
               <Edit2 className="w-4 h-4" />
               Edit Profile
             </motion.button>
-            <Link href={`/club-profile/${profileData.username}`} className="flex-1">
-              <motion.button
-                className="w-full py-2.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
-                whileTap={{ scale: 0.98 }}
-              >
-                <Eye className="w-4 h-4" />
-                View Club Profile
-              </motion.button>
-            </Link>
+          </div>
+
+          {/* Elegant Gamification Stats */}
+          <div className="bg-gradient-to-br from-gray-900 to-gray-800 dark:from-gray-950 dark:to-gray-900 rounded-2xl p-5 shadow-xl">
+            <div className="flex justify-around items-center">
+              {/* Level */}
+              <div className="text-center">
+                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-[#e05841] to-[#ff7b5c] flex items-center justify-center shadow-lg">
+                  <span className="text-2xl">🏆</span>
+                </div>
+                <p className="text-2xl font-bold text-white">{level}</p>
+                <p className="text-xs text-gray-400 uppercase tracking-wider">Level</p>
+              </div>
+              
+              {/* Divider */}
+              <div className="w-px h-16 bg-gray-700" />
+              
+              {/* XP */}
+              <div className="text-center">
+                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center shadow-lg">
+                  <span className="text-2xl">⚡</span>
+                </div>
+                <p className="text-2xl font-bold text-white">{xp.toLocaleString()}</p>
+                <p className="text-xs text-gray-400 uppercase tracking-wider">XP</p>
+              </div>
+              
+              {/* Divider */}
+              <div className="w-px h-16 bg-gray-700" />
+              
+              {/* Streak */}
+              <div className="text-center">
+                <div className="w-14 h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-red-500 to-rose-400 flex items-center justify-center shadow-lg">
+                  <span className="text-2xl">🔥</span>
+                </div>
+                <p className="text-2xl font-bold text-white">{streak}</p>
+                <p className="text-xs text-gray-400 uppercase tracking-wider">Day Streak</p>
+              </div>
+            </div>
           </div>
         </section>
 
