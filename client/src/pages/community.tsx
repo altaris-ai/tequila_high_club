@@ -7,6 +7,7 @@ import EmptyState from "@/components/empty-state";
 import { PostSkeleton } from "@/components/shimmer-skeleton";
 import PageTransition from "@/components/page-transition";
 import ContextMenu from "@/components/context-menu";
+import StoriesBar from "@/components/stories-bar";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
@@ -280,6 +281,8 @@ export default function Community() {
         <main 
           className="pb-20 bg-gray-50/50 dark:bg-gray-900 min-h-screen"
         >
+          <StoriesBar />
+
           <section className="bg-white dark:bg-gray-900 px-4 py-5 border-b border-gray-100 dark:border-gray-800">
             <div className="flex justify-around mb-5">
               <motion.button 
@@ -351,7 +354,7 @@ export default function Community() {
             </div>
           </section>
 
-          <section className="px-4 py-4 space-y-4">
+          <section className="space-y-0">
             {isLoading ? (
               [...Array(3)].map((_, i) => (
                 <PostSkeleton key={i} />
@@ -364,12 +367,12 @@ export default function Community() {
                     items={getPostContextMenuItems(post)}
                   >
                     <motion.div 
-                      className="premium-card p-4 relative"
+                      className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 relative"
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.05, 0.5) }}
                     >
-                      <div className="post-header">
+                      <div className="flex items-center gap-3 px-4 py-3">
                         <Link href={`/user/${post.username}`}>
                           <motion.img 
                             src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
@@ -406,7 +409,7 @@ export default function Community() {
                         {post.media && post.media.length > 0 ? (
                           <MediaCarousel 
                             media={post.media}
-                            className="mb-3"
+                            className=""
                             postId={post.id}
                             onMediaClick={(mediaItem) => {
                               const mediaIndex = post.media?.findIndex(m => m.id === mediaItem.id) || 0;
@@ -420,7 +423,7 @@ export default function Community() {
                           <img 
                             src={post.imageUrl}
                             alt="Post content"
-                            className="w-full aspect-[4/5] object-cover rounded-lg mb-3"
+                            className="w-full aspect-[4/5] object-cover"
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
                               target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
@@ -431,54 +434,50 @@ export default function Community() {
                         <AnimatedHeart show={showHeartAnimation === post.id} />
                       </div>
                       
-                      <p className="post-content">{parseContent(post.content)}</p>
-                      
-                      <div className="post-actions">
-                        <div className="flex items-center gap-5">
-                          <motion.button 
-                            onClick={() => handleLikeClick(post.id)}
-                            className={`post-action-btn ${
-                              likedPosts.has(post.id) ? 'text-brand-red' : ''
-                            }`}
-                            data-testid={`button-like-${post.id}`}
-                            whileTap={{ scale: 1.2 }}
-                          >
-                            <motion.div
-                              animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
-                              transition={{ duration: 0.3 }}
+                      <div className="px-4 pt-3 pb-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-5">
+                            <motion.button 
+                              onClick={() => handleLikeClick(post.id)}
+                              className={`flex items-center gap-1.5 ${likedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
+                              data-testid={`button-like-${post.id}`}
+                              whileTap={{ scale: 1.2 }}
                             >
-                              <Heart className={`w-[18px] h-[18px] ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                            </motion.div>
-                            <span className="text-[13px] font-medium">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)}</span>
-                          </motion.button>
+                              <motion.div
+                                animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
+                                transition={{ duration: 0.3 }}
+                              >
+                                <Heart className={`w-6 h-6 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                              </motion.div>
+                            </motion.button>
+                            <motion.button 
+                              className="text-gray-700 dark:text-gray-300"
+                              data-testid={`button-comment-${post.id}`}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => hapticFeedback('light')}
+                            >
+                              <MessageCircle className="w-6 h-6" />
+                            </motion.button>
+                            <motion.button 
+                              className="text-gray-700 dark:text-gray-300"
+                              data-testid={`button-share-${post.id}`}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => handleShare(post)}
+                            >
+                              <Send className="w-6 h-6" />
+                            </motion.button>
+                          </div>
                           <motion.button 
-                            className="post-action-btn"
-                            data-testid={`button-comment-${post.id}`}
+                            className={`${savedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
+                            data-testid={`button-save-${post.id}`}
                             whileTap={{ scale: 0.95 }}
-                            onClick={() => hapticFeedback('light')}
+                            onClick={() => saveMutation.mutate(post.id)}
                           >
-                            <MessageCircle className="w-[18px] h-[18px]" />
-                            <span className="text-[13px] font-medium">{post.comments}</span>
-                          </motion.button>
-                          <motion.button 
-                            className="post-action-btn"
-                            data-testid={`button-share-${post.id}`}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => handleShare(post)}
-                          >
-                            <Share2 className="w-[18px] h-[18px]" />
+                            <Bookmark className={`w-6 h-6 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
                           </motion.button>
                         </div>
-                        <motion.button 
-                          className={`post-action-btn ${
-                            savedPosts.has(post.id) ? 'text-brand-red' : ''
-                          }`}
-                          data-testid={`button-save-${post.id}`}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => saveMutation.mutate(post.id)}
-                        >
-                          <Bookmark className={`w-[18px] h-[18px] ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                        </motion.button>
+                        <p className="font-semibold text-sm text-gray-900 dark:text-white mb-1">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)} likes</p>
+                        <p className="text-sm text-gray-900 dark:text-white"><span className="font-semibold">@{post.username}</span> {parseContent(post.content)}</p>
                       </div>
 
                       {post.topComments && post.topComments.length > 0 && (

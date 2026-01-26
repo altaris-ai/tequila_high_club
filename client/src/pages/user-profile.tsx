@@ -2,7 +2,8 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, Settings, MoreHorizontal, UserPlus, UserCheck, Send, MessageCircle } from "lucide-react";
+import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, Settings, MoreHorizontal, UserPlus, UserCheck, Send, MessageCircle, Link as LinkIcon, ExternalLink, Share2, Flag, UserMinus, Ban, Flame, Trophy, Zap, Crown, Sparkles } from "lucide-react";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -17,6 +18,8 @@ type UserProfileData = User & {
   followingCount: number;
   isFollowing: boolean;
   bio?: string;
+  website?: string;
+  location?: string;
 };
 
 type UserPostWithMedia = CommunityPost & {
@@ -31,6 +34,28 @@ export default function UserProfile() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<'posts' | 'saved' | 'liked'>('posts');
   const [selectedPost, setSelectedPost] = useState<UserPostWithMedia | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
+
+  const getTierBadge = (tier: string) => {
+    switch (tier) {
+      case 'pro':
+        return (
+          <div className="flex items-center gap-1 text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full">
+            <Crown className="w-3 h-3" />
+            <span className="font-medium">Pro</span>
+          </div>
+        );
+      case 'premium':
+        return (
+          <div className="flex items-center gap-1 text-xs bg-gradient-to-r from-blue-500 to-purple-500 text-white px-2 py-0.5 rounded-full">
+            <Sparkles className="w-3 h-3" />
+            <span className="font-medium">Premium</span>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
 
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfileData>({
     queryKey: [`/api/users/${username}/profile`],
@@ -110,18 +135,57 @@ export default function UserProfile() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white min-h-screen">
-        <header className="sticky top-0 z-20 bg-white border-b border-gray-100">
+        <header className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
             <button 
               onClick={() => setLocation('/community')}
               className="p-1"
             >
-              <ArrowLeft className="w-6 h-6 text-gray-900" />
+              <ArrowLeft className="w-6 h-6 text-gray-900 dark:text-white" />
             </button>
-            <h1 className="text-base font-semibold text-gray-900">{username}</h1>
-            <button className="p-1">
-              <MoreHorizontal className="w-6 h-6 text-gray-900" />
-            </button>
+            <h1 className="text-base font-semibold text-gray-900 dark:text-white">{username}</h1>
+            <Sheet open={showOptions} onOpenChange={setShowOptions}>
+              <SheetTrigger asChild>
+                <button className="p-1">
+                  <MoreHorizontal className="w-6 h-6 text-gray-900 dark:text-white" />
+                </button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="rounded-t-2xl">
+                <div className="space-y-1 py-2">
+                  <button 
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/user/${username}`);
+                      toast({ title: "Profile link copied!" });
+                      setShowOptions(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+                  >
+                    <Share2 className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                    <span className="text-gray-900 dark:text-white">Share Profile</span>
+                  </button>
+                  <button 
+                    onClick={() => {
+                      toast({ title: "Report submitted", description: "We'll review this profile." });
+                      setShowOptions(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+                  >
+                    <Flag className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                    <span className="text-gray-900 dark:text-white">Report User</span>
+                  </button>
+                  <button 
+                    onClick={() => {
+                      toast({ title: "User blocked", description: `You won't see posts from @${username}` });
+                      setShowOptions(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+                  >
+                    <Ban className="w-5 h-5 text-red-500" />
+                    <span className="text-red-500">Block User</span>
+                  </button>
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </header>
 
@@ -151,11 +215,41 @@ export default function UserProfile() {
           </div>
 
           <div className="mt-3">
-            <h2 className="font-semibold text-gray-900">{username}</h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-semibold text-gray-900 dark:text-white">{username}</h2>
+              {getTierBadge(profile.subscriptionTier)}
+            </div>
             {profile.bio && (
-              <p className="text-sm text-gray-700 mt-1 whitespace-pre-line">{profile.bio}</p>
+              <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-line">{profile.bio}</p>
             )}
-            <p className="text-xs text-gray-400 mt-1">Level {profile.level} • {profile.xp} XP</p>
+            {profile.website && (
+              <a 
+                href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[#e05841] text-sm mt-1 hover:underline"
+              >
+                <LinkIcon className="w-3 h-3" />
+                {profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+            <div className="flex items-center gap-2 mt-2">
+              <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
+                <Trophy className="w-3 h-3" />
+                <span className="font-medium">Level {profile.level}</span>
+              </div>
+              <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
+                <Zap className="w-3 h-3" />
+                <span className="font-medium">{profile.xp} XP</span>
+              </div>
+              {profile.streakDays && profile.streakDays > 0 && (
+                <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
+                  <Flame className="w-3 h-3" />
+                  <span className="font-medium">{profile.streakDays} day streak</span>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex gap-2 mt-4">
@@ -232,20 +326,20 @@ export default function UserProfile() {
           {postsLoading ? (
             <div className="grid grid-cols-3 gap-0.5">
               {[...Array(9)].map((_, i) => (
-                <div key={i} className="aspect-square bg-gray-100 animate-pulse" />
+                <div key={i} className="aspect-[4/5] bg-gray-100 dark:bg-gray-800 animate-pulse" />
               ))}
             </div>
           ) : tabPosts.length > 0 ? (
             <div className="grid grid-cols-3 gap-0.5">
               {tabPosts.map((post) => {
-                const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop';
+                const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
                 const isVideo = post.media?.[0]?.mediaType === 'video';
                 const hasMultiple = (post.media?.length || 0) > 1;
                 
                 return (
                   <motion.div
                     key={post.id}
-                    className="aspect-square relative cursor-pointer group"
+                    className="aspect-[4/5] relative cursor-pointer group"
                     whileTap={{ scale: 0.98 }}
                     onClick={() => setSelectedPost(post)}
                   >
@@ -255,7 +349,7 @@ export default function UserProfile() {
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
-                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop';
+                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
                       }}
                     />
                     

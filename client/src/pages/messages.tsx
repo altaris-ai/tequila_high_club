@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
@@ -8,8 +8,11 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles } from "lucide-react";
-import { Link, useRoute } from "wouter";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles, Image, Smile, Mic, Camera, Heart, ThumbsUp, Plus, MoreHorizontal, Phone, Video } from "lucide-react";
+import { Link, useRoute, useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import type { Conversation, Message, User } from "@shared/schema";
 
 interface ConversationWithDetails extends Conversation {
@@ -18,13 +21,20 @@ interface ConversationWithDetails extends Conversation {
   unreadCount: number;
 }
 
+const QUICK_REACTIONS = ['❤️', '🔥', '👍', '😂', '😮', '😢'];
+
 export default function Messages() {
-  const [selectedConversation, setSelectedConversation] = useState<number | null>(null);
+  const [, setLocation] = useLocation();
   const [messageInput, setMessageInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showMediaOptions, setShowMediaOptions] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  const [selectedMessage, setSelectedMessage] = useState<number | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, params] = useRoute("/messages/:conversationId");
   
-  const conversationId = params?.conversationId ? parseInt(params.conversationId) : selectedConversation;
+  const conversationId = params?.conversationId ? parseInt(params.conversationId) : null;
 
   const { data: conversations = [], isLoading: conversationsLoading } = useQuery<ConversationWithDetails[]>({
     queryKey: ["/api/messages/conversations"],
@@ -45,17 +55,50 @@ export default function Messages() {
       await apiRequest("POST", "/api/messages/send", data);
     },
     onSuccess: () => {
+      hapticSuccess();
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
       setMessageInput("");
     },
   });
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    if (messageInput.length > 0) {
+      setIsTyping(true);
+      const timeout = setTimeout(() => setIsTyping(false), 2000);
+      return () => clearTimeout(timeout);
+    }
+  }, [messageInput]);
+
   const handleSendMessage = () => {
     if (!messageInput.trim() || !conversationId) return;
     sendMessageMutation.mutate({
       conversationId,
       content: messageInput.trim(),
+    });
+  };
+
+  const handleQuickReact = (emoji: string, messageId: number) => {
+    hapticFeedback('medium');
+    setSelectedMessage(null);
+    if (conversationId) {
+      sendMessageMutation.mutate({
+        conversationId,
+        content: `Reacted ${emoji} to a message`,
+      });
+    }
+  };
+
+  const sendQuickReaction = (emoji: string) => {
+    if (!conversationId) return;
+    hapticFeedback('medium');
+    sendMessageMutation.mutate({
+      conversationId,
+      content: emoji,
     });
   };
 
@@ -72,92 +115,122 @@ export default function Messages() {
   const getTierBadge = (tier: string) => {
     switch (tier) {
       case 'pro':
-        return <Badge className="ml-2 bg-gradient-to-r from-purple-500 to-pink-500"><Crown className="w-3 h-3 mr-1" />Pro</Badge>;
+        return <Badge className="ml-2 bg-gradient-to-r from-purple-500 to-pink-500 text-[10px] px-1.5 py-0"><Crown className="w-2.5 h-2.5 mr-0.5" />Pro</Badge>;
       case 'premium':
-        return <Badge className="ml-2 bg-gradient-to-r from-blue-500 to-purple-500"><Sparkles className="w-3 h-3 mr-1" />Premium</Badge>;
-      case 'basic':
-        return <Badge className="ml-2 bg-green-500">Basic</Badge>;
+        return <Badge className="ml-2 bg-gradient-to-r from-blue-500 to-purple-500 text-[10px] px-1.5 py-0"><Sparkles className="w-2.5 h-2.5 mr-0.5" />Premium</Badge>;
       default:
         return null;
     }
   };
 
   if (!conversationId) {
-    // Conversation list view
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="sticky top-0 bg-white border-b z-10">
-          <div className="flex items-center p-4">
-            <Link href="/community">
-              <Button variant="ghost" size="icon">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <h1 className="text-xl font-semibold ml-2">Messages</h1>
-            <Link href="/messages/new" className="ml-auto">
-              <Button variant="ghost" size="icon">
+      <div className="min-h-screen bg-white dark:bg-black flex flex-col">
+        <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 z-10">
+          <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Link href="/community">
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+              </Link>
+              <h1 className="text-xl font-bold">Messages</h1>
+            </div>
+            <Link href="/messages/new">
+              <Button variant="ghost" size="icon" className="h-8 w-8">
                 <MessageSquarePlus className="h-5 w-5" />
               </Button>
             </Link>
           </div>
           <div className="px-4 pb-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input
-                placeholder="Search conversations..."
+                placeholder="Search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
+                className="pl-10 bg-gray-100 dark:bg-gray-800 border-0 rounded-full h-9"
               />
             </div>
           </div>
         </div>
 
-        <div className="p-4">
+        <div className="flex-1 overflow-y-auto">
           {conversationsLoading ? (
-            <div className="text-center py-8 text-gray-500">Loading conversations...</div>
+            <div className="px-4 py-2 space-y-2">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex items-center gap-3 p-2">
+                  <div className="w-14 h-14 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-24 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+                    <div className="h-3 w-40 bg-gray-100 dark:bg-gray-800 rounded animate-pulse" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : filteredConversations.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-500 mb-4">No conversations yet</p>
+            <div className="flex flex-col items-center justify-center py-20">
+              <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
+                <Send className="w-8 h-8 text-gray-400 -rotate-45" />
+              </div>
+              <h3 className="font-semibold text-lg mb-1">Your Messages</h3>
+              <p className="text-gray-500 text-sm text-center px-8 mb-4">Send private messages to a friend or group</p>
               <Link href="/messages/new">
-                <Button>Start a Conversation</Button>
+                <Button className="bg-[#e05841] hover:bg-[#d04731] rounded-lg">Send Message</Button>
               </Link>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div>
               {filteredConversations.map((conversation) => {
                 const otherUser = getOtherParticipant(conversation);
                 if (!otherUser) return null;
 
                 return (
-                  <Link key={conversation.id} href={`/messages/${conversation.id}`}>
-                    <Card className="cursor-pointer hover:bg-gray-50 transition-colors">
-                      <CardContent className="p-4">
-                        <div className="flex items-start space-x-3">
-                          <Avatar className="h-12 w-12">
+                  <motion.div 
+                    key={conversation.id}
+                    whileTap={{ backgroundColor: 'rgba(0,0,0,0.05)' }}
+                  >
+                    <Link href={`/messages/${conversation.id}`}>
+                      <div className="flex items-center gap-3 px-4 py-3">
+                        <div className="relative">
+                          <Avatar className="h-14 w-14 ring-2 ring-offset-2 ring-[#e05841]/0 hover:ring-[#e05841]/30 transition-all">
                             <AvatarImage src={otherUser.avatar || undefined} />
-                            <AvatarFallback>{otherUser.username[0].toUpperCase()}</AvatarFallback>
+                            <AvatarFallback className="bg-gradient-to-br from-gray-200 to-gray-300 text-gray-600">
+                              {otherUser.username[0].toUpperCase()}
+                            </AvatarFallback>
                           </Avatar>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center">
-                              <h3 className="font-semibold truncate">{otherUser.username}</h3>
+                          {otherUser.subscriptionTier === 'pro' && (
+                            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                              <Crown className="w-3 h-3 text-white" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1">
+                              <h3 className="font-semibold text-[15px]">{otherUser.username}</h3>
                               {getTierBadge(otherUser.subscriptionTier)}
-                              {conversation.unreadCount > 0 && (
-                                <Badge className="ml-auto bg-red-500 text-white">
-                                  {conversation.unreadCount}
-                                </Badge>
-                              )}
                             </div>
                             {conversation.lastMessage && (
-                              <p className="text-sm text-gray-600 truncate mt-1">
+                              <span className="text-xs text-gray-400">
+                                {new Date(conversation.lastMessage.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between mt-0.5">
+                            {conversation.lastMessage && (
+                              <p className={`text-sm truncate max-w-[200px] ${conversation.unreadCount > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-500'}`}>
                                 {conversation.lastMessage.content}
                               </p>
                             )}
+                            {conversation.unreadCount > 0 && (
+                              <span className="w-2 h-2 rounded-full bg-[#e05841] flex-shrink-0" />
+                            )}
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
+                      </div>
+                    </Link>
+                  </motion.div>
                 );
               })}
             </div>
@@ -167,85 +240,268 @@ export default function Messages() {
     );
   }
 
-  // Conversation detail view
   const currentConversation = conversations.find(c => c.id === conversationId);
   const otherUser = currentConversation ? getOtherParticipant(currentConversation) : null;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="sticky top-0 bg-white border-b z-10">
-        <div className="flex items-center p-4">
-          <Link href="/messages">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
-          {otherUser && (
-            <div className="flex items-center ml-2">
-              <Avatar className="h-8 w-8 mr-2">
-                <AvatarImage src={otherUser.avatar || undefined} />
-                <AvatarFallback>{otherUser.username[0].toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <div>
-                <div className="flex items-center">
-                  <h1 className="text-lg font-semibold">{otherUser.username}</h1>
-                  {getTierBadge(otherUser.subscriptionTier)}
+    <div className="min-h-screen bg-white dark:bg-black flex flex-col">
+      <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 z-10">
+        <div className="flex items-center justify-between px-2 py-2">
+          <div className="flex items-center">
+            <Link href="/messages">
+              <Button variant="ghost" size="icon" className="h-9 w-9">
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </Link>
+            {otherUser && (
+              <motion.div 
+                className="flex items-center gap-2 ml-1 cursor-pointer"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setLocation(`/user/${otherUser.username}`)}
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={otherUser.avatar || undefined} />
+                  <AvatarFallback>{otherUser.username[0].toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <div className="flex items-center gap-1">
+                    <h1 className="text-base font-semibold">{otherUser.username}</h1>
+                    {otherUser.subscriptionTier === 'pro' && <Crown className="w-3 h-3 text-purple-500" />}
+                  </div>
+                  <p className="text-[11px] text-green-500">Active now</p>
                 </div>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="h-9 w-9">
+              <Phone className="h-5 w-5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9">
+              <Video className="h-5 w-5" />
+            </Button>
+          </div>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4">
+      <ScrollArea className="flex-1 px-4 py-3">
         {messagesLoading ? (
-          <div className="text-center py-8 text-gray-500">Loading messages...</div>
+          <div className="flex justify-center py-8">
+            <div className="w-8 h-8 border-2 border-gray-200 border-t-[#e05841] rounded-full animate-spin" />
+          </div>
         ) : messages.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">Start a conversation</div>
+          <div className="flex flex-col items-center justify-center py-12">
+            {otherUser && (
+              <>
+                <Avatar className="h-20 w-20 mb-4">
+                  <AvatarImage src={otherUser.avatar || undefined} />
+                  <AvatarFallback className="text-2xl">{otherUser.username[0].toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <h3 className="font-semibold text-lg">{otherUser.username}</h3>
+                <p className="text-sm text-gray-500 mt-1">Start a conversation</p>
+              </>
+            )}
+          </div>
         ) : (
-          <div className="space-y-4">
-            {messages.map((message) => {
-              const isOwnMessage = message.senderId === 1;
-              return (
-                <div
-                  key={message.id}
-                  className={`flex ${isOwnMessage ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[70%] rounded-lg p-3 ${
-                      isOwnMessage
-                        ? "bg-red-500 text-white"
-                        : "bg-white border"
-                    }`}
-                  >
-                    <p className="text-sm">{message.content}</p>
-                    <p className={`text-xs mt-1 ${isOwnMessage ? "text-red-100" : "text-gray-500"}`}>
-                      {new Date(message.createdAt).toLocaleTimeString()}
-                    </p>
+          <div className="space-y-1">
+            {isTyping && otherUser && (
+              <div className="flex items-center gap-2 mb-2">
+                <Avatar className="h-7 w-7">
+                  <AvatarImage src={otherUser.avatar || undefined} />
+                  <AvatarFallback className="text-xs">{otherUser.username[0]}</AvatarFallback>
+                </Avatar>
+                <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-2">
+                  <div className="flex gap-1">
+                    <motion.span 
+                      className="w-2 h-2 bg-gray-400 rounded-full"
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 1, repeat: Infinity, delay: 0 }}
+                    />
+                    <motion.span 
+                      className="w-2 h-2 bg-gray-400 rounded-full"
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 1, repeat: Infinity, delay: 0.2 }}
+                    />
+                    <motion.span 
+                      className="w-2 h-2 bg-gray-400 rounded-full"
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 1, repeat: Infinity, delay: 0.4 }}
+                    />
                   </div>
                 </div>
+              </div>
+            )}
+            {messages.map((message, index) => {
+              const isOwnMessage = message.senderId === 1;
+              const showAvatar = !isOwnMessage && (index === 0 || messages[index - 1].senderId !== message.senderId);
+              const isEmoji = /^[\p{Emoji}]+$/u.test(message.content) && message.content.length <= 8;
+              
+              return (
+                <motion.div
+                  key={message.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`flex ${isOwnMessage ? "justify-end" : "justify-start"} items-end gap-2`}
+                >
+                  {!isOwnMessage && (
+                    <div className="w-7 flex-shrink-0">
+                      {showAvatar && otherUser && (
+                        <Avatar className="h-7 w-7">
+                          <AvatarImage src={otherUser.avatar || undefined} />
+                          <AvatarFallback className="text-xs">{otherUser.username[0]}</AvatarFallback>
+                        </Avatar>
+                      )}
+                    </div>
+                  )}
+                  
+                  <motion.div
+                    className="relative group"
+                    onDoubleClick={() => {
+                      hapticFeedback('medium');
+                      if (conversationId) {
+                        sendMessageMutation.mutate({ conversationId, content: '❤️' });
+                      }
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      hapticFeedback('light');
+                      setSelectedMessage(selectedMessage === message.id ? null : message.id);
+                    }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    {isEmoji ? (
+                      <div className="text-4xl py-1">{message.content}</div>
+                    ) : (
+                      <div
+                        className={`max-w-[260px] rounded-2xl px-4 py-2.5 ${
+                          isOwnMessage
+                            ? "bg-[#e05841] text-white"
+                            : "bg-gray-100 dark:bg-gray-800"
+                        }`}
+                      >
+                        <p className="text-[15px] leading-relaxed">{message.content}</p>
+                      </div>
+                    )}
+                    
+                    <AnimatePresence>
+                      {selectedMessage === message.id && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.8, y: 10 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.8 }}
+                          className="absolute -top-12 left-0 right-0 flex justify-center"
+                        >
+                          <div className="bg-white dark:bg-gray-800 rounded-full shadow-lg px-2 py-1 flex gap-1">
+                            {QUICK_REACTIONS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                onClick={() => handleQuickReact(emoji, message.id)}
+                                className="w-8 h-8 flex items-center justify-center text-xl hover:scale-125 transition-transform"
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
+                </motion.div>
               );
             })}
+            <div ref={messagesEndRef} />
           </div>
         )}
       </ScrollArea>
 
-      <div className="sticky bottom-0 bg-white border-t p-4">
-        <div className="flex space-x-2">
-          <Input
-            placeholder="Type a message..."
-            value={messageInput}
-            onChange={(e) => setMessageInput(e.target.value)}
-            onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
-            className="flex-1"
-          />
-          <Button 
-            onClick={handleSendMessage} 
-            disabled={!messageInput.trim() || sendMessageMutation.isPending}
-            className="bg-red-500 hover:bg-red-600"
-          >
-            <Send className="h-4 w-4" />
-          </Button>
+      <div className="sticky bottom-0 bg-white dark:bg-black border-t border-gray-100 dark:border-gray-800 px-3 py-2 safe-area-pb">
+        <div className="flex items-center gap-2">
+          <Sheet open={showMediaOptions} onOpenChange={setShowMediaOptions}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full bg-[#e05841] text-white hover:bg-[#d04731]">
+                <Plus className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="bottom" className="rounded-t-2xl">
+              <div className="grid grid-cols-4 gap-4 py-4">
+                <button className="flex flex-col items-center gap-2" onClick={() => { hapticFeedback('light'); setShowMediaOptions(false); }}>
+                  <div className="w-14 h-14 rounded-full bg-purple-500 flex items-center justify-center">
+                    <Image className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs">Photo</span>
+                </button>
+                <button className="flex flex-col items-center gap-2" onClick={() => { hapticFeedback('light'); setShowMediaOptions(false); }}>
+                  <div className="w-14 h-14 rounded-full bg-pink-500 flex items-center justify-center">
+                    <Camera className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs">Camera</span>
+                </button>
+                <button className="flex flex-col items-center gap-2" onClick={() => { hapticFeedback('light'); setShowMediaOptions(false); }}>
+                  <div className="w-14 h-14 rounded-full bg-orange-500 flex items-center justify-center">
+                    <span className="text-xl">GIF</span>
+                  </div>
+                  <span className="text-xs">GIF</span>
+                </button>
+                <button className="flex flex-col items-center gap-2" onClick={() => { hapticFeedback('light'); setShowMediaOptions(false); }}>
+                  <div className="w-14 h-14 rounded-full bg-green-500 flex items-center justify-center">
+                    <Mic className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs">Voice</span>
+                </button>
+              </div>
+            </SheetContent>
+          </Sheet>
+          
+          <div className="flex-1 relative">
+            <Input
+              placeholder="Message..."
+              value={messageInput}
+              onChange={(e) => setMessageInput(e.target.value)}
+              onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
+              className="rounded-full border-gray-200 dark:border-gray-700 pr-10 h-10"
+            />
+            <button 
+              onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+              className="absolute right-3 top-1/2 -translate-y-1/2"
+            >
+              <Smile className="h-5 w-5 text-gray-400" />
+            </button>
+          </div>
+          
+          {messageInput.trim() ? (
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+            >
+              <Button 
+                onClick={handleSendMessage} 
+                disabled={sendMessageMutation.isPending}
+                size="icon"
+                className="h-10 w-10 rounded-full bg-[#e05841] hover:bg-[#d04731]"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </motion.div>
+          ) : (
+            <div className="flex items-center gap-1">
+              <Button 
+                variant="ghost" 
+                size="icon"
+                className="h-10 w-10"
+                onClick={() => sendQuickReaction('❤️')}
+              >
+                <Heart className="h-6 w-6 text-[#e05841]" />
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                className="h-10 w-10"
+                onClick={() => sendQuickReaction('👍')}
+              >
+                <ThumbsUp className="h-6 w-6 text-gray-500" />
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

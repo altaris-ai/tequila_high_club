@@ -5,6 +5,9 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { motion } from "framer-motion";
+import { hapticFeedback } from "@/lib/haptics";
+import CreateStoryModal from "./create-story-modal";
 
 type Story = {
   id: number;
@@ -37,6 +40,7 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
   const [storyIndex, setStoryIndex] = useState(0);
   const [replyText, setReplyText] = useState("");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const { data: stories = [], isLoading } = useQuery<Story[]>({
     queryKey: ["/api/stories", currentUserId],
@@ -145,12 +149,19 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   return (
     <>
       <div className="flex space-x-4 px-4 py-4 overflow-x-auto scrollbar-hide bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-        <button className="flex flex-col items-center space-y-1.5 flex-shrink-0 group">
-          <div className="relative w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all group-hover:border-brand-red group-hover:scale-105 group-active:scale-95">
-            <Plus className="w-6 h-6 text-gray-400 group-hover:text-brand-red transition-colors" />
+        <motion.button 
+          onClick={() => {
+            hapticFeedback('medium');
+            setIsCreateOpen(true);
+          }}
+          className="flex flex-col items-center space-y-1.5 flex-shrink-0 group"
+          whileTap={{ scale: 0.95 }}
+        >
+          <div className="relative w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all group-hover:border-[#e05841] group-hover:scale-105 group-active:scale-95">
+            <Plus className="w-6 h-6 text-gray-400 group-hover:text-[#e05841] transition-colors" />
           </div>
           <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Your Story</span>
-        </button>
+        </motion.button>
 
         {storyGroups.map((group, idx) => (
           <button
@@ -295,6 +306,11 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
           )}
         </DialogContent>
       </Dialog>
+
+      <CreateStoryModal 
+        isOpen={isCreateOpen} 
+        onClose={() => setIsCreateOpen(false)} 
+      />
     </>
   );
 }

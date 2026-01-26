@@ -1,7 +1,9 @@
 import { useState, useRef } from "react";
-import { X, Camera, Image, Video, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, Camera, Image, Video, ChevronLeft, ChevronRight, MapPin, AtSign, Hash, Music2, Smile, Loader2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { motion, AnimatePresence } from "framer-motion";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 
 interface MediaItem {
   file: File;
@@ -16,37 +18,34 @@ interface CreatePostModalProps {
 }
 
 export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProps) {
+  const [step, setStep] = useState<'select' | 'edit' | 'caption'>('select');
   const [content, setContent] = useState("");
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
+  const [location, setLocation] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const createPostMutation = useMutation({
     mutationFn: async (data: { content: string; mediaItems: MediaItem[] }) => {
-      // First create the post
       const postResponse = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 1, // TODO: Get from auth context
+          userId: 1,
           content: data.content,
-          imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null, // Use first media as legacy imageUrl
+          imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
         }),
       });
 
       if (!postResponse.ok) throw new Error('Failed to create post');
       const post = await postResponse.json();
 
-      // Upload all media items in parallel for faster processing
       if (data.mediaItems.length > 0) {
         const uploadPromises = data.mediaItems.map(async (mediaItem, index) => {
-          // Optimize file before conversion to reduce upload time
           const optimizedFile = await optimizeMediaFile(mediaItem.file, mediaItem.type);
           
-          // Convert optimized file to base64 for proper storage
           const base64Data = await new Promise<string>((resolve) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result as string);
@@ -69,67 +68,53 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           return mediaResponse.json();
         });
 
-        // Wait for all uploads to complete
         await Promise.all(uploadPromises);
       }
 
       return post;
     },
     onSuccess: () => {
+      hapticSuccess();
       queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
-      toast({ title: "Post created successfully!" });
-      onClose();
-      setContent("");
-      setMediaItems([]);
-      setCurrentMediaIndex(0);
+      toast({ title: "Post shared!" });
+      handleClose();
     },
     onError: () => {
-      toast({ 
-        title: "Failed to create post",
-        description: "Please try again.",
-        variant: "destructive"
-      });
+      toast({ title: "Failed to create post", variant: "destructive" });
     },
   });
 
-  // Optimize media files to reduce upload time
   const optimizeMediaFile = async (file: File, type: 'image' | 'video'): Promise<File> => {
-    if (type === 'image') {
-      // Compress images larger than 2MB
-      if (file.size > 2 * 1024 * 1024) {
-        return new Promise((resolve) => {
-          const canvas = document.createElement('canvas');
-          const ctx = canvas.getContext('2d')!;
-          const img = document.createElement('img');
+    if (type === 'image' && file.size > 2 * 1024 * 1024) {
+      return new Promise((resolve) => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d')!;
+        const img = document.createElement('img');
+        
+        img.onload = () => {
+          const maxSize = 1920;
+          let { width, height } = img;
           
-          img.onload = () => {
-            // Calculate new dimensions (max 1920x1920)
-            const maxSize = 1920;
-            let { width, height } = img;
-            
-            if (width > height && width > maxSize) {
-              height = (height * maxSize) / width;
-              width = maxSize;
-            } else if (height > maxSize) {
-              width = (width * maxSize) / height;
-              height = maxSize;
-            }
-            
-            canvas.width = width;
-            canvas.height = height;
-            ctx.drawImage(img, 0, 0, width, height);
-            
-            canvas.toBlob((blob) => {
-              resolve(new File([blob!], file.name, { type: 'image/jpeg' }));
-            }, 'image/jpeg', 0.8);
-          };
+          if (width > height && width > maxSize) {
+            height = (height * maxSize) / width;
+            width = maxSize;
+          } else if (height > maxSize) {
+            width = (width * maxSize) / height;
+            height = maxSize;
+          }
           
-          img.src = URL.createObjectURL(file);
-        });
-      }
+          canvas.width = width;
+          canvas.height = height;
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          canvas.toBlob((blob) => {
+            resolve(new File([blob!], file.name, { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.8);
+        };
+        
+        img.src = URL.createObjectURL(file);
+      });
     }
-    
-    // Return original file if no optimization needed
     return file;
   };
 
@@ -153,24 +138,20 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           else if (Math.abs(ratio - 4/5) < 0.1) resolve('4:5');
           else if (Math.abs(ratio - 16/9) < 0.1) resolve('16:9');
           else if (Math.abs(ratio - 9/16) < 0.1) resolve('9:16');
-          else resolve(ratio > 1 ? '16:9' : '9:16');
+          else resolve(ratio > 1 ? '16:9' : '4:5');
         };
         img.src = URL.createObjectURL(file);
       }
     });
   };
 
-  const handleFileSelect = async (files: FileList | null, type: 'image' | 'video') => {
+  const handleFileSelect = async (files: FileList | null) => {
     if (!files) return;
+    hapticFeedback('light');
 
     for (let i = 0; i < Math.min(files.length, 10 - mediaItems.length); i++) {
       const file = files[i];
-      
-      // Validate file type
-      if (type === 'image' && !file.type.startsWith('image/')) continue;
-      if (type === 'video' && !file.type.startsWith('video/')) continue;
-
-      // Detect aspect ratio
+      const type = file.type.startsWith('video/') ? 'video' : 'image';
       const aspectRatio = await detectAspectRatio(file);
       
       const mediaItem: MediaItem = {
@@ -182,26 +163,30 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
 
       setMediaItems(prev => [...prev, mediaItem]);
     }
+    setStep('edit');
   };
 
   const removeMediaItem = (index: number) => {
+    hapticFeedback('light');
     setMediaItems(prev => {
       const newItems = prev.filter((_, i) => i !== index);
       if (currentMediaIndex >= newItems.length && newItems.length > 0) {
         setCurrentMediaIndex(newItems.length - 1);
       } else if (newItems.length === 0) {
         setCurrentMediaIndex(0);
+        setStep('select');
       }
       return newItems;
     });
   };
 
-  const nextMedia = () => {
-    setCurrentMediaIndex(prev => (prev + 1) % mediaItems.length);
-  };
-
-  const prevMedia = () => {
-    setCurrentMediaIndex(prev => (prev - 1 + mediaItems.length) % mediaItems.length);
+  const handleClose = () => {
+    setContent("");
+    setMediaItems([]);
+    setCurrentMediaIndex(0);
+    setStep('select');
+    setLocation("");
+    onClose();
   };
 
   const getAspectRatioClass = (aspectRatio: string) => {
@@ -210,160 +195,233 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
       case '4:5': return 'aspect-[4/5]';
       case '16:9': return 'aspect-video';
       case '9:16': return 'aspect-[9/16]';
-      default: return 'aspect-square';
+      default: return 'aspect-[4/5]';
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-end sm:items-center justify-center">
-      <div className="bg-white w-full max-w-lg mx-4 rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-100">
-          <h2 className="text-lg font-semibold">Create Post</h2>
-          <button onClick={onClose}>
-            <X className="w-6 h-6 text-gray-400" />
+    <AnimatePresence>
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black z-50 flex flex-col"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <button onClick={step === 'select' ? handleClose : () => setStep(step === 'caption' ? 'edit' : 'select')} className="text-white">
+            {step === 'select' ? <X className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
           </button>
+          <h2 className="text-white font-semibold text-lg">
+            {step === 'select' ? 'New Post' : step === 'edit' ? 'Edit' : 'New Post'}
+          </h2>
+          {step === 'select' ? (
+            <div className="w-6" />
+          ) : step === 'edit' ? (
+            <button 
+              onClick={() => setStep('caption')}
+              className="text-[#e05841] font-semibold"
+            >
+              Next
+            </button>
+          ) : (
+            <button 
+              onClick={() => createPostMutation.mutate({ content, mediaItems })}
+              disabled={createPostMutation.isPending}
+              className="text-[#e05841] font-semibold disabled:opacity-50"
+            >
+              {createPostMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Share'}
+            </button>
+          )}
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* Text Content */}
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Share your tequila experience..."
-            className="w-full h-24 p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
-            maxLength={500}
-          />
+        {step === 'select' && (
+          <div className="flex-1 flex flex-col items-center justify-center p-8">
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="text-center"
+            >
+              <div className="w-24 h-24 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-6">
+                <Camera className="w-12 h-12 text-white" />
+              </div>
+              <h3 className="text-white text-xl font-semibold mb-2">Create New Post</h3>
+              <p className="text-white/60 text-sm mb-8">Share photos and videos with your followers</p>
+              
+              <motion.button
+                onClick={() => fileInputRef.current?.click()}
+                className="bg-[#e05841] text-white px-8 py-3 rounded-lg font-semibold text-base"
+                whileTap={{ scale: 0.95 }}
+              >
+                Select from Gallery
+              </motion.button>
 
-          {/* Media Preview */}
-          {mediaItems.length > 0 && (
-            <div className="mt-4">
-              <div className="relative">
-                <div className={`relative ${getAspectRatioClass(mediaItems[currentMediaIndex].aspectRatio)} rounded-lg overflow-hidden bg-gray-100`}>
-                  {mediaItems[currentMediaIndex].type === 'video' ? (
-                    <video
-                      src={mediaItems[currentMediaIndex].preview}
-                      className="w-full h-full object-cover"
-                      controls
-                    />
-                  ) : (
-                    <img
-                      src={mediaItems[currentMediaIndex].preview}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-                  
-                  {/* Remove button */}
-                  <button
-                    onClick={() => removeMediaItem(currentMediaIndex)}
-                    className="absolute top-2 right-2 bg-black bg-opacity-50 text-white p-1 rounded-full"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-
-                  {/* Navigation arrows for multiple media */}
-                  {mediaItems.length > 1 && (
-                    <>
-                      <button
-                        onClick={prevMedia}
-                        className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full"
-                      >
-                        <ChevronLeft className="w-5 h-5" />
-                      </button>
-                      <button
-                        onClick={nextMedia}
-                        className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full"
-                      >
-                        <ChevronRight className="w-5 h-5" />
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {/* Media indicators */}
-                {mediaItems.length > 1 && (
-                  <div className="flex justify-center mt-2 space-x-1">
-                    {mediaItems.map((_, index) => (
-                      <button
-                        key={index}
-                        onClick={() => setCurrentMediaIndex(index)}
-                        className={`w-2 h-2 rounded-full ${
-                          index === currentMediaIndex ? 'bg-brand-red' : 'bg-gray-300'
-                        }`}
-                      />
-                    ))}
+              <div className="flex items-center gap-6 mt-8 justify-center">
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex flex-col items-center gap-2 text-white/70 hover:text-white transition-colors"
+                >
+                  <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
+                    <Image className="w-6 h-6" />
                   </div>
-                )}
+                  <span className="text-xs">Photo</span>
+                </button>
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex flex-col items-center gap-2 text-white/70 hover:text-white transition-colors"
+                >
+                  <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
+                    <Video className="w-6 h-6" />
+                  </div>
+                  <span className="text-xs">Video</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
 
-                {/* Aspect ratio indicator */}
-                <div className="mt-2 text-xs text-gray-500 text-center">
-                  {mediaItems[currentMediaIndex].aspectRatio} • {mediaItems[currentMediaIndex].type}
-                </div>
+        {step === 'edit' && mediaItems.length > 0 && (
+          <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex items-center justify-center bg-black relative">
+              <div className={`relative w-full max-w-md ${getAspectRatioClass(mediaItems[currentMediaIndex].aspectRatio)}`}>
+                {mediaItems[currentMediaIndex].type === 'video' ? (
+                  <video
+                    src={mediaItems[currentMediaIndex].preview}
+                    className="w-full h-full object-contain"
+                    controls
+                    autoPlay
+                    muted
+                    loop
+                  />
+                ) : (
+                  <img
+                    src={mediaItems[currentMediaIndex].preview}
+                    alt="Preview"
+                    className="w-full h-full object-contain"
+                  />
+                )}
+                
+                <button
+                  onClick={() => removeMediaItem(currentMediaIndex)}
+                  className="absolute top-3 right-3 bg-black/60 text-white p-2 rounded-full"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+
+                {mediaItems.length > 1 && (
+                  <>
+                    <button
+                      onClick={() => setCurrentMediaIndex(prev => (prev - 1 + mediaItems.length) % mediaItems.length)}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 text-white p-2 rounded-full"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={() => setCurrentMediaIndex(prev => (prev + 1) % mediaItems.length)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 text-white p-2 rounded-full"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-          )}
 
-          {/* Media Upload Buttons */}
-          <div className="mt-4 flex space-x-3">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={mediaItems.length >= 10}
-              className="flex-1 flex items-center justify-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Image className="w-5 h-5 mr-2 text-gray-600" />
-              <span className="text-sm text-gray-600">Photo</span>
-            </button>
-            
-            <button
-              onClick={() => videoInputRef.current?.click()}
-              disabled={mediaItems.length >= 10}
-              className="flex-1 flex items-center justify-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Video className="w-5 h-5 mr-2 text-gray-600" />
-              <span className="text-sm text-gray-600">Video</span>
-            </button>
-          </div>
+            {mediaItems.length > 1 && (
+              <div className="flex justify-center py-3 gap-1.5 bg-black">
+                {mediaItems.map((_, index) => (
+                  <button
+                    key={index}
+                    onClick={() => setCurrentMediaIndex(index)}
+                    className={`w-2 h-2 rounded-full transition-all ${
+                      index === currentMediaIndex ? 'bg-[#e05841] w-4' : 'bg-white/40'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
 
-          {mediaItems.length > 0 && (
-            <div className="mt-2 text-xs text-gray-500 text-center">
-              {mediaItems.length}/10 media items
+            <div className="p-4 bg-gray-900 border-t border-white/10">
+              <div className="flex items-center gap-3">
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={mediaItems.length >= 10}
+                  className="flex items-center gap-2 bg-white/10 px-4 py-2 rounded-lg text-white text-sm disabled:opacity-50"
+                >
+                  <Image className="w-4 h-4" />
+                  Add More
+                </button>
+                <span className="text-white/50 text-sm">{mediaItems.length}/10</span>
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Footer */}
-        <div className="p-4 border-t border-gray-100">
-          <button
-            onClick={() => createPostMutation.mutate({ content, mediaItems })}
-            disabled={!content.trim() || createPostMutation.isPending}
-            className="w-full bg-brand-red text-white py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {createPostMutation.isPending ? 'Uploading Content...' : 'Share Post'}
-          </button>
-        </div>
+        {step === 'caption' && (
+          <div className="flex-1 flex flex-col bg-gray-900">
+            <div className="flex p-4 gap-4 border-b border-white/10">
+              {mediaItems.length > 0 && (
+                <div className="w-16 h-20 rounded overflow-hidden flex-shrink-0">
+                  <img 
+                    src={mediaItems[0].preview} 
+                    alt="" 
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Write a caption..."
+                className="flex-1 bg-transparent text-white placeholder:text-white/40 resize-none outline-none text-base"
+                rows={4}
+                maxLength={2200}
+                autoFocus
+              />
+            </div>
 
-        {/* Hidden file inputs */}
+            <div className="flex-1 overflow-y-auto">
+              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
+                <div className="flex items-center gap-3">
+                  <MapPin className="w-5 h-5 text-white/60" />
+                  <span>Add location</span>
+                </div>
+                <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
+              </button>
+
+              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
+                <div className="flex items-center gap-3">
+                  <AtSign className="w-5 h-5 text-white/60" />
+                  <span>Tag people</span>
+                </div>
+                <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
+              </button>
+
+              <button className="w-full flex items-center justify-between p-4 text-white border-b border-white/10 hover:bg-white/5">
+                <div className="flex items-center gap-3">
+                  <Music2 className="w-5 h-5 text-white/60" />
+                  <span>Add music</span>
+                </div>
+                <ChevronLeft className="w-5 h-5 text-white/40 rotate-180" />
+              </button>
+            </div>
+
+            <div className="p-4 text-white/40 text-xs text-right border-t border-white/10">
+              {content.length}/2,200
+            </div>
+          </div>
+        )}
+
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
-          onChange={(e) => handleFileSelect(e.target.files, 'image')}
+          onChange={(e) => handleFileSelect(e.target.files)}
           className="hidden"
         />
-        <input
-          ref={videoInputRef}
-          type="file"
-          accept="video/*"
-          multiple
-          onChange={(e) => handleFileSelect(e.target.files, 'video')}
-          className="hidden"
-        />
-      </div>
-    </div>
+      </motion.div>
+    </AnimatePresence>
   );
 }

@@ -126,7 +126,7 @@ export default function MediaCarousel({ media, className = "", onMediaClick, pos
 
   return (
     <div className={`relative ${className}`} ref={containerRef}>
-      <div className="overflow-hidden rounded-lg" ref={emblaRef}>
+      <div className="overflow-hidden" ref={emblaRef}>
         <div className="flex">
           {media.map((item, index) => (
             <div 
