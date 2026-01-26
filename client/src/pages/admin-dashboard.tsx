@@ -567,7 +567,7 @@ export default function AdminDashboard() {
     const matchesSearch = event.title.toLowerCase().includes(eventSearch.toLowerCase()) ||
                           event.city?.toLowerCase().includes(eventSearch.toLowerCase()) ||
                           event.hostName.toLowerCase().includes(eventSearch.toLowerCase());
-    const matchesType = !eventTypeFilter || event.eventType === eventTypeFilter;
+    const matchesType = eventTypeFilter === "all" || !eventTypeFilter || event.eventType === eventTypeFilter;
     return matchesSearch && matchesType;
   }) || [];
 
@@ -1058,7 +1058,7 @@ export default function AdminDashboard() {
                       <SelectValue placeholder="All Types" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Types</SelectItem>
+                      <SelectItem value="all">All Types</SelectItem>
                       <SelectItem value="party">Party / Launch</SelectItem>
                       <SelectItem value="masterclass">Masterclass</SelectItem>
                       <SelectItem value="tasting">Tasting</SelectItem>
