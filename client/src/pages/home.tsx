@@ -160,7 +160,7 @@ function DesktopHome() {
                   className="flex-shrink-0 w-[220px] bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
                   style={{ scrollSnapAlign: 'start' }}
                 >
-                  <div className="aspect-square bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-4">
+                  <div className="aspect-square bg-white flex items-center justify-center p-4">
                     {tequila.imageUrl ? (
                       <img 
                         src={tequila.imageUrl} 
@@ -374,7 +374,7 @@ function DesktopHome() {
                   }`}>
                     {index + 1}
                   </div>
-                  <div className="w-14 h-14 bg-gradient-to-br from-amber-50 to-orange-50 rounded-lg flex items-center justify-center">
+                  <div className="w-14 h-14 bg-white rounded-lg flex items-center justify-center">
                     {tequila.imageUrl ? (
                       <img src={tequila.imageUrl} alt={tequila.name} className="max-h-12 max-w-12 object-contain" />
                     ) : (

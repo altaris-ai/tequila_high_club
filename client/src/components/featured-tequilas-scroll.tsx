@@ -55,7 +55,7 @@ export default function FeaturedTequilasScroll() {
         {tequilas.slice(0, 5).map((tequila) => (
           <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
             <div className="flex-shrink-0 w-[140px] premium-card-interactive overflow-hidden">
-              <div className="relative bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700">
+              <div className="relative bg-white dark:bg-gray-800">
                 <img 
                   src={tequila.imageUrl || "https://images.unsplash.com/photo-1613743983303-b3e89f8a2b80?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300"} 
                   alt={tequila.name}

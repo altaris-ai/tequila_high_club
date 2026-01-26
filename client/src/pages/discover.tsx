@@ -190,7 +190,7 @@ function DesktopDiscover() {
                               data-testid={`row-brand-${brand.id}`}
                             >
                               <div className="col-span-5 flex items-center gap-3">
-                                <div className="w-10 h-10 bg-gradient-to-br from-amber-50 to-orange-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                                   {brand.imageUrl ? (
                                     <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
                                   ) : (
