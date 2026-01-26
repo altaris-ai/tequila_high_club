@@ -278,6 +278,8 @@ export interface IStorage {
     unreadCount: number;
   })[]>;
   getOrCreateConversation(userId1: number, userId2: number): Promise<Conversation>;
+  getConversationParticipants(conversationId: number): Promise<ConversationParticipant[]>;
+  getMessage(messageId: number): Promise<Message | undefined>;
   getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]>;
   sendMessage(message: InsertMessage): Promise<Message>;
   markMessagesAsRead(conversationId: number, userId: number): Promise<void>;
@@ -337,6 +339,8 @@ export interface IStorage {
   getStory(id: number): Promise<Story | undefined>;
   viewStory(storyId: number, userId: number): Promise<void>;
   reactToStory(storyId: number, userId: number, emoji: string): Promise<StoryReaction>;
+  createStoryReply(storyId: number, userId: number, content: string): Promise<any>;
+  getStoryAnalytics(storyId: number): Promise<{ viewCount: number; reactionCount: number; replyCount: number; views: any[] }>;
   deleteExpiredStories(): Promise<void>;
   createStoryHighlight(highlight: InsertStoryHighlight): Promise<StoryHighlight>;
   addStoryToHighlight(highlightId: number, storyId: number): Promise<void>;
@@ -810,6 +814,8 @@ export class MemStorage implements IStorage {
   async getOrCreateConversation(userId1: number, userId2: number): Promise<Conversation> { 
     throw new Error("Not implemented"); 
   }
+  async getConversationParticipants(conversationId: number): Promise<ConversationParticipant[]> { return []; }
+  async getMessage(messageId: number): Promise<Message | undefined> { return undefined; }
   async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> { return []; }
   async sendMessage(message: InsertMessage): Promise<Message> { throw new Error("Not implemented"); }
   async markMessagesAsRead(conversationId: number, userId: number): Promise<void> {}
@@ -1697,6 +1703,22 @@ export class DatabaseStorage implements IStorage {
     
     return conversation;
   }
+
+  async getConversationParticipants(conversationId: number): Promise<ConversationParticipant[]> {
+    return await db
+      .select()
+      .from(conversationParticipants)
+      .where(eq(conversationParticipants.conversationId, conversationId));
+  }
+
+  async getMessage(messageId: number): Promise<Message | undefined> {
+    const [message] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.id, messageId))
+      .limit(1);
+    return message;
+  }
   
   async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> {
     // Mark messages as read
@@ -2289,6 +2311,43 @@ export class DatabaseStorage implements IStorage {
       .values({ storyId, userId, emoji })
       .returning();
     return reaction;
+  }
+
+  async createStoryReply(storyId: number, userId: number, content: string): Promise<any> {
+    const [reply] = await db
+      .insert(storyReplies)
+      .values({ storyId, userId, content })
+      .returning();
+    return reply;
+  }
+
+  async getStoryAnalytics(storyId: number): Promise<{ viewCount: number; reactionCount: number; replyCount: number; views: any[] }> {
+    const views = await db
+      .select()
+      .from(storyViews)
+      .leftJoin(users, eq(storyViews.userId, users.id))
+      .where(eq(storyViews.storyId, storyId));
+
+    const reactions = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(storyReactions)
+      .where(eq(storyReactions.storyId, storyId));
+
+    const replies = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(storyReplies)
+      .where(eq(storyReplies.storyId, storyId));
+
+    return {
+      viewCount: views.length,
+      reactionCount: Number(reactions[0]?.count || 0),
+      replyCount: Number(replies[0]?.count || 0),
+      views: views.map(v => ({
+        userId: v.story_views.userId,
+        viewedAt: v.story_views.viewedAt,
+        user: v.users ? { id: v.users.id, username: v.users.username, avatar: v.users.avatar } : null
+      }))
+    };
   }
 
   async deleteExpiredStories(): Promise<void> {

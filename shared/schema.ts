@@ -596,6 +596,175 @@ export type ConversationParticipant = typeof conversationParticipants.$inferSele
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
 
+// Message Reactions
+export const messageReactions = pgTable("message_reactions", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").notNull().references(() => messages.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Message Media (for images, videos, voice in DMs)
+export const messageMedia = pgTable("message_media", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").notNull().references(() => messages.id),
+  mediaType: text("media_type").notNull(), // image, video, voice, gif
+  mediaUrl: text("media_url").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  duration: integer("duration"), // for voice/video in seconds
+  width: integer("width"),
+  height: integer("height"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// User Presence (online status)
+export const userPresence = pgTable("user_presence", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  isOnline: boolean("is_online").default(false).notNull(),
+  lastSeen: timestamp("last_seen").defaultNow().notNull(),
+  typingInConversation: integer("typing_in_conversation"),
+});
+
+// Story Replies
+export const storyReplies = pgTable("story_replies", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  emoji: text("emoji"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Post Locations
+export const postLocations = pgTable("post_locations", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => communityPosts.id),
+  name: text("name").notNull(),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  address: text("address"),
+});
+
+// Post Tags (tag users in posts)
+export const postTags = pgTable("post_tags", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => communityPosts.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  x: real("x"), // position in image (0-1)
+  y: real("y"),
+});
+
+// Post Music
+export const postMusic = pgTable("post_music", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => communityPosts.id),
+  trackName: text("track_name").notNull(),
+  artistName: text("artist_name").notNull(),
+  previewUrl: text("preview_url"),
+  albumArt: text("album_art"),
+  durationMs: integer("duration_ms"),
+});
+
+// Comment Replies (nested comments)
+export const commentReplies = pgTable("comment_replies", {
+  id: serial("id").primaryKey(),
+  commentId: integer("comment_id").notNull().references(() => postComments.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  likes: integer("likes").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Saved Post Collections
+export const savedCollections = pgTable("saved_collections", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  coverImage: text("cover_image"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const savedCollectionPosts = pgTable("saved_collection_posts", {
+  id: serial("id").primaryKey(),
+  collectionId: integer("collection_id").notNull().references(() => savedCollections.id),
+  postId: integer("post_id").notNull().references(() => communityPosts.id),
+  addedAt: timestamp("added_at").defaultNow().notNull(),
+});
+
+// Notifications
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  type: text("type").notNull(), // like, comment, follow, mention, story_reply
+  actorId: integer("actor_id").references(() => users.id),
+  postId: integer("post_id").references(() => communityPosts.id),
+  storyId: integer("story_id").references(() => stories.id),
+  commentId: integer("comment_id").references(() => postComments.id),
+  content: text("content"),
+  isRead: boolean("is_read").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Schemas and Types for new tables
+export const insertMessageReactionSchema = createInsertSchema(messageReactions).pick({
+  messageId: true,
+  userId: true,
+  emoji: true,
+});
+export type InsertMessageReaction = z.infer<typeof insertMessageReactionSchema>;
+export type MessageReaction = typeof messageReactions.$inferSelect;
+
+export const insertMessageMediaSchema = createInsertSchema(messageMedia).pick({
+  messageId: true,
+  mediaType: true,
+  mediaUrl: true,
+  thumbnailUrl: true,
+  duration: true,
+});
+export type InsertMessageMedia = z.infer<typeof insertMessageMediaSchema>;
+export type MessageMedia = typeof messageMedia.$inferSelect;
+
+export const insertUserPresenceSchema = createInsertSchema(userPresence).pick({
+  userId: true,
+  isOnline: true,
+  typingInConversation: true,
+});
+export type InsertUserPresence = z.infer<typeof insertUserPresenceSchema>;
+export type UserPresence = typeof userPresence.$inferSelect;
+
+
+export const insertStoryReplySchema = createInsertSchema(storyReplies).pick({
+  storyId: true,
+  userId: true,
+  content: true,
+  emoji: true,
+});
+export type InsertStoryReply = z.infer<typeof insertStoryReplySchema>;
+export type StoryReply = typeof storyReplies.$inferSelect;
+
+export const insertPostLocationSchema = createInsertSchema(postLocations).pick({
+  postId: true,
+  name: true,
+  latitude: true,
+  longitude: true,
+  address: true,
+});
+export type InsertPostLocation = z.infer<typeof insertPostLocationSchema>;
+export type PostLocation = typeof postLocations.$inferSelect;
+
+export const insertNotificationSchema = createInsertSchema(notifications).pick({
+  userId: true,
+  type: true,
+  actorId: true,
+  postId: true,
+  storyId: true,
+  content: true,
+});
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
 // Advertising system tables
 export const advertisers = pgTable("advertisers", {
   id: serial("id").primaryKey(),

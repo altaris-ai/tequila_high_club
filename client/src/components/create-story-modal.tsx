@@ -74,11 +74,52 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     },
   });
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const isVideo = file.type.startsWith('video/');
+    
+    if (isVideo) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      const objectUrl = URL.createObjectURL(file);
+      video.src = objectUrl;
+      
+      try {
+        const isValidDuration = await new Promise<boolean>((resolve, reject) => {
+          video.onloadedmetadata = () => {
+            URL.revokeObjectURL(objectUrl);
+            if (video.duration > 60) {
+              resolve(false);
+            } else {
+              resolve(true);
+            }
+          };
+          video.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error("Could not load video"));
+          };
+        });
+
+        if (!isValidDuration) {
+          toast({ 
+            title: "Video too long", 
+            description: "Story videos can be up to 60 seconds. Please trim your video.",
+            variant: "destructive" 
+          });
+          return;
+        }
+      } catch {
+        toast({ 
+          title: "Invalid video", 
+          description: "Could not process this video file.",
+          variant: "destructive" 
+        });
+        return;
+      }
+    }
+    
     setMediaType(isVideo ? 'video' : 'image');
     setMediaFile(file);
     setMediaPreview(URL.createObjectURL(file));

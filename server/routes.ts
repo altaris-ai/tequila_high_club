@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -8,8 +9,29 @@ import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
 import { db } from "./db";
-import { partnershipInquiries, brands } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications } from "@shared/schema";
 import { eq } from "drizzle-orm";
+
+// WebSocket clients map: userId -> WebSocket
+const wsClients = new Map<number, WebSocket>();
+
+// Broadcast to specific user
+function sendToUser(userId: number, data: object) {
+  const client = wsClients.get(userId);
+  if (client && client.readyState === WebSocket.OPEN) {
+    client.send(JSON.stringify(data));
+  }
+}
+
+// Broadcast to all users in a conversation
+async function broadcastToConversation(conversationId: number, data: object, excludeUserId?: number) {
+  const participants = await storage.getConversationParticipants(conversationId);
+  for (const participant of participants) {
+    if (participant.userId !== excludeUserId) {
+      sendToUser(participant.userId, data);
+    }
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register object storage routes for file uploads
@@ -2033,6 +2055,29 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  app.post("/api/stories/:id/reply", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.id);
+      const { userId, content } = req.body;
+      const reply = await storage.createStoryReply(storyId, userId, content);
+      res.json(reply);
+    } catch (error) {
+      console.error("Error replying to story:", error);
+      res.status(500).json({ error: "Failed to reply to story" });
+    }
+  });
+
+  app.get("/api/stories/:id/analytics", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.id);
+      const analytics = await storage.getStoryAnalytics(storyId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching story analytics:", error);
+      res.status(500).json({ error: "Failed to fetch story analytics" });
+    }
+  });
+
   app.get("/api/users/:userId/highlights", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
@@ -3113,5 +3158,130 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   const httpServer = createServer(app);
+  
+  // WebSocket server for real-time messaging
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  wss.on('connection', (ws, req) => {
+    let userId: number | null = null;
+    
+    ws.on('message', async (message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        
+        switch (data.type) {
+          case 'auth':
+            // Authenticate user and store connection
+            userId = data.userId;
+            if (userId) {
+              wsClients.set(userId, ws);
+              // Update user presence to online
+              await db.insert(userPresence)
+                .values({ userId, isOnline: true, lastSeen: new Date() })
+                .onConflictDoUpdate({
+                  target: userPresence.userId,
+                  set: { isOnline: true, lastSeen: new Date() }
+                });
+              ws.send(JSON.stringify({ type: 'auth_success', userId }));
+            }
+            break;
+            
+          case 'typing':
+            // Broadcast typing indicator to conversation
+            if (userId && data.conversationId) {
+              await db.update(userPresence)
+                .set({ typingInConversation: data.conversationId })
+                .where(eq(userPresence.userId, userId));
+              
+              broadcastToConversation(data.conversationId, {
+                type: 'typing',
+                userId,
+                conversationId: data.conversationId,
+                isTyping: data.isTyping
+              }, userId);
+            }
+            break;
+            
+          case 'stop_typing':
+            if (userId) {
+              await db.update(userPresence)
+                .set({ typingInConversation: null })
+                .where(eq(userPresence.userId, userId));
+              
+              if (data.conversationId) {
+                broadcastToConversation(data.conversationId, {
+                  type: 'typing',
+                  userId,
+                  conversationId: data.conversationId,
+                  isTyping: false
+                }, userId);
+              }
+            }
+            break;
+            
+          case 'message':
+            // Send message and broadcast to conversation
+            if (userId && data.conversationId && data.content) {
+              const newMessage = await storage.sendMessage({
+                conversationId: data.conversationId,
+                senderId: userId,
+                content: data.content,
+              });
+              
+              broadcastToConversation(data.conversationId, {
+                type: 'new_message',
+                message: newMessage,
+                conversationId: data.conversationId
+              });
+            }
+            break;
+            
+          case 'reaction':
+            // Add reaction to message
+            if (userId && data.messageId && data.emoji) {
+              await db.insert(messageReactions)
+                .values({ messageId: data.messageId, userId, emoji: data.emoji });
+              
+              // Get the message to find conversation
+              const msg = await storage.getMessage(data.messageId);
+              if (msg) {
+                broadcastToConversation(msg.conversationId, {
+                  type: 'reaction',
+                  messageId: data.messageId,
+                  userId,
+                  emoji: data.emoji
+                });
+              }
+            }
+            break;
+            
+          case 'read':
+            // Mark messages as read
+            if (userId && data.conversationId) {
+              await storage.markMessagesAsRead(data.conversationId, userId);
+              broadcastToConversation(data.conversationId, {
+                type: 'read_receipt',
+                conversationId: data.conversationId,
+                userId
+              }, userId);
+            }
+            break;
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+    
+    ws.on('close', async () => {
+      if (userId) {
+        wsClients.delete(userId);
+        // Update user presence to offline
+        await db.update(userPresence)
+          .set({ isOnline: false, lastSeen: new Date(), typingInConversation: null })
+          .where(eq(userPresence.userId, userId));
+      }
+    });
+  });
+
   return httpServer;
 }

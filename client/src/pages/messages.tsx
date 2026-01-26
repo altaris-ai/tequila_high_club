@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
@@ -9,11 +9,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles, Image, Smile, Mic, Camera, Heart, ThumbsUp, Plus, MoreHorizontal, Phone, Video } from "lucide-react";
+import { ArrowLeft, Send, Search, MessageSquarePlus, Crown, Sparkles, Image, Smile, Mic, Camera, Heart, ThumbsUp, Plus, Phone, Video, X, Play, Pause } from "lucide-react";
 import { Link, useRoute, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
-import type { Conversation, Message, User } from "@shared/schema";
+import { useWebSocket } from "@/hooks/use-websocket";
+import type { Conversation, Message, User, MessageReaction } from "@shared/schema";
 
 interface ConversationWithDetails extends Conversation {
   participants: Array<{ id: number; conversationId: number; userId: number; user: User }>;
@@ -29,12 +30,53 @@ export default function Messages() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showMediaOptions, setShowMediaOptions] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<number | null>(null);
+  const [remoteTypingUsers, setRemoteTypingUsers] = useState<Set<number>>(new Set());
+  const [messageReactions, setMessageReactions] = useState<Map<number, string[]>>(new Map());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [, params] = useRoute("/messages/:conversationId");
   
   const conversationId = params?.conversationId ? parseInt(params.conversationId) : null;
+
+  const handleWebSocketMessage = useCallback((data: any) => {
+    switch (data.type) {
+      case 'new_message':
+        queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
+        break;
+      case 'typing':
+        setRemoteTypingUsers(prev => {
+          const next = new Set(prev);
+          if (data.isTyping) {
+            next.add(data.userId);
+          } else {
+            next.delete(data.userId);
+          }
+          return next;
+        });
+        break;
+      case 'reaction':
+        setMessageReactions(prev => {
+          const next = new Map(prev);
+          const existing = next.get(data.messageId) || [];
+          next.set(data.messageId, [...existing, data.emoji]);
+          return next;
+        });
+        break;
+      case 'read_receipt':
+        queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
+        break;
+    }
+  }, [conversationId]);
+
+  const { isConnected, sendTyping, sendReaction, markAsRead } = useWebSocket({
+    userId: 1,
+    onMessage: handleWebSocketMessage,
+  });
 
   const { data: conversations = [], isLoading: conversationsLoading } = useQuery<ConversationWithDetails[]>({
     queryKey: ["/api/messages/conversations"],
@@ -66,13 +108,6 @@ export default function Messages() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
-    if (messageInput.length > 0) {
-      setIsTyping(true);
-      const timeout = setTimeout(() => setIsTyping(false), 2000);
-      return () => clearTimeout(timeout);
-    }
-  }, [messageInput]);
 
   const handleSendMessage = () => {
     if (!messageInput.trim() || !conversationId) return;
@@ -85,11 +120,29 @@ export default function Messages() {
   const handleQuickReact = (emoji: string, messageId: number) => {
     hapticFeedback('medium');
     setSelectedMessage(null);
+    sendReaction(messageId, emoji);
+    setMessageReactions(prev => {
+      const next = new Map(prev);
+      const existing = next.get(messageId) || [];
+      next.set(messageId, [...existing, emoji]);
+      return next;
+    });
+  };
+
+  const handleInputChange = (value: string) => {
+    setMessageInput(value);
     if (conversationId) {
-      sendMessageMutation.mutate({
-        conversationId,
-        content: `Reacted ${emoji} to a message`,
-      });
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      if (value.length > 0) {
+        sendTyping(conversationId, true);
+        typingTimeoutRef.current = setTimeout(() => {
+          sendTyping(conversationId, false);
+        }, 2000);
+      } else {
+        sendTyping(conversationId, false);
+      }
     }
   };
 
@@ -304,7 +357,7 @@ export default function Messages() {
           </div>
         ) : (
           <div className="space-y-1">
-            {isTyping && otherUser && (
+            {remoteTypingUsers.size > 0 && otherUser && (
               <div className="flex items-center gap-2 mb-2">
                 <Avatar className="h-7 w-7">
                   <AvatarImage src={otherUser.avatar || undefined} />
@@ -456,7 +509,7 @@ export default function Messages() {
             <Input
               placeholder="Message..."
               value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
+              onChange={(e) => handleInputChange(e.target.value)}
               onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
               className="rounded-full border-gray-200 dark:border-gray-700 pr-10 h-10"
             />

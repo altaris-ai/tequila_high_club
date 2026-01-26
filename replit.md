@@ -28,7 +28,13 @@ Preferred communication style: Simple, everyday language.
 - **User Accounts**: With tiered subscriptions (free, premium, pro).
 - **Tequila Catalog**: Extensive database with ratings, types, and metadata (286 brands, 1,027 tequilas).
 - **Masterclasses**: Educational content with tier-based access.
-- **Community**: User-generated posts, social features, and real-time, tier-based messaging.
+- **Community (Club Section)**: 
+  - Instagram-style stories with auto-advance (5 seconds) and animated progress bars
+  - Real-time messaging with WebSocket (typing indicators, reactions, read receipts)
+  - Story replies and analytics tracking
+  - 60-second video story upload validation
+  - Edge-to-edge post feed with 4:5 aspect ratio cards
+  - User-generated posts with social interactions
 - **Mobile UI**: Bottom navigation, featured hero, masterclass carousels, community feed, and top tequila rankings.
 - **Bottle Scanning**: World-class AI scanning system with Claude Vision (120+ brand recognition), fuzzy matching (Levenshtein distance + word overlap), image quality analysis, top 5 alternatives display, and user feedback loop.
 - **Gamification (World-Class)**: 

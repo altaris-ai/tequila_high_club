@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, X, Eye, Send, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { motion } from "framer-motion";
-import { hapticFeedback } from "@/lib/haptics";
+import { motion, AnimatePresence } from "framer-motion";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import CreateStoryModal from "./create-story-modal";
 
 type Story = {
@@ -35,12 +35,21 @@ type StoryGroup = {
   hasUnviewed: boolean;
 };
 
+const STORY_DURATION = 5000; // 5 seconds for images
+const QUICK_REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '👏'];
+
 export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: number }) {
   const [viewingStory, setViewingStory] = useState<Story | null>(null);
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
   const [storyIndex, setStoryIndex] = useState(0);
   const [replyText, setReplyText] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [showReplyInput, setShowReplyInput] = useState(false);
+  const progressIntervalRef = useRef<NodeJS.Timeout>();
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const { data: stories = [], isLoading } = useQuery<Story[]>({
     queryKey: ["/api/stories", currentUserId],
@@ -86,12 +95,16 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   const openStory = (groupIdx: number) => {
     setStoryGroupIndex(groupIdx);
     setStoryIndex(0);
+    setProgress(0);
+    setIsPaused(false);
     const story = storyGroups[groupIdx].stories[0];
     setViewingStory(story);
     viewMutation.mutate(story.id);
   };
 
   const nextStory = () => {
+    setProgress(0);
+    setIsPaused(false);
     const currentGroup = storyGroups[storyGroupIndex];
     if (storyIndex < currentGroup.stories.length - 1) {
       const newIndex = storyIndex + 1;
@@ -112,6 +125,8 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   };
 
   const prevStory = () => {
+    setProgress(0);
+    setIsPaused(false);
     if (storyIndex > 0) {
       const newIndex = storyIndex - 1;
       setStoryIndex(newIndex);
@@ -129,7 +144,63 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
 
   const sendReaction = (emoji: string) => {
     if (viewingStory) {
+      hapticFeedback('medium');
       reactMutation.mutate({ storyId: viewingStory.id, emoji });
+    }
+  };
+
+  const startProgressTimer = useCallback(() => {
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+    }
+    setProgress(0);
+    
+    const startTime = Date.now();
+    progressIntervalRef.current = setInterval(() => {
+      if (isPaused) return;
+      
+      const elapsed = Date.now() - startTime;
+      const newProgress = Math.min((elapsed / STORY_DURATION) * 100, 100);
+      setProgress(newProgress);
+      
+      if (newProgress >= 100) {
+        clearInterval(progressIntervalRef.current);
+        nextStory();
+      }
+    }, 50);
+  }, [isPaused]);
+
+  useEffect(() => {
+    if (viewingStory && viewingStory.mediaType !== 'video') {
+      startProgressTimer();
+    }
+    return () => {
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+      }
+    };
+  }, [viewingStory, storyIndex, startProgressTimer]);
+
+  const handlePauseToggle = () => {
+    setIsPaused(!isPaused);
+    if (videoRef.current) {
+      if (isPaused) {
+        videoRef.current.play();
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  };
+
+  const handleSendReply = () => {
+    if (replyText.trim() && viewingStory) {
+      hapticSuccess();
+      apiRequest("POST", `/api/stories/${viewingStory.id}/reply`, {
+        userId: currentUserId,
+        content: replyText.trim(),
+      });
+      setReplyText("");
+      setShowReplyInput(false);
     }
   };
 
@@ -198,10 +269,17 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
                   {storyGroups[storyGroupIndex]?.stories.map((_, idx) => (
                     <div
                       key={idx}
-                      className={`h-0.5 flex-1 rounded ${
-                        idx < storyIndex ? "bg-white" : idx === storyIndex ? "bg-white/80" : "bg-white/30"
-                      }`}
-                    />
+                      className="h-[3px] flex-1 rounded-full bg-white/30 overflow-hidden"
+                    >
+                      <motion.div
+                        className="h-full bg-white rounded-full"
+                        initial={{ width: idx < storyIndex ? '100%' : '0%' }}
+                        animate={{ 
+                          width: idx < storyIndex ? '100%' : idx === storyIndex ? `${progress}%` : '0%' 
+                        }}
+                        transition={{ duration: 0.05, ease: 'linear' }}
+                      />
+                    </div>
                   ))}
                 </div>
                 <div className="flex items-center justify-between">
