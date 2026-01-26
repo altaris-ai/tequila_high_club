@@ -43,7 +43,8 @@ export default function ExplorePage() {
     queryKey: ["/api/community/posts/trending"],
     queryFn: async () => {
       const res = await fetch("/api/community/posts?sort=trending&limit=20");
-      return res.json();
+      const data = await res.json();
+      return data.posts || [];
     },
   });
 
