@@ -41,7 +41,29 @@ type StoryGroup = {
 const STORY_DURATION = 5000; // 5 seconds for images
 const QUICK_REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '👏'];
 
+const DEFAULT_PROFILE = {
+  displayName: 'Tequila Enthusiast',
+  username: 'agavelover',
+  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+};
+
+const PROFILE_STORAGE_KEY = 'thc_user_profile';
+
+// Get current user's profile from localStorage
+const getUserProfile = () => {
+  const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
+  if (saved) {
+    try {
+      return JSON.parse(saved);
+    } catch {
+      return DEFAULT_PROFILE;
+    }
+  }
+  return DEFAULT_PROFILE;
+};
+
 export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: number }) {
+  const userProfile = getUserProfile();
   const [viewingStory, setViewingStory] = useState<Story | null>(null);
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -270,10 +292,17 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
                 hapticFeedback('medium');
                 setIsCreateOpen(true);
               }}
-              className="w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all hover:border-[#e05841] hover:scale-105 active:scale-95"
+              className="w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center overflow-hidden transition-all hover:border-[#e05841] hover:scale-105 active:scale-95"
               whileTap={{ scale: 0.95 }}
             >
-              <Plus className="w-6 h-6 text-gray-400 hover:text-[#e05841] transition-colors" />
+              <img 
+                src={userProfile.avatar} 
+                alt={userProfile.displayName}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute bottom-0 right-0 w-5 h-5 bg-[#e05841] rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
+                <Plus className="w-3 h-3 text-white" />
+              </div>
             </motion.button>
           </div>
           <Link href="/profile" className="text-[11px] font-medium text-gray-500 dark:text-gray-400 hover:text-[#e05841]">Your Story</Link>

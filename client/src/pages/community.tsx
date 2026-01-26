@@ -66,6 +66,18 @@ const parseContent = (content: string) => {
   return parts;
 };
 
+const DEFAULT_PROFILE = {
+  displayName: 'Tequila Enthusiast',
+  username: 'agavelover',
+  bio: 'Exploring the world of fine tequilas one sip at a time.',
+  location: 'Los Angeles, CA',
+  website: '',
+  favoriteTequila: 'Fortaleza Still Strength',
+  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+};
+
+const PROFILE_STORAGE_KEY = 'thc_user_profile';
+
 export default function Community() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{
@@ -89,6 +101,28 @@ export default function Community() {
   const [isMuted, setIsMuted] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const { toast } = useToast();
+
+  // Get user profile from localStorage
+  const getUserProfile = () => {
+    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return DEFAULT_PROFILE;
+      }
+    }
+    return DEFAULT_PROFILE;
+  };
+
+  const userProfile = getUserProfile();
+  
+  // User stats - would come from API in production
+  const userStats = {
+    posts: 3,
+    followers: 87,
+    following: 43,
+  };
 
   // Suggested users data
   const suggestedUsers = [
@@ -351,15 +385,40 @@ export default function Community() {
           <StoriesBar />
 
           <section className="bg-white dark:bg-gray-900 px-4 py-5 border-b border-gray-100 dark:border-gray-800">
+            {/* User Profile Header - matching Profile page */}
+            <div className="flex items-center gap-4 mb-5">
+              <Link href={`/club-profile/${userProfile.username}`}>
+                <motion.img
+                  src={userProfile.avatar}
+                  alt="Your profile"
+                  className="w-16 h-16 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700 cursor-pointer"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                />
+              </Link>
+              <div className="flex-1">
+                <h2 className="font-bold text-lg text-gray-900 dark:text-white">{userProfile.displayName}</h2>
+                <p className="text-gray-500 dark:text-gray-400 text-sm">@{userProfile.username}</p>
+              </div>
+              <Link href="/profile">
+                <motion.button
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300"
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Edit Profile
+                </motion.button>
+              </Link>
+            </div>
+            
             <div className="flex justify-around mb-5">
               <motion.button 
                 className="stat-card" 
-                data-testid="stat-following"
+                data-testid="stat-posts"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="stat-value">128</div>
-                <div className="stat-label">Following</div>
+                <div className="stat-value">{userStats.posts}</div>
+                <div className="stat-label">Posts</div>
               </motion.button>
               <motion.button 
                 className="stat-card" 
@@ -367,17 +426,17 @@ export default function Community() {
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="stat-value">1.2K</div>
+                <div className="stat-value">{userStats.followers}</div>
                 <div className="stat-label">Followers</div>
               </motion.button>
               <motion.button 
                 className="stat-card" 
-                data-testid="stat-likes"
+                data-testid="stat-following"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <div className="stat-value">5.4K</div>
-                <div className="stat-label">Likes</div>
+                <div className="stat-value">{userStats.following}</div>
+                <div className="stat-label">Following</div>
               </motion.button>
             </div>
             
