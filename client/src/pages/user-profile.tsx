@@ -2,7 +2,7 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, Settings, MoreHorizontal, UserPlus, UserCheck, Send, MessageCircle, Link as LinkIcon, ExternalLink, Share2, Flag, UserMinus, Ban, Flame, Trophy, Zap, Crown, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
@@ -20,6 +20,7 @@ type UserProfileData = User & {
   bio?: string;
   website?: string;
   location?: string;
+  displayName?: string;
 };
 
 type UserPostWithMedia = CommunityPost & {
@@ -189,77 +190,59 @@ export default function UserProfile() {
           </div>
         </header>
 
-        <section className="px-4 pt-4">
-          <div className="flex items-start gap-6">
+        <section className="bg-white dark:bg-gray-800 px-4 pt-6 pb-4">
+          {/* Centered Profile Picture */}
+          <div className="flex flex-col items-center mb-4">
             <img 
               src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=96`}
               alt={`@${username}`}
-              className="w-20 h-20 rounded-full object-cover ring-2 ring-gray-100"
+              className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20 mb-3"
             />
-            <div className="flex-1">
-              <div className="flex justify-around text-center">
-                <div>
-                  <div className="text-lg font-bold text-gray-900">{profile.postCount}</div>
-                  <div className="text-xs text-gray-500">Posts</div>
-                </div>
-                <div>
-                  <div className="text-lg font-bold text-gray-900">{formatCount(profile.followerCount)}</div>
-                  <div className="text-xs text-gray-500">Followers</div>
-                </div>
-                <div>
-                  <div className="text-lg font-bold text-gray-900">{formatCount(profile.followingCount)}</div>
-                  <div className="text-xs text-gray-500">Following</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-semibold text-gray-900 dark:text-white">{username}</h2>
+            
+            {/* Name, Username and Tier Badge - Centered */}
+            <div className="flex items-center gap-2 mb-1">
+              <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profile.displayName || username}</h1>
               {getTierBadge(profile.subscriptionTier)}
             </div>
-            {profile.bio && (
-              <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-line">{profile.bio}</p>
-            )}
-            {profile.website && (
-              <a 
-                href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-[#e05841] text-sm mt-1 hover:underline"
-              >
-                <LinkIcon className="w-3 h-3" />
-                {profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            <div className="flex items-center gap-2 mt-2">
-              <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
-                <Trophy className="w-3 h-3" />
-                <span className="font-medium">Level {profile.level}</span>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">@{username}</p>
+          </div>
+
+          {/* Compact Gamification Stats */}
+          <div className="flex items-center justify-center gap-6 py-3 mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏆</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{profile.level || 1}</p>
               </div>
-              <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
-                <Zap className="w-3 h-3" />
-                <span className="font-medium">{profile.xp} XP</span>
+            </div>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-2">
+              <span className="text-lg">⚡</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{(profile.xp || 0).toLocaleString()}</p>
               </div>
-              {profile.streakDays && profile.streakDays > 0 && (
-                <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-[#e05841] px-2 py-0.5 rounded-full">
-                  <Flame className="w-3 h-3" />
-                  <span className="font-medium">{profile.streakDays} day streak</span>
-                </div>
-              )}
+            </div>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🔥</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
+                <p className="text-base font-bold text-gray-900 dark:text-white">{profile.streakDays || 0} days</p>
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-2 mt-4">
+          {/* Action Buttons */}
+          <div className="flex gap-2 mb-4">
             <motion.button
               onClick={() => {
                 hapticFeedback('medium');
                 followMutation.mutate();
               }}
               disabled={followMutation.isPending}
-              className={`flex-1 py-2 rounded-lg font-semibold text-sm transition-colors ${
+              className={`flex-1 py-2.5 rounded-full font-semibold text-sm transition-colors ${
                 profile.isFollowing
                   ? 'bg-gray-100 text-gray-900'
                   : 'bg-[#e05841] text-white'
@@ -270,7 +253,7 @@ export default function UserProfile() {
             </motion.button>
             <Link href={`/messages/new?to=${username}`} className="flex-1">
               <motion.button
-                className="w-full py-2 bg-gray-100 text-gray-900 rounded-lg font-semibold text-sm"
+                className="w-full py-2.5 bg-gray-100 text-gray-900 rounded-full font-semibold text-sm"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
@@ -279,13 +262,36 @@ export default function UserProfile() {
             </Link>
             <Link href={`/send-shot?to=${username}`}>
               <motion.button
-                className="px-4 py-2 bg-[#e05841] rounded-lg flex items-center gap-1"
+                className="px-4 py-2.5 bg-[#e05841] rounded-full flex items-center"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <span className="text-white text-sm">🥃</span>
+                <span className="text-white text-lg">🥃</span>
               </motion.button>
             </Link>
+          </div>
+
+          {/* Bio and Info */}
+          {profile.bio && (
+            <p className="text-sm text-gray-700 dark:text-gray-300 text-center mb-3">{profile.bio}</p>
+          )}
+          
+          <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-gray-500 dark:text-gray-400">
+            {profile.location && (
+              <span className="flex items-center gap-1">
+                📍 {profile.location}
+              </span>
+            )}
+            {profile.website && (
+              <a 
+                href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[#e05841] hover:underline"
+              >
+                🔗 {profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+              </a>
+            )}
           </div>
         </section>
 
