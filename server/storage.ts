@@ -510,15 +510,25 @@ export class MemStorage implements IStorage {
   }
 
   private seedData() {
-    // Seed sample user
+    // Seed Blake Colman - Founder profile
     const sampleUser: User = {
       id: this.currentUserId++,
-      username: "tequila_mike",
+      username: "tequilahighclub",
       password: "password123",
-      avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60",
-      subscriptionTier: "premium"
+      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&h=150",
+      subscriptionTier: "pro"
     };
     this.users.set(sampleUser.id, sampleUser);
+    
+    // Additional community users for realistic feed
+    const communityUsers: User[] = [
+      { id: this.currentUserId++, username: "agave_lover", password: "pass", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop", subscriptionTier: "premium" },
+      { id: this.currentUserId++, username: "mezcal_mike", password: "pass", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop", subscriptionTier: "free" },
+      { id: this.currentUserId++, username: "tequila_queen", password: "pass", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop", subscriptionTier: "premium" },
+      { id: this.currentUserId++, username: "blanco_boss", password: "pass", avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop", subscriptionTier: "pro" },
+      { id: this.currentUserId++, username: "anejo_aficionado", password: "pass", avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&h=150&fit=crop", subscriptionTier: "free" },
+    ];
+    communityUsers.forEach(u => this.users.set(u.id, u));
 
     // Seed tequilas
     const sampleTequilas: Tequila[] = [
@@ -648,19 +658,126 @@ export class MemStorage implements IStorage {
 
     sampleMasterclasses.forEach(masterclass => this.masterclasses.set(masterclass.id, masterclass));
 
-    // Seed community post
-    const samplePost: CommunityPost = {
-      id: this.currentPostId++,
-      userId: sampleUser.id,
-      content: "Just tried the new Herradura Ultra - absolutely incredible! The smoothness is unmatched. Perfect for sipping neat. What's everyone else trying this week? 🥃",
-      imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?ixlib=rb-4.0.3&auto=format&fit=crop&w=350&h=200",
-      rating: 4.9,
-      likes: 24,
-      comments: 8,
-      createdAt: new Date()
-    };
+    // Seed community posts from Blake and community
+    const samplePosts: Partial<CommunityPost>[] = [
+      {
+        id: this.currentPostId++,
+        userId: 1,
+        content: "Exploring the world of fine tequilas one sip at a time. Tonight's choice: Fortaleza Still Strength. The agave notes are incredible! 🥃✨",
+        imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=600&h=750&fit=crop",
+        rating: 4.9,
+        likes: 127,
+        comments: 23,
+        location: "Los Angeles, CA",
+        latitude: 34.0522,
+        longitude: -118.2437,
+        tags: ["fortaleza", "tequila", "agave"],
+        musicTrack: null,
+        musicArtist: null,
+        tequilaId: null,
+        createdAt: new Date(Date.now() - 1000 * 60 * 30)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 1,
+        content: "Just visited the Don Julio distillery in Jalisco. The craftsmanship behind every bottle is truly remarkable. This is where legends are made! 🇲🇽",
+        imageUrl: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=600&h=750&fit=crop",
+        rating: 5.0,
+        likes: 342,
+        comments: 56,
+        location: "Jalisco, Mexico",
+        latitude: 20.6597,
+        longitude: -103.3496,
+        tags: ["donjulio", "distillery", "jalisco"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 1,
+        content: "Clase Azul tasting night with the crew. The reposado is smooth as silk with hints of vanilla and caramel. Perfection in a bottle! 🔥",
+        imageUrl: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&h=750&fit=crop",
+        rating: 4.8,
+        likes: 89,
+        comments: 14,
+        location: "Miami, FL",
+        latitude: 25.7617,
+        longitude: -80.1918,
+        tags: ["claseazul", "reposado", "tastingnight"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 2,
+        content: "Found this hidden gem at a local bar - Tapatio Excelencia. Aged 4 years, complex flavors of oak and dried fruit. A must try! 🌟",
+        imageUrl: "https://images.unsplash.com/photo-1516997121675-4c2d1684aa3e?w=600&h=750&fit=crop",
+        rating: 4.7,
+        likes: 67,
+        comments: 12,
+        location: "Austin, TX",
+        latitude: 30.2672,
+        longitude: -97.7431,
+        tags: ["tapatio", "anejo", "hiddengem"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 3,
+        content: "Mezcal vs Tequila tasting - both are amazing in their own way. The smoky notes of mezcal hit different! Who's team mezcal? 🌵",
+        imageUrl: "https://images.unsplash.com/photo-1560512823-829485b8bf24?w=600&h=750&fit=crop",
+        rating: 4.6,
+        likes: 156,
+        comments: 34,
+        location: "Oaxaca, Mexico",
+        latitude: 17.0732,
+        longitude: -96.7266,
+        tags: ["mezcal", "tequila", "oaxaca"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 4,
+        content: "Birthday celebration with Don Julio 1942! There's a reason this is everyone's favorite celebration tequila. Cheers! 🎂🥃",
+        imageUrl: "https://images.unsplash.com/photo-1574126154517-d1e0d89ef734?w=600&h=750&fit=crop",
+        rating: 4.9,
+        likes: 234,
+        comments: 45,
+        location: "New York, NY",
+        latitude: 40.7128,
+        longitude: -74.0060,
+        tags: ["donjulio1942", "birthday", "celebration"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 96)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 5,
+        content: "Blanco appreciation post! Sometimes the purest expression of agave is all you need. Herradura Silver never disappoints. 💎",
+        imageUrl: "https://images.unsplash.com/photo-1582819509237-d5b75f20ff7a?w=600&h=750&fit=crop",
+        rating: 4.5,
+        likes: 78,
+        comments: 9,
+        location: "San Diego, CA",
+        latitude: 32.7157,
+        longitude: -117.1611,
+        tags: ["blanco", "herradura", "pureagave"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 120)
+      },
+      {
+        id: this.currentPostId++,
+        userId: 6,
+        content: "Extra añejo flight at the tequila bar tonight. G4, Tears of Llorona, and El Tesoro. All absolutely stunning! 👑",
+        imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=600&h=750&fit=crop",
+        rating: 5.0,
+        likes: 189,
+        comments: 28,
+        location: "Chicago, IL",
+        latitude: 41.8781,
+        longitude: -87.6298,
+        tags: ["extraanejo", "flight", "premium"],
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 144)
+      },
+    ];
 
-    this.communityPosts.set(samplePost.id, samplePost);
+    samplePosts.forEach(post => this.communityPosts.set(post.id!, post as CommunityPost));
   }
 
   async getUser(id: number): Promise<User | undefined> {
