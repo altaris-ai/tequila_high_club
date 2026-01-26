@@ -425,97 +425,78 @@ function DesktopHome() {
           </div>
         </section>
 
-        {/* Download app promotion section */}
-        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-900">
-          <div className="max-w-4xl mx-auto text-center">
-            <h2 className="text-xl md:text-3xl lg:text-4xl font-bold text-white mb-3 md:mb-4">
-              Ready for the Full Experience?
-            </h2>
-            <p className="text-gray-400 text-sm md:text-lg mb-6 md:mb-8 max-w-2xl mx-auto">
-              Scan bottles, join the community, message collectors, attend exclusive events, and unlock everything Tequila High Club has to offer.
-            </p>
-            <Link href="/why-get-app">
-              <button className="bg-brand-red hover:bg-red-600 text-white px-6 md:px-8 py-3 md:py-4 rounded-xl font-bold text-base md:text-lg transition-colors inline-flex items-center gap-2 md:gap-3" data-testid="button-why-get-app">
-                See Why You Need the App
-                <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
+        {/* Download app - unified FOMO section */}
+        <section className="bg-gray-900 py-12 md:py-20">
+          <div className="max-w-5xl mx-auto px-4 md:px-6 lg:px-8">
+            <div className="text-center mb-8 md:mb-12">
+              <h2 className="text-2xl md:text-4xl lg:text-5xl font-bold text-white mb-4 md:mb-6">
+                Ready for the Full Experience?
+              </h2>
+              <p className="text-gray-400 text-sm md:text-lg max-w-2xl mx-auto mb-6 md:mb-8">
+                Join thousands of tequila enthusiasts who are discovering rare bottles, connecting with collectors, and building their dream collections.
+              </p>
+              <Link href="/why-get-app">
+                <button className="bg-brand-red hover:bg-red-600 text-white px-6 md:px-10 py-3 md:py-4 rounded-xl font-bold text-base md:text-lg transition-colors inline-flex items-center gap-2 md:gap-3 shadow-lg shadow-red-500/30" data-testid="button-why-get-app">
+                  Tell Your Tequila Story with the App
+                  <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
+                </button>
+              </Link>
+            </div>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-12">
+              <div className="bg-white/5 backdrop-blur-sm rounded-xl p-4 md:p-6 text-center border border-white/10">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-brand-red/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+                  <Smartphone className="w-5 h-5 md:w-6 md:h-6 text-brand-red" />
+                </div>
+                <h3 className="text-white font-semibold text-sm md:text-base mb-1">Bottle Scanner</h3>
+                <p className="text-gray-500 text-xs md:text-sm">Instant tequila ID</p>
+              </div>
+              <div className="bg-white/5 backdrop-blur-sm rounded-xl p-4 md:p-6 text-center border border-white/10">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-brand-red/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+                  <Users className="w-5 h-5 md:w-6 md:h-6 text-brand-red" />
+                </div>
+                <h3 className="text-white font-semibold text-sm md:text-base mb-1">Club Access</h3>
+                <p className="text-gray-500 text-xs md:text-sm">Connect & share</p>
+              </div>
+              <div className="bg-white/5 backdrop-blur-sm rounded-xl p-4 md:p-6 text-center border border-white/10">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-brand-red/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+                  <BookOpen className="w-5 h-5 md:w-6 md:h-6 text-brand-red" />
+                </div>
+                <h3 className="text-white font-semibold text-sm md:text-base mb-1">Masterclasses</h3>
+                <p className="text-gray-500 text-xs md:text-sm">Learn from experts</p>
+              </div>
+              <div className="bg-white/5 backdrop-blur-sm rounded-xl p-4 md:p-6 text-center border border-white/10">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-brand-red/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+                  <Wine className="w-5 h-5 md:w-6 md:h-6 text-brand-red" />
+                </div>
+                <h3 className="text-white font-semibold text-sm md:text-base mb-1">Collection</h3>
+                <p className="text-gray-500 text-xs md:text-sm">Track your bottles</p>
+              </div>
+            </div>
+            
+            <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
+              <button 
+                className="flex items-center justify-center gap-3 bg-white text-gray-900 px-6 py-3.5 rounded-xl hover:bg-gray-100 transition-colors font-medium"
+                onClick={() => window.open('https://apps.apple.com', '_blank')}
+                data-testid="button-app-store"
+              >
+                <SiApple className="w-6 h-6" />
+                <div className="text-left">
+                  <div className="text-xs text-gray-500">Download on the</div>
+                  <div className="font-semibold">App Store</div>
+                </div>
               </button>
-            </Link>
-          </div>
-        </section>
-
-        {/* Big red download app box */}
-        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-16">
-          <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-2xl md:rounded-3xl p-6 md:p-8 lg:p-12 text-white">
-            <div className="grid lg:grid-cols-2 gap-6 md:gap-8 items-center">
-              <div>
-                <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-3 md:mb-4">
-                  Download the App
-                </h2>
-                <p className="text-white/90 text-sm md:text-lg mb-4 md:mb-6">
-                  Get instant access to premium masterclasses, bottle scanning, community features, and exclusive content.
-                </p>
-                <div className="grid grid-cols-2 gap-3 md:gap-4 mb-6 md:mb-8">
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <BookOpen className="w-4 h-4 md:w-5 md:h-5" />
-                    </div>
-                    <span className="font-medium text-xs md:text-base">Premium Masterclasses</span>
-                  </div>
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Users className="w-4 h-4 md:w-5 md:h-5" />
-                    </div>
-                    <span className="font-medium text-xs md:text-base">Club Access</span>
-                  </div>
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Smartphone className="w-4 h-4 md:w-5 md:h-5" />
-                    </div>
-                    <span className="font-medium text-xs md:text-base">Bottle Scanner</span>
-                  </div>
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <div className="w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Wine className="w-4 h-4 md:w-5 md:h-5" />
-                    </div>
-                    <span className="font-medium text-xs md:text-base">Collection Tracker</span>
-                  </div>
+              <button 
+                className="flex items-center justify-center gap-3 bg-white/10 text-white px-6 py-3.5 rounded-xl hover:bg-white/20 transition-colors font-medium border border-white/20"
+                onClick={() => window.open('https://play.google.com', '_blank')}
+                data-testid="button-google-play"
+              >
+                <SiGoogleplay className="w-6 h-6" />
+                <div className="text-left">
+                  <div className="text-xs text-gray-400">Get it on</div>
+                  <div className="font-semibold">Google Play</div>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
-                  <button 
-                    className="flex items-center justify-center gap-2 md:gap-3 bg-black text-white px-4 md:px-6 py-3 rounded-xl hover:bg-gray-900 transition-colors"
-                    onClick={() => window.open('https://apps.apple.com', '_blank')}
-                    data-testid="button-app-store"
-                  >
-                    <SiApple className="w-5 h-5 md:w-6 md:h-6" />
-                    <div className="text-left">
-                      <div className="text-xs text-gray-400">Download on the</div>
-                      <div className="font-semibold text-sm md:text-base">App Store</div>
-                    </div>
-                  </button>
-                  <button 
-                    className="flex items-center justify-center gap-2 md:gap-3 bg-white text-gray-900 px-4 md:px-6 py-3 rounded-xl hover:bg-gray-100 transition-colors"
-                    onClick={() => window.open('https://play.google.com', '_blank')}
-                    data-testid="button-google-play"
-                  >
-                    <SiGoogleplay className="w-5 h-5 md:w-6 md:h-6" />
-                    <div className="text-left">
-                      <div className="text-xs text-gray-500">Get it on</div>
-                      <div className="font-semibold text-sm md:text-base">Google Play</div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-              <div className="hidden lg:flex justify-center">
-                <div className="w-64 h-[500px] bg-gray-900 rounded-[3rem] p-3 shadow-2xl">
-                  <div className="w-full h-full bg-white rounded-[2.5rem] overflow-hidden flex items-center justify-center">
-                    <img 
-                      src="/attached_assets/Crop THC_1751565329757.png" 
-                      alt="App Preview" 
-                      className="w-32"
-                    />
-                  </div>
-                </div>
-              </div>
+              </button>
             </div>
           </div>
         </section>
