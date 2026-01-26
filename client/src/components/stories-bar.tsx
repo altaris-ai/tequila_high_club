@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle } from "lucide-react";
+import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle, Users, BarChart3, Bookmark, Lock, Star } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
@@ -48,8 +50,48 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   const [isMuted, setIsMuted] = useState(true);
   const [progress, setProgress] = useState(0);
   const [showReplyInput, setShowReplyInput] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showHighlights, setShowHighlights] = useState(false);
   const progressIntervalRef = useRef<NodeJS.Timeout>();
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const { data: storyAnalytics } = useQuery({
+    queryKey: ["/api/stories", viewingStory?.id, "analytics"],
+    queryFn: async () => {
+      if (!viewingStory) return null;
+      const res = await fetch(`/api/stories/${viewingStory.id}/analytics`);
+      return res.json();
+    },
+    enabled: !!viewingStory && viewingStory.userId === currentUserId,
+  });
+
+  const { data: userHighlights = [] } = useQuery({
+    queryKey: ["/api/users", currentUserId, "highlights"],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${currentUserId}/highlights`);
+      return res.json();
+    },
+  });
+
+  const createHighlightMutation = useMutation({
+    mutationFn: async (title: string) => {
+      return apiRequest("POST", `/api/users/${currentUserId}/highlights`, { title, coverImageUrl: viewingStory?.mediaUrl });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", currentUserId, "highlights"] });
+      hapticSuccess();
+    },
+  });
+
+  const addToHighlightMutation = useMutation({
+    mutationFn: async (highlightId: number) => {
+      return apiRequest("POST", `/api/highlights/${highlightId}/stories`, { storyId: viewingStory?.id });
+    },
+    onSuccess: () => {
+      hapticSuccess();
+      setShowHighlights(false);
+    },
+  });
 
   const { data: stories = [], isLoading } = useQuery<Story[]>({
     queryKey: ["/api/stories", currentUserId],
@@ -338,9 +380,32 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
               )}
 
               <div className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/60 to-transparent">
-                <div className="flex items-center space-x-2 mb-3">
-                  <Eye className="w-4 h-4 text-white/60" />
-                  <span className="text-white/60 text-xs">{viewingStory.viewCount}</span>
+                <div className="flex items-center justify-between mb-3">
+                  <button 
+                    onClick={() => { setShowAnalytics(true); setIsPaused(true); }}
+                    className="flex items-center space-x-2 hover:opacity-80"
+                  >
+                    <Eye className="w-4 h-4 text-white/60" />
+                    <span className="text-white/60 text-xs">{viewingStory.viewCount} views</span>
+                  </button>
+                  {viewingStory.userId === currentUserId && (
+                    <div className="flex items-center space-x-3">
+                      <button 
+                        onClick={() => { setShowHighlights(true); setIsPaused(true); }}
+                        className="flex items-center space-x-1 text-white/60 hover:text-white"
+                      >
+                        <Bookmark className="w-4 h-4" />
+                        <span className="text-xs">Highlight</span>
+                      </button>
+                      <button 
+                        onClick={() => { setShowAnalytics(true); setIsPaused(true); }}
+                        className="flex items-center space-x-1 text-white/60 hover:text-white"
+                      >
+                        <BarChart3 className="w-4 h-4" />
+                        <span className="text-xs">Insights</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center space-x-2">
                   <div className="flex space-x-2">
@@ -358,10 +423,11 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
                     <Input
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && handleSendReply()}
                       placeholder="Reply to story..."
                       className="bg-white/20 border-white/30 text-white placeholder:text-white/50 text-sm"
                     />
-                    <Button size="sm" variant="ghost" className="text-white">
+                    <Button size="sm" variant="ghost" className="text-white" onClick={handleSendReply}>
                       <Send className="w-4 h-4" />
                     </Button>
                   </div>
@@ -389,6 +455,115 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
         isOpen={isCreateOpen} 
         onClose={() => setIsCreateOpen(false)} 
       />
+
+      <Sheet open={showAnalytics} onOpenChange={(open) => { setShowAnalytics(open); if (!open) setIsPaused(false); }}>
+        <SheetContent side="bottom" className="rounded-t-3xl h-[70vh]">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold">Story Insights</h3>
+            <button onClick={() => { setShowAnalytics(false); setIsPaused(false); }}>
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          
+          {storyAnalytics ? (
+            <div className="space-y-6">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 text-center">
+                  <Eye className="w-6 h-6 mx-auto mb-2 text-[#e05841]" />
+                  <p className="text-2xl font-bold">{storyAnalytics.viewCount}</p>
+                  <p className="text-xs text-gray-500">Views</p>
+                </div>
+                <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 text-center">
+                  <Heart className="w-6 h-6 mx-auto mb-2 text-[#e05841]" />
+                  <p className="text-2xl font-bold">{storyAnalytics.reactionCount}</p>
+                  <p className="text-xs text-gray-500">Reactions</p>
+                </div>
+                <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 text-center">
+                  <MessageCircle className="w-6 h-6 mx-auto mb-2 text-[#e05841]" />
+                  <p className="text-2xl font-bold">{storyAnalytics.replyCount}</p>
+                  <p className="text-xs text-gray-500">Replies</p>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-medium mb-3 flex items-center gap-2">
+                  <Users className="w-4 h-4" /> Viewers
+                </h4>
+                <ScrollArea className="h-[200px]">
+                  <div className="space-y-2">
+                    {storyAnalytics.views?.map((view: any, idx: number) => (
+                      <div key={idx} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <img 
+                          src={view.user?.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"} 
+                          className="w-10 h-10 rounded-full object-cover"
+                          alt=""
+                        />
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{view.user?.username || 'Anonymous'}</p>
+                          <p className="text-xs text-gray-500">
+                            {new Date(view.viewedAt).toLocaleTimeString()}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                    {(!storyAnalytics.views || storyAnalytics.views.length === 0) && (
+                      <p className="text-gray-500 text-center py-4">No views yet</p>
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-8">
+              <p className="text-gray-500">Loading insights...</p>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={showHighlights} onOpenChange={(open) => { setShowHighlights(open); if (!open) setIsPaused(false); }}>
+        <SheetContent side="bottom" className="rounded-t-3xl">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold">Add to Highlight</h3>
+            <button onClick={() => { setShowHighlights(false); setIsPaused(false); }}>
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          
+          <div className="space-y-3">
+            <button
+              onClick={() => {
+                const title = prompt('Highlight name:');
+                if (title) createHighlightMutation.mutate(title);
+              }}
+              className="w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-[#e05841] transition-colors"
+            >
+              <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                <Plus className="w-6 h-6 text-gray-400" />
+              </div>
+              <span className="font-medium">New Highlight</span>
+            </button>
+            
+            {userHighlights.map((highlight: any) => (
+              <button
+                key={highlight.id}
+                onClick={() => addToHighlightMutation.mutate(highlight.id)}
+                className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                <img 
+                  src={highlight.coverImageUrl || "https://images.unsplash.com/photo-1546171753-97d7676e4602?w=100"} 
+                  className="w-14 h-14 rounded-full object-cover border-2 border-gray-200"
+                  alt=""
+                />
+                <div className="text-left">
+                  <p className="font-medium">{highlight.title}</p>
+                  <p className="text-xs text-gray-500">{highlight.stories?.length || 0} stories</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

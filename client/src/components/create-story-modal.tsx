@@ -1,13 +1,32 @@
 import { useState, useRef } from "react";
-import { X, Camera, Image, Video, Music2, MapPin, Type, Sparkles, Send, Loader2 } from "lucide-react";
+import { X, Camera, Image, Video, Music2, MapPin, Type, Sparkles, Send, Loader2, BarChart2, HelpCircle, Clock, Users, Star, Hash } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 interface CreateStoryModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+type StickerType = 'poll' | 'question' | 'countdown' | 'mention' | null;
+
+interface PollSticker {
+  question: string;
+  option1: string;
+  option2: string;
+}
+
+interface QuestionSticker {
+  prompt: string;
+}
+
+interface CountdownSticker {
+  title: string;
+  endTime: string;
 }
 
 export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalProps) {
@@ -20,6 +39,12 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const [selectedMusic, setSelectedMusic] = useState<string | null>(null);
   const [location, setLocation] = useState("");
   const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
+  const [activeSticker, setActiveSticker] = useState<StickerType>(null);
+  const [pollSticker, setPollSticker] = useState<PollSticker | null>(null);
+  const [questionSticker, setQuestionSticker] = useState<QuestionSticker | null>(null);
+  const [countdownSticker, setCountdownSticker] = useState<CountdownSticker | null>(null);
+  const [isCloseFriends, setIsCloseFriends] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -207,6 +232,76 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   <span className="text-white text-xs">{location}</span>
                 </div>
               )}
+
+              {pollSticker && (
+                <motion.div 
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-white rounded-2xl p-4 w-[280px] shadow-xl"
+                >
+                  <p className="font-semibold text-center mb-3">{pollSticker.question}</p>
+                  <div className="space-y-2">
+                    <div className="bg-gradient-to-r from-[#e05841] to-[#f06841] text-white rounded-full py-2 px-4 text-center font-medium">
+                      {pollSticker.option1}
+                    </div>
+                    <div className="bg-gray-100 rounded-full py-2 px-4 text-center font-medium">
+                      {pollSticker.option2}
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => setPollSticker(null)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-black rounded-full flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3 text-white" />
+                  </button>
+                </motion.div>
+              )}
+
+              {questionSticker && (
+                <motion.div 
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl p-4 w-[280px] shadow-xl"
+                >
+                  <p className="text-white font-medium text-center mb-2">{questionSticker.prompt}</p>
+                  <div className="bg-white/20 rounded-xl py-3 px-4 text-white/60 text-center text-sm">
+                    Tap to answer...
+                  </div>
+                  <button 
+                    onClick={() => setQuestionSticker(null)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-black rounded-full flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3 text-white" />
+                  </button>
+                </motion.div>
+              )}
+
+              {countdownSticker && (
+                <motion.div 
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-4 w-[200px] shadow-xl text-center"
+                >
+                  <Clock className="w-8 h-8 text-white mx-auto mb-2" />
+                  <p className="text-white font-bold">{countdownSticker.title}</p>
+                  <p className="text-white/80 text-sm mt-1">
+                    {new Date(countdownSticker.endTime).toLocaleDateString()}
+                  </p>
+                  <button 
+                    onClick={() => setCountdownSticker(null)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-black rounded-full flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3 text-white" />
+                  </button>
+                </motion.div>
+              )}
+
+              {isCloseFriends && (
+                <div className="absolute top-4 right-4 flex items-center gap-1 bg-green-500 px-3 py-1.5 rounded-full">
+                  <Star className="w-3 h-3 text-white fill-white" />
+                  <span className="text-white text-xs font-medium">Close Friends</span>
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-center">
@@ -272,13 +367,81 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </motion.button>
 
               <motion.button
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-lg bg-white/10"
+                onClick={() => setShowStickerPicker(!showStickerPicker)}
+                className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg ${showStickerPicker ? 'bg-[#e05841]' : 'bg-white/10'}`}
                 whileTap={{ scale: 0.95 }}
               >
                 <Sparkles className="w-5 h-5 text-white" />
-                <span className="text-white text-xs">Effects</span>
+                <span className="text-white text-xs">Stickers</span>
+              </motion.button>
+
+              <motion.button
+                onClick={() => setIsCloseFriends(!isCloseFriends)}
+                className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg ${isCloseFriends ? 'bg-green-500' : 'bg-white/10'}`}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Star className={`w-5 h-5 ${isCloseFriends ? 'text-white fill-white' : 'text-white'}`} />
+                <span className="text-white text-xs">Close</span>
               </motion.button>
             </div>
+
+            {showStickerPicker && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="grid grid-cols-4 gap-3"
+              >
+                <button
+                  onClick={() => {
+                    const question = prompt('Poll question:');
+                    const option1 = prompt('Option 1:');
+                    const option2 = prompt('Option 2:');
+                    if (question && option1 && option2) {
+                      setPollSticker({ question, option1, option2 });
+                      setShowStickerPicker(false);
+                    }
+                  }}
+                  className="flex flex-col items-center gap-2 p-3 bg-white/10 rounded-xl"
+                >
+                  <BarChart2 className="w-6 h-6 text-white" />
+                  <span className="text-white text-xs">Poll</span>
+                </button>
+                <button
+                  onClick={() => {
+                    const prompt = window.prompt('Ask me anything:') || 'Ask me anything';
+                    setQuestionSticker({ prompt });
+                    setShowStickerPicker(false);
+                  }}
+                  className="flex flex-col items-center gap-2 p-3 bg-white/10 rounded-xl"
+                >
+                  <HelpCircle className="w-6 h-6 text-white" />
+                  <span className="text-white text-xs">Question</span>
+                </button>
+                <button
+                  onClick={() => {
+                    const title = prompt('Countdown title:');
+                    const date = prompt('End date (YYYY-MM-DD):');
+                    if (title && date) {
+                      setCountdownSticker({ title, endTime: date });
+                      setShowStickerPicker(false);
+                    }
+                  }}
+                  className="flex flex-col items-center gap-2 p-3 bg-white/10 rounded-xl"
+                >
+                  <Clock className="w-6 h-6 text-white" />
+                  <span className="text-white text-xs">Countdown</span>
+                </button>
+                <button
+                  onClick={() => {
+                    toast({ title: "Mention feature", description: "Tag friends in your story" });
+                  }}
+                  className="flex flex-col items-center gap-2 p-3 bg-white/10 rounded-xl"
+                >
+                  <Users className="w-6 h-6 text-white" />
+                  <span className="text-white text-xs">Mention</span>
+                </button>
+              </motion.div>
+            )}
 
             {showTextOverlay && (
               <motion.div
