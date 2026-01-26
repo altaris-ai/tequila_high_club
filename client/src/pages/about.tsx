@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowLeft, Mic, Heart, Users, MapPin, Quote } from "lucide-react";
+import { ArrowLeft, Mic, Heart, Users, Rocket, Globe, Zap } from "lucide-react";
 import { usePlatform } from "@/lib/platform";
 import DesktopLayout from "@/components/desktop-layout";
 
@@ -18,7 +18,7 @@ function AboutContent() {
         <div className="relative h-full flex flex-col justify-center items-center text-center text-white px-4">
           <h1 className="text-4xl md:text-5xl font-bold mb-4">About Tequila High Club</h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-2xl">
-            Bringing people together through the stories and spirit of tequila
+            This is tequila, evolved.
           </p>
         </div>
       </div>
@@ -33,14 +33,10 @@ function AboutContent() {
           <div>
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">Meet Blake</h2>
             <p className="text-gray-600 text-lg leading-relaxed mb-4">
-              Blake isn't just a tequila enthusiast — he's a storyteller at heart. His passion for tequila goes 
-              beyond the liquid in the glass. It's about the people who grow the agave, the families who've 
-              passed down distilling traditions for generations, and the friends who gather to share a pour.
+              Blake isn't just a tequila enthusiast — he's a builder, connector, and storyteller at heart.
             </p>
             <p className="text-gray-600 text-lg leading-relaxed">
-              Through years of exploring Mexico's tequila regions, interviewing master distillers, and hosting 
-              countless tastings, Blake discovered that every bottle has a story worth telling — and every 
-              person has a story worth hearing.
+              His love for tequila goes beyond what's in the glass. For Blake, tequila is about people: the conversations it sparks, the stories it unlocks, and the way it brings worlds together. It's a culture, a community, and a shared experience — not just a drink.
             </p>
           </div>
         </div>
@@ -53,10 +49,7 @@ function AboutContent() {
             <h3 className="text-2xl font-bold text-gray-900">The Tequila High Club Podcast</h3>
           </div>
           <p className="text-gray-600 text-lg leading-relaxed mb-6">
-            What started as casual conversations with distillers has grown into one of the most beloved 
-            podcasts in the spirits world. Each episode, Blake sits down with the fascinating people 
-            behind the bottles — from fourth-generation jimadores to innovative young entrepreneurs 
-            reimagining what tequila can be.
+            That belief led him to launch the Tequila High Club Podcast — a platform created to tell the real stories behind tequila while sitting down with some of the most interesting people in the world. From influencers and creatives to founders, operators, and cultural leaders, the podcast blends tequila conversations with raw, human stories — all told over a pour.
           </p>
           <div className="flex flex-wrap gap-4">
             <div className="bg-white rounded-xl px-5 py-4 shadow-sm">
@@ -69,62 +62,69 @@ function AboutContent() {
             </div>
             <div className="bg-white rounded-xl px-5 py-4 shadow-sm">
               <div className="text-3xl font-bold text-brand-red">50+</div>
-              <div className="text-gray-500 text-sm">Distilleries Featured</div>
+              <div className="text-gray-500 text-sm">Guests Featured</div>
             </div>
           </div>
         </div>
 
         <div className="mb-16">
-          <h3 className="text-2xl font-bold text-gray-900 mb-8 text-center">Our Core Values</h3>
+          <h3 className="text-2xl font-bold text-gray-900 mb-6">Experience & Track Record</h3>
+          <p className="text-gray-600 text-lg leading-relaxed mb-6">
+            Blake's experience goes beyond media. He successfully launched Ignite Tequila into Indonesia, scaling it rapidly through relationship-driven distribution and strategic partnerships. By leveraging his network, he secured placements in Bali's most influential venues — including Finns Beach Club — negotiating premium deals at a fraction of traditional brand costs. Within just two months, Ignite Tequila was stocked across nearly every major venue in Bali, powered by education, bartender relationships, and storytelling — not traditional marketing.
+          </p>
+          <p className="text-gray-600 text-lg leading-relaxed">
+            Outside of tequila, Blake is a seasoned entrepreneur with a track record of building and scaling companies across technology, AI, media, and real estate. But tequila is where passion meets purpose — and where everything comes together.
+          </p>
+        </div>
+
+        <div className="bg-brand-red text-white rounded-2xl p-8 md:p-12 mb-16">
+          <h3 className="text-2xl font-bold mb-6">Why Tequila High Club Exists</h3>
+          <p className="text-white/90 text-lg leading-relaxed mb-6">
+            The platform was built to accelerate the tequila industry while making it cooler, more social, and more human. It's about helping brands tell better stories, helping people connect through shared experiences, and bringing together drinkers, venues, and producers in one global community.
+          </p>
+          <p className="text-white/90 text-lg leading-relaxed">
+            Tequila High Club isn't just an app or a podcast — it's a movement. A place where tequila becomes the bridge between culture, people, and stories — and where brands finally get the awareness they deserve in a world where most still struggle to connect, communicate, and show up authentically.
+          </p>
+        </div>
+
+        <div className="mb-16">
+          <h3 className="text-2xl font-bold text-gray-900 mb-8 text-center">What We Stand For</h3>
           <div className="grid md:grid-cols-3 gap-6">
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-brand-red/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <Heart className="w-8 h-8 text-brand-red" />
               </div>
-              <h4 className="text-lg font-bold text-gray-900 mb-2">Love for Tequila</h4>
+              <h4 className="text-lg font-bold text-gray-900 mb-2">Human Connection</h4>
               <p className="text-gray-600">
-                We're not just about drinking tequila — we're about understanding and appreciating 
-                the craft, history, and culture behind every bottle.
+                Tequila is about people — the conversations it sparks, the stories it unlocks, and the way it brings worlds together.
               </p>
             </div>
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-brand-red/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <Users className="w-8 h-8 text-brand-red" />
+                <Globe className="w-8 h-8 text-brand-red" />
               </div>
-              <h4 className="text-lg font-bold text-gray-900 mb-2">Love for People</h4>
+              <h4 className="text-lg font-bold text-gray-900 mb-2">Global Community</h4>
               <p className="text-gray-600">
-                The best part of any pour is the company. We believe in creating connections 
-                and building a community of passionate tequila lovers.
+                Bringing together drinkers, venues, and producers in one global community united by a love for tequila.
               </p>
             </div>
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-brand-red/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <MapPin className="w-8 h-8 text-brand-red" />
+                <Zap className="w-8 h-8 text-brand-red" />
               </div>
-              <h4 className="text-lg font-bold text-gray-900 mb-2">Love for Stories</h4>
+              <h4 className="text-lg font-bold text-gray-900 mb-2">Industry Acceleration</h4>
               <p className="text-gray-600">
-                Every tequila has an origin story. We're dedicated to uncovering and sharing 
-                the journeys that bring each bottle from agave field to your glass.
+                Helping brands tell better stories and get the awareness they deserve in a world where most struggle to show up authentically.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-brand-red/5 rounded-2xl p-8 md:p-12 mb-16">
-          <Quote className="w-12 h-12 text-brand-red mb-6" />
-          <blockquote className="text-2xl md:text-3xl font-serif text-gray-800 italic mb-6 leading-relaxed">
-            "Tequila isn't just a spirit — it's a vessel for stories. When you pour a glass, 
-            you're pouring generations of tradition, the sweat of the jimadores, the patience 
-            of the distillers. And when you share it with someone, you create a new story together."
-          </blockquote>
-          <p className="text-gray-600 font-medium">— Blake, Founder of Tequila High Club</p>
-        </div>
-
         <div className="text-center">
-          <h3 className="text-2xl font-bold text-gray-900 mb-4">Join the Club</h3>
+          <h3 className="text-2xl font-bold text-gray-900 mb-4">Join the Movement</h3>
           <p className="text-gray-600 text-lg mb-8 max-w-2xl mx-auto">
             Whether you're a seasoned aficionado or just beginning your tequila journey, 
-            there's a place for you here. Let's discover, learn, and celebrate together.
+            there's a place for you here. This is tequila, evolved.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/">
