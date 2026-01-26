@@ -212,6 +212,12 @@ export default function ClubProfilePreview() {
           )}
 
           <div className="flex flex-wrap gap-3 text-sm text-gray-500 dark:text-gray-400 mb-3">
+            {profileData.favoriteTequila && (
+              <div className="flex items-center gap-1">
+                <Wine className="w-4 h-4 text-brand-red" />
+                <span>{profileData.favoriteTequila}</span>
+              </div>
+            )}
             {profileData.location && (
               <div className="flex items-center gap-1">
                 <MapPin className="w-4 h-4" />
@@ -228,12 +234,6 @@ export default function ClubProfilePreview() {
                 <LinkIcon className="w-4 h-4" />
                 <span>{profileData.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
               </a>
-            )}
-            {profileData.favoriteTequila && (
-              <div className="flex items-center gap-1">
-                <Wine className="w-4 h-4 text-brand-red" />
-                <span>{profileData.favoriteTequila}</span>
-              </div>
             )}
           </div>
 
