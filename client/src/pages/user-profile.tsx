@@ -277,21 +277,15 @@ export default function UserProfile() {
                 Message
               </motion.button>
             </Link>
-            <motion.button
-              className="px-4 py-2 bg-gray-100 rounded-lg"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => {
-                hapticFeedback('light');
-                followMutation.mutate();
-              }}
-              disabled={followMutation.isPending}
-            >
-              {profile.isFollowing ? (
-                <UserCheck className="w-4 h-4 text-[#e05841]" />
-              ) : (
-                <UserPlus className="w-4 h-4 text-gray-900" />
-              )}
-            </motion.button>
+            <Link href={`/send-shot?to=${username}`}>
+              <motion.button
+                className="px-4 py-2 bg-[#e05841] rounded-lg flex items-center gap-1"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => hapticFeedback('light')}
+              >
+                <span className="text-white text-sm">🥃</span>
+              </motion.button>
+            </Link>
           </div>
         </section>
 
