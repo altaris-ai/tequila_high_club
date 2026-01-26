@@ -57,6 +57,8 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
       }
     },
     enabled: showLocationPicker && locationSearch.length >= 2,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
   });
 
   const getCurrentLocation = async () => {

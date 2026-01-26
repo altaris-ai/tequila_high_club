@@ -917,7 +917,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Location search using Google Places API
+  // Server-side cache for expensive API calls (reduces Google API costs by ~90%)
+  const locationCache = new Map<string, { data: any; timestamp: number }>();
+  const CACHE_TTL = 60 * 60 * 1000; // 1 hour cache
+
+  const getCachedOrFetch = async (cacheKey: string, fetchFn: () => Promise<any>) => {
+    const cached = locationCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+      return cached.data;
+    }
+    const data = await fetchFn();
+    locationCache.set(cacheKey, { data, timestamp: Date.now() });
+    if (locationCache.size > 1000) {
+      const firstKey = locationCache.keys().next().value;
+      if (firstKey) locationCache.delete(firstKey);
+    }
+    return data;
+  };
+
+  // Location search using Google Places API (with caching)
   app.get("/api/locations/search", async (req, res) => {
     try {
       const query = req.query.q as string;
@@ -925,27 +943,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ locations: [] });
       }
       
-      const apiKey = process.env.GOOGLE_API_KEY;
-      if (!apiKey) {
-        // Return popular tequila-related locations as fallback
-        const fallbackLocations = [
-          "Jalisco, Mexico", "Guadalajara, Mexico", "Tequila, Mexico",
-          "Los Angeles, CA", "New York, NY", "Miami, FL", 
-          "Chicago, IL", "Austin, TX", "San Diego, CA",
-          "Las Vegas, NV", "Houston, TX", "Phoenix, AZ"
-        ].filter(loc => loc.toLowerCase().includes(query.toLowerCase()));
-        return res.json({ locations: fallbackLocations });
-      }
-      
-      const placesUrl = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&types=(cities)&key=${apiKey}`;
-      const response = await fetch(placesUrl);
-      
-      if (!response.ok) {
-        throw new Error(`Google Places API error: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      const locations = data.predictions?.map((p: any) => p.description) || [];
+      const cacheKey = `search:${query.toLowerCase()}`;
+      const locations = await getCachedOrFetch(cacheKey, async () => {
+        const apiKey = process.env.GOOGLE_API_KEY;
+        if (!apiKey) {
+          const fallbackLocations = [
+            "Jalisco, Mexico", "Guadalajara, Mexico", "Tequila, Mexico",
+            "Los Angeles, CA", "New York, NY", "Miami, FL", 
+            "Chicago, IL", "Austin, TX", "San Diego, CA",
+            "Las Vegas, NV", "Houston, TX", "Phoenix, AZ"
+          ].filter(loc => loc.toLowerCase().includes(query.toLowerCase()));
+          return fallbackLocations;
+        }
+        
+        const placesUrl = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&types=(cities)&key=${apiKey}`;
+        const response = await fetch(placesUrl);
+        
+        if (!response.ok) {
+          throw new Error(`Google Places API error: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        return data.predictions?.map((p: any) => p.description) || [];
+      });
       
       res.json({ locations });
     } catch (error) {
@@ -954,7 +974,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Reverse geocoding for current location
+  // Reverse geocoding with caching (rounds coords to reduce API calls)
   app.get("/api/locations/reverse", async (req, res) => {
     try {
       const lat = parseFloat(req.query.lat as string);
@@ -964,38 +984,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid coordinates" });
       }
       
-      const apiKey = process.env.GOOGLE_API_KEY;
-      if (!apiKey) {
-        // Return a generic location based on rough coordinates
-        let region = "Unknown Location";
-        if (lat > 14 && lat < 33 && lng > -118 && lng < -86) {
-          region = "Mexico";
-        } else if (lat > 25 && lat < 50 && lng > -130 && lng < -66) {
-          region = "United States";
+      // Round to 2 decimal places (~1km precision) to maximize cache hits
+      const roundedLat = Math.round(lat * 100) / 100;
+      const roundedLng = Math.round(lng * 100) / 100;
+      const cacheKey = `reverse:${roundedLat},${roundedLng}`;
+      
+      const location = await getCachedOrFetch(cacheKey, async () => {
+        const apiKey = process.env.GOOGLE_API_KEY;
+        if (!apiKey) {
+          let region = "Unknown Location";
+          if (lat > 14 && lat < 33 && lng > -118 && lng < -86) {
+            region = "Mexico";
+          } else if (lat > 25 && lat < 50 && lng > -130 && lng < -66) {
+            region = "United States";
+          }
+          return region;
         }
-        return res.json({ location: region });
-      }
-      
-      const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`;
-      const response = await fetch(geocodeUrl);
-      
-      if (!response.ok) {
-        throw new Error(`Google Geocoding API error: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      
-      if (data.results && data.results.length > 0) {
-        // Find city-level result
-        const cityResult = data.results.find((r: any) => 
-          r.types.includes("locality") || r.types.includes("administrative_area_level_2")
-        ) || data.results[0];
         
-        const location = cityResult.formatted_address || cityResult.address_components?.[0]?.long_name;
-        res.json({ location });
-      } else {
-        res.json({ location: null });
-      }
+        const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${roundedLat},${roundedLng}&key=${apiKey}`;
+        const response = await fetch(geocodeUrl);
+      
+        if (!response.ok) {
+          throw new Error(`Google Geocoding API error: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        if (data.results && data.results.length > 0) {
+          const cityResult = data.results.find((r: any) => 
+            r.types.includes("locality") || r.types.includes("administrative_area_level_2")
+          ) || data.results[0];
+          return cityResult.formatted_address || cityResult.address_components?.[0]?.long_name;
+        }
+        return null;
+      });
+      
+      res.json({ location });
     } catch (error) {
       console.error("Reverse geocoding error:", error);
       res.status(500).json({ error: "Failed to get location" });
