@@ -334,23 +334,23 @@ function DesktopHome() {
             ].map((post) => (
               <div 
                 key={post.id} 
-                className="flex-shrink-0 w-[160px] md:w-[220px] relative rounded-xl overflow-hidden aspect-square"
+                className="flex-shrink-0 w-[160px] md:w-[220px] relative rounded-xl overflow-hidden"
                 style={{ scrollSnapAlign: 'start' }}
               >
-                <img 
-                  src={post.image} 
-                  alt={`Post by ${post.username}`}
-                  className="w-full h-full object-cover brightness-75"
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="bg-white/95 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
-                    <Download className="w-4 h-4 text-brand-red" />
-                    <span className="text-sm font-semibold text-gray-900">Get App to Unlock</span>
+                <div className="aspect-square relative">
+                  <img 
+                    src={post.image} 
+                    alt={`Post by ${post.username}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 p-2 md:p-3 bg-gradient-to-t from-black/70 to-transparent">
+                    <p className="text-white text-xs md:text-sm font-medium">{post.username}</p>
+                    <p className="text-white/70 text-xs">{post.likes} likes</p>
                   </div>
                 </div>
-                <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
-                  <p className="text-white text-sm font-medium">{post.username}</p>
-                  <p className="text-white/70 text-xs">{post.likes} likes</p>
+                <div className="bg-gray-100 px-2 py-1.5 flex items-center justify-center gap-1">
+                  <Download className="w-3 h-3 text-brand-red" />
+                  <span className="text-xs font-medium text-gray-700">Get App</span>
                 </div>
               </div>
             ))}

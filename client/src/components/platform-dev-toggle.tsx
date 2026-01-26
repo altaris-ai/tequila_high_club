@@ -7,29 +7,29 @@ export function PlatformDevToggle() {
   if (!isDevMode) return null;
   
   return (
-    <div className="fixed top-20 right-2 z-[100] bg-white rounded-lg shadow-lg border-2 border-gray-200 p-1 flex gap-1">
+    <div className="hidden md:flex fixed bottom-4 right-2 z-[100] bg-white/90 backdrop-blur-sm rounded-full shadow-lg border border-gray-200 p-0.5 gap-0.5">
       <button
         onClick={() => setPlatform('web')}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+        className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all ${
           platform === 'web' 
             ? 'bg-blue-500 text-white' 
-            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            : 'text-gray-500 hover:bg-gray-100'
         }`}
         title="Desktop/Web View - Limited features"
       >
-        <Monitor className="w-3.5 h-3.5" />
+        <Monitor className="w-3 h-3" />
         Web
       </button>
       <button
         onClick={() => setPlatform('app')}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+        className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all ${
           platform === 'app' 
             ? 'bg-brand-red text-white' 
-            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            : 'text-gray-500 hover:bg-gray-100'
         }`}
         title="Native App View - Full features"
       >
-        <Smartphone className="w-3.5 h-3.5" />
+        <Smartphone className="w-3 h-3" />
         App
       </button>
     </div>

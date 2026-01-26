@@ -132,6 +132,26 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
               );
             })}
           </nav>
+          
+          <div className="absolute bottom-0 left-0 right-0 p-4 border-t bg-gray-50">
+            <p className="text-center text-gray-600 font-semibold mb-3">Download the App</p>
+            <div className="flex gap-3">
+              <button 
+                className="flex-1 flex items-center justify-center gap-2 bg-black text-white px-4 py-3 rounded-lg"
+                onClick={() => window.open('https://apps.apple.com', '_blank')}
+              >
+                <SiApple className="w-5 h-5" />
+                <span className="text-sm font-medium">App Store</span>
+              </button>
+              <button 
+                className="flex-1 flex items-center justify-center gap-2 bg-gray-200 text-gray-900 px-4 py-3 rounded-lg"
+                onClick={() => window.open('https://play.google.com', '_blank')}
+              >
+                <SiGoogleplay className="w-5 h-5" />
+                <span className="text-sm font-medium">Google Play</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
