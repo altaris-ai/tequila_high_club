@@ -75,6 +75,9 @@ const DEFAULT_PROFILE = {
   website: '',
   favoriteTequila: 'Fortaleza Still Strength',
   avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
+  level: 5,
+  xp: 1250,
+  streak: 12,
 };
 
 const PROFILE_STORAGE_KEY = 'thc_user_profile';
@@ -431,7 +434,7 @@ export default function Community() {
               <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{userProfile.bio}</p>
             )}
             {(userProfile.location || userProfile.website) && (
-              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-2">
                 {userProfile.location && (
                   <span>📍 {userProfile.location}</span>
                 )}
@@ -446,6 +449,41 @@ export default function Community() {
                 )}
               </div>
             )}
+            
+            {/* Favourite tequila */}
+            {userProfile.favoriteTequila && (
+              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
+                <span>🥃</span>
+                <span>Favourite: <span className="font-medium text-gray-900 dark:text-white">{userProfile.favoriteTequila}</span></span>
+              </div>
+            )}
+            
+            {/* Gamification stats - Level, XP, Streak */}
+            <div className="flex items-center gap-4 mb-4 p-3 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#e05841] font-bold">🏆</span>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
+                  <p className="font-bold text-gray-900 dark:text-white">{userProfile.level || 1}</p>
+                </div>
+              </div>
+              <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-orange-500 font-bold">⚡</span>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
+                  <p className="font-bold text-gray-900 dark:text-white">{(userProfile.xp || 0).toLocaleString()}</p>
+                </div>
+              </div>
+              <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-red-500 font-bold">🔥</span>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
+                  <p className="font-bold text-gray-900 dark:text-white">{userProfile.streak || 0} days</p>
+                </div>
+              </div>
+            </div>
             
             <div className="flex justify-around mb-5">
               <motion.button 
