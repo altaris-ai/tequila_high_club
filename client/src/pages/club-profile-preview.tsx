@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
@@ -141,7 +141,7 @@ export default function ClubProfilePreview() {
       <main className="pb-20 bg-white dark:bg-gray-900 min-h-screen">
         <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
-            <Link href="/profile">
+            <Link href="/community">
               <motion.button whileTap={{ scale: 0.9 }} className="p-1">
                 <ArrowLeft className="w-6 h-6 text-gray-900 dark:text-white" />
               </motion.button>
@@ -211,12 +211,23 @@ export default function ClubProfilePreview() {
             <p className="text-gray-700 dark:text-gray-300 text-sm mb-3">{profileData.bio}</p>
           )}
 
-          <div className="flex flex-wrap gap-3 text-sm text-gray-500 dark:text-gray-400 mb-4">
+          <div className="flex flex-wrap gap-3 text-sm text-gray-500 dark:text-gray-400 mb-3">
             {profileData.location && (
               <div className="flex items-center gap-1">
                 <MapPin className="w-4 h-4" />
                 <span>{profileData.location}</span>
               </div>
+            )}
+            {profileData.website && (
+              <a 
+                href={profileData.website.startsWith('http') ? profileData.website : `https://${profileData.website}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-brand-red hover:underline"
+              >
+                <LinkIcon className="w-4 h-4" />
+                <span>{profileData.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+              </a>
             )}
             {profileData.favoriteTequila && (
               <div className="flex items-center gap-1">
@@ -224,6 +235,27 @@ export default function ClubProfilePreview() {
                 <span>{profileData.favoriteTequila}</span>
               </div>
             )}
+          </div>
+
+          {/* Gamification Stats */}
+          <div className="flex items-center gap-4 py-2 px-3 bg-gray-50 dark:bg-gray-800 rounded-xl mb-4 text-sm">
+            <div className="flex items-center gap-1.5">
+              <span>🏆</span>
+              <span className="text-gray-600 dark:text-gray-400">Level</span>
+              <span className="font-bold text-gray-900 dark:text-white">1</span>
+            </div>
+            <div className="text-gray-300">|</div>
+            <div className="flex items-center gap-1.5">
+              <span>⚡</span>
+              <span className="text-gray-600 dark:text-gray-400">XP</span>
+              <span className="font-bold text-gray-900 dark:text-white">0</span>
+            </div>
+            <div className="text-gray-300">|</div>
+            <div className="flex items-center gap-1.5">
+              <span>🔥</span>
+              <span className="text-gray-600 dark:text-gray-400">Streak</span>
+              <span className="font-bold text-gray-900 dark:text-white">0 days</span>
+            </div>
           </div>
 
           {isOwnProfile ? (
