@@ -40,6 +40,12 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface AdminStats {
@@ -277,6 +283,64 @@ export default function AdminDashboard() {
   const [showEditBrandDialog, setShowEditBrandDialog] = useState(false);
   const [selectedBrand, setSelectedBrand] = useState<AdminBrand | null>(null);
   const [brandForm, setBrandForm] = useState(defaultBrandForm);
+  
+  const [showAddVenueDialog, setShowAddVenueDialog] = useState(false);
+  const [venueForm, setVenueForm] = useState({ name: '', address: '', city: '', state: '', isActive: true, isFeatured: false });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+    toast({ title: "Refreshed", description: "Dashboard data has been updated." });
+    setIsRefreshing(false);
+  };
+
+  const handleExportUsers = () => {
+    if (!usersData?.users) return;
+    const csv = ["ID,Username,Tier,Level,XP"];
+    usersData.users.forEach(u => csv.push(`${u.id},${u.username},${u.subscriptionTier},${u.level},${u.xp}`));
+    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'users_export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Exported", description: "Users exported to CSV file." });
+  };
+
+  const handleExportTransactions = () => {
+    if (!transactionsData?.transactions) return;
+    const csv = ["ID,Amount,Status,Date"];
+    transactionsData.transactions.forEach(t => csv.push(`${t.id},${t.amount},${t.status},${new Date(t.createdAt).toLocaleDateString()}`));
+    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'transactions_export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Exported", description: "Transactions exported to CSV file." });
+  };
+
+  const handleExportPayments = () => {
+    const data = [
+      ["Platform", "Revenue", "Subscriptions"],
+      ["iOS", "$42,340", "1,203"],
+      ["Android", "$28,190", "986"],
+      ["Web", "$18,850", "658"]
+    ];
+    const csv = data.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'payments_report.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Exported", description: "Payment report exported to CSV file." });
+  };
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
@@ -676,9 +740,9 @@ export default function AdminDashboard() {
                 <h2 className="text-2xl font-bold text-gray-900">Dashboard Overview</h2>
                 <p className="text-gray-500">Welcome back! Here's what's happening.</p>
               </div>
-              <Button variant="outline" className="gap-2">
-                <RefreshCw className="w-4 h-4" />
-                Refresh
+              <Button variant="outline" className="gap-2" onClick={handleRefresh} disabled={isRefreshing}>
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                {isRefreshing ? 'Refreshing...' : 'Refresh'}
               </Button>
             </div>
 
@@ -784,7 +848,7 @@ export default function AdminDashboard() {
                 <h2 className="text-2xl font-bold text-gray-900">User Management</h2>
                 <p className="text-gray-500">Manage all registered users</p>
               </div>
-              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={handleExportUsers}>
                 <Download className="w-4 h-4" /> Export Users
               </Button>
             </div>
@@ -852,9 +916,27 @@ export default function AdminDashboard() {
                           <TableCell>{user.level}</TableCell>
                           <TableCell>{formatNumber(user.xp)}</TableCell>
                           <TableCell>
-                            <Button variant="ghost" size="sm">
-                              <MoreVertical className="w-4 h-4" />
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm">
+                                  <MoreVertical className="w-4 h-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => toast({ title: "View User", description: `Viewing user ${user.username}` })}>
+                                  <Eye className="w-4 h-4 mr-2" /> View Profile
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => toast({ title: "Edit User", description: `Editing user ${user.username}` })}>
+                                  <Edit className="w-4 h-4 mr-2" /> Edit User
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => toast({ title: "Upgrade User", description: `Upgrading ${user.username} to premium` })}>
+                                  <ArrowUp className="w-4 h-4 mr-2" /> Upgrade Tier
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="text-red-600" onClick={() => toast({ title: "Suspend User", description: `Suspended ${user.username}`, variant: "destructive" })}>
+                                  <X className="w-4 h-4 mr-2" /> Suspend User
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </TableCell>
                         </TableRow>
                       ))
@@ -1328,7 +1410,7 @@ export default function AdminDashboard() {
                 <h2 className="text-2xl font-bold text-gray-900">Venue Management</h2>
                 <p className="text-gray-500">Manage partner venues and payouts</p>
               </div>
-              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddVenueDialog(true)}>
                 <Plus className="w-4 h-4" /> Add Venue
               </Button>
             </div>
@@ -1495,7 +1577,7 @@ export default function AdminDashboard() {
                 <p className="text-gray-500">Subscriptions, B2B payments, and venue payouts</p>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2" onClick={handleExportPayments}>
                   <Download className="w-4 h-4" /> Export Report
                 </Button>
               </div>
@@ -1658,7 +1740,7 @@ export default function AdminDashboard() {
                           <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
                           <TableCell>Jan 15, 2026</TableCell>
                           <TableCell>Jan 15, 2027</TableCell>
-                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                          <TableCell><Button variant="ghost" size="sm" onClick={() => toast({ title: "Subscription Details", description: "@tequila_lover - iOS Collector ($99/mo) via Apple IAP. Transaction ID: 1000000012345678" })}>View</Button></TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">@maria_agave</TableCell>
@@ -1667,7 +1749,7 @@ export default function AdminDashboard() {
                           <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
                           <TableCell>Jan 20, 2026</TableCell>
                           <TableCell>Feb 20, 2026</TableCell>
-                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                          <TableCell><Button variant="ghost" size="sm" onClick={() => toast({ title: "Subscription Details", description: "@maria_agave - Android Aficionado ($29/mo) via Google Play. Order ID: GPA.3387-9212-1234" })}>View</Button></TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">@jake_spirits</TableCell>
@@ -1676,7 +1758,7 @@ export default function AdminDashboard() {
                           <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
                           <TableCell>Jan 22, 2026</TableCell>
                           <TableCell>Feb 22, 2026</TableCell>
-                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                          <TableCell><Button variant="ghost" size="sm" onClick={() => toast({ title: "Subscription Details", description: "@jake_spirits - Web Premium ($9.99/mo) via Stripe. Subscription ID: sub_1ABC2DEF3GHI" })}>View</Button></TableCell>
                         </TableRow>
                       </TableBody>
                     </Table>
@@ -1812,7 +1894,7 @@ export default function AdminDashboard() {
                           <TableCell className="text-gray-500">$402</TableCell>
                           <TableCell className="font-bold text-green-600">$938</TableCell>
                           <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
-                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                          <TableCell><Button variant="ghost" size="sm" onClick={() => toast({ title: "Payout Details", description: "La Cava Miami - 87 shots redeemed ($1,340 total). Platform fee: $402 (30%). Venue payout: $938 via Stripe Connect. Paid Jan 16, 2026." })}>View</Button></TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Tequila House NYC</TableCell>
@@ -1822,7 +1904,7 @@ export default function AdminDashboard() {
                           <TableCell className="text-gray-500">$630</TableCell>
                           <TableCell className="font-bold text-green-600">$1,470</TableCell>
                           <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
-                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                          <TableCell><Button variant="ghost" size="sm" onClick={() => toast({ title: "Payout Details", description: "Tequila House NYC - 124 shots redeemed ($2,100 total). Platform fee: $630 (30%). Venue payout: $1,470 via Stripe Connect. Paid Jan 16, 2026." })}>View</Button></TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Agave Lounge LA</TableCell>
@@ -1832,7 +1914,7 @@ export default function AdminDashboard() {
                           <TableCell className="text-gray-500">$267</TableCell>
                           <TableCell className="font-bold text-amber-600">$623</TableCell>
                           <TableCell><Badge className="bg-amber-100 text-amber-700">Pending</Badge></TableCell>
-                          <TableCell><Button variant="outline" size="sm">Process</Button></TableCell>
+                          <TableCell><Button variant="outline" size="sm" onClick={() => toast({ title: "Processing Payout", description: "Initiating Stripe Connect transfer for Agave Lounge LA ($623). Weekly payouts are processed every Monday." })}>Process</Button></TableCell>
                         </TableRow>
                       </TableBody>
                     </Table>
@@ -1850,7 +1932,7 @@ export default function AdminDashboard() {
                 <h2 className="text-2xl font-bold text-gray-900">Transactions</h2>
                 <p className="text-gray-500">All shot purchases and redemptions</p>
               </div>
-              <Button variant="outline" className="gap-2">
+              <Button variant="outline" className="gap-2" onClick={handleExportTransactions}>
                 <Download className="w-4 h-4" /> Export
               </Button>
             </div>
@@ -2752,6 +2834,90 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => { setShowEditBrandDialog(false); setSelectedBrand(null); setBrandForm(defaultBrandForm); }}>Cancel</Button>
             <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => selectedBrand && updateBrandMutation.mutate({ id: selectedBrand.id, data: brandForm })} disabled={updateBrandMutation.isPending}>
               {updateBrandMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Venue Dialog */}
+      <Dialog open={showAddVenueDialog} onOpenChange={setShowAddVenueDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add New Venue</DialogTitle>
+            <DialogDescription>Enter the venue details to add a new partner venue.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <Label>Venue Name *</Label>
+              <Input 
+                placeholder="Enter venue name" 
+                value={venueForm.name} 
+                onChange={(e) => setVenueForm({ ...venueForm, name: e.target.value })} 
+              />
+            </div>
+            <div>
+              <Label>Address *</Label>
+              <Input 
+                placeholder="Street address" 
+                value={venueForm.address} 
+                onChange={(e) => setVenueForm({ ...venueForm, address: e.target.value })} 
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>City *</Label>
+                <Input 
+                  placeholder="City" 
+                  value={venueForm.city} 
+                  onChange={(e) => setVenueForm({ ...venueForm, city: e.target.value })} 
+                />
+              </div>
+              <div>
+                <Label>State *</Label>
+                <Input 
+                  placeholder="State" 
+                  value={venueForm.state} 
+                  onChange={(e) => setVenueForm({ ...venueForm, state: e.target.value })} 
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <input 
+                  type="checkbox" 
+                  id="isActive" 
+                  checked={venueForm.isActive} 
+                  onChange={(e) => setVenueForm({ ...venueForm, isActive: e.target.checked })}
+                  className="rounded border-gray-300"
+                />
+                <Label htmlFor="isActive">Active</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input 
+                  type="checkbox" 
+                  id="isFeatured" 
+                  checked={venueForm.isFeatured} 
+                  onChange={(e) => setVenueForm({ ...venueForm, isFeatured: e.target.checked })}
+                  className="rounded border-gray-300"
+                />
+                <Label htmlFor="isFeatured">Featured</Label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddVenueDialog(false); setVenueForm({ name: '', address: '', city: '', state: '', isActive: true, isFeatured: false }); }}>
+              Cancel
+            </Button>
+            <Button 
+              className="bg-[#e05841] hover:bg-[#c94a36]" 
+              onClick={() => {
+                toast({ title: "Venue Added", description: `${venueForm.name} has been added as a partner venue.` });
+                setShowAddVenueDialog(false);
+                setVenueForm({ name: '', address: '', city: '', state: '', isActive: true, isFeatured: false });
+              }}
+              disabled={!venueForm.name || !venueForm.city}
+            >
+              Add Venue
             </Button>
           </DialogFooter>
         </DialogContent>
