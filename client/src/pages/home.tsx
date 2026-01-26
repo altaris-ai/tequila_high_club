@@ -276,6 +276,50 @@ function DesktopHome() {
           </div>
         </section>
 
+        {/* Club Section */}
+        <section className="px-6 lg:px-8 py-12">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
+                <Users className="w-7 h-7 text-brand-red" />
+                Club
+              </h2>
+              <p className="text-gray-600">Connect with tequila enthusiasts worldwide</p>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              { id: 1, image: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400', username: '@tequila_master', likes: 234 },
+              { id: 2, image: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400', username: '@agave_lover', likes: 189 },
+              { id: 3, image: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400', username: '@mezcal_fan', likes: 312 },
+              { id: 4, image: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=400', username: '@jalisco_nights', likes: 156 },
+              { id: 5, image: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400', username: '@cantina_vibes', likes: 278 },
+              { id: 6, image: 'https://images.unsplash.com/photo-1609951651556-5334e2706168?w=400', username: '@spirits_collector', likes: 421 },
+              { id: 7, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=400', username: '@blanco_aficionado', likes: 198 },
+              { id: 8, image: 'https://images.unsplash.com/photo-1516997121675-4c2d1684aa3e?w=400', username: '@anejo_dreams', likes: 267 },
+            ].map((post) => (
+              <div key={post.id} className="relative rounded-xl overflow-hidden aspect-square group">
+                <img 
+                  src={post.image} 
+                  alt={`Post by ${post.username}`}
+                  className="w-full h-full object-cover brightness-75"
+                />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="bg-white/95 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
+                    <Download className="w-4 h-4 text-brand-red" />
+                    <span className="text-sm font-semibold text-gray-900">Get App to Unlock</span>
+                  </div>
+                </div>
+                <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
+                  <p className="text-white text-sm font-medium">{post.username}</p>
+                  <p className="text-white/70 text-xs">{post.likes} likes</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className="px-6 lg:px-8 py-12">
           <div className="flex items-center justify-between mb-6">
             <div>
