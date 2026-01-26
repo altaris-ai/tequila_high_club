@@ -59,9 +59,13 @@ function DesktopDiscover() {
             <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-2 md:mb-4" style={{ fontFamily: 'Georgia, serif' }}>
               {viewMode === "brands" ? "Brands" : "Distilleries"}
             </h1>
-            {viewMode === "brands" && (
+            {viewMode === "brands" ? (
               <p className="text-gray-600 text-sm md:text-lg max-w-2xl mx-auto">
                 Brand info comes from a variety of sources, including regulators, app members, retailers, the TTB, and the brands themselves.
+              </p>
+            ) : (
+              <p className="text-gray-600 text-sm md:text-lg max-w-2xl mx-auto">
+                Explore distilleries by their NOM number. Each distillery has a unique identifier assigned by the Mexican government.
               </p>
             )}
           </div>
