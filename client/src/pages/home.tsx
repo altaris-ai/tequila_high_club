@@ -37,7 +37,7 @@ function DesktopHome() {
   const topTenTequilas = tequilas?.slice(0, 10) || [];
   const allMasterclasses = masterclasses || [];
 
-  const tequilaTypes = ["Blanco", "Reposado", "Añejo", "Extra Añejo", "Joven"];
+  const tequilaTypes = ["Blanco", "Reposado", "Añejo", "Extra Añejo", "Joven", "Mezcal", "Cristalino"];
 
   const scrollFeatured = (direction: 'left' | 'right') => {
     if (featuredScrollRef.current) {
