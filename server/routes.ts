@@ -11,6 +11,7 @@ import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/dist
 import { db } from "./db";
 import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
+import { users, venues } from "@shared/schema";
 
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
@@ -3174,6 +3175,405 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error updating distillery:", error);
       res.status(500).json({ error: "Failed to update distillery" });
+    }
+  });
+
+  // ==========================================
+  // STRIPE PAYMENT ROUTES
+  // ==========================================
+  
+  // Get Stripe publishable key for frontend
+  app.get("/api/stripe/publishable-key", async (req, res) => {
+    try {
+      const { getStripePublishableKey } = await import('./stripeClient');
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting Stripe key:", error);
+      res.status(500).json({ error: "Failed to get Stripe configuration" });
+    }
+  });
+
+  // Get subscription products and prices
+  app.get("/api/stripe/products", async (req, res) => {
+    try {
+      const { stripeService } = await import('./stripeService');
+      const products = await stripeService.getProductsWithPrices();
+      res.json({ products });
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Create subscription checkout session
+  app.post("/api/stripe/create-subscription-checkout", async (req, res) => {
+    try {
+      const { userId, priceId, tier } = req.body;
+      if (!userId || !priceId) {
+        return res.status(400).json({ error: "Missing userId or priceId" });
+      }
+
+      const { stripeService } = await import('./stripeService');
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Get or create Stripe customer
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripeService.createCustomer(
+          user.email || `user${userId}@tequilahighclub.com`,
+          userId,
+          user.displayName || user.username
+        );
+        customerId = customer.id;
+        
+        // Update user with Stripe customer ID
+        await db.update(users).set({ stripeCustomerId: customerId }).where(eq(users.id, userId));
+      }
+
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const session = await stripeService.createSubscriptionCheckout(
+        customerId,
+        priceId,
+        `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        `${baseUrl}/subscription`,
+        { userId: String(userId), tier: tier || 'premium' }
+      );
+
+      res.json({ url: session.url, sessionId: session.id });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  // Create one-time payment checkout (shot gifts, etc.)
+  app.post("/api/stripe/create-payment-checkout", async (req, res) => {
+    try {
+      const { userId, priceId, type, metadata } = req.body;
+      
+      const { stripeService } = await import('./stripeService');
+      let customerId = null;
+      
+      if (userId) {
+        const user = await storage.getUser(userId);
+        if (user) {
+          customerId = user.stripeCustomerId;
+          if (!customerId) {
+            const customer = await stripeService.createCustomer(
+              user.email || `user${userId}@tequilahighclub.com`,
+              userId,
+              user.displayName || user.username
+            );
+            customerId = customer.id;
+            await db.update(users).set({ stripeCustomerId: customerId }).where(eq(users.id, userId));
+          }
+        }
+      }
+
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const session = await stripeService.createPaymentCheckout(
+        customerId,
+        priceId,
+        `${baseUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&type=${type || 'payment'}`,
+        `${baseUrl}/payment/cancel`,
+        { ...metadata, type: type || 'payment' }
+      );
+
+      res.json({ url: session.url, sessionId: session.id });
+    } catch (error) {
+      console.error("Error creating payment checkout:", error);
+      res.status(500).json({ error: "Failed to create payment checkout" });
+    }
+  });
+
+  // Create customer portal session for managing subscription
+  app.post("/api/stripe/customer-portal", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "Missing userId" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.stripeCustomerId) {
+        return res.status(404).json({ error: "No subscription found" });
+      }
+
+      const { stripeService } = await import('./stripeService');
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const session = await stripeService.createCustomerPortalSession(
+        user.stripeCustomerId,
+        `${baseUrl}/profile`
+      );
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating portal session:", error);
+      res.status(500).json({ error: "Failed to create portal session" });
+    }
+  });
+
+  // Get user subscription status
+  app.get("/api/stripe/subscription/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      let subscription = null;
+      if (user.stripeSubscriptionId) {
+        const { stripeService } = await import('./stripeService');
+        subscription = await stripeService.getSubscription(user.stripeSubscriptionId);
+      }
+
+      res.json({
+        tier: user.subscriptionTier,
+        subscriptionId: user.stripeSubscriptionId,
+        customerId: user.stripeCustomerId,
+        subscription
+      });
+    } catch (error) {
+      console.error("Error fetching subscription:", error);
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
+  // Admin - Get payment analytics
+  app.get("/api/admin/payments/analytics", async (req, res) => {
+    try {
+      const { stripeService } = await import('./stripeService');
+      const [revenue, subscriptions] = await Promise.all([
+        stripeService.getRevenueAnalytics(),
+        stripeService.getSubscriptionAnalytics()
+      ]);
+      
+      res.json({ revenue, subscriptions });
+    } catch (error) {
+      console.error("Error fetching payment analytics:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
+  });
+
+  // Admin - Get recent payment intents
+  app.get("/api/admin/payments/recent", async (req, res) => {
+    try {
+      const { stripeService } = await import('./stripeService');
+      const payments = await stripeService.getPaymentIntents(50);
+      res.json({ payments });
+    } catch (error) {
+      console.error("Error fetching payments:", error);
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  // ==========================================
+  // IN-APP PURCHASE ROUTES (iOS & Android)
+  // ==========================================
+
+  // Verify Apple App Store receipt
+  app.post("/api/iap/verify-apple", async (req, res) => {
+    try {
+      const { receiptData, userId } = req.body;
+      if (!receiptData || !userId) {
+        return res.status(400).json({ error: "Missing receiptData or userId" });
+      }
+
+      const { iapService } = await import('./iapService');
+      const result = await iapService.verifyAppleReceipt(receiptData, userId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error verifying Apple receipt:", error);
+      res.status(500).json({ error: "Failed to verify receipt" });
+    }
+  });
+
+  // Verify Google Play purchase
+  app.post("/api/iap/verify-google", async (req, res) => {
+    try {
+      const { purchaseToken, productId, userId } = req.body;
+      if (!purchaseToken || !productId || !userId) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const { iapService } = await import('./iapService');
+      const result = await iapService.verifyGooglePlayPurchase(purchaseToken, productId, userId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error verifying Google Play purchase:", error);
+      res.status(500).json({ error: "Failed to verify purchase" });
+    }
+  });
+
+  // Get user subscription status (all platforms)
+  app.get("/api/subscription/status/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { iapService } = await import('./iapService');
+      const status = await iapService.getUserSubscriptionStatus(userId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error getting subscription status:", error);
+      res.status(500).json({ error: "Failed to get subscription status" });
+    }
+  });
+
+  // Admin - Get comprehensive subscription analytics
+  app.get("/api/admin/subscriptions/analytics", async (req, res) => {
+    try {
+      const { iapService } = await import('./iapService');
+      const analytics = await iapService.getSubscriptionAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error getting subscription analytics:", error);
+      res.status(500).json({ error: "Failed to get analytics" });
+    }
+  });
+
+  // Admin - Get all subscriptions
+  app.get("/api/admin/subscriptions", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          s.*,
+          u.username,
+          u.email,
+          u.display_name
+        FROM app_subscriptions s
+        JOIN users u ON s.user_id = u.id
+        ORDER BY s.created_at DESC
+        LIMIT 100
+      `);
+      res.json({ subscriptions: result.rows });
+    } catch (error) {
+      console.error("Error fetching subscriptions:", error);
+      res.status(500).json({ error: "Failed to fetch subscriptions" });
+    }
+  });
+
+  // Admin - Get B2B payments (brands & venues)
+  app.get("/api/admin/b2b-payments", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT * FROM b2b_payments
+        ORDER BY created_at DESC
+        LIMIT 100
+      `);
+      res.json({ payments: result.rows });
+    } catch (error) {
+      console.error("Error fetching B2B payments:", error);
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  // Admin - Get venue payouts
+  app.get("/api/admin/venue-payouts", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          p.*,
+          v.name as venue_name
+        FROM venue_payouts p
+        JOIN venues v ON p.venue_id = v.id
+        ORDER BY p.created_at DESC
+        LIMIT 100
+      `);
+      res.json({ payouts: result.rows });
+    } catch (error) {
+      console.error("Error fetching venue payouts:", error);
+      res.status(500).json({ error: "Failed to fetch payouts" });
+    }
+  });
+
+  // Admin - Get comprehensive payment dashboard stats
+  app.get("/api/admin/payments/dashboard", async (req, res) => {
+    try {
+      // Get subscription stats by platform
+      const subsByPlatform = await db.execute(sql`
+        SELECT 
+          platform,
+          tier,
+          COUNT(*) as count,
+          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_count
+        FROM app_subscriptions
+        GROUP BY platform, tier
+      `);
+
+      // Get B2B payment totals
+      const b2bTotals = await db.execute(sql`
+        SELECT 
+          entity_type,
+          payment_type,
+          SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) as total_paid,
+          COUNT(*) as count
+        FROM b2b_payments
+        GROUP BY entity_type, payment_type
+      `);
+
+      // Get venue payout totals
+      const payoutTotals = await db.execute(sql`
+        SELECT 
+          status,
+          SUM(amount) as total,
+          COUNT(*) as count
+        FROM venue_payouts
+        GROUP BY status
+      `);
+
+      // Monthly revenue trend (last 6 months)
+      const monthlyRevenue = await db.execute(sql`
+        SELECT 
+          DATE_TRUNC('month', created_at) as month,
+          SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) as revenue
+        FROM b2b_payments
+        WHERE created_at > NOW() - INTERVAL '6 months'
+        GROUP BY DATE_TRUNC('month', created_at)
+        ORDER BY month DESC
+      `);
+
+      res.json({
+        subscriptionsByPlatform: subsByPlatform.rows,
+        b2bPayments: b2bTotals.rows,
+        venuePayouts: payoutTotals.rows,
+        monthlyRevenue: monthlyRevenue.rows
+      });
+    } catch (error) {
+      console.error("Error fetching payment dashboard:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard" });
+    }
+  });
+
+  // Venue Connect onboarding
+  app.post("/api/stripe/venue-onboarding", async (req, res) => {
+    try {
+      const { venueId, email, venueName } = req.body;
+      if (!venueId || !email) {
+        return res.status(400).json({ error: "Missing venueId or email" });
+      }
+
+      const { stripeService } = await import('./stripeService');
+      const account = await stripeService.createConnectAccount(email, venueId, venueName);
+      
+      // Save account ID to venue
+      await db.update(venues).set({ stripeAccountId: account.id }).where(eq(venues.id, venueId));
+
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const accountLink = await stripeService.createAccountLink(
+        account.id,
+        `${baseUrl}/venue-dashboard?refresh=true`,
+        `${baseUrl}/venue-dashboard?success=true`
+      );
+
+      res.json({ url: accountLink.url, accountId: account.id });
+    } catch (error) {
+      console.error("Error creating venue onboarding:", error);
+      res.status(500).json({ error: "Failed to create onboarding" });
     }
   });
 

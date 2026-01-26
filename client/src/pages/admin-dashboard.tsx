@@ -6,7 +6,7 @@ import {
   DollarSign, ShoppingCart, Eye, Plus, Edit, Trash2, Check, X,
   BarChart3, PieChart, Activity, Calendar, MapPin, Star,
   ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
-  Image, Clock, Ticket, Globe
+  Image, Clock, Ticket, Globe, Smartphone
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -657,6 +657,7 @@ export default function AdminDashboard() {
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
           <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
+          <NavItem id="payments" label="Payments" icon={DollarSign} />
           <NavItem id="brands" label="Brands" icon={Wine} />
           <NavItem id="distilleries" label="Distilleries" icon={Factory} />
           <NavItem id="venues" label="Venues" icon={Building2} />
@@ -1483,6 +1484,362 @@ export default function AdminDashboard() {
                 )}
               </CardContent>
             </Card>
+          </div>
+        )}
+
+        {activeTab === "payments" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Payment System</h2>
+                <p className="text-gray-500">Subscriptions, B2B payments, and venue payouts</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="gap-2">
+                  <Download className="w-4 h-4" /> Export Report
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <Card className="bg-gradient-to-br from-green-500 to-green-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-green-100 text-sm">Total Revenue</p>
+                      <p className="text-3xl font-bold mt-1">$124,580</p>
+                      <p className="text-green-200 text-sm mt-1">+23% this month</p>
+                    </div>
+                    <DollarSign className="w-12 h-12 text-green-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-blue-100 text-sm">Active Subscriptions</p>
+                      <p className="text-3xl font-bold mt-1">2,847</p>
+                      <p className="text-blue-200 text-sm mt-1">iOS: 1,203 | Android: 986 | Web: 658</p>
+                    </div>
+                    <Users className="w-12 h-12 text-blue-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-purple-100 text-sm">B2B Revenue</p>
+                      <p className="text-3xl font-bold mt-1">$45,200</p>
+                      <p className="text-purple-200 text-sm mt-1">Brands & Advertising</p>
+                    </div>
+                    <Building2 className="w-12 h-12 text-purple-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-amber-100 text-sm">Venue Payouts</p>
+                      <p className="text-3xl font-bold mt-1">$18,340</p>
+                      <p className="text-amber-200 text-sm mt-1">This month</p>
+                    </div>
+                    <CreditCard className="w-12 h-12 text-amber-300" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Tabs defaultValue="subscriptions">
+              <TabsList className="mb-4">
+                <TabsTrigger value="subscriptions">Subscriptions</TabsTrigger>
+                <TabsTrigger value="b2b">Brand & Venue Payments</TabsTrigger>
+                <TabsTrigger value="payouts">Venue Payouts</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="subscriptions">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle>Subscription Revenue by Platform</CardTitle>
+                      <div className="flex gap-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600">iOS (Apple)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600">Android (Google)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600">Web (Stripe)</span>
+                        </div>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-3 gap-6 mb-6">
+                      <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
+                            <Smartphone className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="font-semibold">iOS (Apple IAP)</p>
+                            <p className="text-sm text-gray-500">App Store</p>
+                          </div>
+                        </div>
+                        <p className="text-2xl font-bold text-blue-600">$42,340</p>
+                        <p className="text-sm text-gray-500 mt-1">1,203 active subscriptions</p>
+                        <div className="mt-3 space-y-1">
+                          <div className="flex justify-between text-sm"><span>Premium</span><span>847</span></div>
+                          <div className="flex justify-between text-sm"><span>Aficionado</span><span>284</span></div>
+                          <div className="flex justify-between text-sm"><span>Collector</span><span>72</span></div>
+                        </div>
+                      </div>
+                      <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
+                            <Smartphone className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="font-semibold">Android (Google Play)</p>
+                            <p className="text-sm text-gray-500">Play Store</p>
+                          </div>
+                        </div>
+                        <p className="text-2xl font-bold text-green-600">$28,190</p>
+                        <p className="text-sm text-gray-500 mt-1">986 active subscriptions</p>
+                        <div className="mt-3 space-y-1">
+                          <div className="flex justify-between text-sm"><span>Premium</span><span>612</span></div>
+                          <div className="flex justify-between text-sm"><span>Aficionado</span><span>298</span></div>
+                          <div className="flex justify-between text-sm"><span>Collector</span><span>76</span></div>
+                        </div>
+                      </div>
+                      <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center">
+                            <Globe className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="font-semibold">Web (Stripe)</p>
+                            <p className="text-sm text-gray-500">Browser Signups</p>
+                          </div>
+                        </div>
+                        <p className="text-2xl font-bold text-purple-600">$18,850</p>
+                        <p className="text-sm text-gray-500 mt-1">658 active subscriptions</p>
+                        <div className="mt-3 space-y-1">
+                          <div className="flex justify-between text-sm"><span>Premium</span><span>423</span></div>
+                          <div className="flex justify-between text-sm"><span>Aficionado</span><span>178</span></div>
+                          <div className="flex justify-between text-sm"><span>Collector</span><span>57</span></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>User</TableHead>
+                          <TableHead>Platform</TableHead>
+                          <TableHead>Tier</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Started</TableHead>
+                          <TableHead>Expires</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">@tequila_lover</TableCell>
+                          <TableCell><Badge className="bg-blue-100 text-blue-700">iOS</Badge></TableCell>
+                          <TableCell><Badge className="bg-purple-100 text-purple-700">Collector</Badge></TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
+                          <TableCell>Jan 15, 2026</TableCell>
+                          <TableCell>Jan 15, 2027</TableCell>
+                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">@maria_agave</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Android</Badge></TableCell>
+                          <TableCell><Badge className="bg-amber-100 text-amber-700">Aficionado</Badge></TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
+                          <TableCell>Jan 20, 2026</TableCell>
+                          <TableCell>Feb 20, 2026</TableCell>
+                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">@jake_spirits</TableCell>
+                          <TableCell><Badge className="bg-purple-100 text-purple-700">Web</Badge></TableCell>
+                          <TableCell><Badge className="bg-red-100 text-red-700">Premium</Badge></TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Active</Badge></TableCell>
+                          <TableCell>Jan 22, 2026</TableCell>
+                          <TableCell>Feb 22, 2026</TableCell>
+                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="b2b">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Brand & Venue Payments (Stripe)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-6 mb-6">
+                      <div className="p-4 bg-gradient-to-r from-[#e05841]/10 to-[#e05841]/5 rounded-lg border border-[#e05841]/20">
+                        <h4 className="font-semibold text-gray-900 mb-4">Brand Advertising Revenue</h4>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span>Featured Hero Placements</span>
+                            <span className="font-bold">$18,500</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Sponsored Posts</span>
+                            <span className="font-bold">$12,300</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Top 10 Features</span>
+                            <span className="font-bold">$8,400</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Brand Partnerships</span>
+                            <span className="font-bold">$6,000</span>
+                          </div>
+                          <div className="pt-3 border-t flex justify-between items-center font-bold">
+                            <span>Total Brand Revenue</span>
+                            <span className="text-[#e05841]">$45,200</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-4 bg-gradient-to-r from-amber-500/10 to-amber-500/5 rounded-lg border border-amber-500/20">
+                        <h4 className="font-semibold text-gray-900 mb-4">Venue Onboarding & Fees</h4>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span>Connected Venues</span>
+                            <span className="font-bold">47</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Stripe Connect Active</span>
+                            <span className="font-bold">42</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Shot Gift Volume (MTD)</span>
+                            <span className="font-bold">$61,200</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Platform Commission (30%)</span>
+                            <span className="font-bold text-green-600">$18,360</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Entity</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Payment Type</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Date</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">Casa Noble</TableCell>
+                          <TableCell><Badge>Brand</Badge></TableCell>
+                          <TableCell>Featured Hero (Monthly)</TableCell>
+                          <TableCell className="font-bold">$500</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
+                          <TableCell>Jan 25, 2026</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Patron</TableCell>
+                          <TableCell><Badge>Brand</Badge></TableCell>
+                          <TableCell>Sponsored Post</TableCell>
+                          <TableCell className="font-bold">$250</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
+                          <TableCell>Jan 24, 2026</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">La Cava Miami</TableCell>
+                          <TableCell><Badge variant="outline">Venue</Badge></TableCell>
+                          <TableCell>Shot Gift Commission</TableCell>
+                          <TableCell className="font-bold">$340</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
+                          <TableCell>Jan 23, 2026</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="payouts">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle>Venue Payouts</CardTitle>
+                      <Button className="bg-[#e05841] hover:bg-[#c94a36]">Process Pending Payouts</Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Venue</TableHead>
+                          <TableHead>Period</TableHead>
+                          <TableHead>Shots</TableHead>
+                          <TableHead>Gross</TableHead>
+                          <TableHead>Platform Fee</TableHead>
+                          <TableHead>Net Payout</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">La Cava Miami</TableCell>
+                          <TableCell>Jan 1-15, 2026</TableCell>
+                          <TableCell>87</TableCell>
+                          <TableCell>$1,340</TableCell>
+                          <TableCell className="text-gray-500">$402</TableCell>
+                          <TableCell className="font-bold text-green-600">$938</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
+                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Tequila House NYC</TableCell>
+                          <TableCell>Jan 1-15, 2026</TableCell>
+                          <TableCell>124</TableCell>
+                          <TableCell>$2,100</TableCell>
+                          <TableCell className="text-gray-500">$630</TableCell>
+                          <TableCell className="font-bold text-green-600">$1,470</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-700">Paid</Badge></TableCell>
+                          <TableCell><Button variant="ghost" size="sm">View</Button></TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Agave Lounge LA</TableCell>
+                          <TableCell>Jan 16-26, 2026</TableCell>
+                          <TableCell>56</TableCell>
+                          <TableCell>$890</TableCell>
+                          <TableCell className="text-gray-500">$267</TableCell>
+                          <TableCell className="font-bold text-amber-600">$623</TableCell>
+                          <TableCell><Badge className="bg-amber-100 text-amber-700">Pending</Badge></TableCell>
+                          <TableCell><Button variant="outline" size="sm">Process</Button></TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </div>
         )}
 

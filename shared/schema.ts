@@ -7,8 +7,13 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  email: text("email"),
+  displayName: text("display_name"),
   avatar: text("avatar"),
-  subscriptionTier: text("subscription_tier").notNull().default("free"), // free, premium, pro
+  subscriptionTier: text("subscription_tier").notNull().default("free"), // free, premium, aficionado, collector
+  // Stripe integration fields
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
   // Gamification fields
   xp: integer("xp").notNull().default(0),
   level: integer("level").notNull().default(1),
@@ -1177,6 +1182,53 @@ export const adSlotBookings = pgTable("ad_slot_bookings", {
   impressions: integer("impressions").default(0),
   clicks: integer("clicks").default(0),
   revenue: decimal("revenue", { precision: 10, scale: 2 }).default("0"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================
+// APP SUBSCRIPTIONS (Cross-platform: iOS, Android, Stripe)
+// ============================================
+export const appSubscriptions = pgTable("app_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  platform: varchar("platform", { length: 20 }).notNull(), // ios, android, stripe
+  productId: varchar("product_id", { length: 255 }).notNull(),
+  transactionId: varchar("transaction_id", { length: 255 }),
+  tier: varchar("tier", { length: 50 }).notNull(), // premium, aficionado, collector
+  status: varchar("status", { length: 50 }).notNull().default("active"), // active, expired, cancelled, refunded
+  expiresAt: timestamp("expires_at"),
+  rawReceipt: text("raw_receipt"),
+  purchaseToken: text("purchase_token"), // For Google Play
+  priceAmount: decimal("price_amount", { precision: 10, scale: 2 }),
+  currency: varchar("currency", { length: 10 }).default("USD"),
+  billingInterval: varchar("billing_interval", { length: 20 }), // monthly, annual
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userPlatformUnique: unique().on(table.userId, table.platform),
+}));
+
+// ============================================
+// B2B PAYMENTS (Brand & Venue payments via Stripe)
+// ============================================
+export const b2bPayments = pgTable("b2b_payments", {
+  id: serial("id").primaryKey(),
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // brand, venue
+  entityId: integer("entity_id").notNull(),
+  paymentType: varchar("payment_type", { length: 100 }).notNull(), // advertising, featured_placement, commission, etc.
+  description: text("description"),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }),
+  netAmount: decimal("net_amount", { precision: 12, scale: 2 }),
+  currency: varchar("currency", { length: 10 }).default("USD"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, paid, failed, refunded
+  stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
+  stripeInvoiceId: varchar("stripe_invoice_id", { length: 255 }),
+  invoiceUrl: text("invoice_url"),
+  paidAt: timestamp("paid_at"),
+  dueDate: timestamp("due_date"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
