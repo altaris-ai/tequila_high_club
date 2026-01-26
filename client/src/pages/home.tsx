@@ -277,7 +277,7 @@ function DesktopHome() {
         </section>
 
         {/* Club Section */}
-        <section className="px-6 lg:px-8 py-12">
+        <section className="px-6 lg:px-8 py-12 bg-gray-50">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
@@ -286,9 +286,33 @@ function DesktopHome() {
               </h2>
               <p className="text-gray-600">Connect with tequila enthusiasts worldwide</p>
             </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  const el = document.getElementById('club-scroll');
+                  if (el) el.scrollBy({ left: -320, behavior: 'smooth' });
+                }}
+                className="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center hover:bg-gray-100 transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-gray-600" />
+              </button>
+              <button
+                onClick={() => {
+                  const el = document.getElementById('club-scroll');
+                  if (el) el.scrollBy({ left: 320, behavior: 'smooth' });
+                }}
+                className="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center hover:bg-gray-100 transition-colors"
+              >
+                <ChevronRight className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div 
+            id="club-scroll"
+            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            style={{ scrollSnapType: 'x mandatory' }}
+          >
             {[
               { id: 1, image: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400', username: '@tequila_master', likes: 234 },
               { id: 2, image: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400', username: '@agave_lover', likes: 189 },
@@ -299,7 +323,11 @@ function DesktopHome() {
               { id: 7, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=400', username: '@blanco_aficionado', likes: 198 },
               { id: 8, image: 'https://images.unsplash.com/photo-1516997121675-4c2d1684aa3e?w=400', username: '@anejo_dreams', likes: 267 },
             ].map((post) => (
-              <div key={post.id} className="relative rounded-xl overflow-hidden aspect-square group">
+              <div 
+                key={post.id} 
+                className="flex-shrink-0 w-[220px] relative rounded-xl overflow-hidden aspect-square"
+                style={{ scrollSnapAlign: 'start' }}
+              >
                 <img 
                   src={post.image} 
                   alt={`Post by ${post.username}`}
