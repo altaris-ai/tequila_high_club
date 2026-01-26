@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, Edit2, ChevronRight, Flame, Trophy, Target, Zap, Camera, Settings } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { ProfileEditor } from "@/components/profile-editor";
 import { hapticFeedback } from "@/lib/haptics";
 import { useQuery } from "@tanstack/react-query";
 
@@ -20,8 +19,7 @@ const DEFAULT_PROFILE = {
 const PROFILE_STORAGE_KEY = 'thc_user_profile';
 
 export default function Profile() {
-  const [isEditing, setIsEditing] = useState(false);
-  const [profileData, setProfileData] = useState(() => {
+  const [profileData] = useState(() => {
     const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (saved) {
       try {
@@ -32,11 +30,6 @@ export default function Profile() {
     }
     return DEFAULT_PROFILE;
   });
-
-  const handleProfileSave = (data: typeof DEFAULT_PROFILE) => {
-    setProfileData(data);
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data));
-  };
 
   const { data: gamificationData } = useQuery<any>({
     queryKey: ["/api/users/1/gamification"],
@@ -52,41 +45,19 @@ export default function Profile() {
         <section className="bg-white dark:bg-gray-800 px-4 pt-8 pb-6">
           {/* Centered Profile Picture */}
           <div className="flex flex-col items-center mb-6">
-            <motion.button
-              onClick={() => {
-                hapticFeedback('light');
-                setIsEditing(true);
-              }}
-              className="relative mb-4"
-              whileTap={{ scale: 0.95 }}
-            >
+            <div className="relative mb-4">
               <img
                 src={profileData.avatar}
                 alt="Profile"
                 className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20"
               />
-              <div className="absolute bottom-0 right-0 w-8 h-8 bg-[#e05841] rounded-full flex items-center justify-center border-3 border-white dark:border-gray-800 shadow-lg">
-                <Camera className="w-4 h-4 text-white" />
-              </div>
-            </motion.button>
+            </div>
             
             {/* Name and Username - Centered */}
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">@{profileData.username}</p>
             
-            {/* Edit Profile Button */}
-            <motion.button
-              onClick={() => {
-                hapticFeedback('light');
-                setIsEditing(true);
-              }}
-              className="px-6 py-2 bg-[#e05841] text-white rounded-full text-sm font-medium flex items-center gap-2 shadow-md"
-              whileTap={{ scale: 0.95 }}
-            >
-              <Edit2 className="w-4 h-4" />
-              Edit Profile
-            </motion.button>
-          </div>
+            </div>
 
           {/* Compact Gamification Stats */}
           <div className="flex items-center justify-center gap-6 py-3">
@@ -245,13 +216,6 @@ export default function Profile() {
           </Link>
         </section>
       </main>
-
-      <ProfileEditor
-        isOpen={isEditing}
-        onClose={() => setIsEditing(false)}
-        initialData={profileData}
-        onSave={handleProfileSave}
-      />
     </MobileLayout>
   );
 }

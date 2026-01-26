@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { ProfileEditor } from "@/components/profile-editor";
 
 const DEFAULT_PROFILE = {
   displayName: 'Tequila Enthusiast',
@@ -40,6 +41,7 @@ export default function ClubProfilePreview() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [editCaption, setEditCaption] = useState('');
   const [postMenuOpen, setPostMenuOpen] = useState<number | null>(null);
+  const [isProfileEditing, setIsProfileEditing] = useState(false);
   const { toast } = useToast();
 
   const getStoredProfile = () => {
@@ -226,11 +228,15 @@ export default function ClubProfilePreview() {
 
           {isOwnProfile ? (
             <div className="flex gap-2">
-              <Link href="/profile" className="flex-1">
-                <button className="w-full py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300">
-                  Edit Profile
-                </button>
-              </Link>
+              <button 
+                onClick={() => {
+                  hapticFeedback('light');
+                  setIsProfileEditing(true);
+                }}
+                className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300"
+              >
+                Edit Profile
+              </button>
               <Link href="/community" className="flex-1">
                 <button className="w-full py-2.5 bg-brand-red text-white rounded-lg font-medium">
                   Create Post
@@ -448,6 +454,17 @@ export default function ClubProfilePreview() {
           </DialogContent>
         </Dialog>
       </main>
+      
+      <ProfileEditor
+        isOpen={isProfileEditing}
+        onClose={() => setIsProfileEditing(false)}
+        onSave={(data) => {
+          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data));
+          setIsProfileEditing(false);
+          window.location.reload();
+        }}
+        initialData={profileData}
+      />
     </MobileLayout>
   );
 }
