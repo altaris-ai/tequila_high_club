@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart, Loader2, Navigation } from "lucide-react";
+import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart, Loader2, Navigation, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { hapticFeedback } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
+import MobileLayout from "@/components/mobile-layout";
 
 type ExploreTab = 'trending' | 'near_you' | 'following' | 'categories';
 
@@ -166,23 +167,40 @@ export default function ExplorePage() {
     }
   };
 
+  const [, setLocation] = useLocation();
+
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-900 pb-20">
-      <div className="sticky top-0 z-30 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-        <div className="p-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search tequilas, posts, tags..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-gray-100 dark:bg-gray-800 rounded-xl pl-10 pr-4 py-3 text-gray-900 dark:text-white placeholder:text-gray-500"
-            />
+    <MobileLayout>
+      <div className="min-h-screen bg-white dark:bg-gray-900 pb-20">
+        {/* Header with back button */}
+        <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center px-4 py-3">
+            <button 
+              onClick={() => setLocation('/club')}
+              className="p-2 -ml-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5 text-gray-900 dark:text-white" />
+            </button>
+            <h1 className="flex-1 text-center text-lg font-semibold text-gray-900 dark:text-white">Explore</h1>
+            <div className="w-9" /> {/* Spacer for centering */}
           </div>
         </div>
 
-        <div className="flex px-4 gap-2 pb-3 overflow-x-auto scrollbar-hide">
+        <div className="sticky top-[57px] z-30 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+          <div className="p-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search tequilas, posts, tags..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-gray-100 dark:bg-gray-800 rounded-xl pl-10 pr-4 py-3 text-gray-900 dark:text-white placeholder:text-gray-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex px-4 gap-2 pb-3 overflow-x-auto scrollbar-hide">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -433,6 +451,7 @@ export default function ExplorePage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      </div>
+    </MobileLayout>
   );
 }
