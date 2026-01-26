@@ -169,7 +169,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
                 className="h-8 w-auto"
               />
               <span className="text-gray-500 text-sm">
-                © 2024 Tequila High Club. All rights reserved.
+                © 2026 Tequila High Club. All rights reserved.
               </span>
             </div>
             <div className="flex items-center gap-6 text-sm text-gray-500">
