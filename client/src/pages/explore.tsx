@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart } from "lucide-react";
+import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart, Loader2, Navigation } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "wouter";
 import { hapticFeedback } from "@/lib/haptics";
+import { useToast } from "@/hooks/use-toast";
 
 type ExploreTab = 'trending' | 'near_you' | 'following' | 'categories';
 
@@ -38,6 +39,9 @@ export default function ExplorePage() {
   const [activeTab, setActiveTab] = useState<ExploreTab>('trending');
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number; name: string } | null>(null);
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const { toast } = useToast();
 
   const { data: trendingPosts = [] } = useQuery<TrendingPost[]>({
     queryKey: ["/api/community/posts/trending"],
@@ -85,6 +89,80 @@ export default function ExplorePage() {
         post.tags?.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
       )
     : trendingPosts;
+
+  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
+  const nearbyPosts = userLocation 
+    ? trendingPosts
+        .filter(post => post.latitude && post.longitude)
+        .map(post => ({
+          ...post,
+          distance: calculateDistance(userLocation.lat, userLocation.lng, post.latitude!, post.longitude!)
+        }))
+        .filter(post => post.distance <= 50)
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 20)
+    : [];
+
+  const getCurrentLocation = async () => {
+    if (!navigator.geolocation) {
+      toast({ title: "Geolocation not supported", variant: "destructive" });
+      return;
+    }
+    
+    setIsGettingLocation(true);
+    hapticFeedback('light');
+    
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+      });
+      
+      const { latitude, longitude } = position.coords;
+      
+      let locationName = 'Your location';
+      try {
+        const res = await fetch(`/api/locations/reverse?lat=${latitude}&lng=${longitude}`);
+        if (res.ok) {
+          const data = await res.json();
+          locationName = data.location || 'Your location';
+        }
+      } catch {
+        // Use default location name
+      }
+      
+      setUserLocation({
+        lat: latitude,
+        lng: longitude,
+        name: locationName,
+      });
+      
+      hapticFeedback('medium');
+      toast({ title: "Location enabled", description: `Found: ${locationName}` });
+    } catch (error) {
+      console.error("Geolocation error:", error);
+      toast({ 
+        title: "Location access denied", 
+        description: "Please enable location in your browser settings.",
+        variant: "destructive" 
+      });
+    } finally {
+      setIsGettingLocation(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900 pb-20">
@@ -230,14 +308,82 @@ export default function ExplorePage() {
             exit={{ opacity: 0 }}
             className="p-4"
           >
-            <div className="text-center py-12">
-              <MapPin className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Enable Location</h3>
-              <p className="text-gray-500 mb-4">See posts and tequilas near you</p>
-              <button className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium">
-                Enable Location
-              </button>
-            </div>
+            {!userLocation ? (
+              <div className="text-center py-12">
+                <MapPin className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Enable Location</h3>
+                <p className="text-gray-500 mb-4">See posts and tequilas near you</p>
+                <button 
+                  onClick={getCurrentLocation}
+                  disabled={isGettingLocation}
+                  className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium flex items-center gap-2 mx-auto disabled:opacity-50"
+                >
+                  {isGettingLocation ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Getting Location...
+                    </>
+                  ) : (
+                    <>
+                      <Navigation className="w-5 h-5" />
+                      Enable Location
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-5 h-5 text-[#e05841]" />
+                    <span className="text-gray-900 dark:text-white font-medium">{userLocation.name}</span>
+                  </div>
+                  <button 
+                    onClick={getCurrentLocation}
+                    disabled={isGettingLocation}
+                    className="text-[#e05841] text-sm"
+                  >
+                    {isGettingLocation ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Update'}
+                  </button>
+                </div>
+                
+                {nearbyPosts.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {nearbyPosts.map((post) => (
+                      <motion.div
+                        key={post.id}
+                        className="relative aspect-square rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800"
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        {post.imageUrl ? (
+                          <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center p-4">
+                            <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>
+                          </div>
+                        )}
+                        <div className="absolute bottom-2 left-2 right-2">
+                          <div className="bg-black/60 backdrop-blur-sm rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <MapPin className="w-3 h-3 text-white flex-shrink-0" />
+                              <span className="text-white text-xs truncate">{post.location || 'Nearby'}</span>
+                            </div>
+                            {'distance' in post && (
+                              <span className="text-white/80 text-xs flex-shrink-0">{(post as any).distance.toFixed(1)} km</span>
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-gray-500">No posts with locations found nearby</p>
+                    <p className="text-gray-400 text-sm mt-1">Be the first to share from your location!</p>
+                  </div>
+                )}
+              </div>
+            )}
           </motion.div>
         )}
 

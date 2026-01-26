@@ -813,6 +813,195 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // NOTIFICATIONS ROUTES  
+  // ============================================
+  app.get("/api/notifications", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string) || 1;
+      const type = req.query.type as string;
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const userNotifications = await db.select()
+        .from(notifications)
+        .where(eq(notifications.userId, userId))
+        .orderBy(notifications.createdAt)
+        .limit(limit);
+      
+      const filteredNotifications = type && type !== 'all'
+        ? userNotifications.filter(n => {
+            if (type === 'likes') return n.type === 'like';
+            if (type === 'comments') return n.type === 'comment';
+            if (type === 'follows') return n.type === 'follow';
+            if (type === 'mentions') return n.type === 'mention';
+            return true;
+          })
+        : userNotifications;
+      
+      res.json(filteredNotifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.post("/api/notifications", async (req, res) => {
+    try {
+      const { userId, type, actorId, postId, storyId, commentId, content } = req.body;
+      
+      const [notification] = await db.insert(notifications)
+        .values({
+          userId,
+          type,
+          actorId,
+          postId,
+          storyId,
+          commentId,
+          content,
+          isRead: false,
+        })
+        .returning();
+      
+      sendToUser(userId, { type: 'notification', data: notification });
+      
+      res.json(notification);
+    } catch (error) {
+      console.error("Error creating notification:", error);
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      await db.update(notifications)
+        .set({ isRead: true })
+        .where(eq(notifications.id, id));
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/notifications/read-all", async (req, res) => {
+    try {
+      const userId = parseInt(req.body.userId) || 1;
+      
+      await db.update(notifications)
+        .set({ isRead: true })
+        .where(eq(notifications.userId, userId));
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all as read" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string) || 1;
+      
+      const unread = await db.select()
+        .from(notifications)
+        .where(eq(notifications.userId, userId))
+        .then(rows => rows.filter(r => !r.isRead).length);
+      
+      res.json({ count: unread });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  // Location search using Google Places API
+  app.get("/api/locations/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query || query.length < 2) {
+        return res.json({ locations: [] });
+      }
+      
+      const apiKey = process.env.GOOGLE_API_KEY;
+      if (!apiKey) {
+        // Return popular tequila-related locations as fallback
+        const fallbackLocations = [
+          "Jalisco, Mexico", "Guadalajara, Mexico", "Tequila, Mexico",
+          "Los Angeles, CA", "New York, NY", "Miami, FL", 
+          "Chicago, IL", "Austin, TX", "San Diego, CA",
+          "Las Vegas, NV", "Houston, TX", "Phoenix, AZ"
+        ].filter(loc => loc.toLowerCase().includes(query.toLowerCase()));
+        return res.json({ locations: fallbackLocations });
+      }
+      
+      const placesUrl = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&types=(cities)&key=${apiKey}`;
+      const response = await fetch(placesUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Google Places API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const locations = data.predictions?.map((p: any) => p.description) || [];
+      
+      res.json({ locations });
+    } catch (error) {
+      console.error("Location search error:", error);
+      res.status(500).json({ error: "Failed to search locations" });
+    }
+  });
+
+  // Reverse geocoding for current location
+  app.get("/api/locations/reverse", async (req, res) => {
+    try {
+      const lat = parseFloat(req.query.lat as string);
+      const lng = parseFloat(req.query.lng as string);
+      
+      if (isNaN(lat) || isNaN(lng)) {
+        return res.status(400).json({ error: "Invalid coordinates" });
+      }
+      
+      const apiKey = process.env.GOOGLE_API_KEY;
+      if (!apiKey) {
+        // Return a generic location based on rough coordinates
+        let region = "Unknown Location";
+        if (lat > 14 && lat < 33 && lng > -118 && lng < -86) {
+          region = "Mexico";
+        } else if (lat > 25 && lat < 50 && lng > -130 && lng < -66) {
+          region = "United States";
+        }
+        return res.json({ location: region });
+      }
+      
+      const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`;
+      const response = await fetch(geocodeUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Google Geocoding API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      if (data.results && data.results.length > 0) {
+        // Find city-level result
+        const cityResult = data.results.find((r: any) => 
+          r.types.includes("locality") || r.types.includes("administrative_area_level_2")
+        ) || data.results[0];
+        
+        const location = cityResult.formatted_address || cityResult.address_components?.[0]?.long_name;
+        res.json({ location });
+      } else {
+        res.json({ location: null });
+      }
+    } catch (error) {
+      console.error("Reverse geocoding error:", error);
+      res.status(500).json({ error: "Failed to get location" });
+    }
+  });
+
   // GIF search using Tenor API (with Google API key)
   app.get("/api/gifs/search", async (req, res) => {
     try {

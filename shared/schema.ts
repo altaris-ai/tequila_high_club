@@ -191,6 +191,8 @@ export const communityPosts = pgTable("community_posts", {
   likes: integer("likes").default(0),
   comments: integer("comments").default(0),
   location: text("location"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
   musicTrack: text("music_track"),
   musicArtist: text("music_artist"),
   tags: text("tags").array(),

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings, Check, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
-import { hapticFeedback } from "@/lib/haptics";
+import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
 
 type NotificationItem = {
   id: number;
@@ -16,7 +18,7 @@ type NotificationItem = {
   commentId?: number;
   content?: string;
   isRead: boolean;
-  createdAt: Date;
+  createdAt: string;
   fromUsername?: string;
   fromAvatar?: string;
   postImage?: string;
@@ -24,39 +26,23 @@ type NotificationItem = {
 
 type NotificationFilter = 'all' | 'likes' | 'comments' | 'follows' | 'mentions';
 
-const mockNotifications: NotificationItem[] = [
+const fallbackNotifications: NotificationItem[] = [
   {
     id: 1, userId: 1, type: 'like', actorId: 2, postId: 5, content: 'liked your post',
-    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 5),
+    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
     fromUsername: 'agave_lover', fromAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=50&h=50&fit=crop',
     postImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=80&h=80&fit=crop'
   },
   {
     id: 2, userId: 1, type: 'follow', actorId: 3, content: 'started following you',
-    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 30),
+    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     fromUsername: 'mezcal_mike', fromAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=50&h=50&fit=crop'
   },
   {
-    id: 3, userId: 1, type: 'comment', actorId: 4, postId: 5, content: 'commented: "That looks amazing! Where did you find it?"',
-    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
+    id: 3, userId: 1, type: 'comment', actorId: 4, postId: 5, content: 'commented: "That looks amazing!"',
+    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
     fromUsername: 'tequila_taster', fromAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=50&h=50&fit=crop',
     postImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=80&h=80&fit=crop'
-  },
-  {
-    id: 4, userId: 1, type: 'like', actorId: 5, postId: 3, content: 'and 12 others liked your post',
-    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5),
-    fromUsername: 'blanco_boss', fromAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=50&h=50&fit=crop',
-    postImage: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=80&h=80&fit=crop'
-  },
-  {
-    id: 5, userId: 1, type: 'mention', actorId: 6, postId: 8, content: 'mentioned you in a comment',
-    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
-    fromUsername: 'reposado_queen', fromAvatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=50&h=50&fit=crop'
-  },
-  {
-    id: 6, userId: 1, type: 'follow', actorId: 7, content: 'started following you',
-    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2),
-    fromUsername: 'anejo_aficionado', fromAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=50&h=50&fit=crop'
   },
 ];
 
@@ -64,9 +50,28 @@ export default function Notifications() {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<NotificationFilter>('all');
 
-  const { data: notifications = mockNotifications } = useQuery<NotificationItem[]>({
+  const { data: apiNotifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ["/api/notifications", filter],
-    queryFn: async () => mockNotifications,
+    queryFn: async () => {
+      const res = await fetch(`/api/notifications?type=${filter}&limit=50`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const notifications = apiNotifications.length > 0 ? apiNotifications : fallbackNotifications;
+
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/notifications/read-all", { userId: 1 });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      hapticSuccess();
+    },
+    onError: () => {
+      hapticFeedback('light');
+    },
   });
 
   const formatTime = (date: Date | string | null) => {
@@ -122,9 +127,29 @@ export default function Notifications() {
               </span>
             )}
           </div>
-          <button className="p-2 text-gray-500">
-            <Settings className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => markAllReadMutation.mutate()}
+                disabled={markAllReadMutation.isPending}
+                className="text-[#e05841] text-xs"
+              >
+                {markAllReadMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    <Check className="w-4 h-4 mr-1" />
+                    Mark all read
+                  </>
+                )}
+              </Button>
+            )}
+            <button className="p-2 text-gray-500">
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -147,7 +172,12 @@ export default function Notifications() {
         ))}
       </div>
 
-      <div className="divide-y divide-gray-100 dark:divide-gray-800">
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-[#e05841]" />
+        </div>
+      ) : (
+        <div className="divide-y divide-gray-100 dark:divide-gray-800">
         <AnimatePresence>
           {filteredNotifications.map((notification, index) => (
             <motion.div
@@ -198,9 +228,10 @@ export default function Notifications() {
             </motion.div>
           ))}
         </AnimatePresence>
-      </div>
+        </div>
+      )}
 
-      {filteredNotifications.length === 0 && (
+      {!isLoading && filteredNotifications.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-gray-400">
           <Bell className="w-12 h-12 mb-3 opacity-50" />
           <p className="font-medium">No notifications</p>

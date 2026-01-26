@@ -1,9 +1,15 @@
-import { useState, useRef } from "react";
-import { X, Camera, Image, Video, ChevronLeft, ChevronRight, MapPin, AtSign, Hash, Music2, Smile, Loader2 } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useRef, useEffect } from "react";
+import { X, Camera, Image, Video, ChevronLeft, ChevronRight, MapPin, AtSign, Hash, Music2, Smile, Loader2, Navigation, Search } from "lucide-react";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+
+interface GeoLocation {
+  lat: number;
+  lng: number;
+  name: string;
+}
 
 interface MediaItem {
   file: File;
@@ -24,6 +30,9 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
   const [location, setLocation] = useState("");
   const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [locationSearch, setLocationSearch] = useState("");
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [musicTrack, setMusicTrack] = useState("");
   const [musicArtist, setMusicArtist] = useState("");
   const [showMusicPicker, setShowMusicPicker] = useState(false);
@@ -34,11 +43,77 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: searchedLocations = [] } = useQuery<string[]>({
+    queryKey: ["/api/locations/search", locationSearch],
+    queryFn: async () => {
+      if (locationSearch.length < 2) return [];
+      try {
+        const res = await fetch(`/api/locations/search?q=${encodeURIComponent(locationSearch)}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return data.locations || [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: showLocationPicker && locationSearch.length >= 2,
+  });
+
+  const getCurrentLocation = async () => {
+    if (!navigator.geolocation) {
+      toast({ title: "Geolocation not supported", variant: "destructive" });
+      return;
+    }
+    
+    setIsGettingLocation(true);
+    hapticFeedback('light');
+    
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+      });
+      
+      const { latitude, longitude } = position.coords;
+      setUserCoords({ lat: latitude, lng: longitude });
+      
+      try {
+        const res = await fetch(`/api/locations/reverse?lat=${latitude}&lng=${longitude}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.location) {
+            setLocation(data.location);
+            setShowLocationPicker(false);
+            hapticSuccess();
+          }
+        }
+      } catch {
+        setLocation(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+        setShowLocationPicker(false);
+        hapticSuccess();
+      }
+    } catch (error) {
+      console.error("Geolocation error:", error);
+      toast({ 
+        title: "Location access denied", 
+        description: "Please enable location access or enter manually.",
+        variant: "destructive" 
+      });
+    } finally {
+      setIsGettingLocation(false);
+    }
+  };
+
   const popularLocations = [
     "Jalisco, Mexico", "Guadalajara, Mexico", "Tequila, Mexico",
     "Los Angeles, CA", "New York, NY", "Miami, FL", "Chicago, IL",
     "Austin, TX", "San Diego, CA", "Las Vegas, NV"
   ];
+  
+  const displayedLocations = locationSearch.length >= 2 ? searchedLocations : popularLocations;
 
   const musicTracks = [
     { name: "Cielito Lindo", artist: "Traditional" },
@@ -51,7 +126,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
   ];
 
   const createPostMutation = useMutation({
-    mutationFn: async (data: { content: string; mediaItems: MediaItem[]; location: string; musicTrack: string; musicArtist: string; tags: string[] }) => {
+    mutationFn: async (data: { content: string; mediaItems: MediaItem[]; location: string; musicTrack: string; musicArtist: string; tags: string[]; latitude?: number; longitude?: number }) => {
       const postResponse = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -60,6 +135,8 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           content: data.content,
           imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
           location: data.location || null,
+          latitude: data.latitude || null,
+          longitude: data.longitude || null,
           musicTrack: data.musicTrack || null,
           musicArtist: data.musicArtist || null,
           tags: data.tags.length > 0 ? data.tags : null,
@@ -273,7 +350,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
             </button>
           ) : (
             <button 
-              onClick={() => createPostMutation.mutate({ content, mediaItems, location, musicTrack, musicArtist, tags })}
+              onClick={() => createPostMutation.mutate({ content, mediaItems, location, musicTrack, musicArtist, tags, latitude: userCoords?.lat, longitude: userCoords?.lng })}
               disabled={createPostMutation.isPending}
               className="text-[#e05841] font-semibold disabled:opacity-50"
             >
@@ -451,25 +528,51 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
                   animate={{ opacity: 1, height: 'auto' }}
                   className="bg-black/50 border-b border-white/10"
                 >
-                  <div className="p-3">
-                    <input
-                      type="text"
-                      placeholder="Search locations..."
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
-                      className="w-full bg-white/10 text-white placeholder:text-white/40 rounded-lg px-3 py-2 text-sm"
-                    />
+                  <div className="p-3 space-y-2">
+                    <button
+                      onClick={getCurrentLocation}
+                      disabled={isGettingLocation}
+                      className="w-full flex items-center gap-3 bg-[#e05841]/20 text-[#e05841] rounded-lg px-4 py-3 text-sm font-medium disabled:opacity-50"
+                    >
+                      {isGettingLocation ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Navigation className="w-5 h-5" />
+                      )}
+                      <span>{isGettingLocation ? 'Getting your location...' : 'Use current location'}</span>
+                    </button>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
+                      <input
+                        type="text"
+                        placeholder="Search locations..."
+                        value={locationSearch}
+                        onChange={(e) => setLocationSearch(e.target.value)}
+                        className="w-full bg-white/10 text-white placeholder:text-white/40 rounded-lg pl-10 pr-3 py-2 text-sm"
+                      />
+                    </div>
                   </div>
-                  <div className="px-3 pb-3 space-y-1 max-h-32 overflow-y-auto">
-                    {popularLocations.map((loc) => (
+                  <div className="px-3 pb-3 space-y-1 max-h-40 overflow-y-auto">
+                    {displayedLocations.map((loc) => (
                       <button
                         key={loc}
-                        onClick={() => { setLocation(loc); setShowLocationPicker(false); hapticFeedback('light'); }}
-                        className="w-full text-left px-3 py-2 text-white/80 hover:bg-white/10 rounded text-sm"
+                        onClick={() => { 
+                          setLocation(loc); 
+                          setShowLocationPicker(false); 
+                          setLocationSearch("");
+                          hapticFeedback('light'); 
+                        }}
+                        className="w-full flex items-center gap-2 text-left px-3 py-2 text-white/80 hover:bg-white/10 rounded text-sm"
                       >
+                        <MapPin className="w-4 h-4 text-white/40 flex-shrink-0" />
                         {loc}
                       </button>
                     ))}
+                    {locationSearch.length >= 2 && searchedLocations.length === 0 && (
+                      <div className="text-center py-3 text-white/40 text-sm">
+                        No locations found
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               )}
