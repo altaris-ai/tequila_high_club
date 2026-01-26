@@ -17,6 +17,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
     { href: "/discover", label: "Discover Agave Products" },
     { href: "/club-news", label: "Club News" },
     { href: "/about", label: "About Us" },
+    { href: "/contact", label: "Contact" },
   ];
 
   return (
@@ -183,7 +184,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
             <div className="flex items-center gap-6 text-sm text-gray-500">
               <a href="#" className="hover:text-gray-900">Privacy Policy</a>
               <a href="#" className="hover:text-gray-900">Terms of Service</a>
-              <a href="#" className="hover:text-gray-900">Contact</a>
+              <Link href="/contact" className="hover:text-gray-900">Contact</Link>
             </div>
           </div>
         </div>
