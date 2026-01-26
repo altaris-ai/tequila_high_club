@@ -105,28 +105,59 @@ export default function Profile() {
           </div>
           
           {profileData.bio && (
-            <p className="text-gray-700 dark:text-gray-300 text-sm mb-3">{profileData.bio}</p>
+            <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{profileData.bio}</p>
           )}
           
+          {/* Location and website */}
+          {(profileData.location || profileData.website) && (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-2">
+              {profileData.location && (
+                <span>📍 {profileData.location}</span>
+              )}
+              {profileData.website && (
+                <a href={profileData.website.startsWith('http') ? profileData.website : `https://${profileData.website}`} 
+                   target="_blank" 
+                   rel="noopener noreferrer"
+                   className="text-[#e05841] hover:underline"
+                >
+                  🔗 {profileData.website}
+                </a>
+              )}
+            </div>
+          )}
+          
+          {/* Favourite tequila */}
           {profileData.favoriteTequila && (
-            <div className="flex items-center text-sm text-gray-500 dark:text-gray-400 mb-4">
-              <Wine className="w-4 h-4 mr-1 text-brand-red" />
-              <span>Favorite: {profileData.favoriteTequila}</span>
+            <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-3">
+              <span>🥃</span>
+              <span>Favourite: <span className="font-medium text-gray-900 dark:text-white">{profileData.favoriteTequila}</span></span>
             </div>
           )}
 
-          <div className="flex items-center gap-2 mb-4">
-            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
-              <Trophy className="w-3 h-3" />
-              <span className="font-medium">Level {level}</span>
+          {/* Gamification stats - Level, XP, Streak */}
+          <div className="flex items-center gap-4 mb-4 p-3 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841] font-bold">🏆</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
+                <p className="font-bold text-gray-900 dark:text-white">{level}</p>
+              </div>
             </div>
-            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
-              <Flame className="w-3 h-3" />
-              <span className="font-medium">{streak} Day</span>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-orange-500 font-bold">⚡</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
+                <p className="font-bold text-gray-900 dark:text-white">{xp.toLocaleString()}</p>
+              </div>
             </div>
-            <div className="flex items-center gap-1 text-xs bg-red-50 dark:bg-red-900/20 text-brand-red px-2.5 py-1 rounded-full">
-              <Zap className="w-3 h-3" />
-              <span className="font-medium">{xp} XP</span>
+            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-red-500 font-bold">🔥</span>
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
+                <p className="font-bold text-gray-900 dark:text-white">{streak} days</p>
+              </div>
             </div>
           </div>
 
