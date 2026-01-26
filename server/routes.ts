@@ -3130,6 +3130,27 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Admin - Distillery Management
+  app.post("/api/admin/distilleries", async (req, res) => {
+    try {
+      const distilleryData = {
+        nom: req.body.nom,
+        name: req.body.name,
+        region: req.body.region,
+        city: req.body.city || null,
+        state: req.body.state || "Jalisco",
+        status: req.body.status || "Active",
+        activeBrands: req.body.activeBrands || 0,
+        privateLabelsAvailable: req.body.privateLabelsAvailable || false,
+        toursAvailable: req.body.toursAvailable || false,
+      };
+      const [distillery] = await db.insert(distilleries).values(distilleryData).returning();
+      res.json(distillery);
+    } catch (error) {
+      console.error("Error creating distillery:", error);
+      res.status(500).json({ error: "Failed to create distillery" });
+    }
+  });
+
   app.patch("/api/admin/distilleries/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);

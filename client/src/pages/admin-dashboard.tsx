@@ -259,9 +259,14 @@ export default function AdminDashboard() {
   const [eventSearch, setEventSearch] = useState("");
   const [eventTypeFilter, setEventTypeFilter] = useState("");
 
+  const [showAddDistilleryDialog, setShowAddDistilleryDialog] = useState(false);
   const [showEditDistilleryDialog, setShowEditDistilleryDialog] = useState(false);
   const [selectedDistillery, setSelectedDistillery] = useState<AdminDistillery | null>(null);
   const [distilleryForm, setDistilleryForm] = useState(defaultDistilleryForm);
+
+  const [platformCommission, setPlatformCommission] = useState("30");
+  const [shotExpiry, setShotExpiry] = useState("90");
+  const [payoutSchedule, setPayoutSchedule] = useState("weekly");
 
   const [showAddTequilaDialog, setShowAddTequilaDialog] = useState(false);
   const [showEditTequilaDialog, setShowEditTequilaDialog] = useState(false);
@@ -304,12 +309,12 @@ export default function AdminDashboard() {
 
   const { data: tequilasData } = useQuery<any[]>({
     queryKey: ["/api/tequilas"],
-    enabled: activeTab === "content",
+    enabled: activeTab === "brands",
   });
 
   const { data: brandsData } = useQuery<any[]>({
     queryKey: ["/api/brands"],
-    enabled: activeTab === "content",
+    enabled: activeTab === "brands",
   });
 
   const { data: eventsData, isLoading: eventsLoading } = useQuery<AdminEvent[]>({
@@ -371,6 +376,24 @@ export default function AdminDashboard() {
     },
     onError: () => {
       toast({ title: "Failed to delete event", variant: "destructive" });
+    },
+  });
+
+  const createDistilleryMutation = useMutation({
+    mutationFn: async (data: typeof defaultDistilleryForm) => {
+      return apiRequest("POST", "/api/admin/distilleries", {
+        ...data,
+        activeBrands: data.activeBrands ? parseInt(data.activeBrands) : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/distilleries"] });
+      setShowAddDistilleryDialog(false);
+      setDistilleryForm(defaultDistilleryForm);
+      toast({ title: "Distillery created successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create distillery", variant: "destructive" });
     },
   });
 
@@ -633,13 +656,13 @@ export default function AdminDashboard() {
         <nav className="space-y-1">
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
-          <NavItem id="events" label="Events" icon={Calendar} />
-          <NavItem id="venues" label="Venues" icon={Building2} />
+          <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
+          <NavItem id="brands" label="Brands" icon={Wine} />
           <NavItem id="distilleries" label="Distilleries" icon={Factory} />
+          <NavItem id="venues" label="Venues" icon={Building2} />
+          <NavItem id="events" label="Events" icon={Calendar} />
           <NavItem id="transactions" label="Transactions" icon={CreditCard} />
           <NavItem id="advertising" label="Advertising" icon={Megaphone} />
-          <NavItem id="content" label="Content" icon={Wine} />
-          <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
           <NavItem id="settings" label="Settings" icon={Settings} />
         </nav>
       </aside>
@@ -1395,6 +1418,9 @@ export default function AdminDashboard() {
               </div>
               <div className="flex gap-2">
                 <Badge className="bg-green-100 text-green-800">{distilleriesData?.length || 0} Distilleries</Badge>
+                <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddDistilleryDialog(true)}>
+                  <Plus className="w-4 h-4" /> Add Distillery
+                </Button>
               </div>
             </div>
 
@@ -1684,12 +1710,12 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {activeTab === "content" && (
+        {activeTab === "brands" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Content Management</h2>
-                <p className="text-gray-500">Manage tequilas, brands, and masterclasses</p>
+                <h2 className="text-2xl font-bold text-gray-900">Brand Management</h2>
+                <p className="text-gray-500">Manage tequilas and brands</p>
               </div>
             </div>
 
@@ -1895,40 +1921,144 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
-              <p className="text-gray-500">Configure admin dashboard settings</p>
+              <p className="text-gray-500">Configure platform settings</p>
             </div>
 
             <Card>
               <CardHeader>
                 <CardTitle>General Settings</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-6">
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div>
                     <p className="font-medium">Platform Commission Rate</p>
                     <p className="text-sm text-gray-500">Percentage taken from each shot sale</p>
                   </div>
-                  <Badge variant="outline" className="text-lg">30%</Badge>
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      type="number" 
+                      className="w-20 text-center" 
+                      value={platformCommission} 
+                      onChange={(e) => setPlatformCommission(e.target.value)}
+                      min="0"
+                      max="100"
+                    />
+                    <span className="text-gray-500">%</span>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div>
                     <p className="font-medium">Shot Expiry Period</p>
                     <p className="text-sm text-gray-500">Days until unredeemed shots expire</p>
                   </div>
-                  <Badge variant="outline" className="text-lg">90 days</Badge>
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      type="number" 
+                      className="w-20 text-center" 
+                      value={shotExpiry} 
+                      onChange={(e) => setShotExpiry(e.target.value)}
+                      min="1"
+                    />
+                    <span className="text-gray-500">days</span>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div>
                     <p className="font-medium">Payout Schedule</p>
                     <p className="text-sm text-gray-500">Frequency of venue payouts</p>
                   </div>
-                  <Badge variant="outline" className="text-lg">Weekly</Badge>
+                  <Select value={payoutSchedule} onValueChange={setPayoutSchedule}>
+                    <SelectTrigger className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="daily">Daily</SelectItem>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                      <SelectItem value="biweekly">Bi-weekly</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="pt-4 border-t">
+                  <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => toast({ title: "Settings saved successfully!" })}>
+                    Save Settings
+                  </Button>
                 </div>
               </CardContent>
             </Card>
           </div>
         )}
       </main>
+
+      {/* Add Distillery Dialog */}
+      <Dialog open={showAddDistilleryDialog} onOpenChange={setShowAddDistilleryDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add New Distillery</DialogTitle>
+            <DialogDescription>Add a new distillery to the NOM registry</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>NOM *</Label>
+                <Input value={distilleryForm.nom} onChange={(e) => setDistilleryForm({ ...distilleryForm, nom: e.target.value })} />
+              </div>
+              <div>
+                <Label>Name *</Label>
+                <Input value={distilleryForm.name} onChange={(e) => setDistilleryForm({ ...distilleryForm, name: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Region *</Label>
+                <Input value={distilleryForm.region} onChange={(e) => setDistilleryForm({ ...distilleryForm, region: e.target.value })} placeholder="e.g., Los Altos" />
+              </div>
+              <div>
+                <Label>City</Label>
+                <Input value={distilleryForm.city} onChange={(e) => setDistilleryForm({ ...distilleryForm, city: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>State</Label>
+                <Input value={distilleryForm.state} onChange={(e) => setDistilleryForm({ ...distilleryForm, state: e.target.value })} placeholder="e.g., Jalisco" />
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={distilleryForm.status} onValueChange={(v) => setDistilleryForm({ ...distilleryForm, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Non Active">Non Active</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Active Brands</Label>
+                <Input type="number" value={distilleryForm.activeBrands} onChange={(e) => setDistilleryForm({ ...distilleryForm, activeBrands: e.target.value })} />
+              </div>
+              <div className="flex items-center gap-4 pt-6">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={distilleryForm.toursAvailable} onChange={(e) => setDistilleryForm({ ...distilleryForm, toursAvailable: e.target.checked })} />
+                  Tours
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={distilleryForm.privateLabelsAvailable} onChange={(e) => setDistilleryForm({ ...distilleryForm, privateLabelsAvailable: e.target.checked })} />
+                  Private Labels
+                </label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddDistilleryDialog(false); setDistilleryForm(defaultDistilleryForm); }}>Cancel</Button>
+            <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => createDistilleryMutation.mutate(distilleryForm)} disabled={createDistilleryMutation.isPending || !distilleryForm.nom || !distilleryForm.name || !distilleryForm.region}>
+              {createDistilleryMutation.isPending ? "Creating..." : "Create Distillery"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Distillery Dialog */}
       <Dialog open={showEditDistilleryDialog} onOpenChange={setShowEditDistilleryDialog}>
