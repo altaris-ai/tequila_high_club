@@ -159,7 +159,8 @@ function DesktopDiscover() {
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                   {viewMode === "brands" ? (
                     <>
-                      <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
+                      {/* Desktop Table Header */}
+                      <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                         <div className="col-span-5">Brand</div>
                         <div className="col-span-3">Region</div>
                         <div className="col-span-2">NOM</div>
@@ -169,14 +170,14 @@ function DesktopDiscover() {
                       {isLoading ? (
                         <div className="divide-y divide-gray-100">
                           {[...Array(10)].map((_, i) => (
-                            <div key={i} className="grid grid-cols-12 gap-4 px-6 py-4 animate-pulse">
-                              <div className="col-span-5 flex items-center gap-3">
-                                <div className="w-10 h-10 bg-gray-200 rounded-lg" />
-                                <div className="h-4 bg-gray-200 rounded w-32" />
+                            <div key={i} className="p-4 animate-pulse">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-gray-200 rounded-lg" />
+                                <div className="flex-1">
+                                  <div className="h-4 bg-gray-200 rounded w-32 mb-2" />
+                                  <div className="h-3 bg-gray-200 rounded w-24" />
+                                </div>
                               </div>
-                              <div className="col-span-3"><div className="h-4 bg-gray-200 rounded w-24" /></div>
-                              <div className="col-span-2"><div className="h-4 bg-gray-200 rounded w-16" /></div>
-                              <div className="col-span-2"><div className="h-4 bg-gray-200 rounded w-20" /></div>
                             </div>
                           ))}
                         </div>
@@ -186,33 +187,66 @@ function DesktopDiscover() {
                             <div 
                               key={brand.id}
                               onClick={() => setLocation(`/brand/${brand.id}`)}
-                              className="grid grid-cols-12 gap-4 px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors items-center"
+                              className="hover:bg-gray-50 cursor-pointer transition-colors"
                               data-testid={`row-brand-${brand.id}`}
                             >
-                              <div className="col-span-5 flex items-center gap-3">
-                                <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
-                                  {brand.imageUrl ? (
-                                    <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
-                                  ) : (
-                                    <Wine className="w-5 h-5 text-amber-400" />
-                                  )}
+                              {/* Mobile Card Layout */}
+                              <div className="md:hidden p-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-12 h-12 bg-gray-50 border border-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    {brand.imageUrl ? (
+                                      <img src={brand.imageUrl} alt={brand.name} className="w-10 h-10 object-contain" />
+                                    ) : (
+                                      <Wine className="w-6 h-6 text-amber-400" />
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-semibold text-gray-900 truncate">{brand.name}</div>
+                                    <div className="text-sm text-gray-500 truncate">{brand.region}</div>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <Link href={`/nom/${brand.nom}`} onClick={(e) => e.stopPropagation()}>
+                                        <span className="text-brand-red text-sm font-medium">NOM {brand.nom}</span>
+                                      </Link>
+                                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                        brand.status === 'In Production' 
+                                          ? 'bg-green-100 text-green-700' 
+                                          : 'bg-gray-100 text-gray-600'
+                                      }`}>
+                                        {brand.status === 'In Production' ? 'Active' : brand.status}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                 </div>
-                                <span className="font-medium text-gray-900 truncate">{brand.name}</span>
                               </div>
-                              <div className="col-span-3 text-gray-600 text-sm truncate">{brand.region}</div>
-                              <div className="col-span-2">
-                                <Link href={`/nom/${brand.nom}`} onClick={(e) => e.stopPropagation()}>
-                                  <span className="text-brand-red font-medium hover:underline">{brand.nom}</span>
-                                </Link>
-                              </div>
-                              <div className="col-span-2">
-                                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                                  brand.status === 'In Production' 
-                                    ? 'bg-green-100 text-green-700' 
-                                    : 'bg-gray-100 text-gray-600'
-                                }`}>
-                                  {brand.status}
-                                </span>
+                              
+                              {/* Desktop Table Row */}
+                              <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center">
+                                <div className="col-span-5 flex items-center gap-3">
+                                  <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
+                                    {brand.imageUrl ? (
+                                      <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
+                                    ) : (
+                                      <Wine className="w-5 h-5 text-amber-400" />
+                                    )}
+                                  </div>
+                                  <span className="font-medium text-gray-900 truncate">{brand.name}</span>
+                                </div>
+                                <div className="col-span-3 text-gray-600 text-sm truncate">{brand.region}</div>
+                                <div className="col-span-2">
+                                  <Link href={`/nom/${brand.nom}`} onClick={(e) => e.stopPropagation()}>
+                                    <span className="text-brand-red font-medium hover:underline">{brand.nom}</span>
+                                  </Link>
+                                </div>
+                                <div className="col-span-2">
+                                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+                                    brand.status === 'In Production' 
+                                      ? 'bg-green-100 text-green-700' 
+                                      : 'bg-gray-100 text-gray-600'
+                                  }`}>
+                                    {brand.status}
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -221,7 +255,8 @@ function DesktopDiscover() {
                     </>
                   ) : (
                     <>
-                      <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
+                      {/* Desktop Table Header */}
+                      <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                         <div className="col-span-2">NOM</div>
                         <div className="col-span-4">Distillery</div>
                         <div className="col-span-3">Region</div>
@@ -232,12 +267,14 @@ function DesktopDiscover() {
                       {isLoading ? (
                         <div className="divide-y divide-gray-100">
                           {[...Array(10)].map((_, i) => (
-                            <div key={i} className="grid grid-cols-12 gap-4 px-6 py-4 animate-pulse">
-                              <div className="col-span-2"><div className="h-4 bg-gray-200 rounded w-16" /></div>
-                              <div className="col-span-4"><div className="h-4 bg-gray-200 rounded w-48" /></div>
-                              <div className="col-span-3"><div className="h-4 bg-gray-200 rounded w-32" /></div>
-                              <div className="col-span-2"><div className="h-4 bg-gray-200 rounded w-8" /></div>
-                              <div className="col-span-1"><div className="h-4 bg-gray-200 rounded w-16" /></div>
+                            <div key={i} className="p-4 animate-pulse">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-gray-200 rounded-lg" />
+                                <div className="flex-1">
+                                  <div className="h-4 bg-gray-200 rounded w-32 mb-2" />
+                                  <div className="h-3 bg-gray-200 rounded w-24" />
+                                </div>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -247,21 +284,46 @@ function DesktopDiscover() {
                             <div 
                               key={distillery.id}
                               onClick={() => setLocation(`/nom/${distillery.nom}`)}
-                              className="grid grid-cols-12 gap-4 px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors items-center"
+                              className="hover:bg-gray-50 cursor-pointer transition-colors"
                               data-testid={`row-distillery-${distillery.id}`}
                             >
-                              <div className="col-span-2">
-                                <span className="font-bold text-brand-red">NOM<br/>{distillery.nom}</span>
+                              {/* Mobile Card Layout */}
+                              <div className="md:hidden p-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-12 h-12 bg-brand-red/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <span className="text-brand-red font-bold text-sm">{distillery.nom}</span>
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-semibold text-gray-900 truncate">{distillery.name}</div>
+                                    <div className="text-sm text-gray-500 truncate">{distillery.region}</div>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <span className="text-xs text-gray-600">{distillery.activeBrands || 0} brands</span>
+                                      <span className={`text-xs ${
+                                        distillery.status === 'Active' ? 'text-green-600' : 'text-gray-500'
+                                      }`}>
+                                        {distillery.status}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                                </div>
                               </div>
-                              <div className="col-span-4 text-gray-900 truncate">{distillery.name}</div>
-                              <div className="col-span-3 text-gray-600 text-sm truncate">{distillery.region}</div>
-                              <div className="col-span-2 text-center font-medium text-gray-900">{distillery.activeBrands || 0}</div>
-                              <div className="col-span-1">
-                                <span className={`text-xs font-medium ${
-                                  distillery.status === 'Active' ? 'text-green-600' : 'text-gray-500'
-                                }`}>
-                                  {distillery.status}
-                                </span>
+                              
+                              {/* Desktop Table Row */}
+                              <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center">
+                                <div className="col-span-2">
+                                  <span className="font-bold text-brand-red">NOM<br/>{distillery.nom}</span>
+                                </div>
+                                <div className="col-span-4 text-gray-900 truncate">{distillery.name}</div>
+                                <div className="col-span-3 text-gray-600 text-sm truncate">{distillery.region}</div>
+                                <div className="col-span-2 text-center font-medium text-gray-900">{distillery.activeBrands || 0}</div>
+                                <div className="col-span-1">
+                                  <span className={`text-xs font-medium ${
+                                    distillery.status === 'Active' ? 'text-green-600' : 'text-gray-500'
+                                  }`}>
+                                    {distillery.status}
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           ))}
