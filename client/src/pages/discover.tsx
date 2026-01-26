@@ -106,54 +106,76 @@ function DesktopDiscover() {
               </aside>
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => { setViewMode("brands"); setSearchQuery(""); setCurrentPage(1); }}
-                      data-testid="toggle-brands"
-                      className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
-                        viewMode === "brands"
-                          ? "bg-gray-900 text-white"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
-                    >
-                      Brands
-                    </button>
-                    <button
-                      onClick={() => { setViewMode("distilleries"); setSearchQuery(""); setCurrentPage(1); }}
-                      data-testid="toggle-distilleries"
-                      className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
-                        viewMode === "distilleries"
-                          ? "bg-gray-900 text-white"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
-                    >
-                      Distilleries
-                    </button>
-                  </div>
-                  
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-500">
-                      {startIndex + 1} – {Math.min(endIndex, totalItems)} of {totalItems}
-                    </span>
-                    <div className="flex gap-1">
+                <div className="flex flex-col gap-4 mb-6">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div className="flex gap-2">
                       <button
-                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                        disabled={currentPage === 1}
-                        className="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                        data-testid="button-prev-page"
+                        onClick={() => { setViewMode("brands"); setSearchQuery(""); setCurrentPage(1); }}
+                        data-testid="toggle-brands"
+                        className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
+                          viewMode === "brands"
+                            ? "bg-gray-900 text-white"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
                       >
-                        <ChevronLeft className="w-4 h-4" />
+                        Brands
                       </button>
                       <button
-                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                        disabled={currentPage === totalPages || totalPages === 0}
-                        className="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                        data-testid="button-next-page"
+                        onClick={() => { setViewMode("distilleries"); setSearchQuery(""); setCurrentPage(1); }}
+                        data-testid="toggle-distilleries"
+                        className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
+                          viewMode === "distilleries"
+                            ? "bg-gray-900 text-white"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
                       >
-                        <ChevronRight className="w-4 h-4" />
+                        Distilleries
                       </button>
                     </div>
+                    
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm text-gray-500">
+                        {startIndex + 1} – {Math.min(endIndex, totalItems)} of {totalItems}
+                      </span>
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                          disabled={currentPage === 1}
+                          className="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                          data-testid="button-prev-page"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                          disabled={currentPage === totalPages || totalPages === 0}
+                          className="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                          data-testid="button-next-page"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      type="text"
+                      placeholder={viewMode === "brands" ? "Search brands by name or NOM..." : "Search distilleries by NOM or name..."}
+                      value={searchQuery}
+                      onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                      data-testid="input-search-discover"
+                      className="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 bg-white focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 outline-none transition-all text-gray-900 placeholder:text-gray-400"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
