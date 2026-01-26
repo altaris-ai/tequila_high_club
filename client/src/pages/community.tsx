@@ -478,6 +478,56 @@ export default function Community() {
                 <span className="text-sm">Post</span>
               </motion.button>
             </div>
+            
+            {/* Suggested Users - below buttons, above content */}
+            {!dismissedSuggestions && (
+              <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Suggested for you</h3>
+                  <button 
+                    onClick={() => setDismissedSuggestions(true)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2 -mx-4 px-4">
+                  {suggestedUsers.map((user) => (
+                    <Link key={user.id} href={`/user/${user.username}`}>
+                      <motion.div 
+                        className="flex flex-col items-center w-[90px] p-3 bg-gray-50 dark:bg-gray-700 rounded-xl"
+                        whileTap={{ scale: 0.95 }}
+                      >
+                        <div className="relative mb-2">
+                          <img 
+                            src={user.avatar}
+                            alt={user.username}
+                            className="w-14 h-14 rounded-full object-cover"
+                          />
+                          {user.isOnline && (
+                            <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-700" />
+                          )}
+                        </div>
+                        <span className="text-xs font-medium text-gray-900 dark:text-white truncate w-full text-center">
+                          @{user.username.slice(0, 10)}...
+                        </span>
+                        <button 
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            hapticFeedback('medium');
+                            toast({ title: `Following @${user.username}!` });
+                          }}
+                          className="mt-2 px-4 py-1.5 bg-[#e05841] text-white text-xs font-medium rounded-lg"
+                        >
+                          Follow
+                        </button>
+                      </motion.div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Pull-to-refresh indicator */}
@@ -659,61 +709,6 @@ export default function Community() {
                   </ContextMenu>
                 ))}
 
-                {/* Suggested Users Card - appears after posts */}
-                {!dismissedSuggestions && posts.length > 2 && (
-                  <motion.div 
-                    className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-4"
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Suggested for you</h3>
-                      <button 
-                        onClick={() => setDismissedSuggestions(true)}
-                        className="text-gray-400 hover:text-gray-600"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
-                      {suggestedUsers.map((user) => (
-                        <Link key={user.id} href={`/user/${user.username}`}>
-                          <motion.div 
-                            className="flex flex-col items-center w-[90px] p-3 bg-gray-50 dark:bg-gray-700 rounded-xl"
-                            whileTap={{ scale: 0.95 }}
-                          >
-                            <div className="relative mb-2">
-                              <img 
-                                src={user.avatar}
-                                alt={user.username}
-                                className="w-14 h-14 rounded-full object-cover"
-                              />
-                              {/* Activity indicator - green dot for online */}
-                              {user.isOnline && (
-                                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-700" />
-                              )}
-                            </div>
-                            <span className="text-xs font-medium text-gray-900 dark:text-white truncate w-full text-center">
-                              @{user.username.slice(0, 10)}
-                            </span>
-                            <button 
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                hapticFeedback('medium');
-                                toast({ title: `Following @${user.username}!` });
-                              }}
-                              className="mt-2 px-4 py-1.5 bg-[#e05841] text-white text-xs font-medium rounded-lg"
-                            >
-                              Follow
-                            </button>
-                          </motion.div>
-                        </Link>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-                
                 <div ref={loadMoreRef} className="py-4 flex justify-center">
                   {isFetchingMore && (
                     <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">

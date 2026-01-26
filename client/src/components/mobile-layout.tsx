@@ -48,7 +48,7 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
       
       {!hideHeader && (
         <motion.header 
-          className={`border-b border-white/20 px-2 py-3 flex items-center justify-between fixed top-0 left-0 right-0 z-40 bg-[#e1573f]/95 backdrop-blur-lg max-w-md mx-auto safe-area-top`}
+          className={`border-b border-white/20 px-2 py-3 flex items-center fixed top-0 left-0 right-0 z-40 bg-[#e1573f]/95 backdrop-blur-lg max-w-md mx-auto safe-area-top`}
           style={{ WebkitBackdropFilter: 'blur(20px)' }}
           initial={{ y: 0 }}
           animate={{ y: isHeaderVisible ? 0 : -100 }}
@@ -67,11 +67,13 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
             <Menu className="text-[#eee9de] w-5 h-5" />
           </motion.button>
           
-          <img 
-            src={logoImage} 
-            alt="Tequila High Club" 
-            className="h-10 w-auto"
-          />
+          <div className="flex-1 flex justify-center">
+            <img 
+              src={logoImage} 
+              alt="Tequila High Club" 
+              className="h-10 w-auto"
+            />
+          </div>
           
           <div className="flex items-center gap-1">
             {isClubPage && (
