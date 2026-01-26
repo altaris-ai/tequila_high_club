@@ -5,7 +5,6 @@ import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
 import GamificationHeader from "@/components/gamification-header";
-import StoriesBar from "@/components/stories-bar";
 import LiveStreamsSection from "@/components/live-streams-section";
 import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
@@ -512,12 +511,9 @@ function MobileHome() {
     <MobileLayout>
       <main className="pb-20 bg-white">
         {isApp && (
-          <>
-            <section className="px-4 pt-4 pb-2">
-              <GamificationHeader userId={1} />
-            </section>
-            <StoriesBar currentUserId={1} />
-          </>
+          <section className="px-4 pt-4 pb-2">
+            <GamificationHeader userId={1} />
+          </section>
         )}
 
         <FeaturedTequilasScroll />
