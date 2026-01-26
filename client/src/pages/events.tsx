@@ -6,6 +6,7 @@ import { usePlatform } from "@/lib/platform";
 import MobileLayout from "@/components/mobile-layout";
 import DesktopLayout from "@/components/desktop-layout";
 import { format, isToday, isTomorrow, isThisWeek, formatDistanceToNow } from "date-fns";
+import { useState } from "react";
 
 interface Event {
   id: number;
@@ -114,13 +115,25 @@ function EventCard({ event }: { event: Event }) {
 }
 
 function EventsListMobile() {
+  const [activeFilter, setActiveFilter] = useState<string>("all");
+  
   const { data: events, isLoading } = useQuery<Event[]>({
     queryKey: ["/api/events"],
   });
 
-  const upcomingEvents = events?.filter(e => new Date(e.eventDate) >= new Date() && e.status !== 'cancelled') || [];
+  const allUpcoming = events?.filter(e => new Date(e.eventDate) >= new Date() && e.status !== 'cancelled') || [];
   const pastEvents = events?.filter(e => new Date(e.eventDate) < new Date() || e.status === 'ended') || [];
-  const featuredEvent = upcomingEvents.find(e => e.isFeatured) || upcomingEvents[0];
+  
+  const upcomingEvents = activeFilter === "all" 
+    ? allUpcoming 
+    : allUpcoming.filter(e => e.eventType === activeFilter);
+  
+  const filterOptions = [
+    { key: "all", label: "All Events" },
+    { key: "party", label: "Events" },
+    { key: "masterclass", label: "Masterclasses" },
+    { key: "tasting", label: "Tastings" },
+  ];
 
   return (
     <MobileLayout>
@@ -162,21 +175,22 @@ function EventsListMobile() {
           ) : (
             <>
               <div className="flex gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4">
-                <button className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap">
-                  All Events
-                </button>
-                <button className="bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap">
-                  Parties
-                </button>
-                <button className="bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap">
-                  Masterclasses
-                </button>
-                <button className="bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap">
-                  Tastings
-                </button>
+                {filterOptions.map(({ key, label }) => (
+                  <button 
+                    key={key}
+                    onClick={() => setActiveFilter(key)}
+                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                      activeFilter === key 
+                        ? "bg-white text-black" 
+                        : "bg-gray-800 text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 mb-8">
+              <div className="space-y-4 mb-8">
                 {upcomingEvents.map((event) => (
                   <EventCard key={event.id} event={event} />
                 ))}
@@ -185,7 +199,7 @@ function EventsListMobile() {
               {pastEvents.length > 0 && (
                 <>
                   <h3 className="text-white font-bold text-lg mb-4">Past Events</h3>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-4">
                     {pastEvents.slice(0, 4).map((event) => (
                       <EventCard key={event.id} event={event} />
                     ))}

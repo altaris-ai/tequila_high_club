@@ -113,6 +113,33 @@ function EventDetailMobile() {
     },
   });
 
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/events/${id}`;
+    const shareData = {
+      title: event?.title || "Tequila High Club Event",
+      text: `Join me at ${event?.title}! Download Tequila High Club to RSVP and get on the guest list.`,
+      url: shareUrl,
+    };
+
+    try {
+      if (navigator.share && navigator.canShare?.(shareData)) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: "Link copied!",
+          description: "Share this link with friends to invite them.",
+        });
+      }
+    } catch (error) {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link copied!",
+        description: "Share this link with friends to invite them.",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <MobileLayout>
@@ -173,7 +200,10 @@ function EventDetailMobile() {
                 </button>
               </Link>
               <div className="flex gap-2">
-                <button className="w-10 h-10 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white">
+                <button 
+                  onClick={handleShare}
+                  className="w-10 h-10 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white"
+                >
                   <Share2 className="w-5 h-5" />
                 </button>
                 <button className="w-10 h-10 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white">
@@ -378,6 +408,33 @@ function EventDetailDesktop() {
     },
   });
 
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/events/${id}`;
+    const shareData = {
+      title: event?.title || "Tequila High Club Event",
+      text: `Join me at ${event?.title}! Download Tequila High Club to RSVP and get on the guest list.`,
+      url: shareUrl,
+    };
+
+    try {
+      if (navigator.share && navigator.canShare?.(shareData)) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: "Link copied!",
+          description: "Share this link with friends to invite them.",
+        });
+      }
+    } catch (error) {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link copied!",
+        description: "Share this link with friends to invite them.",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <DesktopLayout>
@@ -494,15 +551,24 @@ function EventDetailDesktop() {
               </div>
             </div>
 
-            {!isPast && (
+            <div className="flex gap-3">
+              {!isPast && (
+                <Button 
+                  onClick={() => rsvpMutation.mutate()}
+                  disabled={rsvpMutation.isPending}
+                  className="flex-1 bg-brand-red hover:bg-brand-red/90 text-white py-6 text-lg"
+                >
+                  {rsvpMutation.isPending ? "Requesting..." : event.requiresApproval ? "Request to Join" : "RSVP Now"}
+                </Button>
+              )}
               <Button 
-                onClick={() => rsvpMutation.mutate()}
-                disabled={rsvpMutation.isPending}
-                className="w-full bg-brand-red hover:bg-brand-red/90 text-white py-6 text-lg"
+                onClick={handleShare}
+                variant="outline"
+                className="py-6 px-6"
               >
-                {rsvpMutation.isPending ? "Requesting..." : event.requiresApproval ? "Request to Join" : "RSVP Now"}
+                <Share2 className="w-5 h-5" />
               </Button>
-            )}
+            </div>
 
             {isPast && (
               <div className="bg-gray-100 rounded-xl p-4 text-center">
