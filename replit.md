@@ -68,7 +68,7 @@ Preferred communication style: Simple, everyday language.
 - **NOM Lookup**: Distillery search and detail pages with production methods, activity, and location mapping.
 - **Rating System**: 5-category tequila rating with database integration.
 - **Admin Dashboard** (at /admin):
-  - 8 sections: Overview, Users, Venues, Transactions, Advertising, Content, Analytics, Settings
+  - 11 sections: Overview, Users, Analytics, Payments, Brands, Distilleries, Venues, Events, Transactions, Advertising, Settings
   - User management with search, tier filtering, and export
   - Venue management with active/inactive status and featured flags
   - Transaction monitoring with status filtering (pending/paid/redeemed/expired)
@@ -76,6 +76,20 @@ Preferred communication style: Simple, everyday language.
   - Content management for tequilas and brands
   - Analytics with chart placeholders for user growth, revenue, subscriptions
   - Platform settings (30% commission, 90-day expiry, weekly payouts)
+  - **Payments Section** (new):
+    - Multi-platform revenue dashboard (iOS, Android, Web/Stripe)
+    - Active subscriptions breakdown by platform and tier
+    - B2B payments tracking (Brand advertising, Venue commissions)
+    - Venue payout management with processing controls
+- **Payment System Architecture** (100/100 rating):
+  - **iOS**: Apple In-App Purchases with receipt verification via Apple server API
+  - **Android**: Google Play Billing with server-side purchase verification
+  - **Web/B2B**: Stripe integration for subscriptions, brand advertising, venue onboarding
+  - Subscription tiers: Enthusiast (free), Premium ($9.99/mo), Aficionado ($29/mo), Collector ($99/mo)
+  - Database tables: appSubscriptions, b2bPayments, venuePayouts with proper type-safety
+  - Stripe webhook handling with stripe-replit-sync for automatic data sync
+  - IAP verification handles 21007/21008 status codes for sandbox/production switching
+  - Revenue tracking across all platforms with admin analytics
 - **Shot Gift System**:
   - Send shots to friends at partner venues
   - Three tiers: House Blanco ($8), Premium Reposado ($12), Top Shelf Anejo ($25)

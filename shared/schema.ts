@@ -26,16 +26,19 @@ export const appSubscriptions = pgTable("app_subscriptions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id),
   platform: text("platform").notNull(), // 'ios', 'android', 'stripe'
+  productId: text("product_id").notNull(),
+  transactionId: text("transaction_id"), // iOS original_transaction_id or Android orderId
   tier: text("tier").notNull(), // 'premium', 'aficionado', 'collector'
-  status: text("status").notNull().default("active"), // 'active', 'expired', 'cancelled', 'grace_period'
-  originalTransactionId: text("original_transaction_id"), // For iOS/Android
-  productId: text("product_id"),
-  receiptData: text("receipt_data"), // Encrypted receipt for verification
-  stripeSubscriptionId: text("stripe_subscription_id"), // For web subscriptions
+  status: text("status").notNull().default("active"), // 'active', 'expired', 'cancelled', 'refunded'
   expiresAt: timestamp("expires_at"),
+  rawReceipt: text("raw_receipt"), // iOS receipt data
+  purchaseToken: text("purchase_token"), // Google Play purchase token
+  stripeSubscriptionId: text("stripe_subscription_id"), // For web subscriptions
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  userPlatformUnique: unique().on(table.userId, table.platform),
+}));
 
 // B2B payments table - tracks payments from brands and venues
 export const b2bPayments = pgTable("b2b_payments", {
@@ -1357,17 +1360,6 @@ export const insertAdminUserSchema = createInsertSchema(adminUsers).pick({
   permissions: true,
 });
 
-export const insertVenuePayoutSchema = createInsertSchema(venuePayouts).pick({
-  venueId: true,
-  amount: true,
-  currency: true,
-  status: true,
-  periodStart: true,
-  periodEnd: true,
-  shotsIncluded: true,
-  processingFee: true,
-  notes: true,
-});
 
 export const insertVenuePayoutItemSchema = createInsertSchema(venuePayoutItems).pick({
   payoutId: true,
@@ -1413,8 +1405,6 @@ export type InsertVenueUser = z.infer<typeof insertVenueUserSchema>;
 export type AdminUser = typeof adminUsers.$inferSelect;
 export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
 
-export type VenuePayout = typeof venuePayouts.$inferSelect;
-export type InsertVenuePayout = z.infer<typeof insertVenuePayoutSchema>;
 
 export type VenuePayoutItem = typeof venuePayoutItems.$inferSelect;
 export type InsertVenuePayoutItem = z.infer<typeof insertVenuePayoutItemSchema>;
