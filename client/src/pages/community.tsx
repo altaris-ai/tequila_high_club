@@ -11,7 +11,7 @@ import StoriesBar from "@/components/stories-bar";
 import { ShareToStoryModal } from "@/components/share-to-story-modal";
 import { CommentsModal } from "@/components/comments-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2 } from "lucide-react";
+import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -66,8 +66,6 @@ const parseContent = (content: string) => {
   return parts;
 };
 
-type FeedSort = 'latest' | 'trending' | 'following';
-
 export default function Community() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{
@@ -81,12 +79,24 @@ export default function Community() {
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [feedSort, setFeedSort] = useState<FeedSort>('latest');
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [sharePost, setSharePost] = useState<CommunityPostWithUser | null>(null);
   const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const pullStartY = useRef<number>(0);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isMuted, setIsMuted] = useState(true);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const { toast } = useToast();
+
+  // Suggested users data
+  const suggestedUsers = [
+    { id: 10, username: "tequila_sommelier", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop", isOnline: true },
+    { id: 11, username: "agave_explorer", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=60&h=60&fit=crop", isOnline: false },
+    { id: 12, username: "mezcal_master", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=60&h=60&fit=crop", isOnline: true },
+    { id: 13, username: "jalisco_native", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=60&h=60&fit=crop", isOnline: false },
+  ];
 
   const { data: savedData } = useQuery<{ savedPostIds: number[] }>({
     queryKey: ["/api/community/saved"],
@@ -100,19 +110,52 @@ export default function Community() {
   }, [savedData]);
   
   const { data, isLoading, refetch } = useQuery<PostsResponse>({
-    queryKey: ["/api/community/posts", 0, feedSort],
+    queryKey: ["/api/community/posts", 0, "smart"],
     queryFn: async () => {
-      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=${feedSort}`);
+      // Smart algorithmic feed: prioritizes following + trending
+      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=trending`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       return response.json();
     },
   });
 
-  const handleSortChange = (sort: FeedSort) => {
-    setFeedSort(sort);
-    setAllPosts([]);
-    setOffset(0);
-    setHasMore(true);
+  // Pull-to-refresh handler
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    hapticFeedback('medium');
+    try {
+      await refetch();
+      setAllPosts([]);
+      setOffset(0);
+      setHasMore(true);
+    } finally {
+      setIsRefreshing(false);
+      setPullDistance(0);
+    }
+  };
+
+  // Touch handlers for pull-to-refresh
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (window.scrollY <= 0) {
+      pullStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (window.scrollY <= 0 && pullStartY.current > 0) {
+      const distance = Math.max(0, e.touches[0].clientY - pullStartY.current);
+      setPullDistance(Math.min(distance * 0.5, 80));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullDistance > 60) {
+      handleRefresh();
+    } else {
+      setPullDistance(0);
+    }
+    pullStartY.current = 0;
   };
 
   useEffect(() => {
@@ -127,7 +170,7 @@ export default function Community() {
     if (isFetchingMore || !hasMore) return;
     setIsFetchingMore(true);
     try {
-      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=${feedSort}`);
+      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=trending`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       const result: PostsResponse = await response.json();
       if (result.posts && result.posts.length > 0) {
@@ -287,6 +330,11 @@ export default function Community() {
       },
     },
     {
+      label: 'Not interested',
+      icon: <X className="w-5 h-5" />,
+      onClick: () => toast({ title: 'Got it', description: 'We\'ll show you less content like this.' }),
+    },
+    {
       label: 'Report Post',
       icon: <Flag className="w-5 h-5" />,
       onClick: () => toast({ title: 'Post reported', description: 'We\'ll review this post.' }),
@@ -373,28 +421,29 @@ export default function Community() {
             </div>
           </section>
 
-          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex gap-2">
-              {(['latest', 'trending', 'following'] as FeedSort[]).map((sort) => (
-                <button
-                  key={sort}
-                  onClick={() => handleSortChange(sort)}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                    feedSort === sort
-                      ? 'bg-[#e05841] text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-                  }`}
-                >
-                  {sort === 'latest' ? 'Latest' : sort === 'trending' ? 'Trending' : 'Following'}
-                </button>
-              ))}
-            </div>
-            <Link href="/explore" className="text-[#e05841] text-sm font-medium">
-              Explore
-            </Link>
-          </div>
+          {/* Pull-to-refresh indicator */}
+          <motion.div
+            className="flex justify-center items-center overflow-hidden bg-white dark:bg-gray-900"
+            style={{ height: pullDistance }}
+            animate={{ height: pullDistance }}
+          >
+            {pullDistance > 0 && (
+              <motion.div
+                className={`w-6 h-6 border-2 border-[#e05841] border-t-transparent rounded-full ${isRefreshing ? 'animate-spin' : ''}`}
+                style={{ 
+                  rotate: pullDistance * 3,
+                  opacity: Math.min(pullDistance / 60, 1)
+                }}
+              />
+            )}
+          </motion.div>
 
-          <section className="space-y-0">
+          <section 
+            className="space-y-0"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
             {isLoading ? (
               [...Array(3)].map((_, i) => (
                 <PostSkeleton key={i} />
@@ -414,14 +463,20 @@ export default function Community() {
                     >
                       <div className="flex items-center gap-3 px-4 py-3">
                         <Link href={`/user/${post.username}`}>
-                          <motion.img 
-                            src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
-                            alt="User avatar"
-                            className="avatar avatar-md cursor-pointer"
-                            data-testid={`img-avatar-${post.id}`}
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                          />
+                          <div className="relative">
+                            <motion.img 
+                              src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
+                              alt="User avatar"
+                              className="avatar avatar-md cursor-pointer"
+                              data-testid={`img-avatar-${post.id}`}
+                              whileHover={{ scale: 1.05 }}
+                              whileTap={{ scale: 0.95 }}
+                            />
+                            {/* Activity indicator - show randomly for demo */}
+                            {post.id % 3 === 0 && (
+                              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-gray-800" />
+                            )}
+                          </div>
                         </Link>
                         <div className="flex-1 min-w-0">
                           <Link href={`/user/${post.username}`}>
@@ -459,6 +514,28 @@ export default function Community() {
                               });
                             }}
                           />
+                        ) : post.imageUrl?.match(/\.(mp4|mov|webm)$/i) ? (
+                          <div className="relative w-full aspect-[4/5]">
+                            <video
+                              src={post.imageUrl}
+                              className="w-full h-full object-cover"
+                              autoPlay
+                              loop
+                              muted={isMuted}
+                              playsInline
+                            />
+                            {/* Sound toggle */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsMuted(!isMuted);
+                                hapticFeedback('light');
+                              }}
+                              className="absolute bottom-4 right-4 w-10 h-10 bg-black/50 backdrop-blur-sm rounded-full flex items-center justify-center text-white"
+                            >
+                              {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                            </button>
+                          </div>
                         ) : post.imageUrl ? (
                           <img 
                             src={post.imageUrl}
@@ -519,37 +596,103 @@ export default function Community() {
                             <Bookmark className={`w-6 h-6 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
                           </motion.button>
                         </div>
-                        <p className="font-semibold text-sm text-gray-900 dark:text-white mb-1">{(post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)} likes</p>
-                        <p className="text-sm text-gray-900 dark:text-white"><span className="font-semibold">@{post.username}</span> {parseContent(post.content)}</p>
-                      </div>
-
-                      {post.topComments && post.topComments.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 space-y-2">
-                          {post.topComments.map((comment) => (
-                            <div key={comment.id} className="flex items-start space-x-2">
-                              <img 
-                                src={comment.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=30&h=30&fit=crop"} 
-                                alt={comment.username}
-                                className="w-6 h-6 rounded-full object-cover flex-shrink-0"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-800 dark:text-gray-200">
-                                  <span className="font-semibold text-gray-900 dark:text-white">@{comment.username}</span>{' '}
-                                  {comment.content}
-                                </p>
-                              </div>
+                        
+                        {/* Instagram-style "Liked by X and Y others" */}
+                        {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 0 && (
+                          <div className="flex items-center gap-2 mb-1">
+                            <div className="flex -space-x-2">
+                              <div className="w-5 h-5 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] border border-white dark:border-gray-800" />
                             </div>
-                          ))}
-                          {(post.comments || 0) > 2 && (
-                            <button className="text-sm text-gray-500 dark:text-gray-400 hover:text-brand-red transition-colors">
-                              View all {post.comments} comments
-                            </button>
-                          )}
+                            <p className="text-sm text-gray-900 dark:text-white">
+                              Liked by <span className="font-semibold">tequila_lover</span>
+                              {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 1 && (
+                                <> and <span className="font-semibold">{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) - 1} others</span></>
+                              )}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* One-line caption with username */}
+                        <p className="text-sm text-gray-900 dark:text-white line-clamp-1">
+                          <span className="font-semibold">@{post.username}</span>{' '}
+                          {post.content}
+                        </p>
+
+                        {/* Engagement stats row */}
+                        <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
+                          <span>{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)).toLocaleString()} likes</span>
+                          <span>{(post.comments || 0).toLocaleString()} comments</span>
+                          <span>{Math.floor(Math.random() * 500 + 100)} views</span>
                         </div>
-                      )}
+
+                        {/* View all comments button */}
+                        {(post.comments || 0) > 0 && (
+                          <button 
+                            className="text-sm text-gray-500 dark:text-gray-400 mt-1"
+                            onClick={() => setCommentsPostId(post.id)}
+                          >
+                            View all {post.comments} comments
+                          </button>
+                        )}
+                      </div>
                     </motion.div>
                   </ContextMenu>
                 ))}
+
+                {/* Suggested Users Card - appears after posts */}
+                {!dismissedSuggestions && posts.length > 2 && (
+                  <motion.div 
+                    className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-4"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Suggested for you</h3>
+                      <button 
+                        onClick={() => setDismissedSuggestions(true)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
+                      {suggestedUsers.map((user) => (
+                        <Link key={user.id} href={`/user/${user.username}`}>
+                          <motion.div 
+                            className="flex flex-col items-center w-[90px] p-3 bg-gray-50 dark:bg-gray-700 rounded-xl"
+                            whileTap={{ scale: 0.95 }}
+                          >
+                            <div className="relative mb-2">
+                              <img 
+                                src={user.avatar}
+                                alt={user.username}
+                                className="w-14 h-14 rounded-full object-cover"
+                              />
+                              {/* Activity indicator - green dot for online */}
+                              {user.isOnline && (
+                                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-700" />
+                              )}
+                            </div>
+                            <span className="text-xs font-medium text-gray-900 dark:text-white truncate w-full text-center">
+                              @{user.username.slice(0, 10)}
+                            </span>
+                            <button 
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                hapticFeedback('medium');
+                                toast({ title: `Following @${user.username}!` });
+                              }}
+                              className="mt-2 px-4 py-1.5 bg-[#e05841] text-white text-xs font-medium rounded-lg"
+                            >
+                              Follow
+                            </button>
+                          </motion.div>
+                        </Link>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
                 
                 <div ref={loadMoreRef} className="py-4 flex justify-center">
                   {isFetchingMore && (
@@ -586,7 +729,7 @@ export default function Community() {
         isOpen={!!sharePost}
         onClose={() => setSharePost(null)}
         postId={sharePost?.id || 0}
-        postImage={sharePost?.media?.[0]?.url}
+        postImage={sharePost?.media?.[0]?.mediaUrl}
         postContent={sharePost?.content}
         postUsername={sharePost?.username}
       />

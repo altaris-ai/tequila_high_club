@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle, Users, BarChart3, Bookmark, Lock, Star } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -262,44 +263,62 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   return (
     <>
       <div className="flex space-x-4 px-4 py-4 overflow-x-auto scrollbar-hide bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-        <motion.button 
-          onClick={() => {
-            hapticFeedback('medium');
-            setIsCreateOpen(true);
-          }}
-          className="flex flex-col items-center space-y-1.5 flex-shrink-0 group"
-          whileTap={{ scale: 0.95 }}
-        >
-          <div className="relative w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all group-hover:border-[#e05841] group-hover:scale-105 group-active:scale-95">
-            <Plus className="w-6 h-6 text-gray-400 group-hover:text-[#e05841] transition-colors" />
-          </div>
-          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Your Story</span>
-        </motion.button>
-
-        {storyGroups.map((group, idx) => (
-          <button
-            key={group.userId}
-            onClick={() => openStory(idx)}
-            className="flex flex-col items-center space-y-1.5 flex-shrink-0 group"
-          >
-            <div
-              className={`w-[68px] h-[68px] rounded-full p-[3px] transition-transform group-hover:scale-105 group-active:scale-95 ${
-                group.hasUnviewed
-                  ? "bg-gradient-to-br from-brand-red via-red-500 to-orange-400"
-                  : "bg-gray-200 dark:bg-gray-700"
-              }`}
+        <div className="flex flex-col items-center space-y-1.5 flex-shrink-0">
+          <div className="relative">
+            <motion.button 
+              onClick={() => {
+                hapticFeedback('medium');
+                setIsCreateOpen(true);
+              }}
+              className="w-[68px] h-[68px] rounded-full bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-2 border-dashed border-gray-200 dark:border-gray-600 flex items-center justify-center transition-all hover:border-[#e05841] hover:scale-105 active:scale-95"
+              whileTap={{ scale: 0.95 }}
             >
-              <img
-                src={group.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"}
-                alt={group.username}
-                className="w-full h-full rounded-full object-cover border-[3px] border-white dark:border-gray-900"
-              />
-            </div>
-            <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate w-[68px] text-center">
-              {group.username}
-            </span>
-          </button>
-        ))}
+              <Plus className="w-6 h-6 text-gray-400 hover:text-[#e05841] transition-colors" />
+            </motion.button>
+          </div>
+          <Link href="/profile" className="text-[11px] font-medium text-gray-500 dark:text-gray-400 hover:text-[#e05841]">Your Story</Link>
+        </div>
+
+        {storyGroups.map((group, idx) => {
+          // Close amigos get RED ring, others get gradient/gray
+          const isCloseAmigo = group.userId === 2 || group.userId === 3; // Demo: first few users are close amigos
+          
+          const getRingClass = () => {
+            if (!group.hasUnviewed) {
+              return "bg-gray-200 dark:bg-gray-700"; // Watched - gray ring
+            }
+            if (isCloseAmigo) {
+              return "bg-[#e05841]"; // Close amigos - solid RED ring
+            }
+            return "bg-gradient-to-br from-[#e05841] via-[#ff6b4a] to-[#f2994a]"; // Unwatched - gradient ring
+          };
+
+          return (
+            <button
+              key={group.userId}
+              onClick={() => openStory(idx)}
+              className="flex flex-col items-center space-y-1.5 flex-shrink-0 group"
+            >
+              <div
+                className={`w-[68px] h-[68px] rounded-full p-[3px] transition-transform group-hover:scale-105 group-active:scale-95 ${getRingClass()}`}
+              >
+                <img
+                  src={group.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"}
+                  alt={group.username}
+                  className="w-full h-full rounded-full object-cover border-[3px] border-white dark:border-gray-900"
+                />
+              </div>
+              <div className="flex items-center gap-1">
+                {isCloseAmigo && group.hasUnviewed && (
+                  <Star className="w-2.5 h-2.5 text-[#e05841] fill-current" />
+                )}
+                <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate max-w-[60px] text-center">
+                  {group.username}
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       <Dialog open={!!viewingStory} onOpenChange={() => setViewingStory(null)}>

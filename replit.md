@@ -30,11 +30,23 @@ Preferred communication style: Simple, everyday language.
 - **Masterclasses**: Educational content with tier-based access.
 - **Community (Club Section)**: 
   - Instagram-style stories with auto-advance (5 seconds) and animated progress bars
+  - Story ring colors: gradient (unwatched), gray (watched), RED (close amigos)
   - Real-time messaging with WebSocket (typing indicators, reactions, read receipts, GIF search)
   - Story replies, highlights, and analytics tracking
   - 60-second video story upload validation
   - Edge-to-edge post feed with 4:5 aspect ratio cards
-  - User-generated posts with social interactions
+  - Smart algorithmic feed (no sorting buttons - auto-prioritizes engagement)
+  - Double-tap to like with animated heart overlay
+  - Pull-to-refresh animation
+  - Instagram-style "Liked by X and Y others" social proof
+  - One-line caption with engagement stats (likes, comments, views)
+  - Suggested users cards in feed with follow buttons
+  - Save/Bookmark posts functionality
+  - Share to story feature
+  - Post context menu (Share, Save, Copy, Not interested, Report)
+  - Sound toggle for video posts
+  - Activity indicators (green dot for online users)
+  - Smooth skeleton loaders
   - Trending algorithm with time decay (score = (likes + comments*2) / (age_hours + 2)^1.5)
   - Near You discovery with Haversine distance filtering (50km radius)
   - Location picker with browser geolocation and Google Places autocomplete

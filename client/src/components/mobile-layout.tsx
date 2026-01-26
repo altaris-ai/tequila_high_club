@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Menu, Bell } from "lucide-react";
+import { Menu, Bell, Search } from "lucide-react";
 import { motion } from "framer-motion";
+import { Link, useLocation } from "wouter";
 import HamburgerMenu from "./hamburger-menu";
 import BottomNavigation from "./bottom-navigation";
 import { NotificationCenter } from "./notification-center";
@@ -70,20 +71,32 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
             className="h-10 w-auto"
           />
           
-          <motion.button 
-            className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
-            whileTap={{ scale: 0.9 }}
-            onClick={() => {
-              hapticFeedback('light');
-              setIsNotificationsOpen(true);
-            }}
-            aria-label="Open notifications"
-          >
-            <Bell className="text-[#eee9de] w-5 h-5" />
-            {hasUnreadNotifications && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-white rounded-full" />
-            )}
-          </motion.button>
+          <div className="flex items-center gap-1">
+            <Link href="/explore">
+              <motion.button 
+                className="p-2 touch-manipulation touch-target flex items-center justify-center"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => hapticFeedback('light')}
+                aria-label="Search"
+              >
+                <Search className="text-[#eee9de] w-5 h-5" />
+              </motion.button>
+            </Link>
+            <motion.button 
+              className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => {
+                hapticFeedback('light');
+                setIsNotificationsOpen(true);
+              }}
+              aria-label="Open notifications"
+            >
+              <Bell className="text-[#eee9de] w-5 h-5" />
+              {hasUnreadNotifications && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-white rounded-full" />
+              )}
+            </motion.button>
+          </div>
         </motion.header>
       )}
       
