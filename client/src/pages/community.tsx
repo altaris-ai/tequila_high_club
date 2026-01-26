@@ -10,6 +10,7 @@ import ContextMenu from "@/components/context-menu";
 import StoriesBar from "@/components/stories-bar";
 import { ShareToStoryModal } from "@/components/share-to-story-modal";
 import { CommentsModal } from "@/components/comments-modal";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
@@ -100,7 +101,22 @@ export default function Community() {
   const [pullDistance, setPullDistance] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
+  const [likesModalPostId, setLikesModalPostId] = useState<number | null>(null);
   const { toast } = useToast();
+
+  // Mock users who liked posts - in production this would come from API
+  const mockLikers = [
+    { username: 'tequila_lover', displayName: 'Tequila Lover', avatar: null, isFollowing: false },
+    { username: 'agave_master', displayName: 'Agave Master', avatar: null, isFollowing: true },
+    { username: 'mezcal_mike', displayName: 'Mezcal Mike', avatar: null, isFollowing: false },
+    { username: 'blanco_queen', displayName: 'Blanco Queen', avatar: null, isFollowing: true },
+    { username: 'reposado_rey', displayName: 'Reposado Rey', avatar: null, isFollowing: false },
+    { username: 'anejo_aficionado', displayName: 'Añejo Aficionado', avatar: null, isFollowing: false },
+    { username: 'jalisco_jenny', displayName: 'Jalisco Jenny', avatar: null, isFollowing: true },
+    { username: 'highland_hunter', displayName: 'Highland Hunter', avatar: null, isFollowing: false },
+    { username: 'lowland_larry', displayName: 'Lowland Larry', avatar: null, isFollowing: false },
+    { username: 'nom_nerd', displayName: 'NOM Nerd', avatar: null, isFollowing: true },
+  ];
 
   // Get user profile from localStorage
   const getUserProfile = () => {
@@ -714,7 +730,13 @@ export default function Community() {
                                 <span className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors">tequila_lover</span>
                               </Link>
                               {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 1 && (
-                                <> and <span className="font-semibold">{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) - 1} others</span></>
+                                <> and <span 
+                                  className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setLikesModalPostId(post.id);
+                                  }}
+                                >{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) - 1} others</span></>
                               )}
                             </p>
                           </div>
@@ -780,6 +802,54 @@ export default function Community() {
         onClose={() => setCommentsPostId(null)}
         postId={commentsPostId || 0}
       />
+      
+      {/* Likes Modal - shows everyone who liked the post */}
+      <Sheet open={!!likesModalPostId} onOpenChange={(open) => !open && setLikesModalPostId(null)}>
+        <SheetContent side="bottom" className="h-[70vh] rounded-t-3xl">
+          <SheetHeader className="border-b border-gray-100 dark:border-gray-800 pb-3">
+            <SheetTitle className="text-center">Likes</SheetTitle>
+          </SheetHeader>
+          <div className="overflow-y-auto py-4 space-y-3">
+            {mockLikers.map((user) => (
+              <Link key={user.username} href={`/user/${user.username}`} onClick={() => setLikesModalPostId(null)}>
+                <motion.div 
+                  className="flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] flex items-center justify-center text-white font-bold text-lg">
+                      {user.displayName.charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-900 dark:text-white">{user.username}</p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{user.displayName}</p>
+                    </div>
+                  </div>
+                  <motion.button
+                    className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${
+                      user.isFollowing 
+                        ? 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300' 
+                        : 'bg-[#e05841] text-white'
+                    }`}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      hapticFeedback('light');
+                      toast({
+                        title: user.isFollowing ? "Unfollowed" : "Following!",
+                        description: `You ${user.isFollowing ? 'unfollowed' : 'are now following'} @${user.username}`,
+                      });
+                    }}
+                  >
+                    {user.isFollowing ? 'Following' : 'Follow'}
+                  </motion.button>
+                </motion.div>
+              </Link>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
     </MobileLayout>
   );
 }
