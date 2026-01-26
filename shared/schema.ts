@@ -19,6 +19,16 @@ export const users = pgTable("users", {
   level: integer("level").notNull().default(1),
   streakDays: integer("streak_days").notNull().default(0),
   lastCheckIn: timestamp("last_check_in"),
+  // Security fields
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  twoFactorSecret: text("two_factor_secret"),
+  backupCodes: text("backup_codes").array(),
+  lastPasswordChange: timestamp("last_password_change"),
+  failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until"),
+  // Admin role
+  isAdmin: boolean("is_admin").notNull().default(false),
+  adminRole: text("admin_role"), // 'super_admin', 'admin', 'moderator', 'viewer'
 });
 
 // App subscriptions table - tracks subscriptions across all platforms (iOS, Android, Web)
@@ -82,6 +92,22 @@ export type InsertB2bPayment = z.infer<typeof insertB2bPaymentSchema>;
 export type B2bPayment = typeof b2bPayments.$inferSelect;
 export type InsertVenuePayout = z.infer<typeof insertVenuePayoutSchema>;
 export type VenuePayout = typeof venuePayouts.$inferSelect;
+
+// Refresh tokens table for secure session management
+export const refreshTokens = pgTable("refresh_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  deviceInfo: text("device_info"),
+  ipAddress: text("ip_address"),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  revokedAt: timestamp("revoked_at"),
+});
+
+export const insertRefreshTokenSchema = createInsertSchema(refreshTokens).omit({ id: true, createdAt: true });
+export type InsertRefreshToken = z.infer<typeof insertRefreshTokenSchema>;
+export type RefreshToken = typeof refreshTokens.$inferSelect;
 
 // Achievements table for gamification badges
 export const achievements = pgTable("achievements", {

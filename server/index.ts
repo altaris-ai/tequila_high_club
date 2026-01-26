@@ -1,12 +1,34 @@
 import express, { type Request, Response, NextFunction } from "express";
 import path from "path";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
+import { securityHeaders, rateLimitMiddleware, sanitizeInputs, errorHandler } from './middleware/security';
+import { authRoutes } from './routes/auth.routes';
+import { csrfProtection, requireRole, authMiddleware } from './middleware/auth.middleware';
 
 const app = express();
+
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "https:", "blob:"],
+      fontSrc: ["'self'", "data:"],
+      connectSrc: ["'self'", "ws:", "wss:", "https:"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+}));
+app.use(securityHeaders);
+app.use(cookieParser());
 
 // Initialize Stripe schema and sync data
 async function initStripe() {
@@ -83,6 +105,25 @@ app.post(
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: false, limit: '50mb' }));
 
+// Input sanitization
+app.use(sanitizeInputs);
+
+// Rate limiting for API routes
+app.use('/api', rateLimitMiddleware(100, 60000));
+
+// Stricter rate limiting for auth routes
+app.use('/api/auth/login', rateLimitMiddleware(5, 60000));
+app.use('/api/auth/register', rateLimitMiddleware(3, 60000));
+
+// Auth routes
+app.use('/api/auth', authRoutes);
+
+// CSRF protection for all non-GET API routes (after auth routes which set the cookie)
+app.use('/api', csrfProtection);
+
+// Admin routes require authentication and admin role
+app.use('/api/admin', authMiddleware, requireRole('super_admin', 'admin', 'moderator', 'viewer'));
+
 // Serve static files from client/public directory
 const publicPath = path.resolve(import.meta.dirname, "..", "client", "public");
 app.use(express.static(publicPath));
@@ -128,14 +169,6 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-
-    res.status(status).json({ message });
-    throw err;
-  });
-
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
@@ -144,6 +177,9 @@ app.use((req, res, next) => {
   } else {
     serveStatic(app);
   }
+
+  // Centralized error handler as FINAL middleware (after all routes)
+  app.use(errorHandler);
 
   // ALWAYS serve the app on port 5000
   // this serves both the API and the client.
