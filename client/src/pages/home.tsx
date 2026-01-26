@@ -63,7 +63,7 @@ function DesktopHome() {
     <DesktopLayout>
       <div className="bg-white overflow-x-hidden">
         <section 
-          className="relative min-h-[500px] flex items-center justify-center"
+          className="relative min-h-[350px] md:min-h-[500px] flex items-center justify-center"
           style={{
             backgroundImage: `url(${agaveBackground})`,
             backgroundSize: 'cover',
@@ -71,30 +71,30 @@ function DesktopHome() {
           }}
         >
           <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/60" />
-          <div className="relative z-10 text-center px-4 py-16 max-w-4xl mx-auto">
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-4 drop-shadow-lg" style={{ fontFamily: 'Georgia, serif' }}>
+          <div className="relative z-10 text-center px-4 py-8 md:py-16 max-w-4xl mx-auto">
+            <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold text-white mb-3 md:mb-4 drop-shadow-lg" style={{ fontFamily: 'Georgia, serif' }}>
               Search & Discover a World of Tequila
             </h1>
-            <p className="text-xl text-white/90 mb-10 drop-shadow">
+            <p className="text-base md:text-xl text-white/90 mb-6 md:mb-10 drop-shadow">
               Your premium tequila database. 2,000+ authentic brands.
             </p>
             
-            <div className="max-w-2xl mx-auto mb-8">
+            <div className="max-w-2xl mx-auto mb-6 md:mb-8">
               <div className="flex bg-white rounded-lg shadow-2xl overflow-hidden">
-                <div className="flex-1 flex items-center px-4">
-                  <Search className="w-5 h-5 text-gray-400 mr-3" />
+                <div className="flex-1 flex items-center px-3 md:px-4">
+                  <Search className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mr-2 md:mr-3 flex-shrink-0" />
                   <input
                     type="text"
                     placeholder="Search Product, Brand or NOM"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full py-4 text-gray-900 placeholder-gray-500 focus:outline-none text-lg"
+                    className="w-full py-3 md:py-4 text-gray-900 placeholder-gray-500 focus:outline-none text-sm md:text-lg"
                     data-testid="input-search-hero"
                   />
                 </div>
                 <Link href={`/discover${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ''}`}>
                   <button 
-                    className="bg-brand-red hover:bg-red-600 text-white px-8 py-4 font-semibold text-lg transition-colors"
+                    className="bg-brand-red hover:bg-red-600 text-white px-4 md:px-8 py-3 md:py-4 font-semibold text-sm md:text-lg transition-colors"
                     data-testid="button-search-hero"
                   >
                     Search
@@ -103,11 +103,11 @@ function DesktopHome() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-3">
+            <div className="flex flex-wrap justify-center gap-2 md:gap-3">
               {tequilaTypes.map((type) => (
                 <Link key={type} href={`/discover?type=${encodeURIComponent(type)}`}>
                   <button
-                    className={`px-6 py-2.5 rounded-full font-medium transition-all ${
+                    className={`px-3 md:px-6 py-2 md:py-2.5 rounded-full font-medium text-sm md:text-base transition-all ${
                       selectedType === type
                         ? 'bg-white text-gray-900'
                         : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-sm border border-white/30'
@@ -122,13 +122,13 @@ function DesktopHome() {
           </div>
         </section>
 
-        <section className="px-6 lg:px-8 py-12">
-          <div className="flex items-center justify-between mb-6">
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12">
+          <div className="flex items-center justify-between mb-4 md:mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Featured Tequilas</h2>
-              <p className="text-gray-600">Discover top-rated bottles from Mexico's finest distilleries</p>
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900">Featured Tequilas</h2>
+              <p className="text-sm md:text-base text-gray-600">Discover top-rated bottles from Mexico's finest distilleries</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-3">
               <button
                 onClick={() => scrollFeatured('left')}
                 className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 transition-colors"
@@ -144,20 +144,23 @@ function DesktopHome() {
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
               <Link href="/discover">
-                <button className="text-brand-red font-semibold hover:underline ml-4">View All →</button>
+                <button className="text-brand-red font-semibold hover:underline ml-4 hidden md:block">View All →</button>
               </Link>
             </div>
+            <Link href="/discover" className="md:hidden">
+              <span className="text-brand-red text-sm font-semibold">See All</span>
+            </Link>
           </div>
           
           <div 
             ref={featuredScrollRef}
-            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            className="flex gap-3 md:gap-5 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 md:mx-0 md:px-0"
             style={{ scrollSnapType: 'x mandatory' }}
           >
             {featuredTequilas.map((tequila) => (
               <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
                 <div 
-                  className="flex-shrink-0 w-[220px] bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
+                  className="flex-shrink-0 w-[160px] md:w-[220px] bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
                   style={{ scrollSnapAlign: 'start' }}
                 >
                   <div className="aspect-square bg-white flex items-center justify-center p-4">
@@ -192,13 +195,13 @@ function DesktopHome() {
           </div>
         </section>
 
-        <section className="px-6 lg:px-8 py-12 bg-gray-50">
-          <div className="flex items-center justify-between mb-6">
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-50">
+          <div className="flex items-center justify-between mb-4 md:mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Masterclasses</h2>
-              <p className="text-gray-600">Learn from the world's top tequila experts</p>
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900">Masterclasses</h2>
+              <p className="text-sm md:text-base text-gray-600">Learn from the world's top tequila experts</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-3">
               <button
                 onClick={() => scrollMasterclass('left')}
                 className="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center hover:bg-gray-100 transition-colors"
@@ -214,11 +217,14 @@ function DesktopHome() {
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
             </div>
+            <Link href="/masterclasses" className="md:hidden">
+              <span className="text-brand-red text-sm font-semibold">See All</span>
+            </Link>
           </div>
           
           <div 
             ref={masterclassScrollRef}
-            className="flex gap-5 overflow-x-auto scrollbar-hide pb-4"
+            className="flex gap-3 md:gap-5 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 md:mx-0 md:px-0"
             style={{ scrollSnapType: 'x mandatory' }}
           >
             {allMasterclasses.map((masterclass) => {
@@ -226,7 +232,7 @@ function DesktopHome() {
               return (
                 <div 
                   key={masterclass.id} 
-                  className="flex-shrink-0 w-[300px]"
+                  className="flex-shrink-0 w-[240px] md:w-[300px]"
                   style={{ scrollSnapAlign: 'start' }}
                 >
                   {isPremium ? (
@@ -348,25 +354,25 @@ function DesktopHome() {
           </div>
         </section>
 
-        <section className="px-6 lg:px-8 py-12">
-          <div className="flex items-center justify-between mb-6">
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12">
+          <div className="flex items-center justify-between mb-4 md:mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-                <Trophy className="w-7 h-7 text-amber-500" />
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2 md:gap-3">
+                <Trophy className="w-5 h-5 md:w-7 md:h-7 text-amber-500" />
                 Top 10 Tequilas
               </h2>
-              <p className="text-gray-600">The highest-rated tequilas by our expert panel</p>
+              <p className="text-sm md:text-base text-gray-600">The highest-rated tequilas by our expert panel</p>
             </div>
             <Link href="/discover">
-              <button className="text-brand-red font-semibold hover:underline">View All Rankings →</button>
+              <span className="text-brand-red text-sm font-semibold">See All</span>
             </Link>
           </div>
           
-          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl md:rounded-2xl border border-gray-200 overflow-hidden">
             {topTenTequilas.map((tequila, index) => (
               <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-                <div className={`flex items-center gap-4 p-4 hover:bg-gray-50 transition-colors cursor-pointer ${index !== topTenTequilas.length - 1 ? 'border-b border-gray-100' : ''}`}>
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${
+                <div className={`flex items-center gap-2 md:gap-4 p-3 md:p-4 hover:bg-gray-50 transition-colors cursor-pointer ${index !== topTenTequilas.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                  <div className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-sm md:text-lg flex-shrink-0 ${
                     index === 0 ? 'bg-amber-400 text-white' :
                     index === 1 ? 'bg-gray-300 text-gray-700' :
                     index === 2 ? 'bg-amber-600 text-white' :
@@ -374,27 +380,27 @@ function DesktopHome() {
                   }`}>
                     {index + 1}
                   </div>
-                  <div className="w-14 h-14 bg-white rounded-lg flex items-center justify-center">
+                  <div className="w-10 h-10 md:w-14 md:h-14 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                     {tequila.imageUrl ? (
-                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-12 max-w-12 object-contain" />
+                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-8 max-w-8 md:max-h-12 md:max-w-12 object-contain" />
                     ) : (
-                      <Wine className="w-8 h-8 text-amber-300" />
+                      <Wine className="w-6 h-6 md:w-8 md:h-8 text-amber-300" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 truncate">{tequila.name}</h3>
-                    <p className="text-gray-500 text-sm truncate">{tequila.brand}</p>
+                    <h3 className="font-semibold text-gray-900 text-sm md:text-base truncate">{tequila.name}</h3>
+                    <p className="text-gray-500 text-xs md:text-sm truncate">{tequila.brand}</p>
                   </div>
-                  <span className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full hidden md:block">
+                  <span className="text-xs bg-amber-100 text-amber-800 px-2 md:px-3 py-1 rounded-full hidden md:block">
                     {tequila.type}
                   </span>
                   {tequila.panelRating && (
-                    <div className="flex items-center gap-1.5 bg-gray-100 px-3 py-1.5 rounded-lg">
-                      <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                      <span className="font-bold text-gray-900">{tequila.panelRating.toFixed(1)}</span>
+                    <div className="flex items-center gap-1 md:gap-1.5 bg-gray-100 px-2 md:px-3 py-1 md:py-1.5 rounded-lg flex-shrink-0">
+                      <Star className="w-3 h-3 md:w-4 md:h-4 text-yellow-500 fill-yellow-500" />
+                      <span className="font-bold text-gray-900 text-sm md:text-base">{tequila.panelRating.toFixed(1)}</span>
                     </div>
                   )}
-                  <ChevronRight className="w-5 h-5 text-gray-400" />
+                  <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0" />
                 </div>
               </Link>
             ))}

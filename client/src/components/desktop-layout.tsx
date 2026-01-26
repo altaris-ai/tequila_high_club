@@ -22,7 +22,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-[#e05841] sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-3 md:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4 md:gap-8">
               <button 
@@ -62,16 +62,17 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
               </nav>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 md:gap-4">
               <div className="relative">
                 <button
                   onClick={() => setShowAppDropdown(!showAppDropdown)}
                   onBlur={() => setTimeout(() => setShowAppDropdown(false), 200)}
-                  className="flex items-center gap-2 bg-white hover:bg-gray-100 text-brand-red px-5 py-2.5 rounded-lg font-semibold transition-colors"
+                  className="flex items-center gap-1.5 md:gap-2 bg-white hover:bg-gray-100 text-brand-red px-3 md:px-5 py-2 md:py-2.5 rounded-lg font-semibold text-sm md:text-base transition-colors"
                   data-testid="button-get-app"
                 >
                   <Download className="w-4 h-4" />
-                  Get the App
+                  <span className="hidden sm:inline">Get the App</span>
+                  <span className="sm:hidden">App</span>
                 </button>
                 
                 {showAppDropdown && (
