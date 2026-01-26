@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings, Check, Loader2, Wifi, WifiOff } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 type NotificationItem = {
   id: number;
@@ -49,6 +50,60 @@ const fallbackNotifications: NotificationItem[] = [
 export default function Notifications() {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<NotificationFilter>('all');
+  const [wsConnected, setWsConnected] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws?userId=1`;
+    
+    const connectWebSocket = () => {
+      try {
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+        
+        ws.onopen = () => {
+          setWsConnected(true);
+        };
+        
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'notification') {
+              queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+              hapticFeedback('medium');
+              toast({
+                title: "New notification",
+                description: data.data?.content || "You have a new notification",
+              });
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        };
+        
+        ws.onclose = () => {
+          setWsConnected(false);
+          setTimeout(connectWebSocket, 3000);
+        };
+        
+        ws.onerror = () => {
+          setWsConnected(false);
+        };
+      } catch {
+        setWsConnected(false);
+      }
+    };
+    
+    connectWebSocket();
+    
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, [toast]);
 
   const { data: apiNotifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ["/api/notifications", filter],
@@ -121,6 +176,11 @@ export default function Notifications() {
               <ArrowLeft className="w-5 h-5" />
             </button>
             <h1 className="text-lg font-semibold">Notifications</h1>
+            {wsConnected && (
+              <div className="flex items-center gap-1 text-green-500" title="Real-time connected">
+                <Wifi className="w-3 h-3" />
+              </div>
+            )}
             {unreadCount > 0 && (
               <span className="bg-[#e05841] text-white text-xs px-2 py-0.5 rounded-full">
                 {unreadCount}
