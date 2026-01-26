@@ -220,6 +220,8 @@ export interface IStorage {
   // Community Posts
   getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' | 'trending' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
+  updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null>;
+  deleteCommunityPost(postId: number): Promise<void>;
   
   // Community Post Media
   createCommunityPostMedia(media: InsertCommunityPostMedia): Promise<CommunityPostMedia>;
@@ -881,6 +883,18 @@ export class MemStorage implements IStorage {
     return post;
   }
 
+  async updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null> {
+    const post = this.communityPosts.get(postId);
+    if (!post) return null;
+    if (updates.content !== undefined) post.content = updates.content;
+    this.communityPosts.set(postId, post);
+    return post;
+  }
+
+  async deleteCommunityPost(postId: number): Promise<void> {
+    this.communityPosts.delete(postId);
+  }
+
   // Stub implementations for new methods
   async getUserMasterclassProgress(userId: number): Promise<(UserMasterclassProgress & { masterclass: Masterclass })[]> {
     return [];
@@ -1231,6 +1245,22 @@ export class DatabaseStorage implements IStorage {
       .values(insertPost)
       .returning();
     return post;
+  }
+
+  async updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null> {
+    const [post] = await db
+      .update(communityPosts)
+      .set(updates)
+      .where(eq(communityPosts.id, postId))
+      .returning();
+    return post || null;
+  }
+
+  async deleteCommunityPost(postId: number): Promise<void> {
+    // Delete associated media first
+    await db.delete(communityPostMedia).where(eq(communityPostMedia.postId, postId));
+    // Delete the post
+    await db.delete(communityPosts).where(eq(communityPosts.id, postId));
   }
 
   async createCommunityPostMedia(insertMedia: InsertCommunityPostMedia): Promise<CommunityPostMedia> {

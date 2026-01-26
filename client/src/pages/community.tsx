@@ -11,7 +11,7 @@ import StoriesBar from "@/components/stories-bar";
 import { ShareToStoryModal } from "@/components/share-to-story-modal";
 import { CommentsModal } from "@/components/comments-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Heart, MessageCircle, Star, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
+import { Heart, MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -489,12 +489,7 @@ export default function Community() {
                           </Link>
                           <p className="post-time">{formatTimeAgo(post.createdAt)}</p>
                         </div>
-                        {post.rating && (
-                          <div className="flex items-center gap-1 bg-brand-red/10 px-2.5 py-1 rounded-full">
-                            <span className="text-brand-red text-sm font-semibold">{post.rating}</span>
-                            <Star className="text-brand-red w-3.5 h-3.5 fill-current" />
-                          </div>
-                        )}
+                        {/* Rating removed per user request */}
                       </div>
                       
                       <div 
@@ -524,6 +519,11 @@ export default function Community() {
                               muted={isMuted}
                               playsInline
                             />
+                            {/* Views counter on video */}
+                            <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                              <Eye className="w-4 h-4 text-white" />
+                              <span className="text-white text-sm font-medium">{((post.id * 127 + 89) % 5000 + 500).toLocaleString()}</span>
+                            </div>
                             {/* Sound toggle */}
                             <button
                               onClick={(e) => {
@@ -553,7 +553,7 @@ export default function Community() {
                       
                       <div className="px-4 pt-3 pb-3">
                         <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-5">
+                          <div className="flex items-center gap-4">
                             <motion.button 
                               onClick={() => handleLikeClick(post.id)}
                               className={`flex items-center gap-1.5 ${likedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
@@ -568,7 +568,7 @@ export default function Community() {
                               </motion.div>
                             </motion.button>
                             <motion.button 
-                              className="text-gray-700 dark:text-gray-300"
+                              className="flex items-center gap-1 text-gray-700 dark:text-gray-300"
                               data-testid={`button-comment-${post.id}`}
                               whileTap={{ scale: 0.95 }}
                               onClick={() => {
@@ -577,14 +577,20 @@ export default function Community() {
                               }}
                             >
                               <MessageCircle className="w-6 h-6" />
+                              {(post.comments || 0) > 0 && (
+                                <span className="text-sm font-medium">{post.comments}</span>
+                              )}
                             </motion.button>
                             <motion.button 
-                              className="text-gray-700 dark:text-gray-300"
+                              className="flex items-center gap-1 text-gray-700 dark:text-gray-300"
                               data-testid={`button-share-${post.id}`}
                               whileTap={{ scale: 0.95 }}
                               onClick={() => handleShare(post)}
                             >
-                              <Send className="w-6 h-6" />
+                              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                              </svg>
+                              {/* Share count would be shown here when tracking is implemented */}
                             </motion.button>
                           </div>
                           <motion.button 
@@ -618,22 +624,8 @@ export default function Community() {
                           {post.content}
                         </p>
 
-                        {/* Engagement stats row */}
-                        <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
-                          <span>{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)).toLocaleString()} likes</span>
-                          <span>{(post.comments || 0).toLocaleString()} comments</span>
-                          <span>{Math.floor(Math.random() * 500 + 100)} views</span>
-                        </div>
-
-                        {/* View all comments button */}
-                        {(post.comments || 0) > 0 && (
-                          <button 
-                            className="text-sm text-gray-500 dark:text-gray-400 mt-1"
-                            onClick={() => setCommentsPostId(post.id)}
-                          >
-                            View all {post.comments} comments
-                          </button>
-                        )}
+                        {/* Time ago display */}
+                        <p className="text-xs text-gray-400 mt-1.5">{formatTimeAgo(post.createdAt)}</p>
                       </div>
                     </motion.div>
                   </ContextMenu>

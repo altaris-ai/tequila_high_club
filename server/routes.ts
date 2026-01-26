@@ -488,6 +488,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update community post (edit caption)
+  app.patch("/api/community/posts/:postId", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const { content } = req.body;
+      
+      // Update only the content field
+      const result = await storage.updateCommunityPost(postId, { content });
+      res.json(result);
+    } catch (error) {
+      console.error('Post update error:', error);
+      res.status(500).json({ message: "Failed to update post" });
+    }
+  });
+
+  // Delete community post
+  app.delete("/api/community/posts/:postId", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      await storage.deleteCommunityPost(postId);
+      res.json({ success: true, message: "Post deleted" });
+    } catch (error) {
+      console.error('Post delete error:', error);
+      res.status(500).json({ message: "Failed to delete post" });
+    }
+  });
+
   // Create tequila review/rating
   app.post("/api/tequilas/:id/reviews", async (req, res) => {
     try {

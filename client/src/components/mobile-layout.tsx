@@ -21,6 +21,8 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const hasUnreadNotifications = true;
+  const [location] = useLocation();
+  const isClubPage = location === '/community' || location === '/club';
 
   useEffect(() => {
     const handleScroll = () => {
@@ -72,16 +74,18 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
           />
           
           <div className="flex items-center gap-1">
-            <Link href="/explore">
-              <motion.button 
-                className="p-2 touch-manipulation touch-target flex items-center justify-center"
-                whileTap={{ scale: 0.9 }}
-                onClick={() => hapticFeedback('light')}
-                aria-label="Search"
-              >
-                <Search className="text-[#eee9de] w-5 h-5" />
-              </motion.button>
-            </Link>
+            {isClubPage && (
+              <Link href="/explore">
+                <motion.button 
+                  className="p-2 touch-manipulation touch-target flex items-center justify-center"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => hapticFeedback('light')}
+                  aria-label="Search"
+                >
+                  <Search className="text-[#eee9de] w-5 h-5" />
+                </motion.button>
+              </Link>
+            )}
             <motion.button 
               className="p-2 touch-manipulation touch-target flex items-center justify-center relative"
               whileTap={{ scale: 0.9 }}
