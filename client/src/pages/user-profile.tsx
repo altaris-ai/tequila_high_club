@@ -235,14 +235,14 @@ export default function UserProfile() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-2 mb-4">
+          <div className="flex gap-2 mb-4 items-stretch">
             <motion.button
               onClick={() => {
                 hapticFeedback('medium');
                 followMutation.mutate();
               }}
               disabled={followMutation.isPending}
-              className={`flex-1 py-2.5 rounded-full font-semibold text-sm transition-colors ${
+              className={`flex-1 h-11 rounded-full font-semibold text-sm transition-colors flex items-center justify-center ${
                 profile.isFollowing
                   ? 'bg-gray-100 text-gray-900'
                   : 'bg-[#e05841] text-white'
@@ -253,7 +253,7 @@ export default function UserProfile() {
             </motion.button>
             <Link href={`/messages/new?to=${username}`} className="flex-1">
               <motion.button
-                className="w-full py-2.5 bg-gray-100 text-gray-900 rounded-full font-semibold text-sm"
+                className="w-full h-11 bg-gray-100 text-gray-900 rounded-full font-semibold text-sm flex items-center justify-center"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
@@ -262,7 +262,7 @@ export default function UserProfile() {
             </Link>
             <Link href={`/send-shot?to=${username}`}>
               <motion.button
-                className="px-4 py-2.5 bg-[#e05841] rounded-full flex items-center"
+                className="h-11 w-11 bg-[#e05841] rounded-full flex items-center justify-center"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
