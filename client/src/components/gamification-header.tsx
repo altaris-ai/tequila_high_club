@@ -41,7 +41,7 @@ export default function GamificationHeader({ userId = 1 }: { userId?: number }) 
 
   if (isLoading) {
     return (
-      <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-4 rounded-lg animate-pulse">
+      <div className="bg-gradient-to-r from-brand-red to-orange-500 text-white p-4 rounded-lg animate-pulse">
         <div className="h-20"></div>
       </div>
     );
@@ -55,7 +55,7 @@ export default function GamificationHeader({ userId = 1 }: { userId?: number }) 
   return (
     <Link href="/gamification">
       <motion.div 
-        className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-3 rounded-lg shadow-lg cursor-pointer relative overflow-hidden"
+        className="bg-gradient-to-r from-brand-red to-orange-500 text-white p-3 rounded-lg shadow-lg cursor-pointer relative overflow-hidden"
         whileTap={{ scale: 0.98 }}
       >
         {stats.isDoubleXp && (
