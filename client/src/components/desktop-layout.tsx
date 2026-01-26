@@ -23,7 +23,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-[#e05841] sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-3 md:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex items-center justify-between h-16 relative">
             <div className="flex items-center gap-4 md:gap-8">
               <button 
                 onClick={() => setShowMobileMenu(!showMobileMenu)}
@@ -33,7 +33,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
                 {showMobileMenu ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
               
-              <Link href="/">
+              <Link href="/" className="hidden md:block">
                 <img 
                   src="/attached_assets/Crop THC_1751565329757.png" 
                   alt="Tequila High Club" 
@@ -61,6 +61,14 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
                 })}
               </nav>
             </div>
+
+            <Link href="/" className="md:hidden absolute left-1/2 -translate-x-1/2">
+              <img 
+                src="/attached_assets/Crop THC_1751565329757.png" 
+                alt="Tequila High Club" 
+                className="h-10 w-auto cursor-pointer"
+              />
+            </Link>
 
             <div className="flex items-center gap-2 md:gap-4">
               <div className="relative">
