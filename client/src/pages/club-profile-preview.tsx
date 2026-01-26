@@ -175,16 +175,6 @@ export default function ClubProfilePreview() {
                 alt={profileData.displayName}
                 className="w-20 h-20 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700"
               />
-              {isOwnProfile && (
-                <Link href="/profile">
-                  <motion.button
-                    whileTap={{ scale: 0.9 }}
-                    className="absolute -bottom-1 -right-1 w-7 h-7 bg-brand-red rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900"
-                  >
-                    <Edit2 className="w-3.5 h-3.5 text-white" />
-                  </motion.button>
-                </Link>
-              )}
             </div>
             <div className="flex-1 flex justify-around">
               <div className="text-center">
