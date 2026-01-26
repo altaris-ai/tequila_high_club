@@ -520,37 +520,6 @@ export default function Community() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.05, 0.5) }}
                     >
-                      <div className="flex items-center gap-3 px-4 py-3">
-                        <Link href={`/user/${post.username}`}>
-                          <div className="relative">
-                            <motion.img 
-                              src={post.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=60&h=60"} 
-                              alt="User avatar"
-                              className="avatar avatar-md cursor-pointer"
-                              data-testid={`img-avatar-${post.id}`}
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                            />
-                            {/* Activity indicator - show randomly for demo */}
-                            {post.id % 3 === 0 && (
-                              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-gray-800" />
-                            )}
-                          </div>
-                        </Link>
-                        <div className="flex-1 min-w-0">
-                          <Link href={`/user/${post.username}`}>
-                            <h4 
-                              className="post-author hover:text-brand-red cursor-pointer transition-colors truncate"
-                              data-testid={`link-username-${post.id}`}
-                            >
-                              @{post.username}
-                            </h4>
-                          </Link>
-                          <p className="post-time">{formatTimeAgo(post.createdAt)}</p>
-                        </div>
-                        {/* Rating removed per user request */}
-                      </div>
-                      
                       <div 
                         className="relative"
                         onClick={() => handleDoubleTap(post.id)}
