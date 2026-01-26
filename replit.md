@@ -30,11 +30,16 @@ Preferred communication style: Simple, everyday language.
 - **Masterclasses**: Educational content with tier-based access.
 - **Community (Club Section)**: 
   - Instagram-style stories with auto-advance (5 seconds) and animated progress bars
-  - Real-time messaging with WebSocket (typing indicators, reactions, read receipts)
-  - Story replies and analytics tracking
+  - Real-time messaging with WebSocket (typing indicators, reactions, read receipts, GIF search)
+  - Story replies, highlights, and analytics tracking
   - 60-second video story upload validation
   - Edge-to-edge post feed with 4:5 aspect ratio cards
   - User-generated posts with social interactions
+  - Trending algorithm with time decay (score = (likes + comments*2) / (age_hours + 2)^1.5)
+  - Near You discovery with Haversine distance filtering (50km radius)
+  - Location picker with browser geolocation and Google Places autocomplete
+  - Real-time notifications via WebSocket with database persistence
+  - Server-side caching (1-hour TTL) for location APIs reducing costs ~90%
 - **Mobile UI**: Bottom navigation, featured hero, masterclass carousels, community feed, and top tequila rankings.
 - **Bottle Scanning**: World-class AI scanning system with Claude Vision (120+ brand recognition), fuzzy matching (Levenshtein distance + word overlap), image quality analysis, top 5 alternatives display, and user feedback loop.
 - **Gamification (World-Class)**: 

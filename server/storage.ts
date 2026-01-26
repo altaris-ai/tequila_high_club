@@ -1178,8 +1178,6 @@ export class DatabaseStorage implements IStorage {
         comments: communityPosts.comments,
         createdAt: communityPosts.createdAt,
         location: communityPosts.location,
-        latitude: communityPosts.latitude,
-        longitude: communityPosts.longitude,
         tags: communityPosts.tags,
         musicTrack: communityPosts.musicTrack,
         musicArtist: communityPosts.musicArtist,
