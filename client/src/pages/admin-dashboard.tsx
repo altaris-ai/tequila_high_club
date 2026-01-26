@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   LayoutDashboard, Users, Building2, CreditCard, Megaphone, 
@@ -6,8 +6,20 @@ import {
   DollarSign, ShoppingCart, Eye, Plus, Edit, Trash2, Check, X,
   BarChart3, PieChart, Activity, Calendar, MapPin, Star,
   ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
-  Image, Clock, Ticket, Globe, Smartphone
+  Image, Clock, Ticket, Globe, Smartphone, Bell, Shield, FileText,
+  Target, Moon, Sun, Command, Keyboard
 } from "lucide-react";
+import { ActivityFeed } from "@/components/admin/activity-feed";
+import { AnalyticsCharts } from "@/components/admin/analytics-charts";
+import { TeamManagement } from "@/components/admin/team-management";
+import { ComplianceCenter } from "@/components/admin/compliance-center";
+import { BusinessIntelligence } from "@/components/admin/business-intelligence";
+import { NotificationPanel, NotificationBell } from "@/components/admin/notification-panel";
+import { BulkActions, SelectAllCheckbox, RowCheckbox } from "@/components/admin/bulk-actions";
+import { CommandPalette } from "@/components/admin/command-palette";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -288,6 +300,59 @@ export default function AdminDashboard() {
   const [venueForm, setVenueForm] = useState({ name: '', address: '', city: '', state: '', isActive: true, isFeatured: false });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+  // Enterprise features state
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [globalSearch, setGlobalSearch] = useState("");
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowCommandPalette(true);
+      }
+      if (e.key === 'Escape') {
+        setShowCommandPalette(false);
+        setShowNotifications(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Dark mode toggle
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [darkMode]);
+
+  const handleCommandAction = (action: string) => {
+    switch (action) {
+      case 'export-users':
+        handleExportUsers();
+        break;
+      case 'refresh-data':
+        handleRefresh();
+        break;
+      case 'notifications':
+        setShowNotifications(true);
+        break;
+      default:
+        toast({ title: "Action", description: `Executing: ${action}` });
+    }
+  };
+
+  const handleBulkAction = (action: string) => {
+    toast({ title: "Bulk Action", description: `${action} applied to ${selectedUserIds.length} users` });
+    setSelectedUserIds([]);
+  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -718,21 +783,69 @@ export default function AdminDashboard() {
         </div>
 
         <nav className="space-y-1">
+          <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mb-2">Main</p>
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
           <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
           <NavItem id="payments" label="Payments" icon={DollarSign} />
+          
+          <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Content</p>
           <NavItem id="brands" label="Brands" icon={Wine} />
           <NavItem id="distilleries" label="Distilleries" icon={Factory} />
           <NavItem id="venues" label="Venues" icon={Building2} />
           <NavItem id="events" label="Events" icon={Calendar} />
           <NavItem id="transactions" label="Transactions" icon={CreditCard} />
           <NavItem id="advertising" label="Advertising" icon={Megaphone} />
+          
+          <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Enterprise</p>
+          <NavItem id="team" label="Team & Roles" icon={Shield} />
+          <NavItem id="intelligence" label="Intelligence" icon={Target} />
+          <NavItem id="compliance" label="Compliance" icon={FileText} />
           <NavItem id="settings" label="Settings" icon={Settings} />
         </nav>
+
+        <div className="absolute bottom-4 left-4 right-4">
+          <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <div className="flex items-center gap-2">
+              {darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              <span className="text-sm">Dark Mode</span>
+            </div>
+            <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+          </div>
+          <div className="mt-2 px-2 text-xs text-gray-400 flex items-center gap-1">
+            <Keyboard className="w-3 h-3" />
+            <span>⌘K for quick actions</span>
+          </div>
+        </div>
       </aside>
 
-      <main className="flex-1 ml-64 p-8">
+      <main className="flex-1 ml-64">
+        {/* Top Header Bar */}
+        <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-8 py-4">
+          <div className="flex items-center justify-between">
+            <div className="relative w-96">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Input 
+                placeholder="Search anything... (⌘K)" 
+                className="pl-10"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                onClick={() => setShowCommandPalette(true)}
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowCommandPalette(true)}>
+                <Command className="w-4 h-4" /> Quick Actions
+              </Button>
+              <NotificationBell onClick={() => setShowNotifications(true)} unreadCount={3} />
+              <div className="w-8 h-8 bg-[#e05841] rounded-full flex items-center justify-center text-white text-sm font-medium">
+                A
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-8">
         {activeTab === "overview" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -2427,7 +2540,38 @@ export default function AdminDashboard() {
             </Card>
           </div>
         )}
+
+        {/* Team & Roles Section */}
+        {activeTab === "team" && (
+          <TeamManagement />
+        )}
+
+        {/* Business Intelligence Section */}
+        {activeTab === "intelligence" && (
+          <BusinessIntelligence />
+        )}
+
+        {/* Compliance Section */}
+        {activeTab === "compliance" && (
+          <ComplianceCenter />
+        )}
+
+        </div>
       </main>
+
+      {/* Command Palette */}
+      <CommandPalette 
+        open={showCommandPalette} 
+        onOpenChange={setShowCommandPalette}
+        onNavigate={setActiveTab}
+        onAction={handleCommandAction}
+      />
+
+      {/* Notification Panel */}
+      <NotificationPanel 
+        isOpen={showNotifications} 
+        onClose={() => setShowNotifications(false)} 
+      />
 
       {/* Add Distillery Dialog */}
       <Dialog open={showAddDistilleryDialog} onOpenChange={setShowAddDistilleryDialog}>

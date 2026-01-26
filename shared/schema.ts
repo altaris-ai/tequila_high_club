@@ -2042,3 +2042,207 @@ export type InsertEventRsvp = z.infer<typeof insertEventRsvpSchema>;
 
 export type EventActivity = typeof eventActivity.$inferSelect;
 export type InsertEventActivity = z.infer<typeof insertEventActivitySchema>;
+
+// ============================================
+// ADMIN DASHBOARD - ENTERPRISE FEATURES
+// ============================================
+
+// Admin Roles - Role-Based Access Control (RBAC)
+export const adminRoles = pgTable("admin_roles", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(), // 'super_admin', 'admin', 'manager', 'support', 'finance', 'content_manager'
+  displayName: text("display_name").notNull(),
+  description: text("description"),
+  permissions: jsonb("permissions").notNull().default([]), // Array of permission strings
+  isSystem: boolean("is_system").notNull().default(false), // System roles can't be deleted
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Audit Logs - Track all admin actions
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  action: text("action").notNull(), // 'create', 'update', 'delete', 'login', 'export', etc.
+  entityType: text("entity_type").notNull(), // 'user', 'tequila', 'venue', 'payment', etc.
+  entityId: integer("entity_id"),
+  oldValues: jsonb("old_values"),
+  newValues: jsonb("new_values"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Admin Tasks - Team task management
+export const adminTasks = pgTable("admin_tasks", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  priority: text("priority").notNull().default("medium"), // 'low', 'medium', 'high', 'urgent'
+  status: text("status").notNull().default("pending"), // 'pending', 'in_progress', 'completed', 'cancelled'
+  assignedTo: integer("assigned_to").references(() => users.id),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  entityType: text("entity_type"), // Related entity type
+  entityId: integer("entity_id"), // Related entity ID
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Admin Notes - Internal notes on entities
+export const adminNotes = pgTable("admin_notes", {
+  id: serial("id").primaryKey(),
+  entityType: text("entity_type").notNull(), // 'user', 'venue', 'brand', etc.
+  entityId: integer("entity_id").notNull(),
+  content: text("content").notNull(),
+  isPinned: boolean("is_pinned").notNull().default(false),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Admin Notifications - Real-time notification system
+export const adminNotifications = pgTable("admin_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id), // Null = broadcast to all admins
+  type: text("type").notNull(), // 'alert', 'info', 'warning', 'success', 'task', 'mention'
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  link: text("link"), // Optional link to navigate to
+  isRead: boolean("is_read").notNull().default(false),
+  priority: text("priority").notNull().default("normal"), // 'low', 'normal', 'high', 'critical'
+  metadata: jsonb("metadata"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Dashboard Widgets - Customizable dashboard
+export const dashboardWidgets = pgTable("dashboard_widgets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  widgetType: text("widget_type").notNull(), // 'stats', 'chart', 'table', 'activity', etc.
+  widgetConfig: jsonb("widget_config").notNull().default({}),
+  position: integer("position").notNull().default(0),
+  size: text("size").notNull().default("medium"), // 'small', 'medium', 'large', 'full'
+  isVisible: boolean("is_visible").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Saved Filters - Save and load filter presets
+export const savedFilters = pgTable("saved_filters", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  section: text("section").notNull(), // 'users', 'venues', 'payments', etc.
+  filters: jsonb("filters").notNull(),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Scheduled Reports - Automated report generation
+export const scheduledReports = pgTable("scheduled_reports", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  reportType: text("report_type").notNull(), // 'users', 'revenue', 'analytics', 'custom'
+  schedule: text("schedule").notNull(), // 'daily', 'weekly', 'monthly'
+  recipients: jsonb("recipients").notNull().default([]), // Array of email addresses
+  filters: jsonb("filters").default({}),
+  lastRunAt: timestamp("last_run_at"),
+  nextRunAt: timestamp("next_run_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// System Health Metrics - Performance monitoring
+export const systemMetrics = pgTable("system_metrics", {
+  id: serial("id").primaryKey(),
+  metricType: text("metric_type").notNull(), // 'api_latency', 'error_rate', 'active_users', etc.
+  value: real("value").notNull(),
+  metadata: jsonb("metadata"),
+  recordedAt: timestamp("recorded_at").defaultNow(),
+});
+
+// GDPR Data Requests - Compliance tracking
+export const gdprRequests = pgTable("gdpr_requests", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  requestType: text("request_type").notNull(), // 'export', 'delete', 'rectify'
+  status: text("status").notNull().default("pending"), // 'pending', 'processing', 'completed', 'rejected'
+  processedBy: integer("processed_by").references(() => users.id),
+  notes: text("notes"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for enterprise admin tables
+export const insertAdminRoleSchema = createInsertSchema(adminRoles).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertAdminTaskSchema = createInsertSchema(adminTasks).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAdminNoteSchema = createInsertSchema(adminNotes).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAdminNotificationSchema = createInsertSchema(adminNotifications).omit({ id: true, createdAt: true });
+export const insertDashboardWidgetSchema = createInsertSchema(dashboardWidgets).omit({ id: true, createdAt: true });
+export const insertSavedFilterSchema = createInsertSchema(savedFilters).omit({ id: true, createdAt: true });
+export const insertScheduledReportSchema = createInsertSchema(scheduledReports).omit({ id: true, createdAt: true });
+export const insertGdprRequestSchema = createInsertSchema(gdprRequests).omit({ id: true, createdAt: true });
+
+// Types for enterprise admin tables
+export type AdminRole = typeof adminRoles.$inferSelect;
+export type InsertAdminRole = z.infer<typeof insertAdminRoleSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type AdminTask = typeof adminTasks.$inferSelect;
+export type InsertAdminTask = z.infer<typeof insertAdminTaskSchema>;
+export type AdminNote = typeof adminNotes.$inferSelect;
+export type InsertAdminNote = z.infer<typeof insertAdminNoteSchema>;
+export type AdminNotification = typeof adminNotifications.$inferSelect;
+export type InsertAdminNotification = z.infer<typeof insertAdminNotificationSchema>;
+export type DashboardWidget = typeof dashboardWidgets.$inferSelect;
+export type InsertDashboardWidget = z.infer<typeof insertDashboardWidgetSchema>;
+export type SavedFilter = typeof savedFilters.$inferSelect;
+export type InsertSavedFilter = z.infer<typeof insertSavedFilterSchema>;
+export type ScheduledReport = typeof scheduledReports.$inferSelect;
+export type InsertScheduledReport = z.infer<typeof insertScheduledReportSchema>;
+export type GdprRequest = typeof gdprRequests.$inferSelect;
+export type InsertGdprRequest = z.infer<typeof insertGdprRequestSchema>;
+
+// Permission constants for RBAC
+export const ADMIN_PERMISSIONS = {
+  // User management
+  USERS_VIEW: 'users:view',
+  USERS_CREATE: 'users:create',
+  USERS_EDIT: 'users:edit',
+  USERS_DELETE: 'users:delete',
+  USERS_EXPORT: 'users:export',
+  
+  // Content management
+  CONTENT_VIEW: 'content:view',
+  CONTENT_CREATE: 'content:create',
+  CONTENT_EDIT: 'content:edit',
+  CONTENT_DELETE: 'content:delete',
+  
+  // Payments
+  PAYMENTS_VIEW: 'payments:view',
+  PAYMENTS_PROCESS: 'payments:process',
+  PAYMENTS_REFUND: 'payments:refund',
+  
+  // Analytics
+  ANALYTICS_VIEW: 'analytics:view',
+  ANALYTICS_EXPORT: 'analytics:export',
+  
+  // Settings
+  SETTINGS_VIEW: 'settings:view',
+  SETTINGS_EDIT: 'settings:edit',
+  
+  // Team management
+  TEAM_VIEW: 'team:view',
+  TEAM_MANAGE: 'team:manage',
+  
+  // Audit
+  AUDIT_VIEW: 'audit:view',
+  
+  // GDPR
+  GDPR_PROCESS: 'gdpr:process',
+} as const;
