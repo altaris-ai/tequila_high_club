@@ -410,6 +410,27 @@ export default function Community() {
               </Link>
             </div>
             
+            {/* Bio and location info */}
+            {userProfile.bio && (
+              <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{userProfile.bio}</p>
+            )}
+            {(userProfile.location || userProfile.website) && (
+              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-4">
+                {userProfile.location && (
+                  <span>📍 {userProfile.location}</span>
+                )}
+                {userProfile.website && (
+                  <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} 
+                     target="_blank" 
+                     rel="noopener noreferrer"
+                     className="text-[#e05841] hover:underline"
+                  >
+                    🔗 {userProfile.website}
+                  </a>
+                )}
+              </div>
+            )}
+            
             <div className="flex justify-around mb-5">
               <motion.button 
                 className="stat-card" 
@@ -698,7 +719,9 @@ export default function Community() {
 
                         {/* One-line caption with username */}
                         <p className="text-sm text-gray-900 dark:text-white line-clamp-1">
-                          <span className="font-semibold">@{post.username}</span>{' '}
+                          <Link href={`/user/${post.username}`}>
+                            <span className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors">@{post.username}</span>
+                          </Link>{' '}
                           {post.content}
                         </p>
 
