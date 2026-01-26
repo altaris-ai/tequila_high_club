@@ -1,0 +1,289 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "wouter";
+import { hapticFeedback } from "@/lib/haptics";
+
+type ExploreTab = 'trending' | 'near_you' | 'following' | 'categories';
+
+interface TrendingPost {
+  id: number;
+  userId: number;
+  content: string;
+  imageUrl: string | null;
+  likes: number;
+  comments: number;
+  location: string | null;
+  musicTrack: string | null;
+  tags: string[] | null;
+  createdAt: string;
+  user?: {
+    username: string;
+    avatar: string;
+  };
+}
+
+interface TrendingTequila {
+  id: number;
+  name: string;
+  brand: string;
+  type: string;
+  rating: number;
+  imageUrl: string;
+  reviewCount: number;
+}
+
+export default function ExplorePage() {
+  const [activeTab, setActiveTab] = useState<ExploreTab>('trending');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  const { data: trendingPosts = [] } = useQuery<TrendingPost[]>({
+    queryKey: ["/api/community/posts/trending"],
+    queryFn: async () => {
+      const res = await fetch("/api/community/posts?sort=trending&limit=20");
+      return res.json();
+    },
+  });
+
+  const { data: trendingTequilas = [] } = useQuery<TrendingTequila[]>({
+    queryKey: ["/api/tequilas/trending"],
+    queryFn: async () => {
+      const res = await fetch("/api/tequilas?sort=rating&limit=10");
+      return res.json();
+    },
+  });
+
+  const { data: trendingTags = [] } = useQuery<string[]>({
+    queryKey: ["/api/tags/trending"],
+    queryFn: async () => {
+      return ["tequila", "mezcal", "agave", "cocktails", "shots", "cheers", "bar", "nightlife", "fiesta", "reposado"];
+    },
+  });
+
+  const categories = [
+    { id: 'blanco', name: 'Blanco', icon: '🥃', color: 'from-gray-100 to-gray-200' },
+    { id: 'reposado', name: 'Reposado', icon: '🍯', color: 'from-amber-100 to-amber-200' },
+    { id: 'anejo', name: 'Añejo', icon: '🥂', color: 'from-orange-100 to-orange-200' },
+    { id: 'extra_anejo', name: 'Extra Añejo', icon: '👑', color: 'from-yellow-100 to-yellow-200' },
+    { id: 'cristalino', name: 'Cristalino', icon: '💎', color: 'from-blue-100 to-blue-200' },
+    { id: 'mezcal', name: 'Mezcal', icon: '🌵', color: 'from-green-100 to-green-200' },
+  ];
+
+  const tabs: { id: ExploreTab; label: string; icon: any }[] = [
+    { id: 'trending', label: 'Trending', icon: TrendingUp },
+    { id: 'near_you', label: 'Near You', icon: MapPin },
+    { id: 'following', label: 'Following', icon: Users },
+    { id: 'categories', label: 'Categories', icon: Hash },
+  ];
+
+  const filteredPosts = searchQuery 
+    ? trendingPosts.filter(post => 
+        post.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        post.tags?.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
+      )
+    : trendingPosts;
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-gray-900 pb-20">
+      <div className="sticky top-0 z-30 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+        <div className="p-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search tequilas, posts, tags..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-gray-100 dark:bg-gray-800 rounded-xl pl-10 pr-4 py-3 text-gray-900 dark:text-white placeholder:text-gray-500"
+            />
+          </div>
+        </div>
+
+        <div className="flex px-4 gap-2 pb-3 overflow-x-auto scrollbar-hide">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => { setActiveTab(tab.id); hapticFeedback('light'); }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
+                activeTab === tab.id
+                  ? 'bg-[#e05841] text-white'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+              }`}
+            >
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {activeTab === 'trending' && (
+          <motion.div
+            key="trending"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="p-4 space-y-6"
+          >
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-[#e05841]" />
+                  Hot Tequilas This Week
+                </h2>
+                <Link href="/tequilas" className="text-[#e05841] text-sm">See all</Link>
+              </div>
+              <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
+                {trendingTequilas.slice(0, 6).map((tequila, idx) => (
+                  <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                    <motion.div 
+                      className="flex-shrink-0 w-32 bg-gray-50 dark:bg-gray-800 rounded-xl p-3 relative"
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {idx < 3 && (
+                        <div className="absolute -top-2 -left-2 w-6 h-6 bg-[#e05841] rounded-full flex items-center justify-center text-white text-xs font-bold">
+                          {idx + 1}
+                        </div>
+                      )}
+                      <div className="w-20 h-24 mx-auto mb-2">
+                        <img 
+                          src={tequila.imageUrl || "https://images.unsplash.com/photo-1546171753-97d7676e4602?w=200"} 
+                          alt={tequila.name}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{tequila.name}</p>
+                      <p className="text-xs text-gray-500 truncate">{tequila.brand}</p>
+                      <div className="flex items-center gap-1 mt-1">
+                        <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
+                        <span className="text-xs text-gray-600 dark:text-gray-400">{tequila.rating?.toFixed(1) || '4.5'}</span>
+                      </div>
+                    </motion.div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                  <Hash className="w-5 h-5 text-[#e05841]" />
+                  Trending Tags
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {trendingTags.map((tag) => (
+                  <button
+                    key={tag}
+                    onClick={() => setSearchQuery(`#${tag}`)}
+                    className="bg-[#e05841]/10 text-[#e05841] px-4 py-2 rounded-full text-sm font-medium hover:bg-[#e05841]/20 transition-colors"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-[#e05841]" />
+                  Trending Posts
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {filteredPosts.slice(0, 8).map((post) => (
+                  <motion.div
+                    key={post.id}
+                    className="relative aspect-square rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800"
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    {post.imageUrl ? (
+                      <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center p-4">
+                        <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>
+                      </div>
+                    )}
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
+                      <div className="flex items-center gap-2 text-white text-xs">
+                        <Heart className="w-4 h-4 fill-white" />
+                        <span>{post.likes}</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </section>
+          </motion.div>
+        )}
+
+        {activeTab === 'near_you' && (
+          <motion.div
+            key="near_you"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="p-4"
+          >
+            <div className="text-center py-12">
+              <MapPin className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Enable Location</h3>
+              <p className="text-gray-500 mb-4">See posts and tequilas near you</p>
+              <button className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium">
+                Enable Location
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'following' && (
+          <motion.div
+            key="following"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="p-4"
+          >
+            <div className="text-center py-12">
+              <Users className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Follow More People</h3>
+              <p className="text-gray-500 mb-4">Discover content from people you follow</p>
+              <Link href="/community" className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium inline-block">
+                Find People
+              </Link>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'categories' && (
+          <motion.div
+            key="categories"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="p-4"
+          >
+            <div className="grid grid-cols-2 gap-4">
+              {categories.map((category) => (
+                <Link key={category.id} href={`/tequilas?type=${category.id}`}>
+                  <motion.div
+                    className={`bg-gradient-to-br ${category.color} rounded-2xl p-6 flex flex-col items-center justify-center aspect-square`}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <span className="text-5xl mb-3">{category.icon}</span>
+                    <p className="font-semibold text-gray-900">{category.name}</p>
+                    <ChevronRight className="w-5 h-5 text-gray-400 mt-2" />
+                  </motion.div>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

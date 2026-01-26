@@ -64,6 +64,8 @@ const parseContent = (content: string) => {
   return parts;
 };
 
+type FeedSort = 'latest' | 'trending' | 'following';
+
 export default function Community() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{
@@ -77,6 +79,7 @@ export default function Community() {
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
+  const [feedSort, setFeedSort] = useState<FeedSort>('latest');
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -93,13 +96,20 @@ export default function Community() {
   }, [savedData]);
   
   const { data, isLoading, refetch } = useQuery<PostsResponse>({
-    queryKey: ["/api/community/posts", 0],
+    queryKey: ["/api/community/posts", 0, feedSort],
     queryFn: async () => {
-      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=latest`);
+      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=${feedSort}`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       return response.json();
     },
   });
+
+  const handleSortChange = (sort: FeedSort) => {
+    setFeedSort(sort);
+    setAllPosts([]);
+    setOffset(0);
+    setHasMore(true);
+  };
 
   useEffect(() => {
     if (data?.posts) {
@@ -113,7 +123,7 @@ export default function Community() {
     if (isFetchingMore || !hasMore) return;
     setIsFetchingMore(true);
     try {
-      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=latest`);
+      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=${feedSort}`);
       if (!response.ok) throw new Error('Failed to fetch posts');
       const result: PostsResponse = await response.json();
       if (result.posts && result.posts.length > 0) {
@@ -353,6 +363,27 @@ export default function Community() {
               </motion.button>
             </div>
           </section>
+
+          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex gap-2">
+              {(['latest', 'trending', 'following'] as FeedSort[]).map((sort) => (
+                <button
+                  key={sort}
+                  onClick={() => handleSortChange(sort)}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                    feedSort === sort
+                      ? 'bg-[#e05841] text-white'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  {sort === 'latest' ? 'Latest' : sort === 'trending' ? 'Trending' : 'Following'}
+                </button>
+              ))}
+            </div>
+            <Link href="/explore" className="text-[#e05841] text-sm font-medium">
+              Explore
+            </Link>
+          </div>
 
           <section className="space-y-0">
             {isLoading ? (
