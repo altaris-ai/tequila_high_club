@@ -8,52 +8,52 @@ const YOUTUBE_VIDEOS = "https://www.youtube.com/@tequilahighclub/videos";
 
 const episodes = [
   {
-    id: 1,
-    title: "The Art of Tequila Production",
-    guest: "Master Distiller Interview",
-    description: "Discover the traditional methods behind crafting premium tequila with a fourth-generation master distiller.",
-    thumbnail: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400&h=225&fit=crop",
-    duration: "45:32"
+    id: "UbWqISMIbk0",
+    title: "Dan Bilzerian's SHOCKING Texts REVEALED: Brand vs. Real Life",
+    guest: "Featured Episode",
+    description: "Exploring the gap between public image and true self, using Dan Bilzerian as a case study. How do we reconcile outward perception with reality?",
+    thumbnail: "https://i.ytimg.com/vi/UbWqISMIbk0/hqdefault.jpg",
+    videoId: "UbWqISMIbk0"
   },
   {
-    id: 2,
-    title: "From Agave to Glass",
-    guest: "Jimador Stories",
-    description: "The untold stories of the jimadores who harvest blue agave in the fields of Jalisco.",
-    thumbnail: "https://images.unsplash.com/photo-1516537219851-920e2670c6e3?w=400&h=225&fit=crop",
-    duration: "38:15"
+    id: "Bs7Tbx7Ktes",
+    title: "King's Decree: The Secret Behind Mexico's Oldest Tequila!",
+    guest: "Tequila History",
+    description: "Discover the origins and traditions of tequila production in Mexico, from King Fernand VI's land grants to the family traditions.",
+    thumbnail: "https://i.ytimg.com/vi/Bs7Tbx7Ktes/hqdefault.jpg",
+    videoId: "Bs7Tbx7Ktes"
   },
   {
-    id: 3,
-    title: "Building a Tequila Empire",
-    guest: "Founder Series",
-    description: "How modern entrepreneurs are reshaping the tequila industry while honoring tradition.",
-    thumbnail: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&h=225&fit=crop",
-    duration: "52:48"
+    id: "QEdmOI1v6OA",
+    title: "Don't Live a Life of MEDIOCRITY! Take the LEAP!",
+    guest: "Motivation",
+    description: "The host confronts his fear of not pursuing his podcast, driven by the desire to avoid a mediocre life and support his family.",
+    thumbnail: "https://i.ytimg.com/vi/QEdmOI1v6OA/hqdefault.jpg",
+    videoId: "QEdmOI1v6OA"
   },
   {
-    id: 4,
-    title: "Tequila & Culture",
-    guest: "Cultural Leaders",
-    description: "Exploring how tequila has become a cultural bridge connecting people across the world.",
-    thumbnail: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=225&fit=crop",
-    duration: "41:20"
+    id: "D0zZJwGqeGY",
+    title: "Unlock Tequila's Flavor: The Mind-Blowing Breath Technique!",
+    guest: "Tequila Tasting",
+    description: "Enhance your tequila tasting experience with a simple deep breath. Focus on the aroma, unlock the nuanced flavors, and elevate your experience.",
+    thumbnail: "https://i.ytimg.com/vi/D0zZJwGqeGY/hqdefault.jpg",
+    videoId: "D0zZJwGqeGY"
   },
   {
-    id: 5,
-    title: "The Bali Tequila Revolution",
-    guest: "Market Expansion",
-    description: "How tequila is conquering Southeast Asia's premium nightlife scene.",
-    thumbnail: "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=400&h=225&fit=crop",
-    duration: "47:55"
+    id: "KI4V7cVj0Ps",
+    title: "Best Tequila EVER? This Drink Is Out Of This World!",
+    guest: "Tequila Review",
+    description: "A man and a woman sample and review tequila, offering high praise for its quality. One describes it as a unique and otherworldly experience.",
+    thumbnail: "https://i.ytimg.com/vi/KI4V7cVj0Ps/hqdefault.jpg",
+    videoId: "KI4V7cVj0Ps"
   },
   {
-    id: 6,
-    title: "Influencers & Spirits",
-    guest: "Creative Conversations",
-    description: "When social media meets tequila culture - raw conversations with top creators.",
-    thumbnail: "https://images.unsplash.com/photo-1611003228941-98852ba62227?w=400&h=225&fit=crop",
-    duration: "36:42"
+    id: "ZPlbzY3uChE",
+    title: "Start Your Passion NOW! Don't Wait, The Time Is Always Today!",
+    guest: "Lifestyle",
+    description: "Guest speaker urges viewers to dive in headfirst and chase their passions without delay. Don't wait for the perfect moment; create it.",
+    thumbnail: "https://i.ytimg.com/vi/ZPlbzY3uChE/hqdefault.jpg",
+    videoId: "ZPlbzY3uChE"
   }
 ];
 
@@ -104,7 +104,7 @@ function PodcastContent() {
           {episodes.map((episode) => (
             <button
               key={episode.id}
-              onClick={openYouTube}
+              onClick={() => window.open(`https://www.youtube.com/watch?v=${episode.videoId}`, '_blank')}
               className="group bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-xl hover:border-brand-red/20 transition-all duration-300 text-left"
             >
               <div className="relative aspect-video overflow-hidden">
@@ -117,9 +117,6 @@ function PodcastContent() {
                   <div className="w-16 h-16 bg-brand-red rounded-full flex items-center justify-center">
                     <Play className="w-8 h-8 text-white ml-1" fill="white" />
                   </div>
-                </div>
-                <div className="absolute bottom-3 right-3 bg-black/80 text-white text-sm px-2 py-1 rounded">
-                  {episode.duration}
                 </div>
               </div>
               <div className="p-5">
