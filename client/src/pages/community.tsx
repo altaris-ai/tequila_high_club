@@ -419,7 +419,7 @@ export default function Community() {
                 <h2 className="font-bold text-lg text-gray-900 dark:text-white">{userProfile.displayName}</h2>
                 <p className="text-gray-500 dark:text-gray-400 text-sm">@{userProfile.username}</p>
               </div>
-              <Link href="/profile">
+              <Link href={`/club-profile/${userProfile.username}`}>
                 <motion.button
                   className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300"
                   whileTap={{ scale: 0.95 }}
