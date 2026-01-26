@@ -429,80 +429,10 @@ export default function Community() {
               </Link>
             </div>
             
-            {/* Bio and profile info */}
+            {/* Bio */}
             {userProfile.bio && (
-              <p className="text-gray-700 dark:text-gray-300 text-sm mb-2">{userProfile.bio}</p>
+              <p className="text-gray-700 dark:text-gray-300 text-sm mb-4">{userProfile.bio}</p>
             )}
-            
-            {/* Favourite tequila, Location, Website - in order */}
-            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-3">
-              {userProfile.favoriteTequila && (
-                <span>🥃 Favourite: <span className="font-medium text-gray-900 dark:text-white">{userProfile.favoriteTequila}</span></span>
-              )}
-              {userProfile.location && (
-                <span>📍 {userProfile.location}</span>
-              )}
-              {userProfile.website && (
-                <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} 
-                   target="_blank" 
-                   rel="noopener noreferrer"
-                   className="text-[#e05841] hover:underline"
-                >
-                  🔗 {userProfile.website}
-                </a>
-              )}
-            </div>
-            
-            {/* Compact Gamification stats */}
-            <div className="flex items-center gap-4 mb-4 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-100 dark:border-gray-700">
-              <div className="flex items-center gap-1.5">
-                <span>🏆</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">Level</span>
-                <span className="font-semibold text-gray-900 dark:text-white">{userProfile.level || 1}</span>
-              </div>
-              <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
-              <div className="flex items-center gap-1.5">
-                <span>⚡</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">XP</span>
-                <span className="font-semibold text-gray-900 dark:text-white">{(userProfile.xp || 0).toLocaleString()}</span>
-              </div>
-              <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
-              <div className="flex items-center gap-1.5">
-                <span>🔥</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">Streak</span>
-                <span className="font-semibold text-gray-900 dark:text-white">{userProfile.streak || 0} days</span>
-              </div>
-            </div>
-            
-            <div className="flex justify-around mb-5">
-              <motion.button 
-                className="stat-card" 
-                data-testid="stat-posts"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                <div className="stat-value">{userStats.posts}</div>
-                <div className="stat-label">Posts</div>
-              </motion.button>
-              <motion.button 
-                className="stat-card" 
-                data-testid="stat-followers"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                <div className="stat-value">{userStats.followers}</div>
-                <div className="stat-label">Followers</div>
-              </motion.button>
-              <motion.button 
-                className="stat-card" 
-                data-testid="stat-following"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                <div className="stat-value">{userStats.following}</div>
-                <div className="stat-label">Following</div>
-              </motion.button>
-            </div>
             
             <div className="flex gap-2.5">
               <Link href="/messages" className="flex-1">
