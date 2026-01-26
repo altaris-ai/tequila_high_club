@@ -53,7 +53,7 @@ function DesktopDiscover() {
 
   return (
     <DesktopLayout>
-      <div className="bg-white min-h-screen">
+      <div className="bg-white min-h-screen overflow-x-hidden">
         <div className="bg-white py-12 px-6 lg:px-8">
           <div className="max-w-5xl mx-auto text-center">
             <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4" style={{ fontFamily: 'Georgia, serif' }}>
@@ -67,10 +67,11 @@ function DesktopDiscover() {
           </div>
         </div>
 
-        <div className="px-6 lg:px-8 pb-12">
+        <div className="px-4 md:px-6 lg:px-8 pb-12 overflow-x-hidden">
           <div className="max-w-6xl mx-auto">
             <div className="flex gap-8">
-              <aside className="w-72 flex-shrink-0">
+              {/* Behind the Scenes sidebar - Desktop only */}
+              <aside className="hidden lg:block w-72 flex-shrink-0">
                 <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden sticky top-24">
                   <div 
                     className="relative h-48"
@@ -104,7 +105,7 @@ function DesktopDiscover() {
                 </div>
               </aside>
 
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex gap-2">
                     <button

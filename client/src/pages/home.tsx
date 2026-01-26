@@ -61,7 +61,7 @@ function DesktopHome() {
 
   return (
     <DesktopLayout>
-      <div className="bg-white">
+      <div className="bg-white overflow-x-hidden">
         <section 
           className="relative min-h-[500px] flex items-center justify-center"
           style={{
@@ -276,8 +276,8 @@ function DesktopHome() {
           </div>
         </section>
 
-        {/* Club Section */}
-        <section className="px-6 lg:px-8 py-12 bg-gray-50">
+        {/* Club Section - Desktop only */}
+        <section className="hidden md:block px-6 lg:px-8 py-12 bg-gray-50">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
@@ -401,7 +401,8 @@ function DesktopHome() {
           </div>
         </section>
 
-        <section className="px-6 lg:px-8 py-12 bg-gray-900">
+        {/* Desktop only - Download app promotion sections */}
+        <section className="hidden md:block px-6 lg:px-8 py-12 bg-gray-900">
           <div className="max-w-4xl mx-auto text-center">
             <h2 className="text-3xl lg:text-4xl font-bold text-white mb-4">
               Ready for the Full Experience?
@@ -418,7 +419,7 @@ function DesktopHome() {
           </div>
         </section>
 
-        <section className="px-6 lg:px-8 py-16">
+        <section className="hidden md:block px-6 lg:px-8 py-16">
           <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-3xl p-8 lg:p-12 text-white">
             <div className="grid lg:grid-cols-2 gap-8 items-center">
               <div>
