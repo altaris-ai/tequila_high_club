@@ -71,7 +71,7 @@ function DesktopHome() {
         >
           <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/60" />
           <div className="relative z-10 text-center px-4 py-8 md:py-16 max-w-4xl mx-auto">
-            <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold text-white mb-3 md:mb-4 drop-shadow-lg" style={{ fontFamily: 'Georgia, serif' }}>
+            <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold text-white mb-3 md:mb-4 drop-shadow-lg">
               Search & Discover a World of Tequila
             </h1>
             <p className="text-base md:text-xl text-white/90 mb-6 md:mb-10 drop-shadow">

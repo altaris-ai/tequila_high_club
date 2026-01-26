@@ -56,7 +56,7 @@ function DesktopDiscover() {
       <div className="bg-white min-h-screen overflow-x-hidden">
         <div className="bg-white py-6 md:py-12 px-4 md:px-6 lg:px-8">
           <div className="max-w-5xl mx-auto text-center">
-            <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-2 md:mb-4" style={{ fontFamily: 'Georgia, serif' }}>
+            <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-2 md:mb-4">
               {viewMode === "brands" ? "Brands" : "Distilleries"}
             </h1>
             {viewMode === "brands" ? (
