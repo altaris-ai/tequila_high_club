@@ -16,6 +16,8 @@ interface TrendingPost {
   likes: number;
   comments: number;
   location: string | null;
+  latitude: number | null;
+  longitude: number | null;
   musicTrack: string | null;
   tags: string[] | null;
   createdAt: string;
@@ -46,7 +48,7 @@ export default function ExplorePage() {
   const { data: trendingPosts = [] } = useQuery<TrendingPost[]>({
     queryKey: ["/api/community/posts/trending"],
     queryFn: async () => {
-      const res = await fetch("/api/community/posts?sort=trending&limit=20");
+      const res = await fetch("/api/community/posts?sortBy=trending&limit=20");
       const data = await res.json();
       return data.posts || [];
     },

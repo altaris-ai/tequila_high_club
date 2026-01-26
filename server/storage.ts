@@ -218,7 +218,7 @@ export interface IStorage {
   updateMasterclassProgress(userId: number, masterclassId: number, progress: number): Promise<UserMasterclassProgress>;
 
   // Community Posts
-  getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }>;
+  getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' | 'trending' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
   
   // Community Post Media
@@ -827,18 +827,30 @@ export class MemStorage implements IStorage {
     return masterclass;
   }
 
-  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }> {
+  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' | 'trending' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }> {
     const limit = options?.limit || 10;
     const offset = options?.offset || 0;
     let posts = Array.from(this.communityPosts.values());
+    const now = Date.now();
     
-    // Apply sorting
-    if (options?.sortBy === 'popular') {
+    // Apply sorting with time decay for trending
+    if (options?.sortBy === 'trending') {
+      // Time decay: score = (likes + comments*2) / (age_hours + 2)^1.5
+      posts = posts.sort((a, b) => {
+        const ageA = (now - new Date(a.createdAt || 0).getTime()) / (1000 * 60 * 60);
+        const ageB = (now - new Date(b.createdAt || 0).getTime()) / (1000 * 60 * 60);
+        const scoreA = ((a.likes || 0) + (a.comments || 0) * 2) / Math.pow(ageA + 2, 1.5);
+        const scoreB = ((b.likes || 0) + (b.comments || 0) * 2) / Math.pow(ageB + 2, 1.5);
+        return scoreB - scoreA;
+      });
+    } else if (options?.sortBy === 'popular') {
       posts = posts.sort((a, b) => (b.likes || 0) - (a.likes || 0));
     } else if (options?.sortBy === 'reviews') {
       posts = posts.filter(p => p.rating !== null);
+      posts = posts.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    } else {
+      posts = posts.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     }
-    posts = posts.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     
     const paginatedPosts = posts.slice(offset, offset + limit);
     const hasMore = posts.length > offset + limit;
@@ -1150,7 +1162,7 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string })[] })[]; hasMore: boolean }> {
+  async getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' | 'trending' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string })[] })[]; hasMore: boolean }> {
     const limit = options?.limit || 10;
     const offset = options?.offset || 0;
     const sortBy = options?.sortBy || 'latest';
@@ -1165,14 +1177,25 @@ export class DatabaseStorage implements IStorage {
         likes: communityPosts.likes,
         comments: communityPosts.comments,
         createdAt: communityPosts.createdAt,
+        location: communityPosts.location,
+        latitude: communityPosts.latitude,
+        longitude: communityPosts.longitude,
+        tags: communityPosts.tags,
+        musicTrack: communityPosts.musicTrack,
+        musicArtist: communityPosts.musicArtist,
         username: users.username,
         avatar: users.avatar,
       })
       .from(communityPosts)
       .leftJoin(users, eq(communityPosts.userId, users.id));
 
-    // Apply sorting
-    if (sortBy === 'popular') {
+    // Apply sorting - trending uses time decay algorithm in SQL
+    if (sortBy === 'trending') {
+      // Time decay: score = (likes + comments*2) / (age_hours + 2)^1.5
+      query = query.orderBy(
+        sql`(COALESCE(${communityPosts.likes}, 0) + COALESCE(${communityPosts.comments}, 0) * 2) / POWER(EXTRACT(EPOCH FROM (NOW() - ${communityPosts.createdAt})) / 3600 + 2, 1.5) DESC`
+      ) as typeof query;
+    } else if (sortBy === 'popular') {
       query = query.orderBy(desc(communityPosts.likes), desc(communityPosts.createdAt)) as typeof query;
     } else if (sortBy === 'reviews') {
       query = query.where(sql`${communityPosts.rating} IS NOT NULL`).orderBy(desc(communityPosts.createdAt)) as typeof query;

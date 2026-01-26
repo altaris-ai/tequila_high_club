@@ -352,7 +352,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const limit = parseInt(req.query.limit as string) || 10;
       const offset = parseInt(req.query.offset as string) || 0;
-      const sortBy = (req.query.sortBy as 'latest' | 'popular' | 'reviews') || 'latest';
+      const sortBy = (req.query.sortBy as 'latest' | 'popular' | 'reviews' | 'trending') || 'latest';
       
       const result = await storage.getCommunityPosts({ limit, offset, sortBy });
       res.json(result);
