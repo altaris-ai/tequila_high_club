@@ -1,377 +1,326 @@
+import puppeteer, { Browser, Page } from 'puppeteer';
 import { db } from '../db';
 import { brands, tequilas } from '@shared/schema';
-import { eq, isNull, or, sql, and } from 'drizzle-orm';
+import { eq, sql, and, or, like, ilike, isNull } from 'drizzle-orm';
 import * as fs from 'fs';
 
-const DELAY_MS = 25000; // 25 seconds between requests
-const PROGRESS_FILE = '/tmp/image_scraper_progress.json';
-
+const DELAY_MS = 5000;
+const PROGRESS_FILE = '/tmp/image_fix_progress.json';
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-interface AgaveBrand {
-  name: string;
-  slug: string;
-  id: string;
-}
-
-interface ProductImage {
+interface ScrapedProduct {
   name: string;
   imageUrl: string;
+  type?: string;
 }
 
-function normalizeName(name: string): string {
-  return name.toLowerCase()
+interface Progress {
+  lastBrandIndex: number;
+  stats: {
+    brandsProcessed: number;
+    imagesFixed: number;
+    imagesFailed: number;
+  };
+  timestamp: number;
+}
+
+function normalizeForMatch(name: string): string {
+  return name
+    .toLowerCase()
     .replace(/tequila\s*/gi, '')
-    .replace(/[^a-z0-9]/g, '')
+    .replace(/[^a-z0-9\s]/g, '')
     .trim();
 }
 
-function saveProgress(brandIndex: number, stats: any) {
-  fs.writeFileSync(PROGRESS_FILE, JSON.stringify({ 
-    lastBrandIndex: brandIndex, 
-    stats,
-    timestamp: Date.now() 
-  }));
+function calculateSimilarity(a: string, b: string): number {
+  const normalizedA = normalizeForMatch(a);
+  const normalizedB = normalizeForMatch(b);
+  
+  if (normalizedA === normalizedB) return 1.0;
+  
+  const wordsA = normalizedA.split(/\s+/).filter(w => w.length > 1);
+  const wordsB = normalizedB.split(/\s+/).filter(w => w.length > 1);
+  
+  let matchingWords = 0;
+  for (const wordA of wordsA) {
+    for (const wordB of wordsB) {
+      if (wordA === wordB || wordA.includes(wordB) || wordB.includes(wordA)) {
+        matchingWords++;
+        break;
+      }
+    }
+  }
+  
+  return matchingWords / Math.max(wordsA.length, wordsB.length, 1);
 }
 
-function loadProgress(): { lastBrandIndex: number; stats: any } | null {
+function saveProgress(progress: Progress) {
+  fs.writeFileSync(PROGRESS_FILE, JSON.stringify(progress, null, 2));
+}
+
+function loadProgress(): Progress | null {
   try {
     if (fs.existsSync(PROGRESS_FILE)) {
-      const data = JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf-8'));
-      console.log(`Resuming from brand index ${data.lastBrandIndex}...`);
-      return data;
+      return JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf-8'));
     }
-  } catch (e) {}
+  } catch {}
   return null;
 }
 
-async function getBrandPageHtml(brandSlug: string): Promise<string | null> {
+async function scrapeBrandProducts(page: Page, brandSlug: string): Promise<ScrapedProduct[]> {
+  const url = `https://www.agavematchmaker.com/brands/${brandSlug}`;
+  
   try {
-    const response = await fetch(`https://www.agavematchmaker.com/brands/${brandSlug}`, {
-      headers: { 
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.5',
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
+    await delay(2000);
+    
+    const products = await page.evaluate(() => {
+      const results: { name: string; imageUrl: string; type?: string }[] = [];
+      
+      const productItems = document.querySelectorAll('.product-list__item, [class*="product"]');
+      
+      productItems.forEach(item => {
+        const img = item.querySelector('img');
+        const nameEl = item.querySelector('h2, h3, .product-name, [class*="name"]');
+        
+        if (img && img.src && nameEl) {
+          const imageUrl = img.src;
+          const name = nameEl.textContent?.trim() || '';
+          
+          if (name && imageUrl && !imageUrl.includes('placeholder') && !imageUrl.includes('default')) {
+            results.push({ name, imageUrl });
+          }
+        }
+      });
+      
+      if (results.length === 0) {
+        const allImages = document.querySelectorAll('img[src*="agave_spirit"], img[src*="product"]');
+        allImages.forEach((img: any) => {
+          if (img.src && img.alt) {
+            results.push({ name: img.alt, imageUrl: img.src });
+          }
+        });
       }
+      
+      return results;
     });
     
-    if (!response.ok) {
-      console.log(`  HTTP ${response.status} for ${brandSlug}`);
-      return null;
+    return products;
+  } catch (error: any) {
+    console.log(`    Error scraping ${brandSlug}: ${error.message}`);
+    return [];
+  }
+}
+
+async function findBrandSlug(page: Page, brandName: string): Promise<string | null> {
+  try {
+    await page.goto('https://www.agavematchmaker.com/brands', { waitUntil: 'networkidle2', timeout: 30000 });
+    await delay(1000);
+    
+    const searchInput = await page.$('input[type="search"], input[type="text"], .ais-SearchBox-input');
+    if (searchInput) {
+      await searchInput.click({ clickCount: 3 });
+      await searchInput.type(brandName.split(' ')[0], { delay: 50 });
+      await delay(2000);
     }
     
-    return await response.text();
+    const slug = await page.evaluate((searchBrand: string) => {
+      const normalizedSearch = searchBrand.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
+      const rows = document.querySelectorAll('tr[data-href], [data-href*="/brands/"]');
+      
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const href = row.getAttribute('data-href');
+        if (!href) continue;
+        
+        const nameCell = row.querySelector('td:first-child');
+        const name = nameCell?.textContent?.trim() || '';
+        const normalizedName = name.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
+        
+        if (normalizedName === normalizedSearch || 
+            normalizedName.includes(normalizedSearch) || 
+            normalizedSearch.includes(normalizedName)) {
+          const match = href.match(/\/brands\/(.+)/);
+          return match ? match[1] : null;
+        }
+      }
+      
+      return null;
+    }, brandName);
+    
+    return slug;
   } catch (error: any) {
-    console.log(`  Error fetching ${brandSlug}: ${error.message}`);
+    console.log(`    Error finding slug for ${brandName}: ${error.message}`);
     return null;
   }
 }
 
-function extractProductImages(html: string): ProductImage[] {
-  const products: ProductImage[] = [];
-  
-  // Pattern 1: product-list__item with img and h2
-  // <div class="product-list__item">
-  //   <a class='product-list__item-link' href='...'>
-  //     <img src='IMAGE_URL' ...>
-  //     <h2>PRODUCT_NAME</h2>
-  const pattern1 = /<div[^>]*class=['"][^'"]*product-list__item[^'"]*['"][^>]*>[\s\S]*?<img[^>]*src=['"]([^'"]+)['"][^>]*>[\s\S]*?<h2[^>]*>([^<]+)<\/h2>/gi;
-  let match;
-  
-  while ((match = pattern1.exec(html)) !== null) {
-    const imageUrl = match[1];
-    const name = match[2].trim();
-    if (imageUrl && name && !imageUrl.includes('placeholder')) {
-      products.push({ name, imageUrl });
-    }
-  }
-  
-  // Pattern 2: Product links with preceding images
-  // <a class='product-list__item-link' href='/agave_spirits/XXX-product-name'>
-  const pattern2 = /<img[^>]*src=['"]([^'"]+)['"][^>]*>[\s\S]{0,200}?<a[^>]*class=['"][^'"]*product-list__item-link[^'"]*['"][^>]*>[\s\S]*?<h2>([^<]+)<\/h2>/gi;
-  
-  while ((match = pattern2.exec(html)) !== null) {
-    const imageUrl = match[1];
-    const name = match[2].trim();
-    if (imageUrl && name && !imageUrl.includes('placeholder')) {
-      const exists = products.some(p => normalizeName(p.name) === normalizeName(name));
-      if (!exists) {
-        products.push({ name, imageUrl });
-      }
-    }
-  }
-  
-  // Pattern 3: Simple img followed by product name in heading
-  const pattern3 = /<img[^>]*src=['"]([^'"]+agave[^'"]+)['"][^>]*alt=['"]([^'"]+)['"][^>]*>/gi;
-  
-  while ((match = pattern3.exec(html)) !== null) {
-    const imageUrl = match[1];
-    const name = match[2].trim();
-    if (imageUrl && name && !imageUrl.includes('placeholder') && !imageUrl.includes('logo')) {
-      const exists = products.some(p => normalizeName(p.name) === normalizeName(name));
-      if (!exists) {
-        products.push({ name, imageUrl });
-      }
-    }
-  }
-  
-  return products;
-}
-
-function matchProductName(dbName: string, scrapedProducts: ProductImage[]): ProductImage | null {
-  const normalizedDbName = normalizeName(dbName);
-  
-  // Exact match first
-  for (const product of scrapedProducts) {
-    if (normalizeName(product.name) === normalizedDbName) {
-      return product;
-    }
-  }
-  
-  // Fuzzy match - check if one contains the other
-  for (const product of scrapedProducts) {
-    const normalizedScraped = normalizeName(product.name);
-    if (normalizedScraped.includes(normalizedDbName) || normalizedDbName.includes(normalizedScraped)) {
-      return product;
-    }
-  }
-  
-  // Word overlap match
-  const dbWords = normalizedDbName.split(/\s+/).filter(w => w.length > 2);
-  for (const product of scrapedProducts) {
-    const scrapedWords = normalizeName(product.name).split(/\s+/).filter(w => w.length > 2);
-    const overlap = dbWords.filter(w => scrapedWords.some(sw => sw.includes(w) || w.includes(sw)));
-    if (overlap.length >= Math.min(2, dbWords.length)) {
-      return product;
-    }
-  }
-  
-  return null;
-}
-
-async function findBrandSlug(brandName: string): Promise<string | null> {
-  // Try common slug patterns
-  const slugPatterns = [
-    brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-    brandName.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-  ];
-  
-  // Search the brands page to find the brand
-  try {
-    const response = await fetch(`https://www.agavematchmaker.com/brands?search=${encodeURIComponent(brandName)}`, {
-      headers: { 
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      }
-    });
-    
-    if (!response.ok) return null;
-    
-    const html = await response.text();
-    
-    // Find brand link: data-href='/brands/169-3-amigos'
-    const brandRegex = /data-href='\/brands\/(\d+-[^']+)'/gi;
-    let match;
-    
-    while ((match = brandRegex.exec(html)) !== null) {
-      const slug = match[1];
-      // Check if this is our brand by looking at nearby text
-      const context = html.slice(match.index, match.index + 300);
-      if (context.toLowerCase().includes(normalizeName(brandName))) {
-        return slug;
-      }
-    }
-    
-    // Try direct slug match
-    for (const slug of slugPatterns) {
-      if (html.includes(`/brands/${slug}`) || html.includes(`/${slug}'`)) {
-        // Extract full slug with ID
-        const fullSlugMatch = html.match(new RegExp(`data-href='\/brands\/(\\d+-${slug}[^']*)'`));
-        if (fullSlugMatch) {
-          return fullSlugMatch[1];
-        }
-      }
-    }
-  } catch (error: any) {
-    console.log(`  Error searching for brand ${brandName}: ${error.message}`);
-  }
-  
-  return null;
-}
-
 async function main() {
-  console.log('=== Product Image Verification and Fix Script ===');
+  console.log('=== Product Image Fix Script (Puppeteer) ===');
   console.log(`Started at: ${new Date().toISOString()}`);
-  console.log(`Using ${DELAY_MS / 1000} second delays between requests\n`);
   
-  // Load progress if exists
-  const savedProgress = loadProgress();
-  let startIndex = savedProgress?.lastBrandIndex || 0;
-  let stats = savedProgress?.stats || {
-    brandsProcessed: 0,
-    brandsWithMissingImages: 0,
-    imagesFixed: 0,
-    imagesFailed: 0,
-    productsChecked: 0,
-  };
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception:', err.message);
+  });
   
-  // Step 1: Get all brands with products missing images
-  console.log('Step 1: Finding brands with products missing images...\n');
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled rejection:', reason);
+  });
+  console.log(`Using ${DELAY_MS/1000}s delays between requests\n`);
   
-  const brandsWithMissingImages = await db
-    .select({
-      id: brands.id,
-      name: brands.name,
-      missingCount: sql<number>`(
-        SELECT COUNT(*) FROM ${tequilas} 
-        WHERE ${tequilas.brandId} = ${brands.id} 
-        AND (${tequilas.imageUrl} IS NULL OR ${tequilas.imageUrl} = '' OR ${tequilas.imageUrl} LIKE '%unsplash%' OR ${tequilas.imageUrl} LIKE '%placeholder%')
-      )`,
-      totalCount: sql<number>`(
-        SELECT COUNT(*) FROM ${tequilas} 
-        WHERE ${tequilas.brandId} = ${brands.id}
-      )`
-    })
-    .from(brands)
-    .orderBy(brands.name);
-  
-  const brandsNeedingImages = brandsWithMissingImages.filter(b => b.missingCount > 0);
-  
-  const totalMissing = brandsNeedingImages.reduce((sum, b) => sum + Number(b.missingCount), 0);
-  console.log(`Found ${brandsNeedingImages.length} brands with missing product images`);
-  console.log(`Total products to check: ${totalMissing}\n`);
+  let existingProgress = loadProgress();
+  let startIndex = existingProgress?.lastBrandIndex || 0;
+  let stats = existingProgress?.stats || { brandsProcessed: 0, imagesFixed: 0, imagesFailed: 0 };
   
   if (startIndex > 0) {
-    console.log(`Resuming from brand #${startIndex}`);
+    console.log(`Resuming from brand index ${startIndex}...`);
   }
   
-  // Step 2: Process each brand
+  console.log('Step 1: Finding brands with products missing real images...\n');
+  
+  const result = await db.execute(sql`
+    SELECT b.id, b.name, COUNT(t.id) as missing_count
+    FROM brands b
+    JOIN tequilas t ON t.brand_id = b.id
+    WHERE t.image_url IS NULL 
+       OR t.image_url = '' 
+       OR t.image_url LIKE '%placeholder%'
+       OR t.image_url LIKE '%unsplash%'
+       OR t.image_url LIKE '%stock%'
+       OR t.image_url LIKE '%generic%'
+       OR t.image_url LIKE '%default%'
+    GROUP BY b.id, b.name
+    ORDER BY b.name
+  `);
+  
+  const brandsWithMissingImages: { id: number; name: string; missingCount: number }[] = [];
+  
+  for (const row of result.rows as any[]) {
+    brandsWithMissingImages.push({
+      id: row.id,
+      name: row.name,
+      missingCount: Number(row.missing_count)
+    });
+  }
+  
+  const brandsNeedingFix = brandsWithMissingImages;
+  
+  console.log(`Found ${brandsNeedingFix.length} brands with products needing real images`);
+  console.log(`Total products to fix: ${brandsNeedingFix.reduce((sum, b) => sum + b.missingCount, 0)}\n`);
+  
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+  });
+  
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1920, height: 1080 });
+  await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
+  
   console.log('Step 2: Scraping images from AgaveMatchmaker...\n');
   
-  for (let i = startIndex; i < brandsNeedingImages.length; i++) {
-    const brand = brandsNeedingImages[i];
-    stats.brandsProcessed++;
-    
-    console.log(`\n[${i + 1}/${brandsNeedingImages.length}] ${brand.name} (${brand.missingCount}/${brand.totalCount} missing images)`);
-    
-    // Find brand on AgaveMatchmaker
-    const brandSlug = await findBrandSlug(brand.name);
-    
-    if (!brandSlug) {
-      console.log(`  Brand not found on AgaveMatchmaker`);
-      saveProgress(i + 1, stats);
-      await delay(DELAY_MS);
-      continue;
-    }
-    
-    console.log(`  Found brand slug: ${brandSlug}`);
-    stats.brandsWithMissingImages++;
-    
-    // Fetch brand page
-    await delay(DELAY_MS);
-    const html = await getBrandPageHtml(brandSlug);
-    
-    if (!html) {
-      console.log(`  Could not fetch brand page`);
-      saveProgress(i + 1, stats);
-      continue;
-    }
-    
-    // Extract product images
-    const scrapedProducts = extractProductImages(html);
-    console.log(`  Found ${scrapedProducts.length} products with images on AgaveMatchmaker`);
-    
-    if (scrapedProducts.length === 0) {
-      saveProgress(i + 1, stats);
-      continue;
-    }
-    
-    // Get products missing images for this brand
-    const missingProducts = await db
-      .select({
-        id: tequilas.id,
-        name: tequilas.name,
-        imageUrl: tequilas.imageUrl,
-      })
-      .from(tequilas)
-      .where(
-        and(
-          eq(tequilas.brandId, brand.id),
-          or(
-            isNull(tequilas.imageUrl),
-            eq(tequilas.imageUrl, ''),
-            sql`${tequilas.imageUrl} LIKE '%unsplash%'`,
-            sql`${tequilas.imageUrl} LIKE '%placeholder%'`
-          )
-        )
-      );
-    
-    stats.productsChecked += missingProducts.length;
-    
-    // Match and update images
-    for (const product of missingProducts) {
-      const matched = matchProductName(product.name, scrapedProducts);
+  try {
+    for (let i = startIndex; i < brandsNeedingFix.length; i++) {
+      const brand = brandsNeedingFix[i];
+      const missingCount = Number(brand.missingCount);
       
-      if (matched) {
-        try {
-          await db
-            .update(tequilas)
-            .set({ imageUrl: matched.imageUrl })
+      try {
+        console.log(`[${i + 1}/${brandsNeedingFix.length}] ${brand.name} (${missingCount} missing)`);
+        
+        const brandSlug = await findBrandSlug(page, brand.name);
+      
+      if (!brandSlug) {
+        console.log(`  Could not find brand on AgaveMatchmaker`);
+        stats.imagesFailed += missingCount;
+        stats.brandsProcessed++;
+        saveProgress({ lastBrandIndex: i + 1, stats, timestamp: Date.now() });
+        await delay(DELAY_MS);
+        continue;
+      }
+      
+      const scrapedProducts = await scrapeBrandProducts(page, brandSlug);
+      console.log(`  Found ${scrapedProducts.length} products with images`);
+      
+      if (scrapedProducts.length === 0) {
+        stats.imagesFailed += missingCount;
+        stats.brandsProcessed++;
+        saveProgress({ lastBrandIndex: i + 1, stats, timestamp: Date.now() });
+        await delay(DELAY_MS);
+        continue;
+      }
+      
+      const productsToFix = await db
+        .select()
+        .from(tequilas)
+        .where(
+          and(
+            eq(tequilas.brandId, brand.id),
+            or(
+              isNull(tequilas.imageUrl),
+              eq(tequilas.imageUrl, ''),
+              like(tequilas.imageUrl, '%placeholder%'),
+              like(tequilas.imageUrl, '%unsplash%'),
+              like(tequilas.imageUrl, '%stock%'),
+              like(tequilas.imageUrl, '%generic%'),
+              like(tequilas.imageUrl, '%default%')
+            )
+          )
+        );
+      
+      let fixedCount = 0;
+      
+      for (const product of productsToFix) {
+        let bestMatch: ScrapedProduct | null = null;
+        let bestScore = 0;
+        
+        for (const scraped of scrapedProducts) {
+          const score = calculateSimilarity(product.name, scraped.name);
+          if (score > bestScore && score >= 0.5) {
+            bestScore = score;
+            bestMatch = scraped;
+          }
+        }
+        
+        if (bestMatch) {
+          await db.update(tequilas)
+            .set({ imageUrl: bestMatch.imageUrl })
             .where(eq(tequilas.id, product.id));
           
+          console.log(`    ✓ Fixed "${product.name}" -> ${bestMatch.name} (${Math.round(bestScore * 100)}%)`);
+          fixedCount++;
           stats.imagesFixed++;
-          console.log(`    Fixed: ${product.name} -> ${matched.imageUrl.substring(0, 60)}...`);
-        } catch (error: any) {
+        } else {
+          console.log(`    ✗ No match for "${product.name}"`);
           stats.imagesFailed++;
-          console.log(`    Error updating ${product.name}: ${error.message}`);
         }
-      } else {
-        stats.imagesFailed++;
-        console.log(`    No match found for: ${product.name}`);
       }
+      
+      console.log(`  Fixed ${fixedCount}/${productsToFix.length} products\n`);
+      stats.brandsProcessed++;
+      saveProgress({ lastBrandIndex: i + 1, stats, timestamp: Date.now() });
+      
+      } catch (brandError: any) {
+        console.log(`  Error processing ${brand.name}: ${brandError.message}`);
+        stats.imagesFailed += missingCount;
+        stats.brandsProcessed++;
+        saveProgress({ lastBrandIndex: i + 1, stats, timestamp: Date.now() });
+      }
+      
+      await delay(DELAY_MS);
     }
-    
-    // Save progress
-    saveProgress(i + 1, stats);
-    
-    // Progress update every 10 brands
-    if ((i + 1) % 10 === 0) {
-      console.log(`\n--- Progress Report ---`);
-      console.log(`Brands processed: ${stats.brandsProcessed}/${brandsNeedingImages.length}`);
-      console.log(`Images fixed: ${stats.imagesFixed}`);
-      console.log(`Images failed: ${stats.imagesFailed}`);
-      console.log(`------------------------\n`);
-    }
+  } finally {
+    await browser.close();
   }
   
-  // Clear progress file on completion
+  console.log('\n=== Final Summary ===');
+  console.log(`Brands processed: ${stats.brandsProcessed}`);
+  console.log(`Images fixed: ${stats.imagesFixed}`);
+  console.log(`Images not found: ${stats.imagesFailed}`);
+  console.log(`Completed at: ${new Date().toISOString()}`);
+  
   if (fs.existsSync(PROGRESS_FILE)) {
     fs.unlinkSync(PROGRESS_FILE);
   }
-  
-  // Final report
-  console.log('\n=== Final Report ===');
-  console.log(`Brands processed: ${stats.brandsProcessed}`);
-  console.log(`Brands with missing images: ${stats.brandsWithMissingImages}`);
-  console.log(`Products checked: ${stats.productsChecked}`);
-  console.log(`Images fixed: ${stats.imagesFixed}`);
-  console.log(`Images failed: ${stats.imagesFailed}`);
-  console.log(`Completed at: ${new Date().toISOString()}`);
-  
-  // Show remaining missing images count
-  const remaining = await db
-    .select({ count: sql<number>`COUNT(*)` })
-    .from(tequilas)
-    .where(
-      or(
-        isNull(tequilas.imageUrl),
-        eq(tequilas.imageUrl, ''),
-        sql`${tequilas.imageUrl} LIKE '%unsplash%'`,
-        sql`${tequilas.imageUrl} LIKE '%placeholder%'`
-      )
-    );
-  
-  console.log(`Remaining products missing images: ${remaining[0].count}`);
 }
 
 main().catch(console.error);
