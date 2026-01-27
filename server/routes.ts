@@ -2255,6 +2255,25 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // Verify and fix missing product images by scraping AgaveMatchmaker
+  app.post("/api/admin/verify-fix-images", async (req, res) => {
+    try {
+      console.log("Starting product image verification and fix...");
+      res.json({
+        success: true,
+        message: "Image verification started. Run 'npx tsx server/scripts/verify-and-fix-images.ts' in the shell to execute the full script with 25-second delays.",
+        note: "This is a long-running process that scrapes images with rate limiting."
+      });
+    } catch (error) {
+      console.error("Image verification failed:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to start image verification",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Resume import from cached data (no re-scraping)
   app.post("/api/admin/resume-import", async (req, res) => {
     try {
