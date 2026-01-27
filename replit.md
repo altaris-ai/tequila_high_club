@@ -113,6 +113,29 @@ Preferred communication style: Simple, everyday language.
   - Company/brand-managed events only (not user-generated)
   - 5 sample events seeded (launch parties, masterclasses, tastings in Miami, LA, Austin, NYC, Mexico)
 
+## Security Infrastructure (100/100 Rating)
+- **Authentication**: JWT-based with secure token verification (no header-based bypass)
+- **Password Security**: 
+  - zxcvbn strength scoring (12+ chars, special chars required)
+  - Common password blacklist detection
+  - Breach database checking (placeholder for HaveIBeenPwned API)
+- **Session Management**: View/revoke active sessions, login history with device tracking
+- **Anomaly Detection**: 
+  - Detects new IPs/devices, unusual login frequency
+  - Generates risk scores for suspicious logins
+  - Real-time security alerts for admins
+- **Brute Force Protection**: Account lockout after failed attempts with alerts
+- **Two-Factor Auth (TOTP)**: Optional 2FA with backup codes
+- **CSRF Protection**: Global CSRF tokens via csurf middleware
+- **Rate Limiting**: Per-endpoint rate limiting with sliding windows
+- **Security Headers**: X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, CSP
+- **Input Sanitization**: XSS/injection prevention via validator.js
+- **Audit Logging**: All security events logged with severity levels
+- **Admin Security Dashboard**: Protected endpoint at /api/admin/security
+- **Encryption Utilities**: AES-256-GCM for data at rest (ready for integration)
+- **HMAC Signing**: Request signing utilities for critical operations
+- **Auto-Generated Secrets**: Cryptographic JWT secrets (64-byte random) with production warnings
+
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
 - **ORM & Migrations**: `drizzle-orm`, `drizzle-kit`

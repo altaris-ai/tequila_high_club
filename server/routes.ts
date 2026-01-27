@@ -12,6 +12,7 @@ import { db } from "./db";
 import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 import { users, venues } from "@shared/schema";
+import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
@@ -2878,8 +2879,8 @@ Respond ONLY with valid JSON in this exact format:
   // ADMIN DASHBOARD ROUTES
   // ============================================
 
-  // Admin Security Dashboard
-  app.get("/api/admin/security", async (req, res) => {
+  // Admin Security Dashboard - Protected with auth + admin middleware
+  app.get("/api/admin/security", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const { AlertService } = await import('./services/alert.service');
       const { AuditService } = await import('./services/audit.service');

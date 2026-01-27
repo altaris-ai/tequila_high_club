@@ -107,22 +107,42 @@ function sanitizeObject(obj: any, depth: number = 0): void {
   }
 }
 
-// Authentication check middleware
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  // For now, we'll use a simple user ID check
-  // In production, this should check for proper authentication tokens
-  const userId = req.headers['x-user-id'] || req.body?.userId || 1;
-  
-  if (!userId) {
+// Authentication check middleware - SECURE JWT VERIFICATION
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { AuthService } = await import('../services/auth.service');
+    
+    const authHeader = req.headers.authorization;
+    const tokenFromCookie = req.cookies?.token;
+    
+    const token = authHeader?.startsWith('Bearer ') 
+      ? authHeader.substring(7) 
+      : tokenFromCookie;
+    
+    if (!token) {
+      return res.status(401).json({
+        error: 'Authentication required',
+        code: 'NO_TOKEN'
+      });
+    }
+    
+    const decoded = AuthService.verifyAccessToken(token);
+    if (!decoded || !decoded.userId) {
+      return res.status(401).json({
+        error: 'Invalid or expired token',
+        code: 'INVALID_TOKEN'
+      });
+    }
+    
+    (req as any).userId = decoded.userId;
+    (req as any).user = decoded;
+    next();
+  } catch (error) {
     return res.status(401).json({
-      error: 'Authentication required',
-      message: 'Please log in to continue'
+      error: 'Authentication failed',
+      code: 'AUTH_ERROR'
     });
   }
-  
-  // Add user to request for use in routes
-  (req as any).userId = userId;
-  next();
 }
 
 // CORS configuration for production
@@ -131,10 +151,11 @@ export function corsConfig() {
     origin: process.env.ALLOWED_ORIGINS?.split(',') || '*',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
     maxAge: 86400 // 24 hours
   };
 }
+
 
 // Error handling middleware
 export function errorHandler(
