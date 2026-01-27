@@ -64,7 +64,7 @@ export default function TopTequilasSection() {
               <div className={`w-7 h-7 ${getRankColor(index)} rounded-full flex items-center justify-center flex-shrink-0 shadow-sm`}>
                 <span className="text-white font-bold text-xs">{index + 1}</span>
               </div>
-              <div className="w-14 h-14 rounded-lg bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 flex items-center justify-center flex-shrink-0">
+              <div className="w-14 h-14 rounded-lg bg-white dark:bg-gray-800 flex items-center justify-center flex-shrink-0">
                 <img 
                   src={tequila.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80"} 
                   alt={`${tequila.name} bottle`}

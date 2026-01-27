@@ -115,7 +115,7 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
           {recommendedTequilas.map(({ recommendation, tequila }) => (
             <Link key={recommendation.id} href={`/tequila/${tequila!.id}`}>
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
-                <div className="relative bg-gradient-to-b from-gray-50 to-gray-100 p-3">
+                <div className="relative bg-white p-3">
                   <img
                     src={tequila!.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400"}
                     alt={tequila!.name}

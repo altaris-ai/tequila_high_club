@@ -246,7 +246,7 @@ export default function BrandDetail() {
                 <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
                   <div className="bg-white rounded-xl p-4 shadow-sm">
                     <div className="flex items-center space-x-4">
-                      <div className="w-16 h-20 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
+                      <div className="w-16 h-20 bg-white rounded-lg flex items-center justify-center overflow-hidden">
                         <img 
                           src={getTequilaImageUrl(tequila.imageUrl)}
                           alt={tequila.name}
