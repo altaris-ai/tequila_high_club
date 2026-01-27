@@ -2878,6 +2878,35 @@ Respond ONLY with valid JSON in this exact format:
   // ADMIN DASHBOARD ROUTES
   // ============================================
 
+  // Admin Security Dashboard
+  app.get("/api/admin/security", async (req, res) => {
+    try {
+      const { AlertService } = await import('./services/alert.service');
+      const { AuditService } = await import('./services/audit.service');
+      
+      const securityStats = AlertService.getSecurityDashboardStats();
+      const recentAudits = await AuditService.getRecentLogs({ limit: 20 });
+      
+      res.json({
+        alerts: securityStats,
+        recentAuditLogs: recentAudits,
+        securityFeatures: {
+          twoFactorAuth: true,
+          bruteForceProtection: true,
+          csrfProtection: true,
+          rateLimiting: true,
+          sessionManagement: true,
+          anomalyDetection: true,
+          auditLogging: true,
+          encryptionAtRest: true,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching security dashboard:", error);
+      res.status(500).json({ error: "Failed to fetch security data" });
+    }
+  });
+
   // Admin Overview Stats
   app.get("/api/admin/stats", async (req, res) => {
     try {

@@ -4,9 +4,9 @@ import crypto from 'crypto';
 import { db } from '../db';
 import { users, refreshTokens } from '@shared/schema';
 import { eq, and, isNull, gt } from 'drizzle-orm';
+import { SecurityService } from './security.service';
+import { AuditService } from './audit.service';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'thc-secure-jwt-secret-change-in-production';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'thc-refresh-secret-change-in-production';
 const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY = '7d';
 
@@ -42,7 +42,7 @@ export class AuthService {
   }
 
   static generateAccessToken(payload: TokenPayload): string {
-    return jwt.sign(payload, JWT_SECRET, {
+    return jwt.sign(payload, SecurityService.getJwtSecret(), {
       expiresIn: ACCESS_TOKEN_EXPIRY,
       issuer: 'tequila-high-club',
       audience: 'thc-web-app',
@@ -50,7 +50,7 @@ export class AuthService {
   }
 
   static generateRefreshToken(payload: TokenPayload): string {
-    return jwt.sign({ userId: payload.userId }, JWT_REFRESH_SECRET, {
+    return jwt.sign({ userId: payload.userId }, SecurityService.getJwtRefreshSecret(), {
       expiresIn: REFRESH_TOKEN_EXPIRY,
       issuer: 'tequila-high-club',
     });
@@ -66,7 +66,7 @@ export class AuthService {
 
   static verifyAccessToken(token: string): TokenPayload | null {
     try {
-      return jwt.verify(token, JWT_SECRET, {
+      return jwt.verify(token, SecurityService.getJwtSecret(), {
         issuer: 'tequila-high-club',
         audience: 'thc-web-app',
       }) as TokenPayload;
@@ -77,7 +77,7 @@ export class AuthService {
 
   static verifyRefreshToken(token: string): { userId: number } | null {
     try {
-      return jwt.verify(token, JWT_REFRESH_SECRET, {
+      return jwt.verify(token, SecurityService.getJwtRefreshSecret(), {
         issuer: 'tequila-high-club',
       }) as { userId: number };
     } catch {
@@ -86,17 +86,31 @@ export class AuthService {
   }
 
   static async register(username: string, password: string, email?: string): Promise<{ user: any; tokens: AuthTokens }> {
+    const usernameValidation = SecurityService.validateUsername(username);
+    if (!usernameValidation.valid) {
+      throw new Error(usernameValidation.message || 'Invalid username');
+    }
+
     const existingUser = await db.select().from(users).where(eq(users.username, username)).limit(1);
     if (existingUser.length > 0) {
       throw new Error('Username already exists');
     }
 
-    if (password.length < 8) {
-      throw new Error('Password must be at least 8 characters');
+    if (email) {
+      if (!SecurityService.validateEmail(email)) {
+        throw new Error('Invalid email format');
+      }
+      const existingEmail = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (existingEmail.length > 0) {
+        throw new Error('Email already registered');
+      }
     }
 
-    if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) {
-      throw new Error('Password must contain uppercase, lowercase, and number');
+    const passwordValidation = SecurityService.validatePasswordStrength(password, username);
+    if (!passwordValidation.valid) {
+      const failedReqs = passwordValidation.requirements.filter(r => !r.met).map(r => r.message);
+      const allFeedback = [...failedReqs, ...passwordValidation.feedback];
+      throw new Error(`Password too weak: ${allFeedback[0] || 'Increase password strength'}`);
     }
 
     const hashedPassword = await this.hashPassword(password);

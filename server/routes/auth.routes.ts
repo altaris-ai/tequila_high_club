@@ -3,6 +3,8 @@ import { AuthService } from '../services/auth.service';
 import { TwoFactorService } from '../services/twoFactor.service';
 import { BruteForceService } from '../services/bruteForce.service';
 import { AuditService } from '../services/audit.service';
+import { SecurityService } from '../services/security.service';
+import { AlertService } from '../services/alert.service';
 import { authMiddleware, bruteForceCheck, generateCsrfToken } from '../middleware/auth.middleware';
 import { db } from '../db';
 import { users } from '@shared/schema';
@@ -96,7 +98,11 @@ router.post('/login', bruteForceCheck, async (req: Request, res: Response) => {
         userAgent: req.headers['user-agent'],
       });
 
+      await AlertService.onBruteForceDetected(undefined, ip, 5 - lockResult.attemptsRemaining);
+
       if (lockResult.accountLocked) {
+        await AlertService.onAccountLockout(undefined, username, ip);
+        
         AuditService.logSync({
           action: 'ACCOUNT_LOCKED',
           details: { username },
@@ -149,6 +155,22 @@ router.post('/login', bruteForceCheck, async (req: Request, res: Response) => {
 
     BruteForceService.recordSuccessfulLogin(username, ip);
 
+    const previousLogins = await SecurityService.getRecentUserLogins(result.user.id, 20);
+    const anomaly = SecurityService.detectLoginAnomaly(
+      result.user.id,
+      ip,
+      req.headers['user-agent'] || '',
+      previousLogins
+    );
+
+    if (anomaly.suspicious) {
+      await AlertService.onSuspiciousLogin(result.user.id, ip, anomaly.reason || 'Unknown', anomaly.riskScore);
+    }
+
+    if (!previousLogins.some(l => l.deviceInfo?.includes(req.headers['user-agent']?.split('/')[0] || ''))) {
+      await AlertService.onNewDevice(result.user.id, ip, req.headers['user-agent'] || 'Unknown');
+    }
+
     await AuthService.storeRefreshToken(
       result.user.id,
       result.tokens.refreshToken,
@@ -161,6 +183,7 @@ router.post('/login', bruteForceCheck, async (req: Request, res: Response) => {
       action: 'LOGIN_SUCCESS',
       ipAddress: ip,
       userAgent: req.headers['user-agent'],
+      details: anomaly.suspicious ? { anomalyDetected: true, riskScore: anomaly.riskScore } : undefined,
     });
 
     const csrfToken = generateCsrfToken();
@@ -441,5 +464,160 @@ router.get('/me', authMiddleware, async (req: Request, res: Response) => {
     });
   }
 });
+
+router.get('/sessions', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const sessions = await SecurityService.getUserActiveSessions(userId);
+
+    res.json({ sessions });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to fetch sessions',
+      code: 'SESSIONS_FETCH_ERROR',
+    });
+  }
+});
+
+router.delete('/sessions/:sessionId', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const sessionId = parseInt(req.params.sessionId);
+
+    if (isNaN(sessionId)) {
+      return res.status(400).json({
+        error: 'Invalid session ID',
+        code: 'INVALID_SESSION_ID',
+      });
+    }
+
+    await SecurityService.revokeSession(userId, sessionId);
+
+    AuditService.logSync({
+      userId,
+      action: 'SESSION_REVOKED',
+      details: { sessionId },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.json({ message: 'Session revoked successfully' });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to revoke session',
+      code: 'SESSION_REVOKE_ERROR',
+    });
+  }
+});
+
+router.post('/sessions/revoke-all', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const currentRefreshToken = req.cookies?.refreshToken;
+    
+    if (currentRefreshToken) {
+      const currentHash = AuthService.hashToken(currentRefreshToken);
+      await SecurityService.revokeAllOtherSessions(userId, currentHash);
+    } else {
+      await AuthService.revokeAllUserTokens(userId);
+    }
+
+    AuditService.logSync({
+      userId,
+      action: 'ALL_SESSIONS_REVOKED',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.json({ message: 'All other sessions revoked successfully' });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to revoke sessions',
+      code: 'SESSIONS_REVOKE_ERROR',
+    });
+  }
+});
+
+router.get('/login-history', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+    
+    const logins = await SecurityService.getRecentUserLogins(userId, limit);
+
+    res.json({ logins });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to fetch login history',
+      code: 'LOGIN_HISTORY_ERROR',
+    });
+  }
+});
+
+router.post('/validate-password', async (req: Request, res: Response) => {
+  try {
+    const { password, username } = req.body;
+
+    if (!password) {
+      return res.status(400).json({
+        error: 'Password required',
+        code: 'MISSING_PASSWORD',
+      });
+    }
+
+    const validation = SecurityService.validatePasswordStrength(password, username);
+
+    res.json(validation);
+  } catch (error) {
+    res.status(500).json({
+      error: 'Password validation failed',
+      code: 'VALIDATION_ERROR',
+    });
+  }
+});
+
+router.get('/security-status', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        code: 'USER_NOT_FOUND',
+      });
+    }
+
+    const activeSessions = await SecurityService.getUserActiveSessions(userId);
+    const recentLogins = await SecurityService.getRecentUserLogins(userId, 5);
+
+    res.json({
+      twoFactorEnabled: user.twoFactorEnabled,
+      lastPasswordChange: user.lastPasswordChange,
+      activeSessions: activeSessions.length,
+      recentLogins,
+      securityScore: calculateSecurityScore(user, activeSessions.length),
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to fetch security status',
+      code: 'SECURITY_STATUS_ERROR',
+    });
+  }
+});
+
+function calculateSecurityScore(user: any, activeSessionCount: number): number {
+  let score = 40;
+
+  if (user.twoFactorEnabled) score += 30;
+  if (user.lastPasswordChange && new Date(user.lastPasswordChange) > new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)) {
+    score += 15;
+  }
+  if (activeSessionCount <= 3) score += 10;
+  if (user.email) score += 5;
+
+  return Math.min(score, 100);
+}
 
 export { router as authRoutes };

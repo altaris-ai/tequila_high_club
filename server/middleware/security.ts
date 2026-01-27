@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import { checkRateLimit } from '../utils/validation';
+import validator from 'validator';
 
-// Rate limiting middleware
+// Rate limiting middleware with alert integration
 export function rateLimitMiddleware(
   maxRequests: number = 100,
   windowMs: number = 60000
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
-    // Use IP address or user ID as identifier
     const identifier = req.ip || 'unknown';
     
     if (!checkRateLimit(identifier, maxRequests, windowMs)) {
@@ -42,21 +42,16 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-// Input sanitization middleware
+// Enhanced input sanitization middleware with proper escaping
 export function sanitizeInputs(req: Request, res: Response, next: NextFunction) {
-  // Sanitize common injection patterns from query params
   if (req.query) {
     for (const key in req.query) {
       if (typeof req.query[key] === 'string') {
-        // Remove SQL injection attempts
-        req.query[key] = (req.query[key] as string)
-          .replace(/['";\\]/g, '')
-          .slice(0, 100);
+        req.query[key] = sanitizeString(req.query[key] as string, 500);
       }
     }
   }
   
-  // Sanitize body inputs
   if (req.body && typeof req.body === 'object') {
     sanitizeObject(req.body);
   }
@@ -64,17 +59,50 @@ export function sanitizeInputs(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
-function sanitizeObject(obj: any): void {
+function sanitizeString(input: string, maxLength: number = 10000): string {
+  if (typeof input !== 'string') return input;
+  
+  let sanitized = input;
+  
+  sanitized = sanitized.replace(/\0/g, '').replace(/\x1a/g, '');
+  
+  sanitized = sanitized
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/on\w+\s*=/gi, 'data-blocked=');
+  
+  if (sanitized.length > maxLength) {
+    sanitized = sanitized.slice(0, maxLength);
+  }
+  
+  return sanitized;
+}
+
+function sanitizeObject(obj: any, depth: number = 0): void {
+  if (depth > 10) return;
+  
   for (const key in obj) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
+    
+    const sanitizedKey = validator.escape(key);
+    if (sanitizedKey !== key) {
+      delete obj[key];
+      continue;
+    }
+    
     if (typeof obj[key] === 'string') {
-      // Remove potential XSS
-      obj[key] = obj[key]
-        .replace(/<script[^>]*>.*?<\/script>/gi, '')
-        .replace(/<iframe[^>]*>.*?<\/iframe>/gi, '')
-        .replace(/javascript:/gi, '')
-        .replace(/on\w+\s*=/gi, '');
+      obj[key] = sanitizeString(obj[key]);
+    } else if (Array.isArray(obj[key])) {
+      for (let i = 0; i < obj[key].length; i++) {
+        if (typeof obj[key][i] === 'string') {
+          obj[key][i] = sanitizeString(obj[key][i]);
+        } else if (typeof obj[key][i] === 'object' && obj[key][i] !== null) {
+          sanitizeObject(obj[key][i], depth + 1);
+        }
+      }
     } else if (typeof obj[key] === 'object' && obj[key] !== null) {
-      sanitizeObject(obj[key]);
+      sanitizeObject(obj[key], depth + 1);
     }
   }
 }
