@@ -1,12 +1,13 @@
 import puppeteer, { Browser, Page } from 'puppeteer';
 import { db } from '../db';
 import { brands, tequilas } from '@shared/schema';
-import { eq, sql, and, or, like, isNull } from 'drizzle-orm';
+import { eq, sql, and, or, like, isNull, not } from 'drizzle-orm';
 import * as fs from 'fs';
 
-const DELAY_MS = 3000;
-const BATCH_SIZE = 50;
+const DELAY_MS = 2000;
+const BATCH_SIZE = 100;
 const PROGRESS_FILE = '/tmp/batch_image_progress.json';
+const MATCH_THRESHOLD = 0.25;
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -15,6 +16,7 @@ interface Progress {
   imagesFixed: number;
   imagesFailed: number;
   brandsProcessed: number;
+  startTime?: string;
 }
 
 function saveProgress(p: Progress) {
@@ -27,17 +29,48 @@ function loadProgress(): Progress {
       return JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf-8'));
     }
   } catch {}
-  return { lastBrandIndex: 0, imagesFixed: 0, imagesFailed: 0, brandsProcessed: 0 };
+  return { lastBrandIndex: 0, imagesFixed: 0, imagesFailed: 0, brandsProcessed: 0, startTime: new Date().toISOString() };
 }
 
 function normalizeForMatch(name: string): string {
-  return name.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
+  return name.toLowerCase()
+    .replace(/tequila\s*/gi, '')
+    .replace(/blanco|reposado|añejo|anejo|extra\s*añejo|extra\s*anejo|cristalino|joven|plata|silver|gold|oro/gi, '')
+    .replace(/[^a-z0-9\s]/g, '')
+    .trim();
+}
+
+function extractType(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes('extra') && (lower.includes('añejo') || lower.includes('anejo'))) return 'extra anejo';
+  if (lower.includes('añejo') || lower.includes('anejo')) return 'anejo';
+  if (lower.includes('reposado')) return 'reposado';
+  if (lower.includes('cristalino')) return 'cristalino';
+  if (lower.includes('blanco') || lower.includes('plata') || lower.includes('silver')) return 'blanco';
+  if (lower.includes('joven')) return 'joven';
+  if (lower.includes('gold') || lower.includes('oro')) return 'gold';
+  return '';
+}
+
+function levenshtein(a: string, b: string): number {
+  const matrix: number[][] = [];
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      matrix[i][j] = b[i-1] === a[j-1] 
+        ? matrix[i-1][j-1]
+        : Math.min(matrix[i-1][j-1] + 1, matrix[i][j-1] + 1, matrix[i-1][j] + 1);
+    }
+  }
+  return matrix[b.length][a.length];
 }
 
 function calculateSimilarity(a: string, b: string): number {
   const na = normalizeForMatch(a);
   const nb = normalizeForMatch(b);
   if (na === nb) return 1.0;
+  if (na.includes(nb) || nb.includes(na)) return 0.9;
   
   const wa = na.split(/\s+/).filter(w => w.length > 1);
   const wb = nb.split(/\s+/).filter(w => w.length > 1);
@@ -45,34 +78,58 @@ function calculateSimilarity(a: string, b: string): number {
   let matches = 0;
   for (const wordA of wa) {
     for (const wordB of wb) {
-      if (wordA === wordB || wordA.includes(wordB) || wordB.includes(wordA)) {
-        matches++;
+      if (wordA === wordB) {
+        matches += 1;
+        break;
+      } else if (wordA.includes(wordB) || wordB.includes(wordA)) {
+        matches += 0.7;
+        break;
+      } else if (levenshtein(wordA, wordB) <= 2) {
+        matches += 0.5;
         break;
       }
     }
   }
-  return matches / Math.max(wa.length, wb.length, 1);
+  
+  const wordScore = matches / Math.max(wa.length, wb.length, 1);
+  const maxLen = Math.max(na.length, nb.length);
+  const levScore = 1 - (levenshtein(na, nb) / maxLen);
+  
+  return Math.max(wordScore, levScore * 0.8);
+}
+
+function matchByType(productName: string, scrapedProducts: {name: string; imageUrl: string}[]): {name: string; imageUrl: string} | null {
+  const productType = extractType(productName);
+  if (!productType) return null;
+  
+  for (const sc of scrapedProducts) {
+    const scType = extractType(sc.name);
+    if (scType === productType) {
+      return sc;
+    }
+  }
+  return null;
 }
 
 async function scrapeProducts(page: Page, brandSlug: string): Promise<{name: string; imageUrl: string}[]> {
   try {
     await page.goto(`https://www.agavematchmaker.com/brands/${brandSlug}`, {
       waitUntil: 'networkidle2',
-      timeout: 20000
+      timeout: 25000
     });
-    await delay(1500);
+    await delay(1000);
     
     return await page.evaluate(() => {
       const results: {name: string; imageUrl: string}[] = [];
-      const items = document.querySelectorAll('.product-list__item, [class*="product"]');
       
+      const items = document.querySelectorAll('.product-list__item, [class*="product"]');
       items.forEach(item => {
         const img = item.querySelector('img');
-        const nameEl = item.querySelector('h2, h3, [class*="name"]');
+        const nameEl = item.querySelector('h2, h3, [class*="name"], .product-list__name');
         if (img?.src && nameEl?.textContent) {
           const url = img.src;
           const name = nameEl.textContent.trim();
-          if (!url.includes('placeholder') && !url.includes('default')) {
+          if (url.includes('kuinak') || url.includes('agave_spirit')) {
             results.push({ name, imageUrl: url });
           }
         }
@@ -80,9 +137,21 @@ async function scrapeProducts(page: Page, brandSlug: string): Promise<{name: str
       
       if (results.length === 0) {
         document.querySelectorAll('img[src*="kuinak"], img[src*="agave_spirit"]').forEach((img: any) => {
-          if (img.alt) results.push({ name: img.alt, imageUrl: img.src });
+          const name = img.alt || img.closest('a')?.textContent || '';
+          if (name && img.src) results.push({ name: name.trim(), imageUrl: img.src });
         });
       }
+      
+      document.querySelectorAll('a[href*="/products/"]').forEach((a: any) => {
+        const img = a.querySelector('img[src*="kuinak"], img[src*="agave_spirit"]');
+        if (img?.src) {
+          const name = a.textContent?.trim() || img.alt || '';
+          if (name && !results.find(r => r.imageUrl === img.src)) {
+            results.push({ name, imageUrl: img.src });
+          }
+        }
+      });
+      
       return results;
     });
   } catch (e: any) {
@@ -92,50 +161,75 @@ async function scrapeProducts(page: Page, brandSlug: string): Promise<{name: str
 }
 
 async function findBrandSlug(page: Page, brandName: string): Promise<string | null> {
-  try {
-    await page.goto('https://www.agavematchmaker.com/brands', {
-      waitUntil: 'networkidle2',
-      timeout: 20000
-    });
-    await delay(800);
-    
-    const input = await page.$('.ais-SearchBox-input, input[type="search"]');
-    if (input) {
-      await input.click({ clickCount: 3 });
-      await input.type(brandName.split(' ')[0], { delay: 30 });
-      await delay(1500);
-    }
-    
-    return await page.evaluate((search) => {
-      const target = search.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
-      const rows = document.querySelectorAll('tr[data-href]');
+  const searchTerms = [
+    brandName,
+    brandName.split(' ')[0],
+    brandName.replace(/tequila/gi, '').trim(),
+    brandName.replace(/\s+(de|del|la|el|los|las)\s+/gi, ' ').trim()
+  ].filter(t => t.length > 2);
+  
+  for (const term of searchTerms) {
+    try {
+      await page.goto('https://www.agavematchmaker.com/brands', {
+        waitUntil: 'networkidle2',
+        timeout: 20000
+      });
+      await delay(600);
       
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        const href = row.getAttribute('data-href');
-        if (!href) continue;
-        const cell = row.querySelector('td:first-child');
-        const cellText = cell?.textContent || '';
-        const name = cellText.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
-        if (name === target || name.includes(target) || target.includes(name)) {
-          const m = href.match(/\/brands\/(.+)/);
-          return m ? m[1] : null;
-        }
+      const input = await page.$('.ais-SearchBox-input, input[type="search"]');
+      if (input) {
+        await input.click({ clickCount: 3 });
+        await input.type(term, { delay: 20 });
+        await delay(1200);
       }
-      return null;
-    }, brandName);
-  } catch (e: any) {
-    console.log(`    Find error: ${e.message}`);
-    return null;
+      
+      const slug = await page.evaluate((search) => {
+        const target = search.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
+        const rows = document.querySelectorAll('tr[data-href]');
+        
+        let bestMatch: string | null = null;
+        let bestScore = 0;
+        
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const href = row.getAttribute('data-href');
+          if (!href) continue;
+          const cell = row.querySelector('td:first-child');
+          const cellText = cell?.textContent || '';
+          const name = cellText.toLowerCase().replace(/tequila\s*/gi, '').replace(/[^a-z0-9\s]/g, '').trim();
+          
+          if (name === target) {
+            const m = href.match(/\/brands\/(.+)/);
+            return m ? m[1] : null;
+          }
+          
+          if (name.includes(target) || target.includes(name)) {
+            const score = Math.min(name.length, target.length) / Math.max(name.length, target.length);
+            if (score > bestScore) {
+              bestScore = score;
+              const m = href.match(/\/brands\/(.+)/);
+              if (m) bestMatch = m[1];
+            }
+          }
+        }
+        
+        return bestMatch;
+      }, term);
+      
+      if (slug) return slug;
+    } catch (e: any) {
+      console.log(`    Search error for "${term}": ${e.message}`);
+    }
   }
+  
+  return null;
 }
 
 async function main() {
-  const batchNum = parseInt(process.argv[2] || '1');
-  console.log(`=== Batch Image Fix - Batch #${batchNum} (${BATCH_SIZE} brands) ===`);
+  console.log(`=== Enhanced Batch Image Fix ===`);
   console.log(`Started at: ${new Date().toISOString()}\n`);
   
-  const progress = loadProgress();
+  let progress = loadProgress();
   console.log(`Previous progress: ${progress.brandsProcessed} brands, ${progress.imagesFixed} images fixed\n`);
   
   const result = await db.execute(sql`
@@ -144,8 +238,9 @@ async function main() {
     JOIN tequilas t ON t.brand_id = b.id
     WHERE t.image_url IS NULL OR t.image_url = '' 
       OR t.image_url LIKE '%placeholder%' OR t.image_url LIKE '%default%'
+      OR t.image_url LIKE '%unsplash%' OR t.image_url LIKE '%stock%'
     GROUP BY b.id, b.name
-    ORDER BY b.name
+    ORDER BY cnt DESC, b.name
   `);
   
   const allBrands = (result.rows as any[]).map(r => ({
@@ -162,12 +257,20 @@ async function main() {
   
   if (batchBrands.length === 0) {
     console.log('No more brands to process!');
+    
+    const stats = await db.execute(sql`
+      SELECT 
+        COUNT(*) as total,
+        SUM(CASE WHEN image_url LIKE '%kuinak.com%' THEN 1 ELSE 0 END) as real_images
+      FROM tequilas
+    `);
+    console.log(`\nFinal stats: ${(stats.rows[0] as any).real_images} / ${(stats.rows[0] as any).total} products have real images`);
     return;
   }
   
   const browser = await puppeteer.launch({
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--single-process']
   });
   
   const page = await browser.newPage();
@@ -214,7 +317,9 @@ async function main() {
               isNull(tequilas.imageUrl),
               eq(tequilas.imageUrl, ''),
               like(tequilas.imageUrl, '%placeholder%'),
-              like(tequilas.imageUrl, '%default%')
+              like(tequilas.imageUrl, '%default%'),
+              like(tequilas.imageUrl, '%unsplash%'),
+              like(tequilas.imageUrl, '%stock%')
             )
           )
         );
@@ -226,10 +331,20 @@ async function main() {
           
           for (const sc of products) {
             const s = calculateSimilarity(p.name, sc.name);
-            if (s > score && s >= 0.4) {
+            if (s > score && s >= MATCH_THRESHOLD) {
               score = s;
               best = sc;
             }
+          }
+          
+          if (!best) {
+            best = matchByType(p.name, products);
+            if (best) score = 0.3;
+          }
+          
+          if (!best && products.length === 1) {
+            best = products[0];
+            score = 0.2;
           }
           
           if (best) {
@@ -266,6 +381,14 @@ async function main() {
   console.log(`Images fixed: ${progress.imagesFixed}`);
   console.log(`Images failed: ${progress.imagesFailed}`);
   console.log(`Next batch starts at: ${progress.lastBrandIndex}`);
+  
+  const stats = await db.execute(sql`
+    SELECT 
+      COUNT(*) as total,
+      SUM(CASE WHEN image_url LIKE '%kuinak.com%' THEN 1 ELSE 0 END) as real_images
+    FROM tequilas
+  `);
+  console.log(`\nCurrent stats: ${(stats.rows[0] as any).real_images} / ${(stats.rows[0] as any).total} products have real images`);
   console.log(`\nRun again to continue: npx tsx server/scripts/batch-image-fix.ts`);
 }
 
