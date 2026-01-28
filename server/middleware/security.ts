@@ -64,7 +64,7 @@ function sanitizeString(input: string, maxLength: number = 10000, fieldName?: st
   
   // Skip sanitization for base64 image data fields
   // These are binary data that shouldn't be modified
-  const imageFieldNames = ['image', 'images', 'imageBase64', 'base64', 'photo', 'thumbnail'];
+  const imageFieldNames = ['image', 'images', 'imageBase64', 'base64', 'photo', 'thumbnail', 'mediaUrl'];
   if (fieldName && imageFieldNames.includes(fieldName.toLowerCase())) {
     // Only do minimal sanitization for images - remove null bytes
     return input.replace(/\0/g, '');
