@@ -1714,31 +1714,18 @@ Respond ONLY with valid JSON in this exact format:
         ]);
       };
       
-      // Priority: OpenAI Vision (primary - best for reading labels) > Anthropic
-      // OpenAI GPT-4o Vision provides superior label reading compared to Google OCR
-      if (!result && process.env.OPENAI_API_KEY) {
-        try {
-          const { openAIScan } = await import('./openai-scanner-fallback');
-          console.log('=== SCAN: Using OpenAI Vision scanner (primary) ===');
-          result = await withTimeout(openAIScan(primaryImage), 30000, 'OpenAI scan');
-          console.log('OpenAI scan result:', result?.primaryMatch?.brand?.name || 'No match', 'confidence:', result?.primaryMatch?.confidence);
-        } catch (openaiError: any) {
-          console.error('OpenAI scanner failed:', openaiError.message);
-          scanErrors.push(`OpenAI: ${openaiError.message}`);
-        }
-      }
-      
-      // Last resort: Anthropic
+      // Priority: Anthropic Claude (primary - no alcohol content restrictions) > OpenAI
+      // Note: OpenAI refuses to analyze alcohol bottles due to content policy
       if (!result && process.env.ANTHROPIC_API_KEY) {
         try {
           const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
           
           if (images && (images.front || images.back || images.full)) {
-            console.log('=== SCAN: Using Anthropic multi-image scanner (last resort) ===');
+            console.log('=== SCAN: Using Anthropic Claude multi-image scanner (primary) ===');
             result = await withTimeout(multiImageScan(images), 25000, 'Anthropic multi-image scan');
           } else {
-            console.log('=== SCAN: Using Anthropic scanner (last resort) ===');
-            result = await withTimeout(worldClassScan(image), 25000, 'Anthropic scan');
+            console.log('=== SCAN: Using Anthropic Claude scanner (primary) ===');
+            result = await withTimeout(worldClassScan(primaryImage), 25000, 'Anthropic scan');
           }
           console.log('Anthropic scan successful:', result?.primaryMatch?.brand?.name || 'No match');
         } catch (anthropicError: any) {
