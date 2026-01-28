@@ -1714,26 +1714,13 @@ Respond ONLY with valid JSON in this exact format:
         ]);
       };
       
-      // Priority: Replit AI (uses Replit credits, no content restrictions) > Google Vision hybrid
-      if (!result && (process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY)) {
-        try {
-          const { replitAIScan } = await import('./replit-ai-scanner');
-          console.log('=== SCAN: Using Replit AI scanner (primary) ===');
-          result = await withTimeout(replitAIScan(primaryImage), 30000, 'Replit AI scan');
-          console.log('Replit AI scan result:', result?.primaryMatch?.brand?.name || 'No match', 'confidence:', result?.primaryMatch?.confidence);
-        } catch (replitError: any) {
-          console.error('Replit AI scanner failed:', replitError.message);
-          scanErrors.push(`Replit AI: ${replitError.message}`);
-        }
-      }
-      
-      // Fallback: Google Vision + database matching
+      // Priority: Google Vision OCR + Database matching (most reliable)
       if (!result && process.env.GOOGLE_API_KEY) {
         try {
           const { googleVisionScan } = await import('./google-vision-scanner');
-          console.log('=== SCAN: Using Google Vision scanner (fallback) ===');
-          result = await withTimeout(googleVisionScan(primaryImage), 25000, 'Google Vision scan');
-          console.log('Google Vision scan result:', result?.primaryMatch?.brand?.name || 'No match');
+          console.log('=== SCAN: Using Google Vision OCR + Database matcher (primary) ===');
+          result = await withTimeout(googleVisionScan(primaryImage), 30000, 'Google Vision scan');
+          console.log('Google Vision scan result:', result?.primaryMatch?.brand?.name || 'No match', 'conf:', result?.primaryMatch?.confidence);
         } catch (googleError: any) {
           console.error('Google Vision scanner failed:', googleError.message);
           scanErrors.push(`Google Vision: ${googleError.message}`);

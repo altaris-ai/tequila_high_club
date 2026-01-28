@@ -306,44 +306,39 @@ function parseJSON(text: string): any {
 }
 
 function createAnalysisFromOCR(ocrTexts: string[]): VisionAnalysis {
-  const knownBrands = [
-    'Patron', 'Don Julio', 'Clase Azul', 'Casamigos', 'Codigo 1530',
-    'Herradura', 'Jose Cuervo', 'Espolon', 'Milagro', 'Cazadores',
-    'Fortaleza', 'El Tesoro', 'Ocho', 'G4', 'Pasote', 'Tapatio',
-    'Siete Leguas', 'ArteNOM', 'Volcan', 'Lobos', 'Teremana',
-    '1800', 'Avion', 'Corralejo', 'Hornitos', 'Sauza', 'Olmeca'
-  ];
-  
-  let foundBrand: string | null = null;
   const textLower = ocrTexts.join(' ').toLowerCase();
   
-  for (const brand of knownBrands) {
-    if (textLower.includes(brand.toLowerCase())) {
-      foundBrand = brand;
-      break;
-    }
-  }
-  
+  // Look for tequila type
   let foundType: string | null = null;
   const types = ['blanco', 'reposado', 'añejo', 'anejo', 'extra añejo', 'cristalino', 'joven'];
   for (const type of types) {
     if (textLower.includes(type)) {
       foundType = type.charAt(0).toUpperCase() + type.slice(1);
+      if (foundType === 'Anejo') foundType = 'Añejo';
       break;
     }
   }
   
+  // Look for NOM number
+  let foundNom: string | null = null;
+  const nomMatch = textLower.match(/nom\s*[\-:]?\s*(\d{4})/i);
+  if (nomMatch) {
+    foundNom = nomMatch[1];
+  }
+  
+  // Don't try to guess brand from hardcoded list - let database matcher do it
+  // Just pass all OCR texts to be matched
   return {
-    brand: foundBrand,
+    brand: null, // Will be determined by database matcher
     productLine: foundType,
     type: foundType,
-    nom: null,
+    nom: foundNom,
     agavePercentage: null,
     bottleShape: null,
     labelColors: [],
     distinctiveFeatures: [],
-    confidence: foundBrand ? 0.6 : 0.3,
-    reasoning: 'Analysis from OCR text extraction',
+    confidence: 0.5,
+    reasoning: 'OCR text extracted - pending database match',
     ocrTexts
   };
 }
