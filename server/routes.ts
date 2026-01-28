@@ -1714,16 +1714,16 @@ Respond ONLY with valid JSON in this exact format:
         ]);
       };
       
-      // Priority: Google Vision OCR + Database matching (most reliable)
+      // Priority: OCR Brand Matcher - matches OCR text directly against all 2570 brands
       if (!result && process.env.GOOGLE_API_KEY) {
         try {
-          const { googleVisionScan } = await import('./google-vision-scanner');
-          console.log('=== SCAN: Using Google Vision OCR + Database matcher (primary) ===');
-          result = await withTimeout(googleVisionScan(primaryImage), 30000, 'Google Vision scan');
-          console.log('Google Vision scan result:', result?.primaryMatch?.brand?.name || 'No match', 'conf:', result?.primaryMatch?.confidence);
-        } catch (googleError: any) {
-          console.error('Google Vision scanner failed:', googleError.message);
-          scanErrors.push(`Google Vision: ${googleError.message}`);
+          const { ocrBrandMatcherScan } = await import('./ocr-brand-matcher');
+          console.log('=== SCAN: Using OCR Brand Matcher (2570 brands) ===');
+          result = await withTimeout(ocrBrandMatcherScan(primaryImage), 30000, 'OCR Brand Matcher');
+          console.log('OCR Brand Matcher result:', result?.primaryMatch?.brand?.name || 'No match', 'conf:', result?.primaryMatch?.confidence);
+        } catch (ocrError: any) {
+          console.error('OCR Brand Matcher failed:', ocrError.message);
+          scanErrors.push(`OCR Brand Matcher: ${ocrError.message}`);
         }
       }
       

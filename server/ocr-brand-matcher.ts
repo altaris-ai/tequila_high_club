@@ -1,0 +1,302 @@
+import { db } from "./db";
+import { brands, tequilas } from "@shared/schema";
+import { sql } from "drizzle-orm";
+
+interface ScanResult {
+  success: boolean;
+  primaryMatch: {
+    found: boolean;
+    confidence: number;
+    brand?: any;
+    tequila?: any;
+  };
+  alternatives: any[];
+  visionAnalysis: {
+    brand: string | null;
+    type: string | null;
+    nom: string | null;
+    confidence: number;
+    reasoning: string;
+  };
+  imageQuality: {
+    score: number;
+    issues: string[];
+    suggestions: string[];
+  };
+  detectedText: string[];
+  message: string;
+}
+
+function normalizeText(text: string): string {
+  return text
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractWords(text: string): string[] {
+  return normalizeText(text).split(' ').filter(w => w.length >= 2);
+}
+
+function matchScore(ocrWords: string[], brandWords: string[]): number {
+  if (brandWords.length === 0) return 0;
+  
+  let matchedWords = 0;
+  let numericMatch = false;
+  
+  for (const bw of brandWords) {
+    for (const ow of ocrWords) {
+      if (ow === bw) {
+        matchedWords++;
+        if (/^\d{3,4}$/.test(bw)) numericMatch = true;
+        break;
+      }
+      if (ow.length >= 4 && bw.length >= 4 && (ow.includes(bw) || bw.includes(ow))) {
+        matchedWords += 0.8;
+        break;
+      }
+    }
+  }
+  
+  const baseScore = matchedWords / brandWords.length;
+  return numericMatch ? Math.min(baseScore + 0.3, 1.0) : baseScore;
+}
+
+function extractTequilaType(texts: string[]): string | null {
+  const allText = texts.join(' ').toLowerCase();
+  const types = [
+    { pattern: /extra\s*a[nñ]ejo/i, type: 'Extra Añejo' },
+    { pattern: /cristalino/i, type: 'Cristalino' },
+    { pattern: /reposado/i, type: 'Reposado' },
+    { pattern: /a[nñ]ejo/i, type: 'Añejo' },
+    { pattern: /blanco|silver|plata/i, type: 'Blanco' },
+    { pattern: /joven/i, type: 'Joven' },
+    { pattern: /rosa/i, type: 'Rosa' },
+  ];
+  
+  for (const { pattern, type } of types) {
+    if (pattern.test(allText)) return type;
+  }
+  return null;
+}
+
+function extractNOM(texts: string[]): string | null {
+  const allText = texts.join(' ');
+  const match = allText.match(/NOM[\s\-:]*(\d{4})/i);
+  return match ? match[1] : null;
+}
+
+export async function ocrBrandMatcherScan(imageBase64: string): Promise<ScanResult> {
+  console.log('=== OCR Brand Matcher Starting ===');
+  
+  const ocrTexts = await extractTextWithGoogleVision(imageBase64);
+  console.log('OCR extracted', ocrTexts.length, 'text segments');
+  console.log('First 20 texts:', ocrTexts.slice(0, 20));
+  
+  if (ocrTexts.length === 0) {
+    return {
+      success: false,
+      primaryMatch: { found: false, confidence: 0 },
+      alternatives: [],
+      visionAnalysis: { brand: null, type: null, nom: null, confidence: 0, reasoning: 'No text detected' },
+      imageQuality: { score: 50, issues: ['No text visible'], suggestions: ['Take a clearer photo'] },
+      detectedText: [],
+      message: "Couldn't read any text from the image. Please take a clearer photo of the label."
+    };
+  }
+  
+  const detectedType = extractTequilaType(ocrTexts);
+  const detectedNOM = extractNOM(ocrTexts);
+  console.log('Detected type:', detectedType, 'NOM:', detectedNOM);
+  
+  const ocrWords = extractWords(ocrTexts.join(' '));
+  console.log('OCR words for matching:', ocrWords.slice(0, 30));
+  
+  const allBrands = await db.select().from(brands).where(sql`status = 'In Production'`);
+  console.log('Matching against', allBrands.length, 'brands');
+  
+  interface ScoredBrand {
+    brand: typeof allBrands[0];
+    score: number;
+  }
+  
+  const scoredBrands: ScoredBrand[] = [];
+  
+  for (const brand of allBrands) {
+    const brandWords = extractWords(brand.name);
+    if (brandWords.length === 0) continue;
+    
+    const score = matchScore(ocrWords, brandWords);
+    
+    let nomBonus = 0;
+    if (detectedNOM && brand.nom === detectedNOM) {
+      nomBonus = 0.2;
+    }
+    
+    const finalScore = Math.min(score + nomBonus, 1.0);
+    
+    if (finalScore >= 0.5) {
+      scoredBrands.push({ brand, score: finalScore });
+    }
+  }
+  
+  scoredBrands.sort((a, b) => b.score - a.score);
+  console.log('Top brand matches:', scoredBrands.slice(0, 5).map(b => `${b.brand.name} (${Math.round(b.score * 100)}%)`));
+  
+  if (scoredBrands.length === 0) {
+    return {
+      success: false,
+      primaryMatch: { found: false, confidence: 0 },
+      alternatives: [],
+      visionAnalysis: { brand: null, type: detectedType, nom: detectedNOM, confidence: 0, reasoning: 'No matching brand found' },
+      imageQuality: { score: 80, issues: [], suggestions: [] },
+      detectedText: ocrTexts.slice(0, 20),
+      message: "Couldn't find a matching brand. Try entering the brand name manually."
+    };
+  }
+  
+  const bestBrand = scoredBrands[0];
+  const confidencePercent = Math.round(bestBrand.score * 100);
+  
+  const brandTequilas = await db.select().from(tequilas).where(sql`brand_id = ${bestBrand.brand.id}`);
+  
+  let matchedTequila = null;
+  if (brandTequilas.length > 0) {
+    if (detectedType) {
+      const typeNorm = normalizeText(detectedType);
+      matchedTequila = brandTequilas.find(t => 
+        normalizeText(t.type || '').includes(typeNorm) ||
+        typeNorm.includes(normalizeText(t.type || ''))
+      );
+    }
+    
+    if (!matchedTequila) {
+      for (const tequila of brandTequilas) {
+        const tequilaWords = extractWords(tequila.name);
+        const tScore = matchScore(ocrWords, tequilaWords);
+        if (tScore > 0.4) {
+          matchedTequila = tequila;
+          break;
+        }
+      }
+    }
+    
+    if (!matchedTequila) {
+      matchedTequila = brandTequilas[0];
+    }
+  }
+  
+  const alternatives = [];
+  for (let i = 1; i < Math.min(scoredBrands.length, 5); i++) {
+    const alt = scoredBrands[i];
+    const altTequilas = await db.select().from(tequilas).where(sql`brand_id = ${alt.brand.id}`).limit(1);
+    alternatives.push({
+      id: alt.brand.id,
+      name: altTequilas[0]?.name || alt.brand.name,
+      brandName: alt.brand.name,
+      type: altTequilas[0]?.type || detectedType || 'Unknown',
+      confidence: Math.round(alt.score * 100),
+      imageUrl: alt.brand.imageUrl
+    });
+  }
+  
+  console.log('Best match:', bestBrand.brand.name, '-> tequila:', matchedTequila?.name);
+  
+  return {
+    success: confidencePercent >= 50,
+    primaryMatch: {
+      found: confidencePercent >= 50,
+      confidence: confidencePercent,
+      brand: {
+        id: bestBrand.brand.id,
+        name: bestBrand.brand.name,
+        nom: bestBrand.brand.nom,
+        region: bestBrand.brand.region,
+        imageUrl: bestBrand.brand.imageUrl
+      },
+      tequila: matchedTequila ? {
+        id: matchedTequila.id,
+        name: matchedTequila.name,
+        type: matchedTequila.type,
+        rating: matchedTequila.rating,
+        imageUrl: matchedTequila.imageUrl
+      } : undefined
+    },
+    alternatives,
+    visionAnalysis: {
+      brand: bestBrand.brand.name,
+      type: detectedType,
+      nom: detectedNOM,
+      confidence: bestBrand.score,
+      reasoning: `Matched "${bestBrand.brand.name}" from OCR text`
+    },
+    imageQuality: { score: 85, issues: [], suggestions: [] },
+    detectedText: ocrTexts.slice(0, 20),
+    message: `Identified: ${bestBrand.brand.name}${matchedTequila ? ` - ${matchedTequila.name}` : ''} with ${confidencePercent}% confidence`
+  };
+}
+
+async function extractTextWithGoogleVision(imageBase64: string): Promise<string[]> {
+  const apiKey = process.env.GOOGLE_API_KEY;
+  
+  if (!apiKey) {
+    console.log('No Google API key available');
+    return [];
+  }
+  
+  try {
+    const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+    
+    const response = await fetch(
+      `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [{
+            image: { content: base64Data },
+            features: [
+              { type: 'TEXT_DETECTION', maxResults: 100 },
+              { type: 'LOGO_DETECTION', maxResults: 20 }
+            ]
+          }]
+        })
+      }
+    );
+    
+    if (!response.ok) {
+      const error = await response.text();
+      console.error('Google Vision API error:', error);
+      return [];
+    }
+    
+    const data = await response.json();
+    const result = data.responses?.[0];
+    
+    const texts: string[] = [];
+    
+    if (result?.textAnnotations) {
+      for (const annotation of result.textAnnotations) {
+        if (annotation.description) {
+          texts.push(annotation.description);
+        }
+      }
+    }
+    
+    if (result?.logoAnnotations) {
+      for (const logo of result.logoAnnotations) {
+        if (logo.description) {
+          texts.push(logo.description);
+        }
+      }
+    }
+    
+    return Array.from(new Set(texts));
+  } catch (error) {
+    console.error('Google Vision extraction error:', error);
+    return [];
+  }
+}
