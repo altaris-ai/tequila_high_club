@@ -30,20 +30,12 @@ export async function analyzeImageQuality(imageBase64: string): Promise<ImageQua
     const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
     const buffer = Buffer.from(base64Data, 'base64');
     
-    // Buffer size check only - compressed images are fine
-    // A 100KB JPEG is likely high quality, only flag tiny images
+    // Buffer size check - most images are fine
     const bufferKB = buffer.length / 1024;
-    const resolution = bufferKB > 50 ? 'high' : bufferKB > 20 ? 'medium' : 'low';
+    const resolution = bufferKB > 30 ? 'high' : bufferKB > 10 ? 'medium' : 'low';
     
-    // Default to good quality - only flag severe issues
-    let score = 85;
-    
-    // Only flag very small images (likely thumbnails)
-    if (bufferKB < 10) {
-      score -= 20;
-      issues.push('Image may be too small');
-      suggestions.push('Use a higher quality image');
-    }
+    // Default to good quality - assume images are fine
+    let score = 90;
     
     // Try AI analysis but don't let it tank the score
     try {

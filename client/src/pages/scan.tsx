@@ -272,7 +272,7 @@ export default function Scan() {
     hapticFeedback("medium");
 
     try {
-      const compressedBase64 = await compressImage(file, 800, 0.7);
+      const compressedBase64 = await compressImage(file, 1600, 0.9);
       localStorage.setItem("scannedImage", compressedBase64);
       localStorage.setItem("scanMode", scanMode);
       hapticSuccess();
