@@ -249,6 +249,12 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
   
   try {
     const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+    console.log('Image base64 length:', base64Data.length, 'chars');
+    console.log('Image starts with:', base64Data.substring(0, 50));
+    
+    if (base64Data.length < 1000) {
+      console.log('WARNING: Image data too small, may be corrupted');
+    }
     
     const response = await fetch(
       `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`,
@@ -267,14 +273,22 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
       }
     );
     
+    const responseText = await response.text();
+    console.log('Google Vision API response status:', response.status);
+    console.log('Google Vision API response (first 500 chars):', responseText.substring(0, 500));
+    
     if (!response.ok) {
-      const error = await response.text();
-      console.error('Google Vision API error:', error);
+      console.error('Google Vision API error:', responseText);
       return [];
     }
     
-    const data = await response.json();
+    const data = JSON.parse(responseText);
     const result = data.responses?.[0];
+    
+    if (result?.error) {
+      console.error('Google Vision returned error:', result.error);
+      return [];
+    }
     
     const texts: string[] = [];
     
