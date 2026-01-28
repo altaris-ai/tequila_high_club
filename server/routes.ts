@@ -1714,27 +1714,14 @@ Respond ONLY with valid JSON in this exact format:
         ]);
       };
       
-      // Priority: Google Vision + OpenAI hybrid (best OCR) > OpenAI only > Anthropic
-      // Google Vision provides superior OCR for label text extraction
-      if (!result && process.env.GOOGLE_API_KEY && process.env.OPENAI_API_KEY) {
-        try {
-          const { googleVisionScan } = await import('./google-vision-scanner');
-          console.log('=== SCAN: Using Google Vision + OpenAI hybrid (primary) ===');
-          result = await withTimeout(googleVisionScan(primaryImage), 30000, 'Google Vision scan');
-          console.log('Google Vision scan successful:', result?.primaryMatch?.brand?.name || 'No match');
-        } catch (googleError: any) {
-          console.error('Google Vision hybrid failed:', googleError.message);
-          scanErrors.push(`Google Vision: ${googleError.message}`);
-        }
-      }
-      
-      // Fallback: OpenAI only
+      // Priority: OpenAI Vision (primary - best for reading labels) > Anthropic
+      // OpenAI GPT-4o Vision provides superior label reading compared to Google OCR
       if (!result && process.env.OPENAI_API_KEY) {
         try {
           const { openAIScan } = await import('./openai-scanner-fallback');
-          console.log('=== SCAN: Using OpenAI Vision scanner (fallback) ===');
+          console.log('=== SCAN: Using OpenAI Vision scanner (primary) ===');
           result = await withTimeout(openAIScan(primaryImage), 30000, 'OpenAI scan');
-          console.log('OpenAI scan successful:', result?.primaryMatch?.brand?.name || 'No match');
+          console.log('OpenAI scan result:', result?.primaryMatch?.brand?.name || 'No match', 'confidence:', result?.primaryMatch?.confidence);
         } catch (openaiError: any) {
           console.error('OpenAI scanner failed:', openaiError.message);
           scanErrors.push(`OpenAI: ${openaiError.message}`);
