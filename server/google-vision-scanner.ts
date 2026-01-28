@@ -1,6 +1,6 @@
 import { storage } from './storage';
 import { analyzeImageQuality } from './image-quality-analyzer';
-import { findBestBrandMatch } from './brand-matcher';
+import { matchBrandFromDatabase } from './database-brand-matcher';
 
 interface VisionAnalysis {
   brand: string | null;
@@ -49,37 +49,46 @@ export async function googleVisionScan(imageBase64: string): Promise<ScanResult>
   const visionAnalysis = await analyzeWithAI(imageBase64, ocrTexts);
   console.log('AI analysis result:', visionAnalysis.brand, visionAnalysis.productLine);
   
-  // Step 4: Use smart brand matcher with aliases and fuzzy matching
+  // Step 4: Use database-driven brand matcher with all 2500+ brands
   let matchResult;
-  if (visionAnalysis.brand) {
-    const smartMatch = await findBestBrandMatch(
-      visionAnalysis.brand,
-      visionAnalysis.productLine,
-      ocrTexts
-    );
+  
+  // Combine detected brand with OCR texts for maximum matching accuracy
+  const searchText = [
+    visionAnalysis.brand,
+    visionAnalysis.productLine,
+    visionAnalysis.type,
+    ...ocrTexts.slice(0, 10)
+  ].filter(Boolean).join(' ');
+  
+  console.log('Searching database with:', searchText);
+  
+  const dbMatch = await matchBrandFromDatabase(searchText, visionAnalysis.brand || undefined);
+  
+  if (dbMatch && dbMatch.confidence >= 35) {
+    // Fetch full brand and tequila data
+    const brand = await storage.getBrand(dbMatch.brandId);
+    let tequila = null;
+    
+    if (dbMatch.tequilaId) {
+      tequila = await storage.getTequila(dbMatch.tequilaId);
+    }
     
     matchResult = {
       primaryMatch: {
-        found: smartMatch.brand !== null,
-        confidence: smartMatch.confidence,
-        matchMethod: smartMatch.matchMethod,
-        tequila: smartMatch.tequila,
-        brand: smartMatch.brand
+        found: true,
+        confidence: dbMatch.confidence,
+        matchMethod: 'database-match',
+        tequila: tequila,
+        brand: brand
       },
-      alternatives: smartMatch.alternatives.map(alt => ({
-        id: alt.brand?.id,
-        name: alt.tequila?.name || alt.brand?.name,
-        brandName: alt.brand?.name,
-        type: alt.tequila?.type || 'Unknown',
-        confidence: alt.confidence,
-        matchReason: alt.matchMethod,
-        imageUrl: alt.tequila?.imageUrl || alt.brand?.imageUrl
-      }))
+      alternatives: []
     };
     
-    console.log('Smart brand match:', smartMatch.brand?.name, 'confidence:', smartMatch.confidence);
+    console.log('Database match found:', dbMatch.brandName, 
+      dbMatch.tequilaName ? `-> ${dbMatch.tequilaName}` : '', 
+      'confidence:', dbMatch.confidence);
   } else {
-    // Fallback to legacy matching
+    // Fallback to legacy matching if database match fails
     matchResult = await matchToDatabase(visionAnalysis, ocrTexts);
   }
   
