@@ -41,24 +41,60 @@ function extractWords(text: string): string[] {
   return normalizeText(text).split(' ').filter(w => w.length >= 2);
 }
 
+// Common words that appear on almost every tequila label - should not contribute to matching
+const GENERIC_WORDS = new Set([
+  'TEQUILA', 'AGAVE', 'AZUL', 'BLUE', '100', 'DE', 'EL', 'LA', 'LOS', 'LAS',
+  'HECHO', 'EN', 'MEXICO', 'JALISCO', 'AMATITAN', 'BLANCO', 'SILVER', 'PLATA',
+  'REPOSADO', 'ANEJO', 'EXTRA', 'CRISTALINO', 'PREMIUM', 'PURO', 'PURE',
+  'ALC', 'VOL', 'ML', '750', '750ML', 'PROOF', 'THE', 'AND', 'SPIRITS', 'COMPANY'
+]);
+
 function matchScore(ocrWords: string[], brandWords: string[]): number {
   if (brandWords.length === 0) return 0;
   
+  // Filter out generic words from brand name for scoring
+  const specificBrandWords = brandWords.filter(w => !GENERIC_WORDS.has(w));
+  
+  // If brand name is ONLY generic words (e.g., "Tequila D" -> "D" only), require exact match
+  if (specificBrandWords.length === 0) {
+    // Brand name is too generic, give very low score unless we have an unusual word
+    return 0.1;
+  }
+  
   let matchedWords = 0;
   let numericMatch = false;
+  let hasSpecificMatch = false;
   
   for (const bw of brandWords) {
+    const isGeneric = GENERIC_WORDS.has(bw);
+    
     for (const ow of ocrWords) {
       if (ow === bw) {
-        matchedWords++;
+        // Specific words get full credit, generic words get reduced credit
+        if (!isGeneric) {
+          matchedWords++;
+          hasSpecificMatch = true;
+        } else {
+          matchedWords += 0.1; // Generic words worth very little
+        }
         if (/^\d{3,4}$/.test(bw)) numericMatch = true;
         break;
       }
       if (ow.length >= 4 && bw.length >= 4 && (ow.includes(bw) || bw.includes(ow))) {
-        matchedWords += 0.8;
+        if (!isGeneric) {
+          matchedWords += 0.8;
+          hasSpecificMatch = true;
+        } else {
+          matchedWords += 0.05;
+        }
         break;
       }
     }
+  }
+  
+  // Must have at least one specific word match to get a good score
+  if (!hasSpecificMatch) {
+    return Math.min(matchedWords / brandWords.length, 0.3);
   }
   
   const baseScore = matchedWords / brandWords.length;
