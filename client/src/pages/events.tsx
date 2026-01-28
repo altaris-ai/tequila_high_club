@@ -186,7 +186,7 @@ function EventsListMobile() {
           ) : (
             <>
 
-              <div className="space-y-5 mb-8">
+              <div className="space-y-20 mb-8">
                 {upcomingEvents.map((event) => (
                   <EventCard key={event.id} event={event} />
                 ))}
