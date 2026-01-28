@@ -247,7 +247,7 @@ export default function ScanResults() {
               />
               {scanResult?.imageQuality && scanResult.imageQuality.score < 50 && (
                 <div className="absolute bottom-2 left-2 right-2 bg-yellow-500/90 text-white text-xs px-3 py-1.5 rounded-lg">
-                  Image quality: {scanResult.imageQuality.score}/100 - {scanResult.imageQuality.suggestions[0]}
+                  Image quality: {scanResult.imageQuality.score}/100 - {scanResult.imageQuality.issues?.[0] || 'Please try with better lighting'}
                 </div>
               )}
             </div>

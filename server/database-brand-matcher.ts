@@ -132,28 +132,39 @@ export async function matchBrandFromDatabase(
     const normalizedBrand = normalizeText(brand.name);
     const brandWords = extractBrandWords(brand.name);
     
+    // Skip brands with very short names (like "D") - they match too easily
+    if (normalizedBrand.length < 3) continue;
+    
     let score = 0;
     
     if (normalizedBrand === normalizedSearch) {
       score = 100;
-    } else if (normalizedSearch.includes(normalizedBrand) || normalizedBrand.includes(normalizedSearch)) {
+    } else if (normalizedBrand.length >= 4 && 
+               (normalizedSearch.includes(normalizedBrand) || normalizedBrand.includes(normalizedSearch))) {
+      // Only use substring matching for brands with 4+ characters
       score = 85;
     } else {
+      // Word-based matching (safer for variable-length names)
       const wordScore = wordOverlapScore(searchWords, brandWords);
-      if (wordScore > 0) {
+      if (wordScore > 0.4) {
+        // Require at least 40% word overlap for a good match
         score = 40 + (wordScore * 45);
+      } else if (wordScore > 0) {
+        // Weak word overlap
+        score = 20 + (wordScore * 30);
       } else {
+        // Fuzzy string matching as last resort
         const distance = levenshteinDistance(normalizedSearch, normalizedBrand);
         const maxLen = Math.max(normalizedSearch.length, normalizedBrand.length);
         const similarity = 1 - (distance / maxLen);
         
-        if (similarity > 0.5) {
-          score = similarity * 60;
+        if (similarity > 0.6) {
+          score = similarity * 50;
         }
       }
     }
     
-    if (score >= 35) {
+    if (score >= 40) {
       candidates.push({ brand, score });
     }
   }
