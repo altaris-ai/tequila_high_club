@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { X, Camera, Image, Video, Music2, MapPin, Type, Sparkles, Send, Loader2, BarChart2, HelpCircle, Clock, Users, Star, Hash } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -152,6 +152,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   };
 
   const handleClose = () => {
+    if (mediaPreview && mediaPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(mediaPreview);
+    }
     setMediaFile(null);
     setMediaPreview(null);
     setCaption("");
@@ -162,6 +165,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setShowMusicPicker(false);
     onClose();
   };
+
+  useEffect(() => {
+    return () => {
+      if (mediaPreview && mediaPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(mediaPreview);
+      }
+    };
+  }, [mediaPreview]);
 
   if (!isOpen) return null;
 
@@ -304,26 +315,89 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               )}
             </div>
           ) : (
-            <div className="text-center">
-              <motion.button
-                onClick={() => fileInputRef.current?.click()}
-                className="w-24 h-24 rounded-full bg-white/10 flex items-center justify-center mb-4 mx-auto"
-                whileTap={{ scale: 0.95 }}
-              >
-                <Camera className="w-10 h-10 text-white" />
-              </motion.button>
-              <p className="text-white/60 text-sm">Tap to add photo or video</p>
-              <div className="flex gap-4 mt-6 justify-center">
+            <div className="flex flex-col h-full">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <span className="text-white font-medium">Recents</span>
+                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+                <button className="flex items-center gap-2 text-white bg-white/10 px-3 py-1.5 rounded-lg">
+                  <div className="w-4 h-4 border-2 border-white rounded" />
+                  <span className="text-sm font-medium">Select</span>
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-1">
+                <div className="grid grid-cols-3 gap-1">
+                  <motion.button
+                    onClick={() => {
+                      const input = document.createElement('input');
+                      input.type = 'file';
+                      input.accept = 'image/*,video/*';
+                      input.capture = 'environment';
+                      input.onchange = (e) => {
+                        const file = (e.target as HTMLInputElement).files?.[0];
+                        if (file) {
+                          const isVideo = file.type.startsWith('video/');
+                          setMediaType(isVideo ? 'video' : 'image');
+                          setMediaFile(file);
+                          setMediaPreview(URL.createObjectURL(file));
+                          hapticFeedback('light');
+                        }
+                      };
+                      input.click();
+                    }}
+                    className="aspect-square bg-[#1a1a1a] flex items-center justify-center border border-white/10"
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Camera className="w-10 h-10 text-white/70" />
+                  </motion.button>
+                  
+                  {[
+                    "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1560024802-8fdf77caec43?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1516594798947-e65505dbb29d?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1609951651556-5334e2706168?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1587620962725-abab7fe55159?w=200&h=200&fit=crop",
+                  ].map((imgUrl, idx) => (
+                    <motion.button
+                      key={idx}
+                      onClick={() => {
+                        fetch(imgUrl)
+                          .then(res => res.blob())
+                          .then(blob => {
+                            const file = new File([blob], `gallery-${idx}.jpg`, { type: 'image/jpeg' });
+                            setMediaFile(file);
+                            setMediaType('image');
+                            setMediaPreview(imgUrl);
+                            hapticFeedback('light');
+                          });
+                      }}
+                      className="aspect-square overflow-hidden"
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      <img src={imgUrl} alt="" className="w-full h-full object-cover" />
+                    </motion.button>
+                  ))}
+                </div>
+              </div>
+              
+              <div className="px-4 py-3 border-t border-white/10 flex items-center justify-center gap-8">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-2 text-white/80 hover:text-white"
+                  className="flex items-center gap-2 text-white/70 hover:text-white transition-colors"
                 >
                   <Image className="w-5 h-5" />
                   <span className="text-sm">Photo</span>
                 </button>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-2 text-white/80 hover:text-white"
+                  className="flex items-center gap-2 text-white/70 hover:text-white transition-colors"
                 >
                   <Video className="w-5 h-5" />
                   <span className="text-sm">Video</span>

@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { ProfileEditor } from "@/components/profile-editor";
+import CreatePostModal from "@/components/create-post-modal";
+import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 
 const DEFAULT_PROFILE = {
   displayName: 'Tequila Enthusiast',
@@ -42,6 +44,11 @@ export default function ClubProfilePreview() {
   const [editCaption, setEditCaption] = useState('');
   const [postMenuOpen, setPostMenuOpen] = useState<number | null>(null);
   const [isProfileEditing, setIsProfileEditing] = useState(false);
+  const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
+  const [fullscreenMedia, setFullscreenMedia] = useState<{
+    media: Array<{ id: number; mediaUrl: string; mediaType: string; aspectRatio: string; orderIndex: number | null }>;
+    initialIndex: number;
+  } | null>(null);
   const { toast } = useToast();
 
   const getStoredProfile = () => {
@@ -60,8 +67,21 @@ export default function ClubProfilePreview() {
 
   const { data: userPosts = [], isLoading } = useQuery<Post[]>({
     queryKey: ['/api/community/posts/user', profileData.username],
-    enabled: activeTab === 'posts',
   });
+  
+  const { data: savedPosts = [], isLoading: isSavedLoading } = useQuery<Post[]>({
+    queryKey: ['/api/community/saved/posts'],
+    enabled: activeTab === 'saved',
+  });
+  
+  const { data: likedPosts = [], isLoading: isLikedLoading } = useQuery<Post[]>({
+    queryKey: ['/api/community/liked/posts'],
+    enabled: activeTab === 'liked',
+  });
+  
+  const isTabLoading = (activeTab === 'saved' && isSavedLoading) || 
+                       (activeTab === 'liked' && isLikedLoading) ||
+                       (activeTab === 'posts' && isLoading);
 
   const stats = {
     posts: userPosts.length || 3,
@@ -74,6 +94,35 @@ export default function ClubProfilePreview() {
     { id: 2, imageUrl: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop', likes: 18, comments: 5, content: 'Found this gem at the local bar' },
     { id: 3, imageUrl: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=400&h=400&fit=crop', likes: 32, comments: 8, content: 'Weekend vibes with my favorite tequila' },
   ];
+  
+  const getDisplayPosts = () => {
+    switch (activeTab) {
+      case 'saved':
+        return savedPosts;
+      case 'liked':
+        return likedPosts;
+      case 'posts':
+      default:
+        return userPosts.length > 0 ? userPosts : demoPosts;
+    }
+  };
+  
+  const displayPosts = getDisplayPosts();
+  
+  const openPostFullscreen = (post: Post) => {
+    hapticFeedback('light');
+    const isVideo = post.imageUrl?.match(/\.(mp4|mov|webm)$/i);
+    setFullscreenMedia({
+      media: [{
+        id: post.id,
+        mediaUrl: post.imageUrl || '',
+        mediaType: isVideo ? 'video' : 'image',
+        aspectRatio: '4:5',
+        orderIndex: 0
+      }],
+      initialIndex: 0
+    });
+  };
 
   const updatePostMutation = useMutation({
     mutationFn: async ({ id, content }: { id: number; content: string }) => {
@@ -259,11 +308,15 @@ export default function ClubProfilePreview() {
               >
                 Edit Profile
               </button>
-              <Link href="/community" className="flex-1">
-                <button className="w-full py-2.5 bg-brand-red text-white rounded-lg font-medium">
-                  Create Post
-                </button>
-              </Link>
+              <button 
+                onClick={() => {
+                  hapticFeedback('medium');
+                  setIsCreatePostOpen(true);
+                }}
+                className="flex-1 py-2.5 bg-brand-red text-white rounded-lg font-medium"
+              >
+                Create Post
+              </button>
             </div>
           ) : (
             <div className="flex gap-2">
@@ -312,16 +365,28 @@ export default function ClubProfilePreview() {
           </div>
         </div>
 
-        {isLoading ? (
+        {isTabLoading ? (
           <div className="grid grid-cols-3 gap-0.5">
             {[1,2,3,4,5,6].map((i) => (
               <div key={i} className="aspect-square bg-gray-100 dark:bg-gray-800 animate-pulse" />
             ))}
           </div>
+        ) : displayPosts.length === 0 ? (
+          <div className="py-16 text-center">
+            <ImageIcon className="w-16 h-16 mx-auto text-gray-300 dark:text-gray-600 mb-4" />
+            <p className="text-gray-500 dark:text-gray-400">
+              {activeTab === 'saved' ? 'No saved posts yet' : activeTab === 'liked' ? 'No liked posts yet' : 'No posts yet'}
+            </p>
+          </div>
         ) : (
           <div className="grid grid-cols-3 gap-0.5">
-            {demoPosts.map((post) => (
-              <div key={post.id} className="aspect-square relative group">
+            {displayPosts.map((post) => (
+              <motion.div 
+                key={post.id} 
+                className="aspect-square relative group cursor-pointer"
+                onClick={() => openPostFullscreen(post)}
+                whileTap={{ scale: 0.98 }}
+              >
                 {post.imageUrl?.match(/\.(mp4|mov|webm)$/i) ? (
                   <>
                     <video
@@ -348,7 +413,7 @@ export default function ClubProfilePreview() {
                   </div>
                 </div>
 
-                {isOwnProfile && (
+                {isOwnProfile && activeTab === 'posts' && (
                   <div className="absolute top-2 right-2 z-10">
                     <motion.button
                       whileTap={{ scale: 0.9 }}
@@ -371,14 +436,14 @@ export default function ClubProfilePreview() {
                           className="absolute top-10 right-0 bg-white dark:bg-gray-800 rounded-xl shadow-xl overflow-hidden min-w-[140px] z-20"
                         >
                           <button
-                            onClick={() => handleEditClick(post)}
+                            onClick={(e) => { e.stopPropagation(); handleEditClick(post); }}
                             className="w-full px-4 py-3 flex items-center gap-3 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                           >
                             <Edit2 className="w-4 h-4" />
                             <span className="text-sm font-medium">Edit Caption</span>
                           </button>
                           <button
-                            onClick={() => handleDeleteClick(post)}
+                            onClick={(e) => { e.stopPropagation(); handleDeleteClick(post); }}
                             className="w-full px-4 py-3 flex items-center gap-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -389,23 +454,11 @@ export default function ClubProfilePreview() {
                     </AnimatePresence>
                   </div>
                 )}
-              </div>
+              </motion.div>
             ))}
           </div>
         )}
 
-        {activeTab === 'posts' && demoPosts.length === 0 && (
-          <div className="py-16 text-center">
-            <ImageIcon className="w-16 h-16 mx-auto text-gray-300 dark:text-gray-600 mb-4" />
-            <p className="text-gray-500 dark:text-gray-400 mb-4">No posts yet</p>
-            <Link href="/community">
-              <Button className="bg-brand-red hover:bg-brand-red/90">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Your First Post
-              </Button>
-            </Link>
-          </div>
-        )}
 
         <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
           <DialogContent className="max-w-sm mx-auto">
@@ -486,6 +539,18 @@ export default function ClubProfilePreview() {
           window.location.reload();
         }}
         initialData={profileData}
+      />
+      
+      <CreatePostModal
+        isOpen={isCreatePostOpen}
+        onClose={() => setIsCreatePostOpen(false)}
+      />
+      
+      <MediaFullscreenModal
+        isOpen={!!fullscreenMedia}
+        onClose={() => setFullscreenMedia(null)}
+        media={fullscreenMedia?.media || []}
+        initialIndex={fullscreenMedia?.initialIndex || 0}
       />
     </MobileLayout>
   );

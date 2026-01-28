@@ -73,7 +73,7 @@ export default function TopTequilasSection() {
               </div>
               <div className="flex-grow min-w-0">
                 <h3 className="font-semibold text-foreground text-sm truncate">{tequila.name}</h3>
-                <p className="text-muted-foreground text-xs truncate">{tequila.type}</p>
+                <p className="text-amber-700 dark:text-amber-400 text-xs font-medium">{tequila.type}</p>
                 <p className="text-muted-foreground/70 text-[11px]">{tequila.priceRange}</p>
               </div>
               <div className="flex items-center gap-1 bg-brand-red/10 px-2 py-1 rounded-full flex-shrink-0">

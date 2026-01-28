@@ -10,6 +10,7 @@ import ContextMenu from "@/components/context-menu";
 import StoriesBar from "@/components/stories-bar";
 import { ShareToStoryModal } from "@/components/share-to-story-modal";
 import { CommentsModal } from "@/components/comments-modal";
+import ShareSheetModal from "@/components/share-sheet-modal";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
@@ -98,6 +99,7 @@ export default function Community() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [sharePost, setSharePost] = useState<CommunityPostWithUser | null>(null);
   const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
+  const [shareSheetPost, setShareSheetPost] = useState<CommunityPostWithUser | null>(null);
   const lastTapRef = useRef<{ postId: number; time: number } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const pullStartY = useRef<number>(0);
@@ -303,7 +305,12 @@ export default function Community() {
     },
   });
 
-  const handleShare = async (post: CommunityPostWithUser) => {
+  const handleShare = (post: CommunityPostWithUser) => {
+    hapticFeedback('light');
+    setShareSheetPost(post);
+  };
+  
+  const handleShareNative = async (post: CommunityPostWithUser) => {
     hapticFeedback('light');
     const shareUrl = `${window.location.origin}/community?post=${post.id}`;
     const shareData = {
@@ -802,6 +809,27 @@ export default function Community() {
           </div>
         </SheetContent>
       </Sheet>
+      
+      <ShareSheetModal
+        isOpen={!!shareSheetPost}
+        onClose={() => setShareSheetPost(null)}
+        postId={shareSheetPost?.id || 0}
+        postUrl={`${window.location.origin}/community?post=${shareSheetPost?.id || 0}`}
+        content={shareSheetPost?.content || ''}
+        imageUrl={shareSheetPost?.media?.[0]?.mediaUrl}
+        onShareToStory={() => {
+          if (shareSheetPost) {
+            setSharePost(shareSheetPost);
+            setShareSheetPost(null);
+          }
+        }}
+        onSave={() => {
+          if (shareSheetPost) {
+            saveMutation.mutate(shareSheetPost.id);
+          }
+        }}
+        isSaved={shareSheetPost ? savedPosts.has(shareSheetPost.id) : false}
+      />
     </MobileLayout>
   );
 }

@@ -55,7 +55,7 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
       return { recommendation: r, tequila };
     })
     .filter((item) => item.tequila)
-    .slice(0, 4);
+    .slice(0, 6);
 
   if (isLoading) {
     return (
@@ -67,7 +67,7 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 px-4">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="bg-gray-100 rounded-xl h-48 animate-pulse" />
           ))}
         </div>

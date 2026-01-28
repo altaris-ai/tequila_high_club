@@ -431,6 +431,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch saved posts" });
     }
   });
+  
+  // Get user's saved posts with full post data
+  app.get("/api/community/saved/posts", async (req, res) => {
+    try {
+      const currentUserId = 1; // Would come from authentication
+      const savedPostIds = await storage.getSavedPosts(currentUserId);
+      
+      if (savedPostIds.length === 0) {
+        return res.json([]);
+      }
+      
+      // Fetch full post data for each saved post
+      const posts = await Promise.all(
+        savedPostIds.map(async (postId) => {
+          const post = await storage.getCommunityPost(postId);
+          return post;
+        })
+      );
+      
+      // Filter out nulls and format for frontend
+      const validPosts = posts.filter((post): post is NonNullable<typeof post> => post !== null).map(post => ({
+        id: post.id,
+        imageUrl: post.imageUrl,
+        likes: post.likes,
+        comments: post.comments,
+        content: post.content
+      }));
+      
+      res.json(validPosts);
+    } catch (error) {
+      console.error("Error fetching saved posts:", error);
+      res.status(500).json({ message: "Failed to fetch saved posts" });
+    }
+  });
+  
+  // Get user's liked posts with full post data
+  app.get("/api/community/liked/posts", async (req, res) => {
+    try {
+      const currentUserId = 1; // Would come from authentication
+      const likedPostIds = await storage.getLikedPosts(currentUserId);
+      
+      if (likedPostIds.length === 0) {
+        return res.json([]);
+      }
+      
+      // Fetch full post data for each liked post
+      const posts = await Promise.all(
+        likedPostIds.map(async (postId) => {
+          const post = await storage.getCommunityPost(postId);
+          return post;
+        })
+      );
+      
+      // Filter out nulls and format for frontend
+      const validPosts = posts.filter((post): post is NonNullable<typeof post> => post !== null).map(post => ({
+        id: post.id,
+        imageUrl: post.imageUrl,
+        likes: post.likes,
+        comments: post.comments,
+        content: post.content
+      }));
+      
+      res.json(validPosts);
+    } catch (error) {
+      console.error("Error fetching liked posts:", error);
+      res.status(500).json({ message: "Failed to fetch liked posts" });
+    }
+  });
 
   // Create community post
   app.post("/api/community/posts", async (req, res) => {

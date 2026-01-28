@@ -237,6 +237,12 @@ export interface IStorage {
   getSavedPosts(userId: number): Promise<number[]>;
   isPostSaved(userId: number, postId: number): Promise<boolean>;
   
+  // Liked Posts
+  getLikedPosts(userId: number): Promise<number[]>;
+  
+  // Get single community post
+  getCommunityPost(postId: number): Promise<CommunityPost | null>;
+  
   // User Profiles
   getUserProfile(username: string): Promise<{
     id: number;
@@ -930,6 +936,10 @@ export class MemStorage implements IStorage {
   async toggleSavedPost(userId: number, postId: number): Promise<{ saved: boolean }> { return { saved: false }; }
   async getSavedPosts(userId: number): Promise<number[]> { return []; }
   async isPostSaved(userId: number, postId: number): Promise<boolean> { return false; }
+  async getLikedPosts(userId: number): Promise<number[]> { return []; }
+  async getCommunityPost(postId: number): Promise<CommunityPost | null> {
+    return this.communityPosts.get(postId) || null;
+  }
   async createPostComment(comment: InsertPostComment): Promise<PostComment> { throw new Error("Not implemented"); }
   async getUserProfile(username: string): Promise<any> { return null; }
   async getUserPosts(username: string): Promise<any[]> { return []; }
@@ -1386,6 +1396,22 @@ export class DatabaseStorage implements IStorage {
       .from(savedPosts)
       .where(and(eq(savedPosts.userId, userId), eq(savedPosts.postId, postId)));
     return !!result;
+  }
+  
+  async getLikedPosts(userId: number): Promise<number[]> {
+    const results = await db
+      .select({ postId: postLikes.postId })
+      .from(postLikes)
+      .where(eq(postLikes.userId, userId));
+    return results.map(r => r.postId);
+  }
+  
+  async getCommunityPost(postId: number): Promise<CommunityPost | null> {
+    const [result] = await db
+      .select()
+      .from(communityPosts)
+      .where(eq(communityPosts.id, postId));
+    return result || null;
   }
 
   async getUserProfile(username: string): Promise<{
