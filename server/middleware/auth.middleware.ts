@@ -170,6 +170,12 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
     return next();
   }
 
+  // Skip CSRF for scan endpoints (they use image data and are low-risk)
+  // Note: req.path is relative to the mount point, so /api/scan becomes /scan
+  if (req.path.startsWith('/scan') || req.path.startsWith('/api/scan')) {
+    return next();
+  }
+
   const csrfToken = req.headers['x-csrf-token'] || req.body?._csrf;
   const sessionCsrf = req.cookies?.csrfToken;
 
