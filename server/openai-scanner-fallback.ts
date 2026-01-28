@@ -131,55 +131,59 @@ YOU MUST RESPOND WITH ONLY THIS JSON (no other text):
       throw new Error('No response from OpenAI');
     }
 
+    console.log('OpenAI raw response:', textContent.substring(0, 500));
+
     // Try to extract JSON from the response (handle various formats)
     let parsed;
+    
+    // First try: direct parse (if response is pure JSON)
     try {
-      // First try: find JSON block with regex
-      const jsonMatch = textContent.match(/\{[\s\S]*?\}(?=\s*$|\s*[^{])/);
-      if (jsonMatch) {
-        // Clean up potential issues in JSON
-        let jsonStr = jsonMatch[0]
-          .replace(/[\r\n]+/g, ' ')
-          .replace(/,\s*}/g, '}')  // Remove trailing commas
-          .replace(/'/g, '"');     // Replace single quotes
-        parsed = JSON.parse(jsonStr);
-      }
-    } catch (firstParseError) {
-      console.log('First JSON parse attempt failed, trying alternative extraction...');
+      parsed = JSON.parse(textContent.trim());
+    } catch (e) {
+      // Not pure JSON, try extraction
     }
-
-    // Second try: extract JSON more aggressively
+    
+    // Second try: find JSON between first { and last }
     if (!parsed) {
       try {
         const startIdx = textContent.indexOf('{');
         const endIdx = textContent.lastIndexOf('}');
         if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
-          const jsonStr = textContent.slice(startIdx, endIdx + 1);
+          let jsonStr = textContent.slice(startIdx, endIdx + 1);
+          // Clean up common issues
+          jsonStr = jsonStr.replace(/,\s*}/g, '}').replace(/,\s*]/g, ']');
           parsed = JSON.parse(jsonStr);
         }
-      } catch (secondParseError) {
-        console.log('Second JSON parse attempt failed');
+      } catch (e) {
+        console.log('JSON extraction failed, trying regex...');
       }
     }
-
+    
+    // Third try: extract key values using regex
     if (!parsed) {
-      // Try to extract brand name from text if JSON parsing failed completely
-      console.log('JSON parsing failed, attempting text extraction');
-      const brandMatch = textContent.match(/brand["\s:]+([A-Za-z0-9\s]+)/i);
+      console.log('Attempting regex extraction from response');
+      const brandMatch = textContent.match(/"brand"\s*:\s*"([^"]+)"/i);
+      const typeMatch = textContent.match(/"type"\s*:\s*"([^"]+)"/i);
+      const nomMatch = textContent.match(/"nom"\s*:\s*"?(\d{4})"?/i);
+      const confMatch = textContent.match(/"confidence"\s*:\s*([\d.]+)/i);
+      const reasonMatch = textContent.match(/"reasoning"\s*:\s*"([^"]+)"/i);
+      
       if (brandMatch) {
+        console.log('Regex extraction found brand:', brandMatch[1]);
         return {
-          brand: brandMatch[1].trim(),
+          brand: brandMatch[1],
           productLine: null,
-          type: null,
-          nom: null,
+          type: typeMatch ? typeMatch[1] as any : null,
+          nom: nomMatch ? nomMatch[1] : null,
           agavePercentage: null,
           bottleShape: null,
           labelColors: [],
           distinctiveFeatures: [],
-          confidence: 0.5,
-          reasoning: 'Extracted from text (JSON parse failed)'
+          confidence: confMatch ? parseFloat(confMatch[1]) : 0.7,
+          reasoning: reasonMatch ? reasonMatch[1] : 'Extracted via regex'
         };
       }
+      
       return createEmptyVisionResult('Failed to parse AI response');
     }
     
