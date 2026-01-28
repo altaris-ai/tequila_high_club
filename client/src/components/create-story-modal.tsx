@@ -174,6 +174,20 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     };
   }, [mediaPreview]);
 
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -182,7 +196,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black z-50 flex flex-col"
+        className="fixed inset-0 bg-black z-50 flex flex-col overscroll-contain touch-none"
+        onTouchMove={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
           <button onClick={handleClose} className="text-white p-2">
@@ -329,7 +344,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 </button>
               </div>
               
-              <div className="flex-1 overflow-y-auto p-1">
+              <div className="flex-1 overflow-y-auto p-1 touch-auto overscroll-contain" onTouchMove={(e) => e.stopPropagation()}>
                 <div className="grid grid-cols-3 gap-1">
                   <motion.button
                     onClick={() => {
