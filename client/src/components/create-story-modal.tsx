@@ -349,21 +349,21 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       };
                       input.click();
                     }}
-                    className="aspect-square bg-[#1a1a1a] flex items-center justify-center border border-white/10"
+                    className="aspect-[9/16] bg-[#1a1a1a] flex items-center justify-center border border-white/10 rounded-sm"
                     whileTap={{ scale: 0.95 }}
                   >
                     <Camera className="w-10 h-10 text-white/70" />
                   </motion.button>
                   
                   {[
-                    "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1560024802-8fdf77caec43?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1516594798947-e65505dbb29d?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1609951651556-5334e2706168?w=200&h=200&fit=crop",
-                    "https://images.unsplash.com/photo-1587620962725-abab7fe55159?w=200&h=200&fit=crop",
+                    "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1560024802-8fdf77caec43?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1516594798947-e65505dbb29d?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1609951651556-5334e2706168?w=180&h=320&fit=crop",
+                    "https://images.unsplash.com/photo-1587620962725-abab7fe55159?w=180&h=320&fit=crop",
                   ].map((imgUrl, idx) => (
                     <motion.button
                       key={idx}
@@ -378,7 +378,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                             hapticFeedback('light');
                           });
                       }}
-                      className="aspect-square overflow-hidden"
+                      className="aspect-[9/16] overflow-hidden rounded-sm"
                       whileTap={{ scale: 0.95 }}
                     >
                       <img src={imgUrl} alt="" className="w-full h-full object-cover" />
