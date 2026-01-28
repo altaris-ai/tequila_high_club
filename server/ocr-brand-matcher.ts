@@ -133,10 +133,14 @@ export async function ocrBrandMatcherScan(imageBase64: string): Promise<ScanResu
   console.log('OCR extracted', ocrTexts.length, 'text segments');
   console.log('First 20 texts:', ocrTexts.slice(0, 20));
   
-  // If no text detected, try iconic bottle pattern matching
-  if (ocrTexts.length === 0) {
-    console.log('No text found, trying iconic bottle pattern matching...');
-    const iconicMatch = matchIconicBottle(visionResult.labels);
+  // Check for iconic bottle pattern matching FIRST
+  // This catches bottles like Clase Azul that are identified by design, not text
+  const iconicMatch = matchIconicBottle(visionResult.labels);
+  
+  // If no text detected OR minimal text (noise), try iconic bottle pattern matching
+  if (ocrTexts.length <= 1 || iconicMatch) {
+    console.log('Minimal text found, trying iconic bottle pattern matching...');
+    console.log('Labels detected:', visionResult.labels);
     
     if (iconicMatch) {
       console.log('Iconic bottle match found:', iconicMatch.brandName);
