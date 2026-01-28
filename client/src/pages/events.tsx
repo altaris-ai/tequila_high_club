@@ -55,10 +55,10 @@ function EventCard({ event }: { event: Event }) {
   return (
     <Link href={`/events/${event.id}`}>
       <motion.div 
-        className="relative rounded-2xl overflow-hidden bg-gray-900 cursor-pointer group"
+        className="relative rounded-xl overflow-hidden bg-gray-900 cursor-pointer group"
         whileTap={{ scale: 0.98 }}
       >
-        <div className="aspect-[4/5] relative">
+        <div className="aspect-[16/9] relative">
           {event.coverImage ? (
             <img 
               src={event.coverImage} 
@@ -67,46 +67,41 @@ function EventCard({ event }: { event: Event }) {
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-brand-red to-orange-600 flex items-center justify-center">
-              <Calendar className="w-16 h-16 text-white/30" />
+              <Calendar className="w-12 h-12 text-white/30" />
             </div>
           )}
           
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
           
-          <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-sm rounded-lg px-2.5 py-1.5 text-white text-xs font-medium">
+          <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm rounded-lg px-2 py-1 text-white text-xs font-medium">
             {format(eventDate, "EEE M/d")} · {formatEventTime(event.eventDate)}
           </div>
           
           {event.isPrivate && (
-            <div className="absolute top-3 right-3 bg-white/20 backdrop-blur-sm rounded-lg px-2 py-1 text-white text-[10px] font-medium uppercase tracking-wide">
+            <div className="absolute top-2 right-2 bg-white/20 backdrop-blur-sm rounded-lg px-2 py-1 text-white text-[10px] font-medium uppercase tracking-wide">
               Private
             </div>
           )}
           
           {isPast && (
-            <div className="absolute bottom-16 left-3 right-3">
-              <div className="bg-green-600/90 backdrop-blur-sm rounded-full px-3 py-2 flex items-center gap-2">
-                <span className="text-xl">🤙</span>
-                <div>
-                  <p className="text-white text-sm font-semibold">Event Ended</p>
-                </div>
-              </div>
+            <div className="absolute top-2 right-2 bg-green-600/90 backdrop-blur-sm rounded-lg px-2 py-1 text-white text-[10px] font-medium">
+              Ended
             </div>
           )}
-        </div>
-        
-        <div className="p-4 bg-black">
-          <h3 className="text-white font-bold text-lg mb-1 truncate">{event.title}</h3>
-          <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <span>Hosted by</span>
-            {event.hostAvatar ? (
-              <img src={event.hostAvatar} alt={event.hostName} className="w-5 h-5 rounded-full" />
-            ) : (
-              <div className="w-5 h-5 rounded-full bg-brand-red flex items-center justify-center text-white text-[10px] font-bold">
-                {event.hostName[0]}
-              </div>
-            )}
-            <span className="text-white">{event.hostName}</span>
+          
+          <div className="absolute bottom-0 left-0 right-0 p-3">
+            <h3 className="text-white font-bold text-base mb-1 truncate">{event.title}</h3>
+            <div className="flex items-center gap-2 text-gray-300 text-xs">
+              <span>Hosted by</span>
+              {event.hostAvatar ? (
+                <img src={event.hostAvatar} alt={event.hostName} className="w-4 h-4 rounded-full" />
+              ) : (
+                <div className="w-4 h-4 rounded-full bg-brand-red flex items-center justify-center text-white text-[8px] font-bold">
+                  {event.hostName[0]}
+                </div>
+              )}
+              <span className="text-white">{event.hostName}</span>
+            </div>
           </div>
         </div>
       </motion.div>
