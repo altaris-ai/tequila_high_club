@@ -17,6 +17,8 @@ export default function Scan() {
   const [selectedPlan, setSelectedPlan] = useState<"annual" | "monthly">("annual");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [needsTapToStart, setNeedsTapToStart] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -31,70 +33,119 @@ export default function Scan() {
         return;
       }
 
-      const constraints: MediaStreamConstraints = {
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
+      // Try multiple constraint configurations for maximum compatibility
+      const constraintsList: MediaStreamConstraints[] = [
+        // Preferred: rear camera with reasonable resolution
+        {
+          video: {
+            facingMode: { exact: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
         },
-        audio: false,
-      };
+        // Fallback 1: rear camera, any resolution
+        {
+          video: { facingMode: "environment" },
+          audio: false,
+        },
+        // Fallback 2: any camera
+        {
+          video: true,
+          audio: false,
+        },
+      ];
 
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
-      } catch (firstError) {
-        // Fallback to simpler constraints
-        console.log("Trying simpler camera constraints...");
-        stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: "environment" }, 
-          audio: false 
-        });
+      let stream: MediaStream | null = null;
+      let lastError: Error | null = null;
+
+      for (const constraints of constraintsList) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          break; // Success, exit loop
+        } catch (err) {
+          lastError = err as Error;
+          console.log("Camera constraint failed, trying next...", err);
+        }
+      }
+
+      if (!stream) {
+        throw lastError || new Error("Failed to access camera");
       }
 
       streamRef.current = stream;
       setCameraStream(stream);
       setCameraError(null);
 
-      // Wait for video element to be ready
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.setAttribute('playsinline', 'true');
-        videoRef.current.setAttribute('webkit-playsinline', 'true');
-        
-        // Handle video play with retry
-        const playVideo = async () => {
-          try {
-            await videoRef.current?.play();
-          } catch (playError) {
-            console.log("Video play failed, retrying...", playError);
-            // Retry after a short delay
-            setTimeout(async () => {
-              try {
-                await videoRef.current?.play();
-              } catch (retryError) {
-                console.error("Video play retry failed:", retryError);
+      // Attach stream to video element with iOS-specific handling
+      const attachStream = () => {
+        if (videoRef.current) {
+          // Set attributes before setting srcObject for iOS
+          videoRef.current.setAttribute('playsinline', 'true');
+          videoRef.current.setAttribute('webkit-playsinline', 'true');
+          videoRef.current.setAttribute('muted', 'true');
+          videoRef.current.muted = true;
+          
+          videoRef.current.srcObject = stream;
+          
+          // Track if video plays successfully
+          videoRef.current.onplaying = () => {
+            console.log("Camera video is now playing");
+            setVideoPlaying(true);
+            setNeedsTapToStart(false);
+          };
+          
+          // Multiple play attempts for iOS reliability
+          const attemptPlay = async (attempt = 1) => {
+            if (!videoRef.current) return;
+            
+            try {
+              await videoRef.current.play();
+              console.log("Camera video playing on attempt", attempt);
+              setVideoPlaying(true);
+              setNeedsTapToStart(false);
+            } catch (playError: any) {
+              console.log("Play attempt", attempt, "failed:", playError);
+              // iOS autoplay restriction - need user gesture
+              if (playError.name === 'NotAllowedError' || playError.name === 'AbortError') {
+                console.log("iOS autoplay blocked - showing tap to start");
+                setNeedsTapToStart(true);
+              } else if (attempt < 3) {
+                setTimeout(() => attemptPlay(attempt + 1), 200);
               }
-            }, 100);
+            }
+          };
+          
+          // Wait for video to be ready, then play
+          videoRef.current.onloadedmetadata = () => {
+            attemptPlay();
+          };
+          
+          // Also try after canplay event (more reliable on some iOS versions)
+          videoRef.current.oncanplay = () => {
+            attemptPlay();
+          };
+          
+          // Immediate attempt in case already ready
+          if (videoRef.current.readyState >= 2) {
+            attemptPlay();
           }
-        };
-        
-        // Wait for loadedmetadata before playing
-        videoRef.current.onloadedmetadata = () => {
-          playVideo();
-        };
-        
-        // Also try playing immediately in case metadata is already loaded
-        playVideo();
-      }
+        }
+      };
+
+      // Use requestAnimationFrame for DOM timing
+      requestAnimationFrame(attachStream);
+      
     } catch (error: any) {
       console.error("Camera error:", error);
       if (error.name === 'NotAllowedError') {
-        setCameraError("Camera permission denied. Please allow camera access.");
+        setCameraError("Camera permission denied. Please allow camera access in your browser settings.");
       } else if (error.name === 'NotFoundError') {
         setCameraError("No camera found on this device.");
       } else if (error.name === 'NotReadableError') {
         setCameraError("Camera is in use by another app.");
+      } else if (error.name === 'OverconstrainedError') {
+        setCameraError("Camera doesn't support required settings.");
       } else {
         setCameraError("Camera not available. Try uploading a photo instead.");
       }
@@ -290,13 +341,50 @@ export default function Scan() {
       {/* Camera View */}
       <div className="flex-1 relative overflow-hidden">
         {cameraStream ? (
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="absolute inset-0 w-full h-full object-cover"
-          />
+          <>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              onClick={() => {
+                // iOS user gesture - try to play video on tap
+                if (videoRef.current && !videoPlaying) {
+                  videoRef.current.play()
+                    .then(() => {
+                      setVideoPlaying(true);
+                      setNeedsTapToStart(false);
+                    })
+                    .catch(console.error);
+                }
+              }}
+            />
+            {/* iOS Tap to Start Overlay */}
+            {needsTapToStart && !videoPlaying && (
+              <div 
+                className="absolute inset-0 flex items-center justify-center bg-black/50 z-10"
+                onClick={() => {
+                  if (videoRef.current) {
+                    videoRef.current.play()
+                      .then(() => {
+                        setVideoPlaying(true);
+                        setNeedsTapToStart(false);
+                      })
+                      .catch(console.error);
+                  }
+                }}
+              >
+                <motion.button
+                  className="px-8 py-4 bg-white text-black rounded-full font-semibold flex items-center gap-2 shadow-lg"
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Camera className="w-6 h-6" />
+                  Tap to Start Camera
+                </motion.button>
+              </div>
+            )}
+          </>
         ) : cameraError ? (
           <div className="absolute inset-0 flex items-center justify-center bg-gray-900">
             <div className="text-center text-white p-6">

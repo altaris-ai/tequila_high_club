@@ -1693,28 +1693,42 @@ Respond ONLY with valid JSON in this exact format:
       }
 
       let result;
+      const scanErrors: string[] = [];
       
-      // Priority: Google Vision (best OCR) > OpenAI > Anthropic
-      // Google Vision + OpenAI hybrid provides best accuracy
-      if (process.env.GOOGLE_API_KEY && process.env.OPENAI_API_KEY) {
+      // Helper function to add timeout to promises
+      const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, name: string): Promise<T> => {
+        return Promise.race([
+          promise,
+          new Promise<T>((_, reject) => 
+            setTimeout(() => reject(new Error(`${name} timed out after ${timeoutMs}ms`)), timeoutMs)
+          )
+        ]);
+      };
+      
+      // Priority: Google Vision + OpenAI hybrid (best OCR) > OpenAI only > Anthropic
+      // Google Vision provides superior OCR for label text extraction
+      if (!result && process.env.GOOGLE_API_KEY && process.env.OPENAI_API_KEY) {
         try {
           const { googleVisionScan } = await import('./google-vision-scanner');
-          console.log('Using Google Vision + AI hybrid scanner (best accuracy)...');
-          result = await googleVisionScan(primaryImage);
+          console.log('=== SCAN: Using Google Vision + OpenAI hybrid (primary) ===');
+          result = await withTimeout(googleVisionScan(primaryImage), 30000, 'Google Vision scan');
+          console.log('Google Vision scan successful:', result?.primaryMatch?.brand?.name || 'No match');
         } catch (googleError: any) {
-          console.log('Google Vision hybrid failed:', googleError.message);
-          // Fall through to OpenAI-only
+          console.error('Google Vision hybrid failed:', googleError.message);
+          scanErrors.push(`Google Vision: ${googleError.message}`);
         }
       }
       
-      // Fallback to OpenAI-only if Google Vision failed or unavailable
+      // Fallback: OpenAI only
       if (!result && process.env.OPENAI_API_KEY) {
         try {
           const { openAIScan } = await import('./openai-scanner-fallback');
-          console.log('Using OpenAI Vision scanner...');
-          result = await openAIScan(primaryImage);
+          console.log('=== SCAN: Using OpenAI Vision scanner (fallback) ===');
+          result = await withTimeout(openAIScan(primaryImage), 30000, 'OpenAI scan');
+          console.log('OpenAI scan successful:', result?.primaryMatch?.brand?.name || 'No match');
         } catch (openaiError: any) {
-          console.log('OpenAI scanner failed:', openaiError.message);
+          console.error('OpenAI scanner failed:', openaiError.message);
+          scanErrors.push(`OpenAI: ${openaiError.message}`);
         }
       }
       
@@ -1724,22 +1738,28 @@ Respond ONLY with valid JSON in this exact format:
           const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
           
           if (images && (images.front || images.back || images.full)) {
-            console.log('Using Anthropic multi-image scanner...');
-            result = await multiImageScan(images);
+            console.log('=== SCAN: Using Anthropic multi-image scanner (last resort) ===');
+            result = await withTimeout(multiImageScan(images), 25000, 'Anthropic multi-image scan');
           } else {
-            console.log('Using Anthropic scanner...');
-            result = await worldClassScan(image);
+            console.log('=== SCAN: Using Anthropic scanner (last resort) ===');
+            result = await withTimeout(worldClassScan(image), 25000, 'Anthropic scan');
           }
+          console.log('Anthropic scan successful:', result?.primaryMatch?.brand?.name || 'No match');
         } catch (anthropicError: any) {
-          console.log('Anthropic scanner failed:', anthropicError.message);
+          console.error('Anthropic scanner failed:', anthropicError.message);
+          scanErrors.push(`Anthropic: ${anthropicError.message}`);
         }
       }
       
-      // No scanner available
+      // No scanner available or all failed
       if (!result) {
+        console.error('All scanners failed:', scanErrors);
         return res.status(500).json({
           success: false,
-          message: "Scan failed - no result returned"
+          message: scanErrors.length > 0 
+            ? "Scan failed. Please try again with a clearer photo of the label."
+            : "No scan services available. Please try again later.",
+          errors: scanErrors
         });
       }
       

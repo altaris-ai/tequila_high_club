@@ -66,9 +66,9 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
             <h2 className="text-lg font-bold">For You</h2>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 px-4">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="bg-gray-100 rounded-xl h-48 animate-pulse" />
+        <div className="flex gap-3 px-4 overflow-x-auto scrollbar-hide pb-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex-shrink-0 w-[160px] bg-gray-100 dark:bg-gray-700 rounded-xl h-48 animate-pulse" />
           ))}
         </div>
       </section>
@@ -111,15 +111,15 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 px-4">
+        <div className="flex gap-3 px-4 overflow-x-auto scrollbar-hide pb-2">
           {recommendedTequilas.map(({ recommendation, tequila }) => (
             <Link key={recommendation.id} href={`/tequila/${tequila!.id}`}>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
-                <div className="relative bg-white p-3">
+              <div className="flex-shrink-0 w-[160px] bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow">
+                <div className="relative bg-white dark:bg-gray-800 p-3">
                   <img
                     src={tequila!.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400"}
                     alt={tequila!.name}
-                    className="w-full h-36 object-contain mx-auto"
+                    className="w-full h-28 object-contain mx-auto"
                   />
                   <div className="absolute top-2 right-2 bg-amber-500 text-white px-2 py-0.5 rounded-full text-xs font-medium flex items-center space-x-1">
                     <Sparkles className="w-3 h-3" />
@@ -128,9 +128,9 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
                 </div>
                 <div className="p-3">
                   <h3 className="font-semibold text-sm truncate">{tequila!.name}</h3>
-                  <p className="text-xs text-gray-500 truncate">{tequila!.brand}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{tequila!.brand}</p>
                   <div className="flex items-center justify-between mt-1.5">
-                    <span className="text-xs text-amber-600 font-medium">{tequila!.type}</span>
+                    <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{tequila!.type}</span>
                     {tequila!.rating > 0 && (
                       <div className="flex items-center space-x-0.5">
                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />

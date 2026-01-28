@@ -63,51 +63,56 @@ export interface ScanResult {
 
 export async function analyzeWithOpenAI(base64Image: string): Promise<VisionAnalysis> {
   try {
+    // Vivino-style approach: Focus on visible text and label details
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       max_tokens: 2048,
+      temperature: 0.1, // Low temperature for accuracy
       messages: [{
         role: "user",
         content: [
           {
             type: "text",
-            text: `You are a world-class tequila sommelier and bottle identification expert. Analyze this bottle image with extreme precision.
+            text: `You are a world-class tequila/mezcal bottle scanner like Vivino. Your task is to identify the bottle in this image.
 
-CRITICAL IDENTIFICATION POINTS:
-1. **Brand Name**: Look for the producer name prominently displayed. Common brands include:
-   Patrón, Don Julio, Clase Azul, Casamigos, Herradura, Jose Cuervo, Espolón, Fortaleza, 1800, 
-   Cazadores, Hornitos, El Tesoro, Milagro, Corralejo, Olmeca Altos, Tres Generaciones, 
-   Codigo 1530, Maestro Dobel, G4, Pasote, Arette, Ocho, Siete Leguas, Tapatio, Chinaco, 
-   Casa Noble, Riazul, Volcán de Mi Tierra, Cincoro, Teremana, Lobos 1707, DeLeón, Avión, 
-   Komos, Gran Centenario, El Mayor, Partida, Azuñia, Tierra Noble, Fuenteseca, ArteNOM, 
-   Tears of Llorona, Casa Dragones, Rey Sol, Don Nacho, Astral, Cimarron, Cabrito, Lunazul, 
-   El Jimador, and many more.
+STEP 1 - READ ALL TEXT ON THE LABEL:
+- Read every word you can see on the bottle label
+- Pay special attention to: brand names, product names, type indicators (Blanco, Reposado, Añejo, Extra Añejo, Cristalino, Joven, Mezcal)
+- Look for NOM numbers (format: NOM-####)
+- Note: Text may be in Spanish
 
-2. **Product Line**: The specific variant within the brand (e.g., "1942", "Real", "Selección Suprema")
+STEP 2 - IDENTIFY THE BRAND:
+Common tequila brands (prioritize exact matches):
+Patrón, Don Julio, Clase Azul, Casamigos, Herradura, Jose Cuervo, Espolón, Fortaleza, 1800, 
+Cazadores, Hornitos, El Tesoro, Milagro, Corralejo, Olmeca Altos, Tres Generaciones, 
+Codigo 1530, Corazon, Maestro Dobel, G4, Pasote, Arette, Ocho, Siete Leguas, Tapatio, Chinaco, 
+Casa Noble, Riazul, Volcán, Cincoro, Teremana, Lobos, DeLeón, Avión, Komos, Gran Centenario, 
+El Mayor, Partida, Azuñia, Tierra Noble, Fuenteseca, ArteNOM, Casa Dragones, Astral, Cimarron, 
+Cabrito, Lunazul, El Jimador, Tequila 818, Suerte, Tanteo, Cabo Wabo, Sauza, Rey Sol, Peligroso,
+Exotico, Pepe Lopez, Montezuma, Two Fingers, Agavero, Don Abraham, Chamucos, Casa Mexico, Rooster Rojo,
+Padre Azul, Espanita, Solento, Suavecito, Tierras, Alibre, Cascahuin, Volans, Mi Campo, Nosotros
 
-3. **Type Classification**:
-   - Blanco/Plata/Silver: Clear, unaged
-   - Reposado: Light gold, 2-12 months aging
-   - Añejo: Amber, 1-3 years aging
-   - Extra Añejo: Dark amber, 3+ years
-   - Cristalino: Clear but aged (filtered)
-   - Joven/Gold: Mixed
-   - Mezcal: Different spirit category
+STEP 3 - CLASSIFY THE TYPE:
+- Blanco/Plata/Silver = Clear, unaged (0 days)
+- Reposado = Light gold (2-12 months aged)
+- Añejo = Amber (1-3 years aged)
+- Extra Añejo = Dark amber (3+ years)
+- Cristalino = Clear but aged then filtered
+- Joven/Gold = Mixto or blend
+- Mezcal = Different agave spirit (look for "mezcal" on label)
 
-4. **NOM Number**: 4-digit code that identifies the distillery
-
-RESPOND IN THIS EXACT JSON FORMAT:
+YOU MUST RESPOND WITH ONLY THIS JSON (no other text):
 {
-  "brand": "Exact brand name or null",
-  "productLine": "Specific product/variant or null",
+  "brand": "Brand name from label or null if not readable",
+  "productLine": "Product variant name or null",
   "type": "Blanco|Reposado|Añejo|Extra Añejo|Cristalino|Joven|Mezcal or null",
-  "nom": "4-digit number only or null",
-  "agavePercentage": 100 or 51 or null,
-  "bottleShape": "standard|tall|short|decanter|skull|hand-painted|unique or null",
-  "labelColors": ["primary color", "secondary color"],
+  "nom": "4-digit NOM number only or null",
+  "agavePercentage": 100,
+  "bottleShape": "standard|tall|decanter|unique or null",
+  "labelColors": ["color1", "color2"],
   "distinctiveFeatures": ["feature1", "feature2"],
   "confidence": 0.0 to 1.0,
-  "reasoning": "Detailed explanation of identification"
+  "reasoning": "I read [TEXT FROM LABEL] and identified this as [BRAND] because..."
 }`
           },
           {
