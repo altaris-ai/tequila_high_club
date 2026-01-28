@@ -1714,23 +1714,29 @@ Respond ONLY with valid JSON in this exact format:
         ]);
       };
       
-      // Priority: Anthropic Claude (primary - no alcohol content restrictions) > OpenAI
-      // Note: OpenAI refuses to analyze alcohol bottles due to content policy
-      if (!result && process.env.ANTHROPIC_API_KEY) {
+      // Priority: Replit AI (uses Replit credits, no content restrictions) > Google Vision hybrid
+      if (!result && (process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY)) {
         try {
-          const { worldClassScan, multiImageScan } = await import('./world-class-scanner');
-          
-          if (images && (images.front || images.back || images.full)) {
-            console.log('=== SCAN: Using Anthropic Claude multi-image scanner (primary) ===');
-            result = await withTimeout(multiImageScan(images), 25000, 'Anthropic multi-image scan');
-          } else {
-            console.log('=== SCAN: Using Anthropic Claude scanner (primary) ===');
-            result = await withTimeout(worldClassScan(primaryImage), 25000, 'Anthropic scan');
-          }
-          console.log('Anthropic scan successful:', result?.primaryMatch?.brand?.name || 'No match');
-        } catch (anthropicError: any) {
-          console.error('Anthropic scanner failed:', anthropicError.message);
-          scanErrors.push(`Anthropic: ${anthropicError.message}`);
+          const { replitAIScan } = await import('./replit-ai-scanner');
+          console.log('=== SCAN: Using Replit AI scanner (primary) ===');
+          result = await withTimeout(replitAIScan(primaryImage), 30000, 'Replit AI scan');
+          console.log('Replit AI scan result:', result?.primaryMatch?.brand?.name || 'No match', 'confidence:', result?.primaryMatch?.confidence);
+        } catch (replitError: any) {
+          console.error('Replit AI scanner failed:', replitError.message);
+          scanErrors.push(`Replit AI: ${replitError.message}`);
+        }
+      }
+      
+      // Fallback: Google Vision + database matching
+      if (!result && process.env.GOOGLE_API_KEY) {
+        try {
+          const { googleVisionScan } = await import('./google-vision-scanner');
+          console.log('=== SCAN: Using Google Vision scanner (fallback) ===');
+          result = await withTimeout(googleVisionScan(primaryImage), 25000, 'Google Vision scan');
+          console.log('Google Vision scan result:', result?.primaryMatch?.brand?.name || 'No match');
+        } catch (googleError: any) {
+          console.error('Google Vision scanner failed:', googleError.message);
+          scanErrors.push(`Google Vision: ${googleError.message}`);
         }
       }
       
