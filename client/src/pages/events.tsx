@@ -132,7 +132,7 @@ function EventsListMobile() {
 
   return (
     <MobileLayout>
-      <div className="bg-black min-h-screen pb-24">
+      <div className="bg-purple-900 min-h-screen pb-24 -mt-20 pt-20">
         <header className="bg-purple-900 px-4 pt-4 pb-4">
           <div className="flex items-center justify-between mb-4">
             <Link href="/">
@@ -186,7 +186,7 @@ function EventsListMobile() {
           ) : (
             <>
 
-              <div className="space-y-20 mb-8">
+              <div className="space-y-8 mb-8">
                 {upcomingEvents.map((event) => (
                   <EventCard key={event.id} event={event} />
                 ))}
