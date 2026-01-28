@@ -69,7 +69,7 @@ export default function FeaturedTequilasScroll() {
               <div className="p-3">
                 <h3 className="font-semibold text-foreground text-sm mb-0.5 line-clamp-1">{tequila.name}</h3>
                 <p className="text-muted-foreground text-xs mb-1.5 line-clamp-1">{tequila.brand}</p>
-                <span className="badge-primary text-[10px]">{tequila.type}</span>
+                <span className="text-amber-700 dark:text-amber-400 text-[10px] font-medium">{tequila.type}</span>
               </div>
             </div>
           </Link>

@@ -177,7 +177,7 @@ function DesktopHome() {
                     <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
                     <p className="text-gray-500 text-xs truncate">{tequila.brand}</p>
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                      <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
                         {tequila.type}
                       </span>
                       {tequila.panelRating && (
@@ -408,7 +408,7 @@ function DesktopHome() {
                     <h3 className="font-semibold text-gray-900 text-sm md:text-base truncate">{tequila.name}</h3>
                     <p className="text-gray-500 text-xs md:text-sm truncate">{tequila.brand}</p>
                   </div>
-                  <span className="text-xs bg-amber-100 text-amber-800 px-2 md:px-3 py-1 rounded-full hidden md:block">
+                  <span className="text-xs text-amber-700 dark:text-amber-400 font-medium hidden md:block">
                     {tequila.type}
                   </span>
                   {tequila.panelRating && (
