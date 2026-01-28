@@ -242,8 +242,42 @@ export default function Scan() {
       ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const imageBase64 = canvas.toDataURL("image/jpeg", 0.92);
       
-      console.log('Captured image size:', imageBase64.length, 'chars');
+      console.log('=== CAMERA CAPTURE ===');
+      console.log('Canvas size:', canvas.width, 'x', canvas.height);
+      console.log('Image base64 length:', imageBase64.length, 'chars');
+      console.log('Image data prefix:', imageBase64.substring(0, 50));
+      
+      // Validate image size - should be at least 50KB of base64
+      if (imageBase64.length < 50000) {
+        console.error('Image too small! Length:', imageBase64.length);
+        toast({
+          title: "Image quality issue",
+          description: `Camera image too small (${Math.round(imageBase64.length/1000)}KB). Try gallery upload instead.`,
+          variant: "destructive",
+        });
+        setIsProcessing(false);
+        return;
+      }
+      
+      // Clear old data first
+      localStorage.removeItem("scannedImage");
       localStorage.setItem("scannedImage", imageBase64);
+      
+      // Verify it was stored correctly
+      const stored = localStorage.getItem("scannedImage");
+      console.log('Stored image length:', stored?.length, 'chars');
+      
+      if (stored?.length !== imageBase64.length) {
+        console.error('localStorage truncation! Original:', imageBase64.length, 'Stored:', stored?.length);
+        toast({
+          title: "Storage error",
+          description: "Image was truncated. Please try gallery upload instead.",
+          variant: "destructive",
+        });
+        setIsProcessing(false);
+        return;
+      }
+      
       localStorage.setItem("scanMode", scanMode);
       
       hapticSuccess();

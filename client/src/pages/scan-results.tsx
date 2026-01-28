@@ -91,12 +91,24 @@ export default function ScanResults() {
       return;
     }
     
+    console.log('=== SCAN RESULTS: STARTING SCAN ===');
+    console.log('uploadedImage from localStorage length:', uploadedImage.length, 'chars');
+    
+    // Validate image size - should be at least 50KB
+    if (uploadedImage.length < 50000) {
+      console.error('Image from localStorage is too small:', uploadedImage.length);
+      setError(`Image too small (${Math.round(uploadedImage.length/1000)}KB). Please take a new photo or use gallery upload.`);
+      setIsAnalyzing(false);
+      return;
+    }
+    
     setIsAnalyzing(true);
     setError(null);
     setAnalysisStep(0);
     
     try {
       const base64Content = uploadedImage.replace(/^data:image\/\w+;base64,/, '');
+      console.log('base64 content length after stripping prefix:', base64Content.length, 'chars');
       
       const response = await fetch('/api/scan/world-class', {
         method: 'POST',
