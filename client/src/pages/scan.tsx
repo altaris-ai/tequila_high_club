@@ -227,15 +227,22 @@ export default function Scan() {
 
     try {
       const canvas = document.createElement("canvas");
-      canvas.width = videoRef.current.videoWidth;
-      canvas.height = videoRef.current.videoHeight;
+      const videoWidth = videoRef.current.videoWidth || 1280;
+      const videoHeight = videoRef.current.videoHeight || 720;
+      
+      console.log('Camera capture dimensions:', videoWidth, 'x', videoHeight);
+      
+      // Ensure minimum canvas size for good OCR
+      canvas.width = Math.max(videoWidth, 640);
+      canvas.height = Math.max(videoHeight, 480);
       const ctx = canvas.getContext("2d");
       
       if (!ctx) throw new Error("Failed to get canvas context");
       
-      ctx.drawImage(videoRef.current, 0, 0);
-      const imageBase64 = canvas.toDataURL("image/jpeg", 0.8);
+      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+      const imageBase64 = canvas.toDataURL("image/jpeg", 0.92);
       
+      console.log('Captured image size:', imageBase64.length, 'chars');
       localStorage.setItem("scannedImage", imageBase64);
       localStorage.setItem("scanMode", scanMode);
       

@@ -1691,8 +1691,15 @@ Respond ONLY with valid JSON in this exact format:
     try {
       const { image, images } = req.body;
       
+      console.log('=== SCAN REQUEST RECEIVED ===');
+      console.log('req.body.image length:', image?.length || 0);
+      console.log('req.body.images:', images ? 'present' : 'not present');
+      
       // Determine primary image to use
       const primaryImage = image || images?.front || images?.back || images?.full;
+      
+      console.log('primaryImage length:', primaryImage?.length || 0);
+      console.log('primaryImage first 100 chars:', primaryImage?.substring(0, 100));
       
       if (!primaryImage) {
         return res.status(400).json({ 
