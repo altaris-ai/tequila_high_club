@@ -469,46 +469,6 @@ export default function ScanResults() {
                 </div>
               </section>
 
-              {/* Alternatives Section */}
-              {scanResult.alternatives && scanResult.alternatives.length > 0 && (
-                <section className="px-4 mb-6">
-                  <h3 className="font-semibold text-gray-900 mb-3">Not the right one? Try these:</h3>
-                  <div className="space-y-2">
-                    {scanResult.alternatives.map((alt, index) => (
-                      <motion.button
-                        key={alt.id}
-                        onClick={() => handleSelectAlternative(alt)}
-                        className="w-full bg-gray-50 hover:bg-gray-100 rounded-xl p-3 flex items-center gap-3 text-left transition-colors"
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: index * 0.1 }}
-                        whileTap={{ scale: 0.98 }}
-                      >
-                        <div className="w-12 h-16 bg-gray-200 rounded-lg overflow-hidden flex-shrink-0">
-                          {alt.imageUrl && (
-                            <img 
-                              src={alt.imageUrl} 
-                              alt={alt.brandName}
-                              className="w-full h-full object-cover"
-                            />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 truncate">{alt.brandName}</p>
-                          <p className="text-sm text-gray-500 truncate">{alt.type}</p>
-                          <p className="text-xs text-gray-400">{alt.matchReason}</p>
-                        </div>
-                        <div className="text-right flex-shrink-0">
-                          <span className={`font-semibold ${getConfidenceColor(alt.confidence)}`}>
-                            {alt.confidence}%
-                          </span>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-gray-400" />
-                      </motion.button>
-                    ))}
-                  </div>
-                </section>
-              )}
 
               {/* Wrong match? Manual search */}
               {feedbackGiven === 'wrong' && (
@@ -556,29 +516,6 @@ export default function ScanResults() {
                       </div>
                     )}
 
-                    {/* Show alternatives if any */}
-                    {scanResult.alternatives && scanResult.alternatives.length > 0 && (
-                      <div className="mb-4">
-                        <p className="text-sm text-yellow-700 font-medium mb-2">Did you mean?</p>
-                        <div className="space-y-2">
-                          {scanResult.alternatives.slice(0, 3).map((alt) => (
-                            <button
-                              key={alt.id}
-                              onClick={() => handleSelectAlternative(alt)}
-                              className="w-full bg-white hover:bg-yellow-50 rounded-lg p-3 flex items-center justify-between text-left border border-yellow-200 transition-colors"
-                            >
-                              <div>
-                                <p className="font-medium text-gray-900">{alt.brandName}</p>
-                                <p className="text-xs text-gray-500">{alt.matchReason}</p>
-                              </div>
-                              <span className={`font-medium ${getConfidenceColor(alt.confidence)}`}>
-                                {alt.confidence}%
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                     
                     {/* Manual search */}
                     <div className="space-y-3">

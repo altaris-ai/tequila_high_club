@@ -72,9 +72,9 @@ function extractTequilaType(texts: string[]): string | null {
     { pattern: /cristalino/i, type: 'Cristalino' },
     { pattern: /reposado/i, type: 'Reposado' },
     { pattern: /a[nñ]ejo/i, type: 'Añejo' },
+    { pattern: /rosa/i, type: 'Rosa' },
     { pattern: /blanco|silver|plata/i, type: 'Blanco' },
     { pattern: /joven/i, type: 'Joven' },
-    { pattern: /rosa/i, type: 'Rosa' },
   ];
   
   for (const { pattern, type } of types) {
