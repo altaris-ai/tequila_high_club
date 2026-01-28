@@ -132,9 +132,9 @@ function EventsListMobile() {
 
   return (
     <MobileLayout>
-      <div className="bg-purple-900 min-h-screen pb-24">
-        <header className="bg-gradient-to-b from-purple-900 to-black px-4 pt-4 pb-6">
-          <div className="flex items-center justify-between mb-6">
+      <div className="bg-black min-h-screen pb-24">
+        <header className="bg-purple-900 px-4 pt-4 pb-4">
+          <div className="flex items-center justify-between mb-4">
             <Link href="/">
               <button className="text-white">
                 <ArrowLeft className="w-6 h-6" />
@@ -144,21 +144,37 @@ function EventsListMobile() {
             <div className="w-6" />
           </div>
           
-          <div className="text-center">
-            <h2 className="text-3xl font-bold text-white mb-2">
+          <div className="text-center mb-4">
+            <h2 className="text-2xl font-bold text-white mb-1">
               Upcoming Events
             </h2>
-            <p className="text-gray-400">
+            <p className="text-gray-300 text-sm">
               Exclusive parties, masterclasses & tastings
             </p>
           </div>
+          
+          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
+            {filterOptions.map(({ key, label }) => (
+              <button 
+                key={key}
+                onClick={() => setActiveFilter(key)}
+                className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                  activeFilter === key 
+                    ? "bg-white text-black" 
+                    : "bg-white/20 text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </header>
 
-        <main className="px-4">
+        <main className="px-4 pt-4 bg-black">
           {isLoading ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {[1, 2, 3].map(i => (
-                <div key={i} className="bg-gray-900 rounded-2xl h-80 animate-pulse" />
+                <div key={i} className="bg-gray-800 rounded-xl h-48 animate-pulse" />
               ))}
             </div>
           ) : upcomingEvents.length === 0 ? (
@@ -169,23 +185,8 @@ function EventsListMobile() {
             </div>
           ) : (
             <>
-              <div className="flex gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4">
-                {filterOptions.map(({ key, label }) => (
-                  <button 
-                    key={key}
-                    onClick={() => setActiveFilter(key)}
-                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                      activeFilter === key 
-                        ? "bg-white text-black" 
-                        : "bg-gray-800 text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
 
-              <div className="space-y-4 mb-8">
+              <div className="space-y-5 mb-8">
                 {upcomingEvents.map((event) => (
                   <EventCard key={event.id} event={event} />
                 ))}
