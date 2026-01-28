@@ -119,7 +119,7 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
       }
     }
     
-    return [...new Set(texts)];
+    return Array.from(new Set(texts));
   } catch (error) {
     console.error('Google Vision extraction error:', error);
     return [];
@@ -278,8 +278,8 @@ async function matchToDatabase(vision: VisionAnalysis, ocrTexts: string[]): Prom
   primaryMatch: any;
   alternatives: any[];
 }> {
-  const allBrands = await storage.getAllBrands();
-  const allTequilas = await storage.getAllTequilas();
+  const allBrands = await storage.getBrands();
+  const allTequilas = await storage.getTequilas();
   
   let bestMatch: any = null;
   let bestScore = 0;
