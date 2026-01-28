@@ -128,11 +128,70 @@ function extractNOM(texts: string[]): string | null {
 export async function ocrBrandMatcherScan(imageBase64: string): Promise<ScanResult> {
   console.log('=== OCR Brand Matcher Starting ===');
   
-  const ocrTexts = await extractTextWithGoogleVision(imageBase64);
+  const visionResult = await extractWithGoogleVision(imageBase64);
+  const ocrTexts = visionResult.texts;
   console.log('OCR extracted', ocrTexts.length, 'text segments');
   console.log('First 20 texts:', ocrTexts.slice(0, 20));
   
+  // If no text detected, try iconic bottle pattern matching
   if (ocrTexts.length === 0) {
+    console.log('No text found, trying iconic bottle pattern matching...');
+    const iconicMatch = matchIconicBottle(visionResult.labels);
+    
+    if (iconicMatch) {
+      console.log('Iconic bottle match found:', iconicMatch.brandName);
+      
+      // Look up the brand in database
+      const matchedBrands = await db.select().from(brands)
+        .where(sql`LOWER(name) = LOWER(${iconicMatch.brandName}) AND status = 'In Production'`);
+      
+      if (matchedBrands.length > 0) {
+        const matchedBrand = matchedBrands[0];
+        const brandTequilas = await db.select().from(tequilas).where(sql`brand_id = ${matchedBrand.id}`);
+        
+        let matchedTequila = brandTequilas[0];
+        if (iconicMatch.type && brandTequilas.length > 0) {
+          const typeMatch = brandTequilas.find(t => 
+            normalizeText(t.type || '').includes(normalizeText(iconicMatch.type!))
+          );
+          if (typeMatch) matchedTequila = typeMatch;
+        }
+        
+        return {
+          success: true,
+          primaryMatch: {
+            found: true,
+            confidence: 85,
+            brand: {
+              id: matchedBrand.id,
+              name: matchedBrand.name,
+              nom: matchedBrand.nom,
+              region: matchedBrand.region,
+              imageUrl: matchedBrand.imageUrl
+            },
+            tequila: matchedTequila ? {
+              id: matchedTequila.id,
+              name: matchedTequila.name,
+              type: matchedTequila.type,
+              rating: matchedTequila.rating,
+              imageUrl: matchedTequila.imageUrl
+            } : undefined
+          },
+          alternatives: [],
+          visionAnalysis: { 
+            brand: iconicMatch.brandName, 
+            type: iconicMatch.type || null, 
+            nom: matchedBrand.nom, 
+            confidence: 85, 
+            reasoning: 'Identified by distinctive bottle design' 
+          },
+          imageQuality: { score: 90, issues: [], suggestions: [] },
+          detectedText: ['(Identified by bottle design)'],
+          message: `Identified ${iconicMatch.brandName} by its iconic bottle design`
+        };
+      }
+    }
+    
     return {
       success: false,
       primaryMatch: { found: false, confidence: 0 },
@@ -275,12 +334,39 @@ export async function ocrBrandMatcherScan(imageBase64: string): Promise<ScanResu
   };
 }
 
-async function extractTextWithGoogleVision(imageBase64: string): Promise<string[]> {
+// Iconic bottles that can be identified by visual patterns instead of text
+const ICONIC_BOTTLE_PATTERNS: { brandName: string; patterns: string[][]; type?: string }[] = [
+  {
+    brandName: 'Clase Azul',
+    patterns: [
+      ['blue and white pottery', 'porcelain'],
+      ['blue and white pottery', 'vase'],
+      ['porcelain', 'blue'],
+      ['talavera'],
+      ['ceramic', 'blue'],
+    ],
+    type: 'Reposado'
+  },
+  {
+    brandName: 'Don Julio 1942',
+    patterns: [
+      ['amber', 'glass bottle'],
+    ],
+  },
+];
+
+interface VisionResult {
+  texts: string[];
+  labels: string[];
+  logos: string[];
+}
+
+async function extractWithGoogleVision(imageBase64: string): Promise<VisionResult> {
   const apiKey = process.env.GOOGLE_API_KEY;
   
   if (!apiKey) {
     console.log('No Google API key available');
-    return [];
+    return { texts: [], labels: [], logos: [] };
   }
   
   try {
@@ -302,7 +388,8 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
             image: { content: base64Data },
             features: [
               { type: 'TEXT_DETECTION', maxResults: 100 },
-              { type: 'LOGO_DETECTION', maxResults: 20 }
+              { type: 'LOGO_DETECTION', maxResults: 20 },
+              { type: 'LABEL_DETECTION', maxResults: 20 }
             ]
           }]
         })
@@ -315,7 +402,7 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
     
     if (!response.ok) {
       console.error('Google Vision API error:', responseText);
-      return [];
+      return { texts: [], labels: [], logos: [] };
     }
     
     const data = JSON.parse(responseText);
@@ -323,10 +410,12 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
     
     if (result?.error) {
       console.error('Google Vision returned error:', result.error);
-      return [];
+      return { texts: [], labels: [], logos: [] };
     }
     
     const texts: string[] = [];
+    const labels: string[] = [];
+    const logos: string[] = [];
     
     if (result?.textAnnotations) {
       for (const annotation of result.textAnnotations) {
@@ -339,14 +428,51 @@ async function extractTextWithGoogleVision(imageBase64: string): Promise<string[
     if (result?.logoAnnotations) {
       for (const logo of result.logoAnnotations) {
         if (logo.description) {
+          logos.push(logo.description);
           texts.push(logo.description);
         }
       }
     }
     
-    return Array.from(new Set(texts));
+    if (result?.labelAnnotations) {
+      for (const label of result.labelAnnotations) {
+        if (label.description && label.score > 0.5) {
+          labels.push(label.description.toLowerCase());
+        }
+      }
+    }
+    
+    console.log('Detected labels:', labels.slice(0, 10));
+    
+    return { 
+      texts: Array.from(new Set(texts)),
+      labels,
+      logos
+    };
   } catch (error) {
     console.error('Google Vision extraction error:', error);
-    return [];
+    return { texts: [], labels: [], logos: [] };
   }
+}
+
+function matchIconicBottle(labels: string[]): { brandName: string; type?: string } | null {
+  const labelSet = new Set(labels.map(l => l.toLowerCase()));
+  
+  for (const iconic of ICONIC_BOTTLE_PATTERNS) {
+    for (const pattern of iconic.patterns) {
+      const allMatch = pattern.every(p => 
+        labels.some(l => l.toLowerCase().includes(p))
+      );
+      if (allMatch) {
+        console.log('Matched iconic bottle pattern:', iconic.brandName, 'via', pattern);
+        return { brandName: iconic.brandName, type: iconic.type };
+      }
+    }
+  }
+  return null;
+}
+
+async function extractTextWithGoogleVision(imageBase64: string): Promise<string[]> {
+  const result = await extractWithGoogleVision(imageBase64);
+  return result.texts;
 }
