@@ -17,7 +17,7 @@ export function RouteGuard({ children }: RouteGuardProps) {
     if (isWeb && !isRouteAllowedOnWeb(location)) {
       const featureMap: Record<string, string> = {
         '/scan': 'Bottle Scanner',
-        '/community': 'Community',
+        '/club': 'Club',
         '/profile': 'Profile',
         '/collection': 'My Collection',
         '/wishlist': 'Wishlist',

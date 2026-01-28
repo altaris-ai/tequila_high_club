@@ -190,7 +190,7 @@ export default function ClubProfilePreview() {
       <main className="pb-20 bg-white dark:bg-gray-900 min-h-screen">
         <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
-            <Link href="/community">
+            <Link href="/club">
               <motion.button whileTap={{ scale: 0.9 }} className="p-1">
                 <ArrowLeft className="w-6 h-6 text-gray-900 dark:text-white" />
               </motion.button>

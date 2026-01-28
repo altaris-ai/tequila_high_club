@@ -240,7 +240,7 @@ export default function SendShot() {
         title: "Shot Sent!",
         description: `Your gift is on its way! Code: ${data.redemptionCode}`,
       });
-      setLocation("/community");
+      setLocation("/club");
     },
     onError: () => {
       toast({
@@ -280,7 +280,7 @@ export default function SendShot() {
       <div className="min-h-screen bg-gray-50 pb-20">
         <header className="bg-white shadow-sm sticky top-0 z-30">
           <div className="flex items-center justify-between p-4">
-            <Link href="/community">
+            <Link href="/club">
               <button className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
                 <ArrowLeft className="w-5 h-5 text-gray-700" />
               </button>

@@ -23,7 +23,7 @@ export default function CommunitySection() {
         <div className="px-4 mb-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
-            <Link href="/community">
+            <Link href="/club">
               <button className="brand-red font-semibold text-sm">Join Discussion</button>
             </Link>
           </div>
@@ -64,7 +64,7 @@ export default function CommunitySection() {
         <div className="px-4 mb-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
-            <Link href="/community">
+            <Link href="/club">
               <button className="brand-red font-semibold text-sm">Join Discussion</button>
             </Link>
           </div>
@@ -83,7 +83,7 @@ export default function CommunitySection() {
       <div className="px-4 mb-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
-          <Link href="/community">
+          <Link href="/club">
             <button className="brand-red font-semibold text-sm">Join Discussion</button>
           </Link>
         </div>
@@ -101,7 +101,7 @@ export default function CommunitySection() {
           const isVideo = mediaItem?.mediaType === 'video' || mediaUrl?.includes('.mp4') || mediaUrl?.includes('.mov');
           
           return (
-            <Link key={post.id} href="/community">
+            <Link key={post.id} href="/club">
               <div className="flex-shrink-0 w-64 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
                 <div className="p-3">
                   <div className="flex items-center space-x-2 mb-3">

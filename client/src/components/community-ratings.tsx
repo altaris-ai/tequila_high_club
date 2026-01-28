@@ -112,9 +112,9 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
 
       {/* View More Button */}
       <div className="text-center pt-4">
-        <Link href="/community">
+        <Link href="/club">
           <button className="bg-gray-900 text-white px-6 py-2 rounded-full text-sm font-medium hover:bg-gray-800 transition-colors">
-            View All Community Posts
+            View All Club Posts
           </button>
         </Link>
       </div>

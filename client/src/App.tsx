@@ -24,7 +24,7 @@ import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Scan from "@/pages/scan";
 import ScanResults from "@/pages/scan-results";
-import Community from "@/pages/community";
+import Club from "@/pages/club";
 import Profile from "@/pages/profile";
 import Collection from "@/pages/collection";
 import Wishlist from "@/pages/wishlist";
@@ -72,7 +72,7 @@ function Router() {
       <Route path="/discover" component={Discover} />
       <Route path="/scan" component={Scan} />
       <Route path="/scan-results" component={ScanResults} />
-      <Route path="/community" component={Community} />
+      <Route path="/club" component={Club} />
       <Route path="/profile" component={Profile} />
       <Route path="/collection" component={Collection} />
       <Route path="/wishlist" component={Wishlist} />

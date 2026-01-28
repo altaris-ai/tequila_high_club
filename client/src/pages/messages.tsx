@@ -339,7 +339,7 @@ export default function Messages() {
         <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 z-10">
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
-              <Link href="/community">
+              <Link href="/club">
                 <Button variant="ghost" size="icon" className="h-8 w-8">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>

@@ -419,7 +419,7 @@ export default function ExplorePage() {
               <Users className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Follow More People</h3>
               <p className="text-gray-500 mb-4">Discover content from people you follow</p>
-              <Link href="/community" className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium inline-block">
+              <Link href="/club" className="bg-[#e05841] text-white px-6 py-3 rounded-xl font-medium inline-block">
                 Find People
               </Link>
             </div>

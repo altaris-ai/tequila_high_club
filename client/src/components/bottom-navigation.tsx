@@ -18,7 +18,7 @@ export default function BottomNavigation() {
     { path: "/", icon: Home, label: "Home" },
     { path: "/discover", icon: Search, label: "Discover" },
     { path: "/scan", icon: Camera, label: "Scan" },
-    { path: "/community", icon: Users, label: "Club" },
+    { path: "/club", icon: Users, label: "Club" },
     { path: "/profile", icon: User, label: "Profile" },
   ];
 

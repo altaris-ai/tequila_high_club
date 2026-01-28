@@ -23,7 +23,7 @@ const emptyStateContent: Record<EmptyStateType, {
     title: "No posts yet",
     description: "Start sharing your tequila journey with the community!",
     cta: "Create Your First Post",
-    ctaLink: "/community",
+    ctaLink: "/club",
     gradient: "from-amber-500 to-orange-500",
   },
   collection: {
@@ -55,7 +55,7 @@ const emptyStateContent: Record<EmptyStateType, {
     title: "Be the first to post",
     description: "Share your tequila experiences with 10,000+ enthusiasts",
     cta: "Create a Post",
-    ctaLink: "/community",
+    ctaLink: "/club",
     gradient: "from-brand-red to-amber-500",
   },
 };

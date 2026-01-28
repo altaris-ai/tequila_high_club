@@ -22,7 +22,7 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
   const [lastScrollY, setLastScrollY] = useState(0);
   const hasUnreadNotifications = true;
   const [location] = useLocation();
-  const isClubPage = location === '/community' || location === '/club';
+  const isClubPage = location === '/club';
 
   useEffect(() => {
     const handleScroll = () => {

@@ -317,7 +317,7 @@ function DesktopHome() {
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
             </div>
-            <Link href="/community" className="md:hidden">
+            <Link href="/club" className="md:hidden">
               <span className="text-brand-red text-sm font-semibold">See All</span>
             </Link>
           </div>

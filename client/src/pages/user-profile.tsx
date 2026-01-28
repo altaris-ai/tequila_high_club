@@ -139,7 +139,7 @@ export default function UserProfile() {
         <header className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
             <button 
-              onClick={() => setLocation('/community')}
+              onClick={() => setLocation('/club')}
               className="p-1"
             >
               <ArrowLeft className="w-6 h-6 text-gray-900 dark:text-white" />
