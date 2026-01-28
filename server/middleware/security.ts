@@ -59,8 +59,22 @@ export function sanitizeInputs(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
-function sanitizeString(input: string, maxLength: number = 10000): string {
+function sanitizeString(input: string, maxLength: number = 10000, fieldName?: string): string {
   if (typeof input !== 'string') return input;
+  
+  // Skip sanitization for base64 image data fields
+  // These are binary data that shouldn't be modified
+  const imageFieldNames = ['image', 'images', 'imageBase64', 'base64', 'photo', 'thumbnail'];
+  if (fieldName && imageFieldNames.includes(fieldName.toLowerCase())) {
+    // Only do minimal sanitization for images - remove null bytes
+    return input.replace(/\0/g, '');
+  }
+  
+  // Check if this looks like base64 image data (starts with common patterns)
+  if (input.length > 1000 && /^[A-Za-z0-9+/=]{1000,}$/.test(input.slice(0, 1000))) {
+    // Looks like base64 - skip truncation but remove null bytes
+    return input.replace(/\0/g, '');
+  }
   
   let sanitized = input;
   
@@ -92,11 +106,11 @@ function sanitizeObject(obj: any, depth: number = 0): void {
     }
     
     if (typeof obj[key] === 'string') {
-      obj[key] = sanitizeString(obj[key]);
+      obj[key] = sanitizeString(obj[key], 10000, key);
     } else if (Array.isArray(obj[key])) {
       for (let i = 0; i < obj[key].length; i++) {
         if (typeof obj[key][i] === 'string') {
-          obj[key][i] = sanitizeString(obj[key][i]);
+          obj[key][i] = sanitizeString(obj[key][i], 10000, key);
         } else if (typeof obj[key][i] === 'object' && obj[key][i] !== null) {
           sanitizeObject(obj[key][i], depth + 1);
         }
