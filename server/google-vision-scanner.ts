@@ -1,4 +1,6 @@
 import { storage } from './storage';
+import { analyzeImageQuality } from './image-quality-analyzer';
+import { findBestBrandMatch } from './brand-matcher';
 
 interface VisionAnalysis {
   brand: string | null;
@@ -33,25 +35,68 @@ interface ScanResult {
 }
 
 export async function googleVisionScan(imageBase64: string): Promise<ScanResult> {
-  console.log('Starting Google Vision + AI hybrid scan...');
+  console.log('Starting World-Class Google Vision + AI hybrid scan...');
   
+  // Step 1: Analyze image quality first
+  const imageQuality = await analyzeImageQuality(imageBase64);
+  console.log('Image quality score:', imageQuality.score, 'Issues:', imageQuality.issues);
+  
+  // Step 2: Extract text with Google Vision OCR
   const ocrTexts = await extractTextWithGoogleVision(imageBase64);
   console.log('Google Vision OCR extracted texts:', ocrTexts.slice(0, 15));
   
+  // Step 3: Analyze with AI (enhanced prompts)
   const visionAnalysis = await analyzeWithAI(imageBase64, ocrTexts);
   console.log('AI analysis result:', visionAnalysis.brand, visionAnalysis.productLine);
   
-  const matchResult = await matchToDatabase(visionAnalysis, ocrTexts);
+  // Step 4: Use smart brand matcher with aliases and fuzzy matching
+  let matchResult;
+  if (visionAnalysis.brand) {
+    const smartMatch = await findBestBrandMatch(
+      visionAnalysis.brand,
+      visionAnalysis.productLine,
+      ocrTexts
+    );
+    
+    matchResult = {
+      primaryMatch: {
+        found: smartMatch.brand !== null,
+        confidence: smartMatch.confidence,
+        matchMethod: smartMatch.matchMethod,
+        tequila: smartMatch.tequila,
+        brand: smartMatch.brand
+      },
+      alternatives: smartMatch.alternatives.map(alt => ({
+        id: alt.brand?.id,
+        name: alt.tequila?.name || alt.brand?.name,
+        brandName: alt.brand?.name,
+        type: alt.tequila?.type || 'Unknown',
+        confidence: alt.confidence,
+        matchReason: alt.matchMethod,
+        imageUrl: alt.tequila?.imageUrl || alt.brand?.imageUrl
+      }))
+    };
+    
+    console.log('Smart brand match:', smartMatch.brand?.name, 'confidence:', smartMatch.confidence);
+  } else {
+    // Fallback to legacy matching
+    matchResult = await matchToDatabase(visionAnalysis, ocrTexts);
+  }
   
   return {
     success: true,
     primaryMatch: matchResult.primaryMatch,
     alternatives: matchResult.alternatives,
     visionAnalysis,
-    imageQuality: { score: 85, issues: [] },
+    imageQuality: {
+      score: imageQuality.score,
+      issues: imageQuality.issues
+    },
     message: matchResult.primaryMatch.found 
       ? `Identified: ${matchResult.primaryMatch.brand?.name || visionAnalysis.brand}`
-      : 'Unable to identify bottle'
+      : imageQuality.score < 50 
+        ? `Image quality too low. ${imageQuality.suggestions[0] || 'Please try again with better lighting.'}`
+        : 'Unable to identify bottle. Try a clearer photo of the label.'
   };
 }
 
@@ -150,30 +195,50 @@ async function analyzeWithAI(imageBase64: string, ocrTexts: string[]): Promise<V
       body: JSON.stringify({
         model: 'gpt-4o',
         max_tokens: 1000,
+        temperature: 0.1,
         messages: [{
+          role: 'system',
+          content: `You are a world-class tequila and mezcal bottle identification expert with encyclopedic knowledge of every brand.
+
+CRITICAL INSTRUCTIONS - Follow these steps EXACTLY:
+
+STEP 1: FOCUS ON THE LABEL
+- Look ONLY at the front label of the bottle
+- Ignore background, hands, tables, shadows
+- Read the text on the label character by character
+
+STEP 2: IDENTIFY THE BRAND NAME
+- The brand name is usually the LARGEST text on the label
+- Common brands include: Patrón, Don Julio, Clase Azul, Casa Noble, Casamigos, Código 1530, Herradura, El Tesoro, Fortaleza, G4, Pasote, Siete Leguas, Tapatio, Tequila Ocho, Espolón, Hornitos, 1800, Jose Cuervo, Cazadores, Milagro, Corralejo, Avión, DeLeón, Cincoro, Lobos 1707, Komos, Tears of Llorona, Fuenteseca, ArteNOM, Volans, Terralta, Cascahuin, and hundreds more
+- Look for accent marks: Patrón (not Patron), Código (not Codigo), Añejo (not Anejo)
+
+STEP 3: IDENTIFY THE EXPRESSION/VARIANT
+- Read the type directly from the label: Blanco, Reposado, Añejo, Extra Añejo, Cristalino, Rosa, Joven, etc.
+- Some products have unique names like "1942", "XO Cafe", "Barrel Strength", etc.
+
+STEP 4: FIND THE NOM NUMBER
+- Look for "NOM" followed by a 4-digit number (e.g., NOM 1492, NOM 1449)
+- This is usually in small text at the bottom of the label
+
+${ocrContext}
+
+Return ONLY valid JSON - no explanation outside the JSON:
+{
+  "brand": "exact brand name with correct accents",
+  "productLine": "expression/variant name exactly as shown",
+  "type": "Blanco/Reposado/Añejo/Extra Añejo/Cristalino/Rosa/Joven",
+  "nom": "4-digit NOM number or null",
+  "agavePercentage": "percentage or null",
+  "confidence": 0.0-1.0,
+  "reasoning": "what text you read from the label"
+}`
+        },
+        {
           role: 'user',
           content: [
             {
               type: 'text',
-              text: `You are an expert tequila sommelier. Analyze this tequila bottle image and identify:
-1. Brand name (exactly as shown on bottle)
-2. Product line/expression (Blanco, Reposado, Añejo, Extra Añejo, Cristalino, etc.)
-3. Type category
-4. NOM number if visible
-5. Agave percentage if visible
-
-${ocrContext}
-
-Return ONLY valid JSON:
-{
-  "brand": "exact brand name",
-  "productLine": "expression/variant",
-  "type": "Blanco/Reposado/Añejo/etc",
-  "nom": "NOM number or null",
-  "agavePercentage": "percentage or null",
-  "confidence": 0.0-1.0,
-  "reasoning": "brief explanation"
-}`
+              text: 'Identify this tequila/mezcal bottle. Read the label text carefully and extract the brand name, expression type, and NOM number.'
             },
             {
               type: 'image_url',

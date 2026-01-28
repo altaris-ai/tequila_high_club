@@ -1665,8 +1665,17 @@ Respond ONLY with valid JSON in this exact format:
         actualBrandId: actualBrandId || 'not provided'
       });
       
-      // In production, this would save to database for ML training
-      // For now, log and acknowledge
+      // If incorrect and user provided the correct brand, learn from it
+      if (!isCorrect && actualBrandId && detectedBrand) {
+        try {
+          const { learnBrandAlias } = await import('./brand-matcher');
+          await learnBrandAlias(detectedBrand, actualBrandId);
+          console.log(`Learned: "${detectedBrand}" -> brand ID ${actualBrandId}`);
+        } catch (learnError) {
+          console.error('Failed to learn alias:', learnError);
+        }
+      }
+      
       res.json({ 
         success: true, 
         message: isCorrect ? 'Thanks for confirming!' : 'Thanks for the correction, we\'ll improve!'
