@@ -131,9 +131,9 @@ function EventsListMobile() {
   ];
 
   return (
-    <MobileLayout>
+    <MobileLayout hideHeader>
       <div className="bg-black min-h-screen pb-24">
-        <header className="sticky top-0 z-50 bg-gradient-to-b from-purple-900/50 to-black px-4 pt-12 pb-6">
+        <header className="sticky top-0 z-50 bg-gradient-to-b from-purple-900 to-black px-4 pt-12 pb-6">
           <div className="flex items-center justify-between mb-6">
             <Link href="/">
               <button className="text-white">
