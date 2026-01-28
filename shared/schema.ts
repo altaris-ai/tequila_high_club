@@ -358,6 +358,17 @@ export const tequilaLikes = pgTable("tequila_likes", {
   userTequilaUnique: unique().on(table.userId, table.tequilaId),
 }));
 
+// User likes for community posts
+export const postLikes = pgTable("post_likes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  postId: integer("post_id").references(() => communityPosts.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  // Ensure a user can only like a post once
+  userPostUnique: unique().on(table.userId, table.postId),
+}));
+
 // User taste profiles for personalized recommendations
 export const userTasteProfiles = pgTable("user_taste_profiles", {
   id: serial("id").primaryKey(),

@@ -8,6 +8,7 @@ import {
   communityPostMedia,
   postComments,
   savedPosts,
+  postLikes,
   tequilaReviews,
   achievements,
   userAchievements,
