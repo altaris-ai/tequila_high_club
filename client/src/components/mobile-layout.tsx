@@ -7,7 +7,7 @@ import BottomNavigation from "./bottom-navigation";
 import { NotificationCenter } from "./notification-center";
 import { SkipLink } from "./accessibility";
 import { hapticFeedback } from "@/lib/haptics";
-import logoImage from "@assets/Crop THC_1751565329757.png";
+import logoImage from "@assets/thc_logo_transparent_v2_1769695276142.png";
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -48,7 +48,7 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
       
       {!hideHeader && (
         <motion.header 
-          className={`border-b border-white/20 px-2 py-3 flex items-center fixed top-0 left-0 right-0 z-40 bg-[#e1573f]/95 backdrop-blur-lg max-w-md mx-auto safe-area-top`}
+          className={`border-b border-white/20 px-2 py-3 flex items-center fixed top-0 left-0 right-0 z-40 bg-[#e05841]/95 backdrop-blur-lg max-w-md mx-auto safe-area-top`}
           style={{ WebkitBackdropFilter: 'blur(20px)' }}
           initial={{ y: 0 }}
           animate={{ y: isHeaderVisible ? 0 : -100 }}
