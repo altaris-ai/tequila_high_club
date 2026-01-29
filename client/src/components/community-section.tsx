@@ -24,7 +24,7 @@ export default function CommunitySection() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
             <Link href="/club">
-              <button className="brand-red font-semibold text-sm">Join Discussion</button>
+              <button className="brand-red font-semibold text-sm">Join The Club</button>
             </Link>
           </div>
         </div>
@@ -65,7 +65,7 @@ export default function CommunitySection() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
             <Link href="/club">
-              <button className="brand-red font-semibold text-sm">Join Discussion</button>
+              <button className="brand-red font-semibold text-sm">Join The Club</button>
             </Link>
           </div>
         </div>
@@ -84,7 +84,7 @@ export default function CommunitySection() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">Club Highlights</h2>
           <Link href="/club">
-            <button className="brand-red font-semibold text-sm">Join Discussion</button>
+            <button className="brand-red font-semibold text-sm">Join The Club</button>
           </Link>
         </div>
       </div>
