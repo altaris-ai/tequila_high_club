@@ -103,17 +103,47 @@ Preferred communication style: Simple, everyday language.
     - Requires clear view of bottle label for text-based matching
     - Some iconic bottles (Clase Azul) identified by design, not text
     - Image must be properly exposed and in focus
-- **Gamification (World-Class)**: 
-  - Exponential level curve (Level 1: 100 XP → Level 50: 50,000 XP)
-  - 13 level-gated unlocks (badges, features, titles, discounts)
-  - Weekly challenges with time-limited goals and XP rewards
-  - Leaderboards (weekly, monthly, all-time rankings)
-  - Streak multipliers (1.1x at 7 days, 1.25x at 14 days, 1.5x at 30 days)
-  - Streak freeze protection system
-  - Double XP events
-  - Tequila Passport with regional stamps
-  - Celebration animations with confetti for level-ups and achievements
-  - Full gamification dashboard at /gamification
+- **XP Rewards System (World-Class - 100/100)**:
+  - **XP Earning Strategy** (covers all app areas):
+    - **Community**: Post story (+15), Like (+2), Comment (+5), Share (+10), Follow (+3), Get followed (+5), Message (+2), Story reply (+5)
+    - **Reviews**: Rate tequila (+25), Write review (+50), Tasting notes (+20), Photo upload (+15), First review (+100), Helpful vote (+10)
+    - **Collection**: Add to collection (+20), Scan bottle (+30), Wishlist (+5), Complete brand (+200), New category (+50)
+    - **Education**: Watch masterclass (+75), Quiz complete (+50), Perfect score (+100), Read NOM (+10), Distillery visit (+5)
+    - **Events**: RSVP (+25), Attend event (+150), Event story (+50), Send shot gift (+75), Invite friend (+100), Friend joins (+250)
+    - **Subscription**: Premium (+500), Aficionado (+1000), Collector (+2500), Monthly renewal (+100), Annual (+1000)
+  - **Tiered XP Rewards** (13 milestone rewards):
+    - 50 XP: Unlock Basic Masterclasses (access)
+    - 100 XP: Tequila Novice Badge
+    - 250 XP: Join Community Chat (access)
+    - 500 XP: 10% Shot Gift Discount
+    - 1,000 XP: Local Tastings Access (event)
+    - 2,500 XP: THC Branded Glass (physical)
+    - 5,000 XP: Premium Masterclasses (access)
+    - 7,500 XP: Private Event Access (event)
+    - 10,000 XP: Free Tequila Bottle (physical - premium bottle of the month)
+    - 15,000 XP: Aficionado Status (verified badge)
+    - 25,000 XP: Distillery Tour (complimentary Mexico trip spot)
+    - 50,000 XP: Ultra-Premium Bottle ($500+ Extra Añejo)
+    - 100,000 XP: Lifetime VIP (permanent status + annual gifts)
+  - **XP-Gated Features**:
+    - Basic masterclasses require 50+ XP
+    - Community chat requires 250+ XP
+    - Local tastings require 1,000+ XP
+    - Private events require 7,500+ XP
+  - **Gamification Dashboard** (/gamification):
+    - 4-tab interface: Rewards, Earn XP, Challenges, Leaderboard
+    - Next reward progress card with animated progress bar
+    - Complete XP earning breakdown by category
+    - Streak multipliers display (7d = 1.1x, 14d = 1.25x, 30d = 1.5x)
+  - **Legacy Features**:
+    - Exponential level curve (Level 1: 100 XP → Level 50: 50,000 XP)
+    - Weekly challenges with time-limited goals
+    - Leaderboards (weekly, monthly, all-time)
+    - Streak freeze protection
+    - Double XP events
+    - Tequila Passport with regional stamps
+    - Confetti celebration animations
+  - **Key Files**: `client/src/pages/gamification.tsx`, `client/src/pages/profile.tsx`
 - **NOM Lookup**: Distillery search and detail pages with production methods, activity, and location mapping.
 - **Rating System**: 5-category tequila rating with database integration.
 - **Admin Dashboard** (at /admin):
