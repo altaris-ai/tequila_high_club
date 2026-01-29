@@ -190,6 +190,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1769,75 +1770,58 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             <button onClick={handleBack} aria-label="Back" className="w-10 h-10 flex items-center justify-center">
               <ChevronLeft className="w-7 h-7 text-white" />
             </button>
-            <span className="text-white font-semibold text-[17px]">New Story</span>
+            <span className="text-white font-semibold text-[17px]">Select Photo</span>
             <div className="w-10" />
           </div>
 
-          {/* Folder picker dropdown */}
-          <div className="px-4 py-2 shrink-0 relative">
-            <button 
-              onClick={() => { setShowFolderPicker(!showFolderPicker); hapticFeedback('light'); }}
-              className="flex items-center gap-1.5 text-white"
-              aria-label="Select album"
+          {/* Native gallery picker - triggers device photo library */}
+          <div className="flex-1 flex flex-col items-center justify-center px-6">
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*,video/*"
+              capture={undefined}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const reader = new FileReader();
+                  reader.onload = (event) => {
+                    const dataUrl = event.target?.result as string;
+                    handleSelectImage(dataUrl);
+                  };
+                  reader.readAsDataURL(file);
+                }
+              }}
+              className="hidden"
+            />
+            
+            <div className="text-center mb-8">
+              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                <ImageIcon className="w-12 h-12 text-white" />
+              </div>
+              <h2 className="text-white text-xl font-semibold mb-2">Choose from Gallery</h2>
+              <p className="text-white/60 text-sm">Select a photo or video from your device</p>
+            </div>
+            
+            <button
+              onClick={() => {
+                hapticFeedback('medium');
+                galleryInputRef.current?.click();
+              }}
+              className="w-full max-w-xs bg-white text-black py-4 rounded-2xl font-semibold text-[17px] active:scale-95 transition-transform mb-4"
             >
-              <span className="font-semibold text-[15px]">{selectedFolder}</span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${showFolderPicker ? 'rotate-180' : ''}`} />
+              Open Photo Library
             </button>
             
-            {/* Folder dropdown */}
-            <AnimatePresence>
-              {showFolderPicker && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className="absolute left-0 right-0 top-full mt-1 mx-0 bg-zinc-800 rounded-2xl overflow-hidden z-50 shadow-2xl border border-white/10"
-                >
-                  {galleryFolders.map(folder => (
-                    <button
-                      key={folder.id}
-                      onClick={() => {
-                        setSelectedFolder(folder.name);
-                        setShowFolderPicker(false);
-                        hapticFeedback('light');
-                      }}
-                      className={`w-full flex items-center justify-between px-4 py-3.5 transition-colors ${
-                        selectedFolder === folder.name ? 'bg-white/10' : 'active:bg-white/5'
-                      }`}
-                    >
-                      <span className="text-white font-medium">{folder.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-white/50 text-sm">{folder.count}</span>
-                        {selectedFolder === folder.name && (
-                          <Check className="w-5 h-5 text-blue-500" />
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Gallery grid - just images, no redundant tiles */}
-          <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <div className="grid grid-cols-3 gap-[2px] p-[2px]">
-              {galleryImages.map((imgUrl, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSelectImage(imgUrl)}
-                  className="aspect-[3/4] relative overflow-hidden group"
-                  aria-label={`Select image ${idx + 1}`}
-                >
-                  <img 
-                    src={imgUrl} 
-                    alt={`Gallery image ${idx + 1}`}
-                    className="w-full h-full object-cover transition-transform group-active:scale-95"
-                    loading="lazy"
-                  />
-                </button>
-              ))}
-            </div>
+            <button
+              onClick={() => {
+                hapticFeedback('light');
+                setStep('camera');
+              }}
+              className="text-white/70 text-[15px] py-3"
+            >
+              Or take a new photo
+            </button>
           </div>
         </div>
       ) : (
