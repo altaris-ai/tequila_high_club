@@ -1,15 +1,16 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, TouchEvent as ReactTouchEvent } from "react";
 import { 
   X, Camera, ChevronDown, Check, ChevronLeft, 
   Type, Smile, Music2, Palette, 
-  Undo2, Download, Send, 
+  Undo2, Redo2, Download, Send, 
   BarChart3, MessageCircle, Timer, MapPin, AtSign, Hash,
   Sparkles, Search, Play, Pause, Volume2, VolumeX,
   Brush, Eraser, Circle, Square,
   AlignLeft, AlignCenter, AlignRight,
-  Bold, Italic, Underline
+  Bold, Italic, Underline, RotateCcw, ZoomIn,
+  Image as ImageIcon
 } from "lucide-react";
-import { motion, AnimatePresence, useDragControls, PanInfo } from "framer-motion";
+import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
@@ -41,6 +42,20 @@ interface TextStyle {
   alignment: 'left' | 'center' | 'right';
   isBold: boolean;
   isItalic: boolean;
+}
+
+interface DrawPath {
+  points: { x: number; y: number }[];
+  color: string;
+  size: number;
+  isEraser: boolean;
+}
+
+interface HistoryState {
+  elements: DraggableElement[];
+  drawPaths: DrawPath[];
+  activeFilter: string;
+  selectedMusic: typeof musicTracks[0] | null;
 }
 
 const galleryImages = [
@@ -118,7 +133,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const [drawColor, setDrawColor] = useState('#FFFFFF');
   const [brushSize, setBrushSize] = useState(4);
   const [isEraser, setIsEraser] = useState(false);
-  const [drawPaths, setDrawPaths] = useState<string[]>([]);
+  const [drawPaths, setDrawPaths] = useState<DrawPath[]>([]);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentPath, setCurrentPath] = useState<DrawPath | null>(null);
   
   const [selectedMusic, setSelectedMusic] = useState<typeof musicTracks[0] | null>(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -138,21 +155,336 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const [isCloseFriends, setIsCloseFriends] = useState(false);
   const [activeFilter, setActiveFilter] = useState('none');
   
+  const [history, setHistory] = useState<HistoryState[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  
+  const [deviceImages, setDeviceImages] = useState<string[]>([]);
+  const [hasMediaAccess, setHasMediaAccess] = useState(false);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const elementsRef = useRef(elements);
+  const drawPathsRef = useRef(drawPaths);
+  const activeFilterRef = useRef(activeFilter);
+  const selectedMusicRef = useRef(selectedMusic);
+  const historyRef = useRef(history);
+  const historyIndexRef = useRef(historyIndex);
+
+  useEffect(() => { elementsRef.current = elements; }, [elements]);
+  useEffect(() => { drawPathsRef.current = drawPaths; }, [drawPaths]);
+  useEffect(() => { activeFilterRef.current = activeFilter; }, [activeFilter]);
+  useEffect(() => { selectedMusicRef.current = selectedMusic; }, [selectedMusic]);
+  useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => { historyIndexRef.current = historyIndex; }, [historyIndex]);
+
+  const saveToHistory = useCallback(() => {
+    const newState: HistoryState = {
+      elements: [...elementsRef.current],
+      drawPaths: [...drawPathsRef.current],
+      activeFilter: activeFilterRef.current,
+      selectedMusic: selectedMusicRef.current,
+    };
+    
+    const newHistory = historyRef.current.slice(0, historyIndexRef.current + 1);
+    newHistory.push(newState);
+    
+    if (newHistory.length > 50) newHistory.shift();
+    
+    setHistory(newHistory);
+    setHistoryIndex(newHistory.length - 1);
+  }, []);
+
+  const undo = useCallback(() => {
+    if (historyIndex > 0) {
+      const prevState = history[historyIndex - 1];
+      setElements(prevState.elements);
+      setDrawPaths(prevState.drawPaths);
+      setActiveFilter(prevState.activeFilter);
+      setSelectedMusic(prevState.selectedMusic);
+      setHistoryIndex(historyIndex - 1);
+      hapticFeedback('light');
+    }
+  }, [history, historyIndex]);
+
+  const redo = useCallback(() => {
+    if (historyIndex < history.length - 1) {
+      const nextState = history[historyIndex + 1];
+      setElements(nextState.elements);
+      setDrawPaths(nextState.drawPaths);
+      setActiveFilter(nextState.activeFilter);
+      setSelectedMusic(nextState.selectedMusic);
+      setHistoryIndex(historyIndex + 1);
+      hapticFeedback('light');
+    }
+  }, [history, historyIndex]);
+
+  const requestMediaAccess = async () => {
+    try {
+      if ('mediaDevices' in navigator && 'getUserMedia' in navigator.mediaDevices) {
+        await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasMediaAccess(true);
+        hapticFeedback('success');
+      }
+    } catch (err) {
+      console.log('Camera access denied');
+    }
+  };
+
+  const openCamera = () => {
+    hapticFeedback('light');
+    if (cameraInputRef.current) {
+      cameraInputRef.current.click();
+    }
+  };
+
+  const openGallery = () => {
+    hapticFeedback('light');
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
+  };
+
+  const renderElementToCanvas = (ctx: CanvasRenderingContext2D, element: DraggableElement, canvasWidth: number, canvasHeight: number) => {
+    const x = (element.x / 100) * canvasWidth;
+    const y = (element.y / 100) * canvasHeight;
+    
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((element.rotation * Math.PI) / 180);
+    ctx.scale(element.scale, element.scale);
+    
+    switch (element.type) {
+      case 'text':
+        const style = element.content.style as TextStyle;
+        const fontFamily = fonts.find(f => f.id === style.font)?.family || 'system-ui';
+        ctx.font = `${style.isBold ? 'bold ' : ''}${style.isItalic ? 'italic ' : ''}48px ${fontFamily}`;
+        ctx.fillStyle = style.backgroundColor !== 'transparent' ? style.backgroundColor : 'rgba(0,0,0,0.6)';
+        const textWidth = ctx.measureText(element.content.text).width;
+        ctx.fillRect(-textWidth/2 - 20, -30, textWidth + 40, 70);
+        ctx.fillStyle = style.color;
+        ctx.textAlign = style.alignment;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(element.content.text, 0, 5);
+        break;
+      
+      case 'sticker':
+        ctx.font = '120px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(element.content.emoji, 0, 0);
+        break;
+      
+      case 'location':
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        const locText = element.content.name;
+        ctx.font = 'bold 32px system-ui';
+        const locWidth = ctx.measureText(locText).width;
+        ctx.beginPath();
+        ctx.roundRect(-locWidth/2 - 40, -25, locWidth + 80, 50, 25);
+        ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(locText, 10, 0);
+        break;
+      
+      case 'mention':
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        const mentionText = `@${element.content.username}`;
+        ctx.font = 'bold 32px system-ui';
+        const mentionWidth = ctx.measureText(mentionText).width;
+        ctx.beginPath();
+        ctx.roundRect(-mentionWidth/2 - 20, -22, mentionWidth + 40, 44, 22);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mentionText, 0, 0);
+        break;
+      
+      case 'poll':
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.roundRect(-160, -100, 320, 200, 20);
+        ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.font = 'bold 28px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(element.content.question, 0, -60);
+        element.content.options.forEach((opt: string, i: number) => {
+          ctx.fillStyle = i === 0 ? '#FF5F6D' : '#f0f0f0';
+          ctx.beginPath();
+          ctx.roundRect(-140, -20 + i * 55, 280, 45, 22);
+          ctx.fill();
+          ctx.fillStyle = i === 0 ? '#fff' : '#333';
+          ctx.font = 'bold 24px system-ui';
+          ctx.fillText(opt, 0, 5 + i * 55);
+        });
+        break;
+      
+      case 'question':
+        const gradient1 = ctx.createLinearGradient(-160, -80, 160, 80);
+        gradient1.addColorStop(0, '#833AB4');
+        gradient1.addColorStop(0.5, '#C13584');
+        gradient1.addColorStop(1, '#E1306C');
+        ctx.fillStyle = gradient1;
+        ctx.beginPath();
+        ctx.roundRect(-160, -80, 320, 160, 20);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 28px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(element.content.prompt, 0, -30);
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.beginPath();
+        ctx.roundRect(-140, 10, 280, 50, 12);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.font = '22px system-ui';
+        ctx.fillText(element.content.response || 'Type your answer...', 0, 35);
+        break;
+      
+      case 'countdown':
+        const gradient2 = ctx.createLinearGradient(-130, -80, 130, 80);
+        gradient2.addColorStop(0, '#00B4DB');
+        gradient2.addColorStop(1, '#0083B0');
+        ctx.fillStyle = gradient2;
+        ctx.beginPath();
+        ctx.roundRect(-130, -80, 260, 160, 20);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.beginPath();
+        ctx.arc(0, -40, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 26px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(element.content.title, 0, 10);
+        ctx.font = 'bold 20px system-ui';
+        ctx.fillText('00D 00H 00M', 0, 50);
+        break;
+      
+      case 'slider':
+        const gradient3 = ctx.createLinearGradient(-160, 0, 160, 0);
+        gradient3.addColorStop(0, '#F7971E');
+        gradient3.addColorStop(1, '#FFD200');
+        ctx.fillStyle = gradient3;
+        ctx.beginPath();
+        ctx.roundRect(-160, -40, 320, 80, 20);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.beginPath();
+        ctx.roundRect(-140, -4, 280, 8, 4);
+        ctx.fill();
+        const sliderPos = (element.content.value / 100) * 280 - 140;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.roundRect(-140, -4, sliderPos + 140, 8, 4);
+        ctx.fill();
+        ctx.font = '48px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(element.content.emoji, sliderPos, -4);
+        break;
+      
+      case 'gif':
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.roundRect(-60, -60, 120, 120, 12);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 24px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('GIF', 0, 0);
+        break;
+    }
+    
+    ctx.restore();
+  };
 
   const createStoryMutation = useMutation({
     mutationFn: async () => {
       if (!mediaFile) throw new Error("No media selected");
-      const base64Data = await new Promise<string>((resolve) => {
+      
+      let base64Data: string;
+      let duration: number;
+      
+      if (mediaType === 'video') {
         const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(mediaFile);
-      });
+        base64Data = await new Promise<string>((resolve) => {
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(mediaFile);
+        });
+        
+        const video = document.createElement('video');
+        video.src = mediaPreview!;
+        await new Promise<void>((resolve) => {
+          video.onloadedmetadata = () => resolve();
+        });
+        duration = Math.min(60, Math.ceil(video.duration));
+      } else {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error("Could not create canvas");
+        
+        canvas.width = 1080;
+        canvas.height = 1920;
+        
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = reject;
+          img.src = mediaPreview!;
+        });
+        
+        const filter = photoFilters.find(f => f.id === activeFilter)?.css || '';
+        if (filter) ctx.filter = filter;
+        
+        const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+        const imgX = (canvas.width - img.width * scale) / 2;
+        const imgY = (canvas.height - img.height * scale) / 2;
+        ctx.drawImage(img, imgX, imgY, img.width * scale, img.height * scale);
+        
+        ctx.filter = 'none';
+        
+        drawPaths.forEach(path => {
+          if (path.points.length < 2) return;
+          ctx.beginPath();
+          ctx.strokeStyle = path.isEraser ? 'rgba(0,0,0,1)' : path.color;
+          ctx.lineWidth = path.size * 3;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.globalCompositeOperation = path.isEraser ? 'destination-out' : 'source-over';
+          
+          ctx.moveTo(path.points[0].x * canvas.width / 100, path.points[0].y * canvas.height / 100);
+          for (let i = 1; i < path.points.length; i++) {
+            ctx.lineTo(path.points[i].x * canvas.width / 100, path.points[i].y * canvas.height / 100);
+          }
+          ctx.stroke();
+        });
+        
+        ctx.globalCompositeOperation = 'source-over';
+        
+        elements.forEach(el => {
+          renderElementToCanvas(ctx, el, canvas.width, canvas.height);
+        });
+        
+        base64Data = canvas.toDataURL('image/jpeg', 0.92);
+        duration = 5;
+      }
+      
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 24);
+      
       const response = await fetch('/api/stories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -160,26 +492,33 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           userId: 1,
           mediaUrl: base64Data,
           mediaType,
-          duration: mediaType === 'image' ? 5 : 15,
+          duration,
           expiresAt: expiresAt.toISOString(),
+          elements: elements,
+          filter: activeFilter,
+          music: selectedMusic,
+          isCloseFriends,
         }),
       });
+      
       if (!response.ok) throw new Error('Failed to create story');
       return response.json();
     },
     onSuccess: () => {
       hapticSuccess();
       queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-      toast({ title: "Story shared!" });
+      toast({ title: "Story shared!", description: "Your story is now live for 24 hours." });
       handleClose();
     },
     onError: () => {
-      toast({ title: "Failed to share", variant: "destructive" });
+      hapticFeedback('error');
+      toast({ title: "Failed to share", description: "Please try again.", variant: "destructive" });
     },
   });
 
   const handleSelectImage = async (imgUrl: string) => {
     try {
+      hapticFeedback('light');
       const response = await fetch(imgUrl);
       const blob = await response.blob();
       const file = new File([blob], `story-${Date.now()}.jpg`, { type: 'image/jpeg' });
@@ -187,7 +526,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       setMediaType('image');
       setMediaPreview(imgUrl);
       setStep('edit');
-      hapticFeedback('light');
+      setTimeout(() => saveToHistory(), 0);
     } catch {
       toast({ title: "Failed to load image", variant: "destructive" });
     }
@@ -196,6 +535,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    
+    hapticFeedback('medium');
     const isVideo = file.type.startsWith('video/');
     
     if (isVideo) {
@@ -217,6 +558,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         });
 
         if (!isValidDuration) {
+          hapticFeedback('error');
           toast({ 
             title: "Video too long", 
             description: "Story videos can be up to 60 seconds.",
@@ -238,7 +580,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setMediaFile(file);
     setMediaPreview(URL.createObjectURL(file));
     setStep('edit');
-    hapticFeedback('light');
+    setTimeout(() => saveToHistory(), 0);
   };
 
   const handleClose = () => {
@@ -253,10 +595,13 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setActiveFilter('none');
     setCurrentText('');
     setIsCloseFriends(false);
+    setHistory([]);
+    setHistoryIndex(-1);
     onClose();
   };
 
   const handleBack = () => {
+    hapticFeedback('light');
     if (step === 'edit') {
       if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
       setMediaFile(null);
@@ -264,6 +609,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       setStep('gallery');
       setEditMode('none');
       setElements([]);
+      setDrawPaths([]);
+      setHistory([]);
+      setHistoryIndex(-1);
     }
   };
 
@@ -279,6 +627,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setElements(prev => [...prev, newElement]);
     setActiveElementId(newElement.id);
     hapticFeedback('medium');
+    setTimeout(() => saveToHistory(), 0);
   };
 
   const updateElement = (id: string, updates: Partial<DraggableElement>) => {
@@ -288,6 +637,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const removeElement = (id: string) => {
     setElements(prev => prev.filter(el => el.id !== id));
     if (activeElementId === id) setActiveElementId(null);
+    hapticFeedback('light');
+    setTimeout(() => saveToHistory(), 0);
   };
 
   const addTextElement = () => {
@@ -312,7 +663,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     if (!pollQuestion || !pollOptions[0] || !pollOptions[1]) return;
     addElement({
       type: 'poll',
-      content: { question: pollQuestion, options: [...pollOptions] },
+      content: { question: pollQuestion, options: [...pollOptions], votes: [0, 0] },
     });
     setPollQuestion('');
     setPollOptions(['', '']);
@@ -323,7 +674,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const addQuestionElement = () => {
     addElement({
       type: 'question',
-      content: { prompt: questionPrompt },
+      content: { prompt: questionPrompt, response: '' },
     });
     setQuestionPrompt('Ask me anything');
     setStickerType(null);
@@ -373,6 +724,138 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setShowStickerSheet(false);
   };
 
+  const handleCanvasTouchStart = (e: ReactTouchEvent<HTMLCanvasElement>) => {
+    if (editMode !== 'draw') return;
+    e.preventDefault();
+    
+    const canvas = canvasRef.current;
+    const container = canvasContainerRef.current;
+    if (!canvas || !container) return;
+    
+    const touch = e.touches[0];
+    const rect = container.getBoundingClientRect();
+    const x = ((touch.clientX - rect.left) / rect.width) * 100;
+    const y = ((touch.clientY - rect.top) / rect.height) * 100;
+    
+    setIsDrawing(true);
+    setCurrentPath({
+      points: [{ x, y }],
+      color: drawColor,
+      size: brushSize,
+      isEraser,
+    });
+    
+    hapticFeedback('light');
+  };
+
+  const handleCanvasTouchMove = (e: ReactTouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || editMode !== 'draw' || !currentPath) return;
+    e.preventDefault();
+    
+    const container = canvasContainerRef.current;
+    if (!container) return;
+    
+    const touch = e.touches[0];
+    const rect = container.getBoundingClientRect();
+    const x = ((touch.clientX - rect.left) / rect.width) * 100;
+    const y = ((touch.clientY - rect.top) / rect.height) * 100;
+    
+    setCurrentPath(prev => prev ? {
+      ...prev,
+      points: [...prev.points, { x, y }],
+    } : null);
+  };
+
+  const handleCanvasTouchEnd = () => {
+    if (!isDrawing || !currentPath) return;
+    
+    if (currentPath.points.length > 1) {
+      setDrawPaths(prev => [...prev, currentPath]);
+      setTimeout(() => saveToHistory(), 0);
+    }
+    
+    setIsDrawing(false);
+    setCurrentPath(null);
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (editMode !== 'draw') return;
+    
+    const container = canvasContainerRef.current;
+    if (!container) return;
+    
+    const rect = container.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    setIsDrawing(true);
+    setCurrentPath({
+      points: [{ x, y }],
+      color: drawColor,
+      size: brushSize,
+      isEraser,
+    });
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || editMode !== 'draw' || !currentPath) return;
+    
+    const container = canvasContainerRef.current;
+    if (!container) return;
+    
+    const rect = container.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    setCurrentPath(prev => prev ? {
+      ...prev,
+      points: [...prev.points, { x, y }],
+    } : null);
+  };
+
+  const handleCanvasMouseUp = () => {
+    if (!isDrawing || !currentPath) return;
+    
+    if (currentPath.points.length > 1) {
+      setDrawPaths(prev => [...prev, currentPath]);
+      setTimeout(() => saveToHistory(), 0);
+    }
+    
+    setIsDrawing(false);
+    setCurrentPath(null);
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    const allPaths = currentPath ? [...drawPaths, currentPath] : drawPaths;
+    
+    allPaths.forEach(path => {
+      if (path.points.length < 2) return;
+      
+      ctx.beginPath();
+      ctx.strokeStyle = path.isEraser ? 'rgba(0,0,0,0)' : path.color;
+      ctx.lineWidth = path.size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalCompositeOperation = path.isEraser ? 'destination-out' : 'source-over';
+      
+      ctx.moveTo(path.points[0].x * canvas.width / 100, path.points[0].y * canvas.height / 100);
+      for (let i = 1; i < path.points.length; i++) {
+        ctx.lineTo(path.points[i].x * canvas.width / 100, path.points[i].y * canvas.height / 100);
+      }
+      ctx.stroke();
+    });
+    
+    ctx.globalCompositeOperation = 'source-over';
+  }, [drawPaths, currentPath]);
+
   useEffect(() => {
     return () => {
       if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
@@ -383,7 +866,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
   const DraggableSticker = ({ element }: { element: DraggableElement }) => {
     const [position, setPosition] = useState({ x: element.x, y: element.y });
+    const [scale, setScale] = useState(element.scale);
+    const [rotation, setRotation] = useState(element.rotation);
+    const [initialDistance, setInitialDistance] = useState<number | null>(null);
+    const [initialAngle, setInitialAngle] = useState<number | null>(null);
+    const [initialScale, setInitialScale] = useState(1);
+    const [initialRotation, setInitialRotation] = useState(0);
     const isActive = activeElementId === element.id;
+    const elementRef = useRef<HTMLDivElement>(null);
 
     const handleDrag = (e: any, info: PanInfo) => {
       const rawX = position.x + (info.delta.x / 2.5);
@@ -394,6 +884,44 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       updateElement(element.id, { x: clampedX, y: clampedY });
     };
 
+    const handleTouchStart = (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        const distance = Math.hypot(touch2.clientX - touch1.clientX, touch2.clientY - touch1.clientY);
+        const angle = Math.atan2(touch2.clientY - touch1.clientY, touch2.clientX - touch1.clientX) * (180 / Math.PI);
+        setInitialDistance(distance);
+        setInitialAngle(angle);
+        setInitialScale(scale);
+        setInitialRotation(rotation);
+      }
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+      if (e.touches.length === 2 && initialDistance !== null && initialAngle !== null) {
+        e.preventDefault();
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        const distance = Math.hypot(touch2.clientX - touch1.clientX, touch2.clientY - touch1.clientY);
+        const angle = Math.atan2(touch2.clientY - touch1.clientY, touch2.clientX - touch1.clientX) * (180 / Math.PI);
+        
+        const newScale = Math.max(0.5, Math.min(3, initialScale * (distance / initialDistance)));
+        const newRotation = initialRotation + (angle - initialAngle);
+        
+        setScale(newScale);
+        setRotation(newRotation);
+        updateElement(element.id, { scale: newScale, rotation: newRotation });
+      }
+    };
+
+    const handleTouchEnd = () => {
+      if (initialDistance !== null) {
+        setInitialDistance(null);
+        setInitialAngle(null);
+        setTimeout(() => saveToHistory(), 0);
+      }
+    };
+
     const renderContent = () => {
       switch (element.type) {
         case 'text':
@@ -401,10 +929,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           const fontFamily = fonts.find(f => f.id === style.font)?.family || 'system-ui';
           return (
             <div 
-              className={`px-4 py-2 rounded-lg ${style.backgroundColor !== 'transparent' ? '' : ''}`}
+              className={`px-4 py-2 rounded-xl shadow-lg`}
               style={{ 
-                backgroundColor: style.backgroundColor !== 'transparent' ? style.backgroundColor : 'rgba(0,0,0,0.5)',
+                backgroundColor: style.backgroundColor !== 'transparent' ? style.backgroundColor : 'rgba(0,0,0,0.6)',
                 textAlign: style.alignment,
+                backdropFilter: 'blur(8px)',
               }}
             >
               <span 
@@ -413,6 +942,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   fontFamily,
                   fontWeight: style.isBold ? 'bold' : 'normal',
                   fontStyle: style.isItalic ? 'italic' : 'normal',
+                  textShadow: '0 1px 3px rgba(0,0,0,0.3)',
                 }}
                 className="text-xl whitespace-pre-wrap"
               >
@@ -422,22 +952,32 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           );
         
         case 'sticker':
-          return <span className="text-6xl drop-shadow-lg">{element.content.emoji}</span>;
+          return (
+            <span 
+              className="text-6xl drop-shadow-xl select-none"
+              style={{ textShadow: '0 4px 12px rgba(0,0,0,0.4)' }}
+            >
+              {element.content.emoji}
+            </span>
+          );
         
         case 'poll':
           return (
-            <div className="bg-white rounded-2xl p-4 w-64 shadow-2xl">
-              <p className="text-black font-bold text-center mb-3">{element.content.question}</p>
-              <div className="space-y-2">
+            <div className="bg-white rounded-[20px] p-4 w-72 shadow-2xl overflow-hidden">
+              <p className="text-gray-900 font-bold text-center text-lg mb-4">{element.content.question}</p>
+              <div className="space-y-2.5">
                 {element.content.options.map((opt: string, i: number) => (
-                  <div 
-                    key={i} 
-                    className={`py-2.5 px-4 rounded-xl text-center font-semibold ${
-                      i === 0 ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white' : 'bg-gray-100 text-gray-800'
+                  <button 
+                    key={i}
+                    onClick={(e) => { e.stopPropagation(); hapticFeedback('medium'); }}
+                    className={`w-full py-3.5 px-4 rounded-2xl text-center font-semibold text-[15px] transition-all active:scale-[0.98] ${
+                      i === 0 
+                        ? 'bg-gradient-to-r from-[#FF5F6D] to-[#FFC371] text-white shadow-lg shadow-orange-200' 
+                        : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
                     }`}
                   >
                     {opt}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -445,24 +985,49 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         
         case 'question':
           return (
-            <div className="bg-gradient-to-br from-fuchsia-500 via-purple-500 to-indigo-500 rounded-2xl p-4 w-64 shadow-2xl">
+            <div className="bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#E1306C] rounded-[20px] p-4 w-72 shadow-2xl">
               <p className="text-white font-bold text-center text-lg mb-3">{element.content.prompt}</p>
-              <div className="bg-white/20 backdrop-blur rounded-xl py-3 px-4 text-center text-white/80">
-                Type your answer...
-              </div>
+              <input
+                type="text"
+                placeholder="Type your answer..."
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  updateElement(element.id, { 
+                    content: { ...element.content, response: e.target.value } 
+                  });
+                }}
+                value={element.content.response || ''}
+                className="w-full bg-white/20 backdrop-blur-sm rounded-xl py-3 px-4 text-center text-white placeholder:text-white/60 outline-none border border-white/20 focus:border-white/40 transition-colors"
+              />
             </div>
           );
         
         case 'countdown':
+          const endDate = new Date(element.content.endDate);
+          const now = new Date();
+          const diff = endDate.getTime() - now.getTime();
+          const days = Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+          const hours = Math.max(0, Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)));
+          const mins = Math.max(0, Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)));
+          const secs = Math.max(0, Math.floor((diff % (1000 * 60)) / 1000));
+          
           return (
-            <div className="bg-gradient-to-br from-cyan-400 to-blue-600 rounded-2xl p-4 w-52 shadow-2xl text-center">
-              <Timer className="w-8 h-8 text-white mx-auto mb-2" />
-              <p className="text-white font-bold text-lg">{element.content.title}</p>
-              <div className="mt-3 flex justify-center gap-1.5">
-                {['00', '12', '30', '45'].map((n, i) => (
-                  <div key={i} className="bg-white/20 rounded-lg px-2 py-1">
-                    <span className="text-white font-bold">{n}</span>
-                    <span className="text-white/60 text-xs ml-0.5">{['D', 'H', 'M', 'S'][i]}</span>
+            <div className="bg-gradient-to-br from-[#00B4DB] to-[#0083B0] rounded-[20px] p-5 w-60 shadow-2xl text-center">
+              <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
+                <Timer className="w-6 h-6 text-white" />
+              </div>
+              <p className="text-white font-bold text-lg mb-4">{element.content.title}</p>
+              <div className="flex justify-center gap-2">
+                {[
+                  { value: String(days).padStart(2, '0'), label: 'D' },
+                  { value: String(hours).padStart(2, '0'), label: 'H' },
+                  { value: String(mins).padStart(2, '0'), label: 'M' },
+                  { value: String(secs).padStart(2, '0'), label: 'S' },
+                ].map((item, i) => (
+                  <div key={i} className="bg-white/20 backdrop-blur rounded-lg px-2.5 py-2 min-w-[42px]">
+                    <span className="text-white font-bold text-lg">{item.value}</span>
+                    <span className="text-white/60 text-xs ml-0.5">{item.label}</span>
                   </div>
                 ))}
               </div>
@@ -471,26 +1036,47 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         
         case 'slider':
           return (
-            <div className="bg-gradient-to-r from-orange-400 to-pink-500 rounded-2xl p-4 w-64 shadow-2xl">
-              <div className="relative h-2 bg-white/30 rounded-full">
-                <div className="absolute left-1/2 -translate-x-1/2 -top-4 text-2xl">{element.content.emoji}</div>
-                <div className="absolute left-0 top-0 h-full w-1/2 bg-white rounded-full" />
+            <div className="bg-gradient-to-r from-[#F7971E] to-[#FFD200] rounded-[20px] p-5 w-72 shadow-2xl">
+              <div className="relative h-3 bg-white/30 rounded-full">
+                <motion.div 
+                  className="absolute -top-6 text-3xl cursor-pointer"
+                  style={{ left: `${element.content.value}%`, transform: 'translateX(-50%)' }}
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0}
+                  onDrag={(e, info) => {
+                    e.stopPropagation();
+                    const container = (e.target as HTMLElement).parentElement;
+                    if (!container) return;
+                    const rect = container.getBoundingClientRect();
+                    const newValue = Math.max(0, Math.min(100, ((info.point.x - rect.left) / rect.width) * 100));
+                    updateElement(element.id, { content: { ...element.content, value: newValue } });
+                  }}
+                >
+                  {element.content.emoji}
+                </motion.div>
+                <div 
+                  className="absolute left-0 top-0 h-full bg-white rounded-full transition-all"
+                  style={{ width: `${element.content.value}%` }}
+                />
               </div>
             </div>
           );
         
         case 'location':
           return (
-            <div className="bg-white/95 backdrop-blur rounded-full px-4 py-2 shadow-lg flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-rose-500" />
-              <span className="text-gray-900 font-medium text-sm">{element.content.name}</span>
+            <div className="bg-white/95 backdrop-blur-md rounded-full px-5 py-2.5 shadow-xl flex items-center gap-2.5 border border-white/50">
+              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-pink-500 flex items-center justify-center">
+                <MapPin className="w-3.5 h-3.5 text-white" />
+              </div>
+              <span className="text-gray-900 font-semibold text-[15px]">{element.content.name}</span>
             </div>
           );
         
         case 'mention':
           return (
-            <div className="bg-black/40 backdrop-blur rounded-full px-4 py-2 shadow-lg">
-              <span className="text-white font-semibold">@{element.content.username}</span>
+            <div className="bg-black/50 backdrop-blur-md rounded-full px-5 py-2.5 shadow-xl border border-white/10">
+              <span className="text-white font-semibold text-[15px]">@{element.content.username}</span>
             </div>
           );
         
@@ -501,27 +1087,41 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
     return (
       <motion.div
+        ref={elementRef}
         drag
         dragMomentum={false}
         onDrag={handleDrag}
-        onTap={() => setActiveElementId(element.id)}
-        className="absolute cursor-move touch-none"
+        onDragEnd={() => { setTimeout(() => saveToHistory(), 0); }}
+        onTap={() => { setActiveElementId(element.id); hapticFeedback('light'); }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="absolute cursor-move touch-none select-none"
         style={{ 
           left: `${position.x}%`, 
           top: `${position.y}%`, 
-          transform: 'translate(-50%, -50%)',
+          transform: `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`,
           zIndex: isActive ? 50 : 10,
         }}
-        whileTap={{ scale: 1.05 }}
+        whileTap={{ scale: scale * 1.02 }}
       >
         {renderContent()}
         {isActive && (
-          <button
-            onClick={(e) => { e.stopPropagation(); removeElement(element.id); }}
-            className="absolute -top-2 -right-2 w-6 h-6 bg-black/80 rounded-full flex items-center justify-center shadow-lg"
-          >
-            <X className="w-3 h-3 text-white" />
-          </button>
+          <>
+            <button
+              onClick={(e) => { e.stopPropagation(); removeElement(element.id); }}
+              className="absolute -top-3 -right-3 w-7 h-7 bg-black/80 rounded-full flex items-center justify-center shadow-lg border border-white/20"
+              aria-label="Remove element"
+            >
+              <X className="w-4 h-4 text-white" />
+            </button>
+            <div className="absolute -bottom-3 -right-3 w-7 h-7 bg-white/20 backdrop-blur rounded-full flex items-center justify-center border border-white/30">
+              <ZoomIn className="w-3.5 h-3.5 text-white" />
+            </div>
+            <div className="absolute -bottom-3 -left-3 w-7 h-7 bg-white/20 backdrop-blur rounded-full flex items-center justify-center border border-white/30">
+              <RotateCcw className="w-3.5 h-3.5 text-white" />
+            </div>
+          </>
         )}
       </motion.div>
     );
@@ -551,6 +1151,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           <button 
             onClick={sheetClose} 
             className="w-8 h-8 bg-white/10 rounded-full flex items-center justify-center"
+            aria-label="Close sheet"
           >
             <X className="w-4 h-4 text-white/80" />
           </button>
@@ -564,7 +1165,23 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] bg-black flex flex-col" style={{ height: '100dvh' }}>
-      <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
+      <input 
+        ref={fileInputRef} 
+        type="file" 
+        accept="image/*,video/*" 
+        className="hidden" 
+        onChange={handleFileSelect}
+        aria-label="Select from gallery"
+      />
+      <input 
+        ref={cameraInputRef} 
+        type="file" 
+        accept="image/*,video/*" 
+        capture="environment"
+        className="hidden" 
+        onChange={handleFileSelect}
+        aria-label="Take photo or video"
+      />
 
       {step === 'gallery' ? (
         <div className="flex flex-col h-full">
@@ -577,13 +1194,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           </div>
 
           <div className="flex items-center justify-between px-4 py-2 shrink-0">
-            <button className="flex items-center gap-1.5 text-white">
+            <button className="flex items-center gap-1.5 text-white" aria-label="Select album">
               <span className="font-semibold text-[15px]">Recents</span>
               <ChevronDown className="w-4 h-4" />
             </button>
             <button 
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 bg-white/10 px-3.5 py-2 rounded-full"
+              onClick={openCamera}
+              className="flex items-center gap-2 bg-white/10 px-3.5 py-2 rounded-full active:bg-white/20 transition-colors"
+              aria-label="Open camera"
             >
               <Camera className="w-4 h-4 text-white" />
               <span className="text-white text-[13px] font-medium">Camera</span>
@@ -593,8 +1211,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
             <div className="grid grid-cols-3 gap-[2px] p-[2px]">
               <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2"
+                onClick={openCamera}
+                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2 active:bg-zinc-800 transition-colors"
+                aria-label="Take photo"
               >
                 <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
                   <Camera className="w-7 h-7 text-white/70" />
@@ -602,15 +1221,27 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 <span className="text-white/60 text-xs">Camera</span>
               </button>
               
+              <button 
+                onClick={openGallery}
+                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2 active:bg-zinc-800 transition-colors"
+                aria-label="Open gallery"
+              >
+                <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
+                  <ImageIcon className="w-7 h-7 text-white/70" />
+                </div>
+                <span className="text-white/60 text-xs">Gallery</span>
+              </button>
+              
               {galleryImages.map((imgUrl, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleSelectImage(imgUrl)}
                   className="aspect-[9/16] relative overflow-hidden group"
+                  aria-label={`Select image ${idx + 1}`}
                 >
                   <img 
                     src={imgUrl} 
-                    alt="Gallery image" 
+                    alt={`Gallery image ${idx + 1}`}
                     className="w-full h-full object-cover transition-transform group-active:scale-95"
                     loading="lazy"
                   />
@@ -621,26 +1252,27 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         </div>
       ) : (
         <div className="flex flex-col h-full relative">
-          <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 pt-3">
+          <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 pt-3 safe-area-inset-top">
             <button 
               onClick={handleBack}
               aria-label="Go back"
-              className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center"
+              className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center active:bg-black/50 transition-colors"
             >
               <ChevronLeft className="w-6 h-6 text-white" />
             </button>
             
             <div className="flex items-center gap-2">
               {[
-                { mode: 'text' as EditMode, icon: Type, label: 'Aa' },
-                { mode: 'stickers' as EditMode, icon: Smile, label: null },
-                { mode: 'draw' as EditMode, icon: Brush, label: null },
-                { mode: 'music' as EditMode, icon: Music2, label: null },
-                { mode: 'effects' as EditMode, icon: Sparkles, label: null },
-              ].map(({ mode, icon: Icon, label }) => (
+                { mode: 'text' as EditMode, icon: Type, label: 'Aa', ariaLabel: 'Add text' },
+                { mode: 'stickers' as EditMode, icon: Smile, label: null, ariaLabel: 'Add stickers' },
+                { mode: 'draw' as EditMode, icon: Brush, label: null, ariaLabel: 'Draw' },
+                { mode: 'music' as EditMode, icon: Music2, label: null, ariaLabel: 'Add music' },
+                { mode: 'effects' as EditMode, icon: Sparkles, label: null, ariaLabel: 'Add effects' },
+              ].map(({ mode, icon: Icon, label, ariaLabel }) => (
                 <button
                   key={mode}
                   onClick={() => {
+                    hapticFeedback('light');
                     if (mode === 'stickers') {
                       setShowStickerSheet(true);
                       setEditMode('none');
@@ -648,6 +1280,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       setEditMode(editMode === mode ? 'none' : mode);
                     }
                   }}
+                  aria-label={ariaLabel}
                   className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                     editMode === mode ? 'bg-white' : 'bg-black/30 backdrop-blur-sm'
                   }`}
@@ -661,14 +1294,30 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               ))}
             </div>
             
-            <button className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
-              <Download className="w-5 h-5 text-white" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={undo}
+                disabled={historyIndex <= 0}
+                className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center disabled:opacity-30"
+                aria-label="Undo"
+              >
+                <Undo2 className="w-5 h-5 text-white" />
+              </button>
+              <button 
+                onClick={redo}
+                disabled={historyIndex >= history.length - 1}
+                className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center disabled:opacity-30"
+                aria-label="Redo"
+              >
+                <Redo2 className="w-5 h-5 text-white" />
+              </button>
+            </div>
           </div>
 
           <div 
+            ref={canvasContainerRef}
             className="flex-1 relative overflow-hidden"
-            onClick={() => { if (editMode !== 'none') setEditMode('none'); setActiveElementId(null); }}
+            onClick={() => { if (editMode !== 'none' && editMode !== 'draw') setEditMode('none'); setActiveElementId(null); }}
           >
             {mediaPreview && (
               <div className="absolute inset-0">
@@ -684,11 +1333,25 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 ) : (
                   <img 
                     src={mediaPreview} 
-                    alt="" 
+                    alt="Story preview"
                     className="w-full h-full object-cover transition-all duration-300" 
                     style={{ filter: photoFilters.find(f => f.id === activeFilter)?.css || '' }}
                   />
                 )}
+
+                <canvas
+                  ref={canvasRef}
+                  width={1080}
+                  height={1920}
+                  className={`absolute inset-0 w-full h-full ${editMode === 'draw' ? 'z-40 cursor-crosshair' : 'pointer-events-none'}`}
+                  onTouchStart={handleCanvasTouchStart}
+                  onTouchMove={handleCanvasTouchMove}
+                  onTouchEnd={handleCanvasTouchEnd}
+                  onMouseDown={handleCanvasMouseDown}
+                  onMouseMove={handleCanvasMouseMove}
+                  onMouseUp={handleCanvasMouseUp}
+                  onMouseLeave={handleCanvasMouseUp}
+                />
 
                 {elements.map(el => (
                   <DraggableSticker key={el.id} element={el} />
@@ -700,12 +1363,12 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     animate={{ y: 0, opacity: 1 }}
                     className="absolute bottom-28 left-4 right-4"
                   >
-                    <div className="bg-black/40 backdrop-blur-md rounded-2xl p-3 flex items-center gap-3">
-                      <img src={selectedMusic.cover} alt="" className="w-12 h-12 rounded-xl object-cover" />
+                    <div className="bg-black/40 backdrop-blur-md rounded-2xl p-3 flex items-center gap-3 border border-white/10">
+                      <img src={selectedMusic.cover} alt="" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
                       <div className="flex-1 min-w-0">
                         <p className="text-white font-semibold text-sm truncate">{selectedMusic.name}</p>
                         <p className="text-white/60 text-xs truncate">{selectedMusic.artist}</p>
-                        <div className="mt-1 h-0.5 bg-white/20 rounded-full overflow-hidden">
+                        <div className="mt-1.5 h-1 bg-white/20 rounded-full overflow-hidden">
                           <motion.div 
                             className="h-full bg-white rounded-full"
                             initial={{ width: '0%' }}
@@ -715,8 +1378,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         </div>
                       </div>
                       <button 
-                        onClick={() => setSelectedMusic(null)}
+                        onClick={() => { setSelectedMusic(null); hapticFeedback('light'); setTimeout(() => saveToHistory(), 0); }}
                         className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+                        aria-label="Remove music"
                       >
                         <X className="w-4 h-4 text-white" />
                       </button>
@@ -727,16 +1391,17 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             )}
           </div>
 
-          <div className="absolute bottom-0 left-0 right-0 z-20">
+          <div className="absolute bottom-0 left-0 right-0 z-20 safe-area-inset-bottom">
             <div className="bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-16 pb-6 px-4">
               <div className="flex items-center justify-between">
                 <button
-                  onClick={() => setIsCloseFriends(!isCloseFriends)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all ${
+                  onClick={() => { setIsCloseFriends(!isCloseFriends); hapticFeedback('medium'); }}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all active:scale-95 ${
                     isCloseFriends 
                       ? 'bg-[#1ED760]' 
                       : 'bg-white/15 backdrop-blur-sm'
                   }`}
+                  aria-label={isCloseFriends ? 'Sharing with close friends' : 'Share with close friends'}
                 >
                   <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
@@ -745,9 +1410,10 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 </button>
 
                 <button
-                  onClick={() => createStoryMutation.mutate()}
+                  onClick={() => { hapticFeedback('medium'); createStoryMutation.mutate(); }}
                   disabled={!mediaFile || createStoryMutation.isPending}
-                  className="bg-white text-black px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2 disabled:opacity-50"
+                  className="bg-white text-black px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
+                  aria-label="Share story"
                 >
                   {createStoryMutation.isPending ? (
                     <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
@@ -785,21 +1451,23 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       fontStyle: textStyle.isItalic ? 'italic' : 'normal',
                     }}
                     rows={3}
+                    aria-label="Enter text for story"
                   />
                 </div>
                 
                 <div className="bg-zinc-900/95 backdrop-blur-xl border-t border-white/10 p-4 space-y-4">
-                  <div className="flex justify-center gap-3">
+                  <div className="flex justify-center gap-3 overflow-x-auto pb-1">
                     {fonts.map(font => (
                       <button
                         key={font.id}
-                        onClick={() => setTextStyle(s => ({ ...s, font: font.id }))}
-                        className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                        onClick={() => { setTextStyle(s => ({ ...s, font: font.id })); hapticFeedback('light'); }}
+                        className={`px-4 py-2 rounded-full text-sm font-medium transition-all shrink-0 ${
                           textStyle.font === font.id 
                             ? 'bg-white text-black' 
                             : 'bg-white/10 text-white'
                         }`}
                         style={{ fontFamily: font.family }}
+                        aria-label={`Font: ${font.name}`}
                       >
                         {font.name}
                       </button>
@@ -809,23 +1477,25 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   <div className="flex items-center justify-between">
                     <div className="flex gap-2">
                       {[
-                        { icon: AlignLeft, value: 'left' as const },
-                        { icon: AlignCenter, value: 'center' as const },
-                        { icon: AlignRight, value: 'right' as const },
-                      ].map(({ icon: Icon, value }) => (
+                        { icon: AlignLeft, value: 'left' as const, label: 'Align left' },
+                        { icon: AlignCenter, value: 'center' as const, label: 'Align center' },
+                        { icon: AlignRight, value: 'right' as const, label: 'Align right' },
+                      ].map(({ icon: Icon, value, label }) => (
                         <button
                           key={value}
-                          onClick={() => setTextStyle(s => ({ ...s, alignment: value }))}
+                          onClick={() => { setTextStyle(s => ({ ...s, alignment: value })); hapticFeedback('light'); }}
                           className={`w-10 h-10 rounded-full flex items-center justify-center ${
                             textStyle.alignment === value ? 'bg-white/20' : ''
                           }`}
+                          aria-label={label}
                         >
                           <Icon className="w-5 h-5 text-white" />
                         </button>
                       ))}
                       <button
-                        onClick={() => setTextStyle(s => ({ ...s, isBold: !s.isBold }))}
+                        onClick={() => { setTextStyle(s => ({ ...s, isBold: !s.isBold })); hapticFeedback('light'); }}
                         className={`w-10 h-10 rounded-full flex items-center justify-center ${textStyle.isBold ? 'bg-white/20' : ''}`}
+                        aria-label="Toggle bold"
                       >
                         <Bold className="w-5 h-5 text-white" />
                       </button>
@@ -835,20 +1505,22 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       {textColors.slice(0, 7).map(color => (
                         <button
                           key={color}
-                          onClick={() => setTextStyle(s => ({ ...s, color }))}
+                          onClick={() => { setTextStyle(s => ({ ...s, color })); hapticFeedback('light'); }}
                           className={`w-7 h-7 rounded-full border-2 transition-transform ${
                             textStyle.color === color ? 'border-white scale-110' : 'border-transparent'
                           }`}
                           style={{ backgroundColor: color }}
+                          aria-label={`Color: ${color}`}
                         />
                       ))}
                     </div>
                   </div>
                   
                   <button
-                    onClick={() => { addTextElement(); setEditMode('none'); }}
+                    onClick={() => { addTextElement(); setEditMode('none'); hapticFeedback('medium'); }}
                     disabled={!currentText.trim()}
-                    className="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold disabled:opacity-50"
+                    className="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold disabled:opacity-50 active:scale-[0.98] transition-transform"
+                    aria-label="Add text to story"
                   >
                     Done
                   </button>
@@ -861,53 +1533,62 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 initial={{ y: 100 }}
                 animate={{ y: 0 }}
                 exit={{ y: 100 }}
-                className="absolute bottom-20 left-0 right-0 z-30"
+                className="absolute bottom-24 left-0 right-0 z-30"
               >
-                <div className="bg-zinc-900/95 backdrop-blur-xl mx-4 rounded-2xl p-4 space-y-4">
+                <div className="bg-zinc-900/95 backdrop-blur-xl mx-4 rounded-2xl p-4 space-y-4 shadow-2xl border border-white/10">
                   <div className="flex items-center justify-between">
                     <div className="flex gap-2">
                       <button
-                        onClick={() => setIsEraser(false)}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center ${!isEraser ? 'bg-white/20' : ''}`}
+                        onClick={() => { setIsEraser(false); hapticFeedback('light'); }}
+                        className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${!isEraser ? 'bg-white/20 ring-2 ring-white/40' : 'bg-white/5'}`}
+                        aria-label="Brush tool"
                       >
-                        <Brush className="w-5 h-5 text-white" />
+                        <Brush className="w-6 h-6 text-white" />
                       </button>
                       <button
-                        onClick={() => setIsEraser(true)}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center ${isEraser ? 'bg-white/20' : ''}`}
+                        onClick={() => { setIsEraser(true); hapticFeedback('light'); }}
+                        className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${isEraser ? 'bg-white/20 ring-2 ring-white/40' : 'bg-white/5'}`}
+                        aria-label="Eraser tool"
                       >
-                        <Eraser className="w-5 h-5 text-white" />
+                        <Eraser className="w-6 h-6 text-white" />
                       </button>
                     </div>
                     
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-4">
                       {[2, 4, 8, 12].map(size => (
                         <button
                           key={size}
-                          onClick={() => setBrushSize(size)}
-                          className={`rounded-full bg-white transition-all ${brushSize === size ? 'ring-2 ring-blue-500' : ''}`}
-                          style={{ width: size + 8, height: size + 8 }}
+                          onClick={() => { setBrushSize(size); hapticFeedback('light'); }}
+                          className={`rounded-full transition-all ${brushSize === size ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-900' : ''}`}
+                          style={{ 
+                            width: size + 10, 
+                            height: size + 10, 
+                            backgroundColor: isEraser ? '#666' : drawColor 
+                          }}
+                          aria-label={`Brush size ${size}`}
                         />
                       ))}
                     </div>
                     
                     <button
-                      onClick={() => setDrawPaths([])}
-                      className="w-10 h-10 rounded-full flex items-center justify-center bg-white/10"
+                      onClick={() => { setDrawPaths([]); hapticFeedback('medium'); setTimeout(() => saveToHistory(), 0); }}
+                      className="w-12 h-12 rounded-xl flex items-center justify-center bg-white/10 active:bg-white/20"
+                      aria-label="Clear drawing"
                     >
-                      <Undo2 className="w-5 h-5 text-white" />
+                      <RotateCcw className="w-5 h-5 text-white" />
                     </button>
                   </div>
                   
-                  <div className="flex justify-center gap-2">
+                  <div className="flex justify-center gap-2.5">
                     {textColors.map(color => (
                       <button
                         key={color}
-                        onClick={() => setDrawColor(color)}
-                        className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                          drawColor === color ? 'border-white scale-110' : 'border-transparent'
+                        onClick={() => { setDrawColor(color); setIsEraser(false); hapticFeedback('light'); }}
+                        className={`w-9 h-9 rounded-full border-2 transition-all ${
+                          drawColor === color && !isEraser ? 'border-white scale-110 shadow-lg' : 'border-transparent'
                         }`}
                         style={{ backgroundColor: color }}
+                        aria-label={`Draw color: ${color}`}
                       />
                     ))}
                   </div>
@@ -923,7 +1604,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     <input
                       type="text"
                       placeholder="Search songs..."
-                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none focus:ring-2 focus:ring-white/20 transition-all"
+                      aria-label="Search songs"
                     />
                   </div>
                   
@@ -931,13 +1613,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     {musicTracks.map(track => (
                       <button
                         key={track.id}
-                        onClick={() => { setSelectedMusic(track); setEditMode('none'); hapticFeedback('medium'); }}
-                        className={`w-full flex items-center gap-4 p-3 rounded-2xl transition-all ${
-                          selectedMusic?.id === track.id ? 'bg-blue-500/20' : 'hover:bg-white/5'
+                        onClick={() => { setSelectedMusic(track); setEditMode('none'); hapticFeedback('medium'); setTimeout(() => saveToHistory(), 0); }}
+                        className={`w-full flex items-center gap-4 p-3 rounded-2xl transition-all active:scale-[0.98] ${
+                          selectedMusic?.id === track.id ? 'bg-blue-500/20 ring-1 ring-blue-500/40' : 'hover:bg-white/5'
                         }`}
+                        aria-label={`Select ${track.name} by ${track.artist}`}
                       >
                         <div className="relative">
-                          <img src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover" />
+                          <img src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover shadow-lg" />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
                             <Play className="w-6 h-6 text-white" />
                           </div>
@@ -948,7 +1631,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         </div>
                         <span className="text-white/40 text-sm">{track.duration}</span>
                         {selectedMusic?.id === track.id && (
-                          <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center">
+                          <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center shadow-lg">
                             <Check className="w-4 h-4 text-white" />
                           </div>
                         )}
@@ -971,10 +1654,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     {photoFilters.map(filter => (
                       <button
                         key={filter.id}
-                        onClick={() => { setActiveFilter(filter.id); hapticFeedback('light'); }}
+                        onClick={() => { setActiveFilter(filter.id); hapticFeedback('light'); setTimeout(() => saveToHistory(), 0); }}
                         className="flex flex-col items-center gap-2 shrink-0"
+                        aria-label={`Filter: ${filter.name}`}
                       >
-                        <div className={`relative w-20 h-28 rounded-xl overflow-hidden border-2 transition-all ${
+                        <div className={`relative w-20 h-28 rounded-xl overflow-hidden border-2 transition-all shadow-lg ${
                           activeFilter === filter.id ? 'border-white scale-105' : 'border-transparent'
                         }`}>
                           <img 
@@ -985,7 +1669,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                           />
                           {activeFilter === filter.id && (
                             <div className="absolute inset-0 bg-white/10 flex items-center justify-center">
-                              <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center">
+                              <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center shadow-lg">
                                 <Check className="w-4 h-4 text-black" />
                               </div>
                             </div>
@@ -1012,6 +1696,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       type="text"
                       placeholder="Search stickers..."
                       className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      aria-label="Search stickers"
                     />
                   </div>
 
@@ -1028,8 +1713,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     ].map(({ type, icon: Icon, label, gradient }) => (
                       <button
                         key={type}
-                        onClick={() => setStickerType(type)}
-                        className="flex flex-col items-center gap-2"
+                        onClick={() => { setStickerType(type); hapticFeedback('light'); }}
+                        className="flex flex-col items-center gap-2 active:scale-95 transition-transform"
+                        aria-label={`Add ${label} sticker`}
                       >
                         <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
                           <Icon className="w-8 h-8 text-white" />
@@ -1047,6 +1733,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                           key={emoji}
                           onClick={() => addStickerElement(emoji)}
                           className="h-16 text-4xl flex items-center justify-center bg-white/5 rounded-2xl hover:bg-white/10 transition-colors active:scale-95"
+                          aria-label={`Add ${emoji} sticker`}
                         >
                           {emoji}
                         </button>
@@ -1067,8 +1754,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       value={pollQuestion}
                       onChange={(e) => setPollQuestion(e.target.value)}
                       placeholder="Ask a question..."
-                      className="w-full bg-white/10 rounded-xl px-4 py-4 text-white placeholder:text-white/40 outline-none text-lg"
+                      className="w-full bg-white/10 rounded-xl px-4 py-4 text-white placeholder:text-white/40 outline-none text-lg focus:ring-2 focus:ring-white/20"
                       autoFocus
+                      aria-label="Poll question"
                     />
                   </div>
                   
@@ -1079,6 +1767,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       onChange={(e) => setPollOptions([e.target.value, pollOptions[1]])}
                       placeholder="Option 1"
                       className="w-full bg-gradient-to-r from-rose-500/20 to-orange-500/20 border border-rose-500/30 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      aria-label="Poll option 1"
                     />
                     <input
                       type="text"
@@ -1086,13 +1775,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       onChange={(e) => setPollOptions([pollOptions[0], e.target.value])}
                       placeholder="Option 2"
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      aria-label="Poll option 2"
                     />
                   </div>
                   
                   <button
-                    onClick={addPollElement}
+                    onClick={() => { addPollElement(); hapticFeedback('medium'); }}
                     disabled={!pollQuestion || !pollOptions[0] || !pollOptions[1]}
-                    className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                   >
                     <BarChart3 className="w-5 h-5" />
                     Add Poll
@@ -1104,13 +1794,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             {stickerType === 'question' && (
               <BottomSheet title="Ask a Question" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
                 <div className="space-y-5 pt-2">
-                  <div className="bg-gradient-to-br from-fuchsia-500 via-purple-500 to-indigo-500 rounded-2xl p-5">
+                  <div className="bg-gradient-to-br from-fuchsia-500 via-purple-500 to-indigo-500 rounded-2xl p-5 shadow-xl">
                     <input
                       type="text"
                       value={questionPrompt}
                       onChange={(e) => setQuestionPrompt(e.target.value)}
                       className="w-full bg-white/20 backdrop-blur rounded-xl px-4 py-4 text-white placeholder:text-white/60 outline-none text-center font-medium"
                       autoFocus
+                      aria-label="Question prompt"
                     />
                     <div className="mt-4 bg-white/10 rounded-xl py-3 text-center text-white/60 text-sm">
                       Responses will appear here
@@ -1118,8 +1809,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   </div>
                   
                   <button
-                    onClick={addQuestionElement}
-                    className="w-full bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    onClick={() => { addQuestionElement(); hapticFeedback('medium'); }}
+                    className="w-full bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                   >
                     <MessageCircle className="w-5 h-5" />
                     Add Question
@@ -1140,6 +1831,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       placeholder="What's the countdown for?"
                       className="w-full bg-white/10 rounded-xl px-4 py-4 text-white placeholder:text-white/40 outline-none"
                       autoFocus
+                      aria-label="Countdown title"
                     />
                   </div>
                   
@@ -1151,13 +1843,14 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       onChange={(e) => setCountdownDate(e.target.value)}
                       className="w-full bg-white/10 rounded-xl px-4 py-4 text-white outline-none"
                       min={new Date().toISOString().slice(0, 16)}
+                      aria-label="Countdown end date"
                     />
                   </div>
                   
                   <button
-                    onClick={addCountdownElement}
+                    onClick={() => { addCountdownElement(); hapticFeedback('medium'); }}
                     disabled={!countdownTitle || !countdownDate}
-                    className="w-full bg-gradient-to-r from-cyan-400 to-blue-600 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full bg-gradient-to-r from-cyan-400 to-blue-600 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                   >
                     <Timer className="w-5 h-5" />
                     Add Countdown
@@ -1169,7 +1862,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             {stickerType === 'slider' && (
               <BottomSheet title="Emoji Slider" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
                 <div className="space-y-5 pt-2">
-                  <div className="bg-gradient-to-r from-orange-400 to-pink-500 rounded-2xl p-6">
+                  <div className="bg-gradient-to-r from-orange-400 to-pink-500 rounded-2xl p-6 shadow-xl">
                     <div className="text-center text-2xl mb-4">{sliderEmoji}</div>
                     <div className="relative h-3 bg-white/30 rounded-full">
                       <div className="absolute left-1/2 -translate-x-1/2 -top-3 text-2xl">{sliderEmoji}</div>
@@ -1183,10 +1876,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       {['❤️', '🔥', '😍', '👏', '😢', '😮', '😂', '🙌', '💯', '✨', '⭐', '💪', '🎉', '🥳', '😎', '🤩'].map(emoji => (
                         <button
                           key={emoji}
-                          onClick={() => setSliderEmoji(emoji)}
+                          onClick={() => { setSliderEmoji(emoji); hapticFeedback('light'); }}
                           className={`text-2xl h-12 flex items-center justify-center rounded-xl transition-all ${
-                            sliderEmoji === emoji ? 'bg-white/20 scale-110' : 'bg-white/5'
+                            sliderEmoji === emoji ? 'bg-white/20 scale-110 ring-2 ring-white/40' : 'bg-white/5'
                           }`}
+                          aria-label={`Select ${emoji}`}
                         >
                           {emoji}
                         </button>
@@ -1195,8 +1889,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   </div>
                   
                   <button
-                    onClick={addSliderElement}
-                    className="w-full bg-gradient-to-r from-orange-400 to-pink-500 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    onClick={() => { addSliderElement(); hapticFeedback('medium'); }}
+                    className="w-full bg-gradient-to-r from-orange-400 to-pink-500 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                   >
                     <Sparkles className="w-5 h-5" />
                     Add Slider
@@ -1217,6 +1911,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       placeholder="Search locations..."
                       className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
                       autoFocus
+                      aria-label="Search location"
                     />
                   </div>
                   
@@ -1230,8 +1925,9 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     ].map(loc => (
                       <button
                         key={loc.name}
-                        onClick={() => { setLocationText(loc.name); addLocationElement(); }}
-                        className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
+                        onClick={() => { setLocationText(loc.name); setTimeout(() => addLocationElement(), 0); hapticFeedback('medium'); }}
+                        className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors active:scale-[0.98]"
+                        aria-label={`Select ${loc.name}`}
                       >
                         <span className="text-2xl">{loc.emoji}</span>
                         <span className="text-white font-medium">{loc.name}</span>
@@ -1241,8 +1937,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   
                   {locationText && (
                     <button
-                      onClick={addLocationElement}
-                      className="w-full bg-gradient-to-r from-emerald-400 to-teal-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                      onClick={() => { addLocationElement(); hapticFeedback('medium'); }}
+                      className="w-full bg-gradient-to-r from-emerald-400 to-teal-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                     >
                       <MapPin className="w-5 h-5" />
                       Add "{locationText}"
@@ -1264,6 +1960,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       placeholder="Search people..."
                       className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
                       autoFocus
+                      aria-label="Search people to mention"
                     />
                   </div>
                   
@@ -1275,10 +1972,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     ].map(user => (
                       <button
                         key={user.username}
-                        onClick={() => { setMentionText(user.username); addMentionElement(); }}
-                        className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
+                        onClick={() => { setMentionText(user.username); setTimeout(() => addMentionElement(), 0); hapticFeedback('medium'); }}
+                        className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors active:scale-[0.98]"
+                        aria-label={`Mention ${user.name}`}
                       >
-                        <img src={user.avatar} alt="" className="w-12 h-12 rounded-full object-cover" />
+                        <img src={user.avatar} alt="" className="w-12 h-12 rounded-full object-cover shadow-lg" />
                         <div className="text-left">
                           <p className="text-white font-semibold">{user.name}</p>
                           <p className="text-white/60 text-sm">@{user.username}</p>
@@ -1289,8 +1987,8 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   
                   {mentionText && (
                     <button
-                      onClick={addMentionElement}
-                      className="w-full bg-gradient-to-r from-violet-500 to-indigo-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                      onClick={() => { addMentionElement(); hapticFeedback('medium'); }}
+                      className="w-full bg-gradient-to-r from-violet-500 to-indigo-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg"
                     >
                       <AtSign className="w-5 h-5" />
                       Add @{mentionText}
