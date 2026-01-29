@@ -12,7 +12,7 @@ import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/dist
 import { db } from "./db";
 import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
-import { users, venues } from "@shared/schema";
+import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 
 // WebSocket clients map: userId -> WebSocket
@@ -74,15 +74,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid authentication - missing user ID" });
       }
       
-      const { username, displayName } = req.body;
-      
-      if (!username || username.length < 3) {
-        return res.status(400).json({ message: "Username must be at least 3 characters" });
+      // Validate request body with Zod schema
+      const parseResult = profileSetupSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        const errors = parseResult.error.errors.map(e => e.message).join(", ");
+        return res.status(400).json({ message: errors });
       }
       
-      if (username.length > 20) {
-        return res.status(400).json({ message: "Username must be 20 characters or less" });
-      }
+      const { username, displayName } = parseResult.data;
       
       // Check if username is taken using storage interface
       const existingUsername = await storage.getUserByUsername(username.toLowerCase());

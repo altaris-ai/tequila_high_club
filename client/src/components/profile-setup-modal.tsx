@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { User, Phone, AtSign, Check, X, Loader2, Camera } from "lucide-react";
+import { User, AtSign, Check, X, Loader2, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -26,7 +26,6 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
     displayName: authUser?.firstName && authUser?.lastName 
       ? `${authUser.firstName} ${authUser.lastName}` 
       : "",
-    phone: "",
   });
   const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -60,7 +59,6 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
         body: JSON.stringify({
           username: data.username,
           displayName: data.displayName,
-          phone: data.phone,
         }),
       });
     },
@@ -111,10 +109,6 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
 
     if (!formData.displayName.trim()) {
       newErrors.displayName = "Please enter your name";
-    }
-
-    if (formData.phone && !/^\+?[0-9]{10,15}$/.test(formData.phone.replace(/[\s-]/g, ""))) {
-      newErrors.phone = "Please enter a valid phone number";
     }
 
     setErrors(newErrors);
@@ -235,33 +229,6 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
             {errors.displayName && (
               <p className="text-red-400 text-sm mt-1">{errors.displayName}</p>
             )}
-          </motion.div>
-
-          {/* Phone */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <label className="block text-sm font-medium text-white mb-2">
-              Phone Number <span className="text-white/40">(optional)</span>
-            </label>
-            <div className="relative">
-              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
-              <Input
-                value={formData.phone}
-                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                placeholder="+1 (555) 000-0000"
-                className="pl-10 bg-white/5 border-white/20 text-white placeholder:text-white/40"
-                type="tel"
-              />
-            </div>
-            {errors.phone && (
-              <p className="text-red-400 text-sm mt-1">{errors.phone}</p>
-            )}
-            <p className="text-white/40 text-xs mt-1">
-              Used for event notifications and shot gift alerts
-            </p>
           </motion.div>
 
           {/* XP Bonus */}

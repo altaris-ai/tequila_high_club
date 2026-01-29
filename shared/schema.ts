@@ -427,6 +427,22 @@ export const insertUserSchema = createInsertSchema(users).pick({
   subscriptionTier: true,
 });
 
+export const insertOAuthUserSchema = createInsertSchema(users).pick({
+  username: true,
+  authId: true,
+  email: true,
+  displayName: true,
+  avatar: true,
+}).extend({
+  username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be 20 characters or less").regex(/^[a-z0-9_]+$/, "Username can only contain lowercase letters, numbers, and underscores"),
+  displayName: z.string().optional(),
+});
+
+export const profileSetupSchema = insertOAuthUserSchema.pick({
+  username: true,
+  displayName: true,
+});
+
 export const insertDistillerySchema = createInsertSchema(distilleries).pick({
   nom: true,
   name: true,
@@ -587,6 +603,8 @@ export const insertScanHistorySchema = createInsertSchema(scanHistory).omit({
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type InsertOAuthUser = z.infer<typeof insertOAuthUserSchema>;
+export type ProfileSetup = z.infer<typeof profileSetupSchema>;
 export type User = typeof users.$inferSelect;
 
 export type InsertDistillery = z.infer<typeof insertDistillerySchema>;
