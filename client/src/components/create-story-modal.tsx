@@ -24,7 +24,6 @@ interface CreateStoryModalProps {
 }
 
 type Step = 'camera' | 'gallery' | 'edit';
-type CaptureMode = 'photo' | 'video';
 type EditMode = 'none' | 'text' | 'draw' | 'stickers' | 'music' | 'effects';
 type StickerType = 'poll' | 'question' | 'countdown' | 'quiz' | 'slider' | 'location' | 'mention' | 'hashtag' | 'gif' | 'time' | 'weather';
 
@@ -61,20 +60,6 @@ interface HistoryState {
   selectedMusic: typeof musicTracks[0] | null;
 }
 
-const galleryImages = [
-  "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1560024802-8fdf77caec43?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1516594798947-e65505dbb29d?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1609951651556-5334e2706168?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1587620962725-abab7fe55159?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1516594915307-8fa0b64f0ec2?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&h=700&fit=crop",
-  "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=700&fit=crop",
-];
 
 const fonts = [
   { id: 'classic', name: 'Classic', family: 'system-ui' },
@@ -115,15 +100,12 @@ const photoFilters = [
 
 export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalProps) {
   const [step, setStep] = useState<Step>('camera');
-  const [captureMode, setCaptureMode] = useState<CaptureMode>('photo');
   const [editMode, setEditMode] = useState<EditMode>('none');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
   
   const [showEffectsMenu, setShowEffectsMenu] = useState(false);
-  const [selectedFolder, setSelectedFolder] = useState('Recents');
-  const [showFolderPicker, setShowFolderPicker] = useState(false);
   
   const [elements, setElements] = useState<DraggableElement[]>([]);
   const [activeElementId, setActiveElementId] = useState<string | null>(null);
@@ -205,14 +187,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const galleryFolders = [
-    { id: 'recents', name: 'Recents', count: galleryImages.length },
-    { id: 'favorites', name: 'Favorites', count: 3 },
-    { id: 'screenshots', name: 'Screenshots', count: 12 },
-    { id: 'downloads', name: 'Downloads', count: 8 },
-    { id: 'camera', name: 'Camera Roll', count: 42 },
-  ];
-
+  
   const elementsRef = useRef(elements);
   const drawPathsRef = useRef(drawPaths);
   const activeFilterRef = useRef(activeFilter);
@@ -851,7 +826,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           userId: 1,
           mediaUrl: mediaPreview,
           mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
-          stickers: elements.map(el => ({ type: el.type, content: el.content, position: el.position })),
+          stickers: elements.map(el => ({ type: el.type, content: el.content, x: el.x, y: el.y, scale: el.scale, rotation: el.rotation })),
           music: selectedMusic ? { id: selectedMusic.id, name: selectedMusic.name, artist: selectedMusic.artist } : null,
           filter: activeFilter,
           drawPaths: drawPaths,
@@ -879,7 +854,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setIsCloseFriends(false);
     setHistory([]);
     setHistoryIndex(-1);
-    setShowFolderPicker(false);
     onClose();
   };
 
@@ -897,7 +871,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       setHistoryIndex(-1);
     } else if (step === 'gallery') {
       setStep('camera');
-      setShowFolderPicker(false);
     }
   };
 
@@ -1652,112 +1625,129 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
             </div>
 
-            {/* Bottom controls */}
+            {/* Bottom controls - Instagram style */}
             <div className="absolute bottom-0 left-0 right-0 z-10 safe-area-inset-bottom">
               {/* Capture button row */}
-              <div className="flex items-center justify-between px-6 pb-4">
-                {/* Gallery thumbnail */}
+              <div className="flex items-center justify-center px-6 pb-10 relative">
+                {/* Gallery thumbnail - left side */}
                 <button 
                   onClick={() => { setStep('gallery'); hapticFeedback('light'); }}
-                  className="w-12 h-12 rounded-xl overflow-hidden border-2 border-white/30"
+                  className="absolute left-6 w-12 h-12 rounded-xl overflow-hidden border-2 border-white/30"
                   aria-label="Open gallery"
                 >
-                  <img 
-                    src={galleryImages[0]} 
-                    alt="Gallery" 
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="w-full h-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6 text-white" />
+                  </div>
                 </button>
 
-                {/* Capture button */}
-                <div className="relative">
-                  {/* Recording progress ring */}
-                  {isRecording && (
-                    <svg className="absolute inset-0 w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                {/* Capture button - Instagram style: tap for photo, hold for video */}
+                <div className="relative flex items-center justify-center">
+                  {/* Progress ring with gradient - only visible when recording */}
+                  <svg className="absolute w-[88px] h-[88px] -rotate-90 pointer-events-none" viewBox="0 0 88 88">
+                    <defs>
+                      <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#D946EF" />
+                        <stop offset="50%" stopColor="#EC4899" />
+                        <stop offset="100%" stopColor="#F43F5E" />
+                      </linearGradient>
+                    </defs>
+                    {/* Background track - always visible when recording */}
+                    {isRecording && (
                       <circle
-                        cx="40"
-                        cy="40"
-                        r="36"
+                        cx="44"
+                        cy="44"
+                        r="40"
                         fill="none"
-                        stroke="rgba(255,255,255,0.3)"
+                        stroke="rgba(255,255,255,0.2)"
                         strokeWidth="4"
                       />
+                    )}
+                    {/* Progress arc */}
+                    {isRecording && (
                       <circle
-                        cx="40"
-                        cy="40"
-                        r="36"
+                        cx="44"
+                        cy="44"
+                        r="40"
                         fill="none"
-                        stroke="#FF3B30"
+                        stroke="url(#progressGradient)"
                         strokeWidth="4"
                         strokeLinecap="round"
-                        strokeDasharray={`${(recordingSeconds / 60) * 226} 226`}
-                        className="transition-all duration-1000"
+                        strokeDasharray={`${(recordingSeconds / 60) * 251} 251`}
+                        style={{ transition: 'stroke-dasharray 1s linear' }}
                       />
-                    </svg>
-                  )}
+                    )}
+                  </svg>
+                  
                   <button 
-                    onClick={captureMode === 'photo' ? capturePhoto : undefined}
-                    onPointerDown={captureMode === 'video' && !isRecording ? () => startRecording() : undefined}
-                    onPointerUp={captureMode === 'video' && isRecording ? () => stopRecording() : undefined}
-                    onPointerLeave={captureMode === 'video' && isRecording ? () => stopRecording() : undefined}
-                    className={`w-20 h-20 rounded-full border-4 flex items-center justify-center transition-all ${
-                      isRecording ? 'border-red-500 scale-110' : 'border-white active:scale-95'
+                    onTouchStart={(e) => {
+                      e.preventDefault();
+                      if (isRecording) return;
+                      const startTime = Date.now();
+                      const holdTimer = setTimeout(() => {
+                        startRecording();
+                      }, 200);
+                      (e.currentTarget as any)._holdTimer = holdTimer;
+                      (e.currentTarget as any)._startTime = startTime;
+                    }}
+                    onTouchEnd={(e) => {
+                      e.preventDefault();
+                      const holdTimer = (e.currentTarget as any)._holdTimer;
+                      const startTime = (e.currentTarget as any)._startTime;
+                      if (holdTimer) clearTimeout(holdTimer);
+                      
+                      if (isRecording) {
+                        stopRecording();
+                      } else if (Date.now() - startTime < 200) {
+                        capturePhoto();
+                      }
+                    }}
+                    onMouseDown={(e) => {
+                      if (isRecording) return;
+                      const startTime = Date.now();
+                      const holdTimer = setTimeout(() => {
+                        startRecording();
+                      }, 200);
+                      (e.currentTarget as any)._holdTimer = holdTimer;
+                      (e.currentTarget as any)._startTime = startTime;
+                    }}
+                    onMouseUp={(e) => {
+                      const holdTimer = (e.currentTarget as any)._holdTimer;
+                      const startTime = (e.currentTarget as any)._startTime;
+                      if (holdTimer) clearTimeout(holdTimer);
+                      
+                      if (isRecording) {
+                        stopRecording();
+                      } else if (Date.now() - startTime < 200) {
+                        capturePhoto();
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      if (isRecording) {
+                        stopRecording();
+                      }
+                    }}
+                    className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
+                      isRecording 
+                        ? 'bg-zinc-700 scale-105' 
+                        : 'border-[5px] border-white active:scale-95'
                     }`}
-                    aria-label={captureMode === 'photo' ? 'Take photo' : isRecording ? 'Stop recording' : 'Hold to record'}
+                    aria-label={isRecording ? 'Stop recording' : 'Tap for photo, hold for video'}
                   >
-                    <div className={`transition-all ${
-                      captureMode === 'photo' 
-                        ? 'w-16 h-16 bg-white rounded-full' 
-                        : isRecording
-                          ? 'w-6 h-6 bg-red-500 rounded-md'
-                          : 'w-16 h-16 bg-red-500 rounded-full'
-                    }`} />
+                    {isRecording ? (
+                      <div className="w-7 h-7 bg-white rounded-[6px]" />
+                    ) : (
+                      <div className="w-[60px] h-[60px] bg-white rounded-full" />
+                    )}
                   </button>
                 </div>
 
-                {/* Recording timer */}
-                {isRecording && (
-                  <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-red-500/90 px-3 py-1.5 rounded-full">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span className="text-white font-semibold text-sm">
-                      {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, '0')}
-                    </span>
-                  </div>
-                )}
-
-                {/* Flip camera */}
+                {/* Flip camera - right side */}
                 <button 
                   onClick={flipCamera}
-                  className="w-12 h-12 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center"
+                  className="absolute right-6 w-12 h-12 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center"
                   aria-label="Flip camera"
                 >
-                  <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M20 7h-4a2 2 0 00-2 2v6a2 2 0 002 2h4a2 2 0 002-2V9a2 2 0 00-2-2z" />
-                    <path d="M14 10.5v3" />
-                    <path d="M2 7h4a2 2 0 012 2v6a2 2 0 01-2 2H2a2 2 0 01-2-2V9a2 2 0 012-2z" />
-                    <path d="M8 12h3" />
-                    <path d="M11 9l3 3-3 3" />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Mode toggle - VIDEO / PHOTO */}
-              <div className="flex items-center justify-center gap-6 pb-6">
-                <button 
-                  onClick={() => { setCaptureMode('video'); hapticFeedback('light'); }}
-                  className={`text-[15px] font-semibold transition-colors ${
-                    captureMode === 'video' ? 'text-white' : 'text-white/50'
-                  }`}
-                >
-                  VIDEO
-                </button>
-                <button 
-                  onClick={() => { setCaptureMode('photo'); hapticFeedback('light'); }}
-                  className={`text-[15px] font-semibold transition-colors ${
-                    captureMode === 'photo' ? 'text-white' : 'text-white/50'
-                  }`}
-                >
-                  PHOTO
+                  <RotateCcw className="w-6 h-6 text-white" />
                 </button>
               </div>
             </div>
@@ -1826,66 +1816,131 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         </div>
       ) : (
         <div className="flex flex-col h-full relative bg-black">
-          <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 pt-3 safe-area-inset-top">
+          {/* Top left X close button - Instagram style */}
+          <div className="absolute top-4 left-4 z-30 safe-area-inset-top">
             <button 
               onClick={handleBack}
-              aria-label="Go back"
-              className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center active:bg-black/50 transition-colors"
+              aria-label="Close"
+              className="w-11 h-11 rounded-full flex items-center justify-center active:opacity-70 transition-opacity"
             >
-              <ChevronLeft className="w-6 h-6 text-white" />
+              <X className="w-7 h-7 text-white drop-shadow-lg" strokeWidth={2.5} />
             </button>
-            
-            <div className="flex items-center gap-2">
-              {[
-                { mode: 'text' as EditMode, icon: Type, label: 'Aa', ariaLabel: 'Add text' },
-                { mode: 'stickers' as EditMode, icon: Smile, label: null, ariaLabel: 'Add stickers' },
-                { mode: 'draw' as EditMode, icon: Brush, label: null, ariaLabel: 'Draw' },
-                { mode: 'music' as EditMode, icon: Music2, label: null, ariaLabel: 'Add music' },
-                { mode: 'effects' as EditMode, icon: Sparkles, label: null, ariaLabel: 'Add effects' },
-              ].map(({ mode, icon: Icon, label, ariaLabel }) => (
+          </div>
+
+          {/* Right side vertical toolbar - Instagram style */}
+          <div className="absolute top-4 right-4 z-30 safe-area-inset-top">
+            <AnimatePresence>
+              <motion.div 
+                className="flex flex-col items-end gap-3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+              >
+                {/* Text tool */}
                 <button
-                  key={mode}
-                  onClick={() => {
-                    hapticFeedback('light');
-                    if (mode === 'stickers') {
-                      setShowStickerSheet(true);
-                      setEditMode('none');
-                    } else {
-                      setEditMode(editMode === mode ? 'none' : mode);
-                    }
-                  }}
-                  aria-label={ariaLabel}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                    editMode === mode ? 'bg-white' : 'bg-black/30 backdrop-blur-sm'
-                  }`}
+                  onClick={() => { hapticFeedback('light'); setEditMode(editMode === 'text' ? 'none' : 'text'); }}
+                  className="flex items-center gap-2"
                 >
-                  {label ? (
-                    <span className={`font-semibold text-sm ${editMode === mode ? 'text-black' : 'text-white'}`}>{label}</span>
-                  ) : (
-                    <Icon className={`w-5 h-5 ${editMode === mode ? 'text-black' : 'text-white'}`} />
-                  )}
+                  {showEffectsMenu && <span className="text-white text-[15px] font-medium">Text</span>}
+                  <div className={`w-11 h-11 rounded-full flex items-center justify-center ${editMode === 'text' ? 'bg-white' : 'bg-zinc-800/80'}`}>
+                    <span className={`font-bold text-lg ${editMode === 'text' ? 'text-black' : 'text-white'}`}>Aa</span>
+                  </div>
                 </button>
-              ))}
-            </div>
-            
-            <div className="flex items-center gap-2">
-              <button 
-                onClick={undo}
-                disabled={historyIndex <= 0}
-                className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center disabled:opacity-30"
-                aria-label="Undo"
-              >
-                <Undo2 className="w-5 h-5 text-white" />
-              </button>
-              <button 
-                onClick={redo}
-                disabled={historyIndex >= history.length - 1}
-                className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center disabled:opacity-30"
-                aria-label="Redo"
-              >
-                <Redo2 className="w-5 h-5 text-white" />
-              </button>
-            </div>
+
+                {/* Stickers */}
+                <button
+                  onClick={() => { hapticFeedback('light'); setShowStickerSheet(true); }}
+                  className="flex items-center gap-2"
+                >
+                  {showEffectsMenu && <span className="text-white text-[15px] font-medium">Stickers</span>}
+                  <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                    <Smile className="w-6 h-6 text-white" />
+                  </div>
+                </button>
+
+                {/* Audio/Music */}
+                <button
+                  onClick={() => { hapticFeedback('light'); setShowMusicSearch(true); }}
+                  className="flex items-center gap-2"
+                >
+                  {showEffectsMenu && <span className="text-white text-[15px] font-medium">Audio</span>}
+                  <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                    <Music2 className="w-6 h-6 text-white" />
+                  </div>
+                </button>
+
+                {/* Sound toggle (for videos) */}
+                {mediaType === 'video' && (
+                  <button
+                    onClick={() => { hapticFeedback('light'); setIsMuted(!isMuted); }}
+                    className="flex items-center gap-2"
+                  >
+                    {showEffectsMenu && <span className="text-white text-[15px] font-medium">Sound</span>}
+                    <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                      {isMuted ? <VolumeX className="w-6 h-6 text-white" /> : <Volume2 className="w-6 h-6 text-white" />}
+                    </div>
+                  </button>
+                )}
+
+                {/* Expanded menu items */}
+                {showEffectsMenu && (
+                  <>
+                    {/* Mention */}
+                    <button
+                      onClick={() => { hapticFeedback('light'); setStickerType('mention'); setShowStickerSheet(true); }}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="text-white text-[15px] font-medium">Mention</span>
+                      <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                        <AtSign className="w-6 h-6 text-white" />
+                      </div>
+                    </button>
+
+                    {/* Effects */}
+                    <button
+                      onClick={() => { hapticFeedback('light'); setShowArEffects(true); }}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="text-white text-[15px] font-medium">Effects</span>
+                      <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                        <Sparkles className="w-6 h-6 text-white" />
+                      </div>
+                    </button>
+
+                    {/* Draw */}
+                    <button
+                      onClick={() => { hapticFeedback('light'); setEditMode(editMode === 'draw' ? 'none' : 'draw'); }}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="text-white text-[15px] font-medium">Draw</span>
+                      <div className={`w-11 h-11 rounded-full flex items-center justify-center ${editMode === 'draw' ? 'bg-white' : 'bg-zinc-800/80'}`}>
+                        <Brush className={`w-6 h-6 ${editMode === 'draw' ? 'text-black' : 'text-white'}`} />
+                      </div>
+                    </button>
+
+                    {/* Download */}
+                    <button
+                      onClick={() => { hapticFeedback('medium'); saveDraft(); }}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="text-white text-[15px] font-medium">Download</span>
+                      <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                        <Download className="w-6 h-6 text-white" />
+                      </div>
+                    </button>
+                  </>
+                )}
+
+                {/* More/Collapse chevron */}
+                <button
+                  onClick={() => { setShowEffectsMenu(!showEffectsMenu); hapticFeedback('light'); }}
+                  className="flex items-center gap-2"
+                >
+                  <div className="w-11 h-11 rounded-full flex items-center justify-center bg-zinc-800/80">
+                    <ChevronDown className={`w-6 h-6 text-white transition-transform ${showEffectsMenu ? 'rotate-180' : ''}`} />
+                  </div>
+                </button>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           <div 
@@ -1965,50 +2020,68 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             )}
           </div>
 
-          <div className="absolute bottom-0 left-0 right-0 z-20 safe-area-inset-bottom">
-            <div className="bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-16 pb-6 px-4">
-              <div className="flex items-center justify-between">
+          {/* Bottom bar - Instagram style */}
+          <div className="absolute bottom-0 left-0 right-0 z-20 safe-area-inset-bottom bg-zinc-900">
+            {/* Caption input */}
+            <div className="px-4 py-3 border-b border-white/10">
+              <input
+                type="text"
+                placeholder="Add a caption..."
+                className="w-full bg-transparent text-white placeholder:text-white/50 text-[15px] outline-none"
+              />
+            </div>
+            
+            {/* Share options */}
+            <div className="flex items-center justify-between px-4 py-3">
+              <div className="flex items-center gap-2">
+                {/* Your stories */}
                 <button
-                  onClick={() => { setIsCloseFriends(!isCloseFriends); hapticFeedback('medium'); }}
+                  onClick={() => { setIsCloseFriends(false); hapticFeedback('light'); }}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all active:scale-95 ${
+                    !isCloseFriends 
+                      ? 'bg-white' 
+                      : 'bg-zinc-800'
+                  }`}
+                >
+                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${!isCloseFriends ? 'border-blue-500 bg-blue-500' : 'border-white/30'}`}>
+                    {!isCloseFriends && <Check className="w-4 h-4 text-white" />}
+                  </div>
+                  <span className={`font-medium text-[15px] ${!isCloseFriends ? 'text-black' : 'text-white'}`}>Your stories</span>
+                </button>
+
+                {/* Close Friends */}
+                <button
+                  onClick={() => { setIsCloseFriends(true); hapticFeedback('medium'); }}
                   className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all active:scale-95 ${
                     isCloseFriends 
                       ? 'bg-[#1ED760]' 
-                      : 'bg-white/15 backdrop-blur-sm'
+                      : 'bg-zinc-800'
                   }`}
-                  aria-label={isCloseFriends ? 'Sharing with close friends' : 'Share with close friends'}
                 >
-                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-                  </svg>
-                  <span className="text-white font-medium text-[15px]">Close Friends</span>
-                </button>
-
-                <button
-                  onClick={() => { saveDraft(); hapticFeedback('medium'); }}
-                  disabled={!mediaFile}
-                  className="bg-white/15 backdrop-blur-sm text-white px-4 py-2.5 rounded-full font-medium text-[15px] flex items-center gap-2 disabled:opacity-50 active:scale-95 transition-transform"
-                  aria-label="Save as draft"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Draft</span>
-                </button>
-
-                <button
-                  onClick={() => { hapticFeedback('medium'); createStoryMutation.mutate(); }}
-                  disabled={!mediaFile || createStoryMutation.isPending}
-                  className="bg-white text-black px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
-                  aria-label="Share story"
-                >
-                  {createStoryMutation.isPending ? (
-                    <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <span>Share</span>
-                      <Send className="w-4 h-4" />
-                    </>
-                  )}
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${isCloseFriends ? 'bg-white/20' : 'bg-[#1ED760]'}`}>
+                    <svg className="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                    </svg>
+                  </div>
+                  <span className="text-white font-medium text-[15px]">Close Frie...</span>
                 </button>
               </div>
+
+              {/* Send button - Blue arrow */}
+              <button
+                onClick={() => { hapticFeedback('medium'); createStoryMutation.mutate(); }}
+                disabled={!mediaFile || createStoryMutation.isPending}
+                className="w-12 h-12 bg-[#0095F6] rounded-full flex items-center justify-center disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
+                aria-label="Share story"
+              >
+                {createStoryMutation.isPending ? (
+                  <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <svg className="w-6 h-6 text-white ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                )}
+              </button>
             </div>
           </div>
 
@@ -2733,7 +2806,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                               mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
                               scheduledAt: scheduledAt.toISOString(),
                               status: 'scheduled',
-                              stickers: elements.map(el => ({ type: el.type, content: el.content, position: el.position })),
+                              stickers: elements.map(el => ({ type: el.type, content: el.content, x: el.x, y: el.y, scale: el.scale, rotation: el.rotation })),
                               music: selectedMusic ? { id: selectedMusic.id, name: selectedMusic.name, artist: selectedMusic.artist } : null,
                               filter: activeFilter,
                             }),
@@ -2902,7 +2975,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                             style={{ filter: filter.css }}
                           >
                             <img 
-                              src={mediaPreview || galleryImages[0]} 
+                              src={mediaPreview || ''} 
                               alt={filter.name}
                               className="w-full h-full object-cover"
                             />
