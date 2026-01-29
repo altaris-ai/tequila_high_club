@@ -21,7 +21,8 @@ interface CreateStoryModalProps {
   onClose: () => void;
 }
 
-type Step = 'gallery' | 'edit';
+type Step = 'camera' | 'gallery' | 'edit';
+type CaptureMode = 'photo' | 'video';
 type EditMode = 'none' | 'text' | 'draw' | 'stickers' | 'music' | 'effects';
 type StickerType = 'poll' | 'question' | 'countdown' | 'quiz' | 'slider' | 'location' | 'mention' | 'hashtag' | 'gif' | 'time' | 'weather';
 
@@ -111,11 +112,16 @@ const photoFilters = [
 ];
 
 export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalProps) {
-  const [step, setStep] = useState<Step>('gallery');
+  const [step, setStep] = useState<Step>('camera');
+  const [captureMode, setCaptureMode] = useState<CaptureMode>('photo');
   const [editMode, setEditMode] = useState<EditMode>('none');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  
+  const [showEffectsMenu, setShowEffectsMenu] = useState(false);
+  const [selectedFolder, setSelectedFolder] = useState('Recents');
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
   
   const [elements, setElements] = useState<DraggableElement[]>([]);
   const [activeElementId, setActiveElementId] = useState<string | null>(null);
@@ -165,8 +171,20 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [isCameraReady, setIsCameraReady] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  const galleryFolders = [
+    { id: 'recents', name: 'Recents', count: galleryImages.length },
+    { id: 'favorites', name: 'Favorites', count: 3 },
+    { id: 'screenshots', name: 'Screenshots', count: 12 },
+    { id: 'downloads', name: 'Downloads', count: 8 },
+    { id: 'camera', name: 'Camera Roll', count: 42 },
+  ];
 
   const elementsRef = useRef(elements);
   const drawPathsRef = useRef(drawPaths);
@@ -583,11 +601,79 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setTimeout(() => saveToHistory(), 0);
   };
 
+  const startCamera = async () => {
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
+        audio: false
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        setIsCameraReady(true);
+      }
+    } catch {
+      setIsCameraReady(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setIsCameraReady(false);
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current || !isCameraReady) return;
+    hapticFeedback('medium');
+    
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1080;
+    canvas.height = video.videoHeight || 1920;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    ctx.drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const file = new File([blob], 'capture.jpg', { type: 'image/jpeg' });
+        setMediaFile(file);
+        setMediaPreview(URL.createObjectURL(blob));
+        setMediaType('image');
+        stopCamera();
+        setStep('edit');
+        setTimeout(() => saveToHistory(), 0);
+      }
+    }, 'image/jpeg', 0.92);
+  };
+
+  const flipCamera = () => {
+    hapticFeedback('light');
+    setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
+  };
+
+  useEffect(() => {
+    if (step === 'camera' && isOpen) {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+    return () => stopCamera();
+  }, [step, isOpen, facingMode]);
+
   const handleClose = () => {
     if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
+    stopCamera();
     setMediaFile(null);
     setMediaPreview(null);
-    setStep('gallery');
+    setStep('camera');
     setEditMode('none');
     setElements([]);
     setSelectedMusic(null);
@@ -597,6 +683,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setIsCloseFriends(false);
     setHistory([]);
     setHistoryIndex(-1);
+    setShowFolderPicker(false);
     onClose();
   };
 
@@ -606,12 +693,15 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
       setMediaFile(null);
       setMediaPreview(null);
-      setStep('gallery');
+      setStep('camera');
       setEditMode('none');
       setElements([]);
       setDrawPaths([]);
       setHistory([]);
       setHistoryIndex(-1);
+    } else if (step === 'gallery') {
+      setStep('camera');
+      setShowFolderPicker(false);
     }
   };
 
@@ -865,7 +955,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   if (!isOpen) return null;
 
   const DraggableSticker = ({ element }: { element: DraggableElement }) => {
-    const [position, setPosition] = useState({ x: element.x, y: element.y });
+    const [localPos, setLocalPos] = useState({ x: element.x, y: element.y });
     const [scale, setScale] = useState(element.scale);
     const [rotation, setRotation] = useState(element.rotation);
     const [initialDistance, setInitialDistance] = useState<number | null>(null);
@@ -874,14 +964,26 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     const [initialRotation, setInitialRotation] = useState(0);
     const isActive = activeElementId === element.id;
     const elementRef = useRef<HTMLDivElement>(null);
+    const containerRef = canvasContainerRef;
+
+    useEffect(() => {
+      setLocalPos({ x: element.x, y: element.y });
+    }, [element.x, element.y]);
 
     const handleDrag = (e: any, info: PanInfo) => {
-      const rawX = position.x + (info.delta.x / 2.5);
-      const rawY = position.y + (info.delta.y / 2.5);
-      const clampedX = Math.max(10, Math.min(90, rawX));
-      const clampedY = Math.max(10, Math.min(90, rawY));
-      setPosition({ x: clampedX, y: clampedY });
-      updateElement(element.id, { x: clampedX, y: clampedY });
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const pctPerPx = 100 / rect.width;
+      const newX = localPos.x + info.delta.x * pctPerPx;
+      const newY = localPos.y + info.delta.y * (100 / rect.height);
+      const clampedX = Math.max(5, Math.min(95, newX));
+      const clampedY = Math.max(5, Math.min(95, newY));
+      setLocalPos({ x: clampedX, y: clampedY });
+    };
+
+    const handleDragEnd = () => {
+      updateElement(element.id, { x: localPos.x, y: localPos.y });
+      setTimeout(() => saveToHistory(), 0);
     };
 
     const handleTouchStart = (e: React.TouchEvent) => {
@@ -1088,22 +1190,20 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     return (
       <motion.div
         ref={elementRef}
-        drag
-        dragMomentum={false}
-        onDrag={handleDrag}
-        onDragEnd={() => { setTimeout(() => saveToHistory(), 0); }}
+        onPan={handleDrag}
+        onPanEnd={handleDragEnd}
         onTap={() => { setActiveElementId(element.id); hapticFeedback('light'); }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="absolute cursor-move touch-none select-none"
+        className="absolute cursor-grab active:cursor-grabbing select-none touch-none"
         style={{ 
-          left: `${position.x}%`, 
-          top: `${position.y}%`, 
+          left: `${localPos.x}%`,
+          top: `${localPos.y}%`,
           transform: `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`,
           zIndex: isActive ? 50 : 10,
         }}
-        whileTap={{ scale: scale * 1.02 }}
+        whileHover={{ scale: scale * 1.02 }}
       >
         {renderContent()}
         {isActive && (
@@ -1183,60 +1283,243 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         aria-label="Take photo or video"
       />
 
-      {step === 'gallery' ? (
-        <div className="flex flex-col h-full">
+      {step === 'camera' ? (
+        <div className="flex flex-col h-full bg-black">
+          {/* Full-frame camera view - Instagram style */}
+          <div className="flex-1 relative overflow-hidden">
+            {/* Live camera feed */}
+            <video 
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : 'none' }}
+            />
+            
+            {/* Camera not ready overlay */}
+            {!isCameraReady && (
+              <button 
+                onClick={() => startCamera()}
+                className="absolute inset-0 bg-zinc-900 flex items-center justify-center"
+              >
+                <div className="text-center">
+                  <Camera className="w-12 h-12 text-white/30 mx-auto mb-3" />
+                  <p className="text-white/50 text-sm">Tap to enable camera</p>
+                </div>
+              </button>
+            )}
+
+            {/* Top controls */}
+            <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 pt-4 safe-area-inset-top">
+              <button 
+                onClick={handleClose}
+                className="w-10 h-10 flex items-center justify-center"
+                aria-label="Close"
+              >
+                <X className="w-7 h-7 text-white drop-shadow-lg" />
+              </button>
+              
+              <div className="flex-1" />
+              
+              {/* Flash toggle */}
+              <button 
+                className="w-10 h-10 flex items-center justify-center"
+                aria-label="Toggle flash"
+              >
+                <svg className="w-6 h-6 text-white drop-shadow-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Right side effect buttons - Instagram style */}
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col items-end gap-4">
+              <button 
+                onClick={() => { setStep('gallery'); hapticFeedback('light'); }}
+                className="flex items-center gap-2 group"
+                aria-label="Create text story"
+              >
+                <span className="text-white text-[15px] font-medium drop-shadow-lg opacity-90">Create</span>
+                <div className="w-11 h-11 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
+                  <span className="text-white font-bold text-lg">Aa</span>
+                </div>
+              </button>
+              
+              <button 
+                className="flex items-center gap-2"
+                aria-label="Boomerang mode"
+              >
+                <span className="text-white text-[15px] font-medium drop-shadow-lg opacity-90">Boomerang</span>
+                <div className="w-11 h-11 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 12a9 9 0 11-9-9c2.52 0 4.85.83 6.72 2.24" />
+                    <path d="M21 3v6h-6" />
+                  </svg>
+                </div>
+              </button>
+              
+              <button 
+                className="flex items-center gap-2"
+                aria-label="Layout mode"
+              >
+                <span className="text-white text-[15px] font-medium drop-shadow-lg opacity-90">Layout</span>
+                <div className="w-11 h-11 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                </div>
+              </button>
+              
+              <button 
+                onClick={() => setShowEffectsMenu(!showEffectsMenu)}
+                className="flex items-center gap-2"
+                aria-label="More effects"
+              >
+                <ChevronDown className={`w-5 h-5 text-white drop-shadow-lg transition-transform ${showEffectsMenu ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+
+            {/* Bottom controls */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 safe-area-inset-bottom">
+              {/* Effects carousel */}
+              <div className="flex items-center justify-center gap-3 px-4 mb-4 overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+                {photoFilters.slice(0, 5).map((filter, idx) => (
+                  <button
+                    key={filter.id}
+                    className="w-16 h-16 rounded-full overflow-hidden border-2 border-white/30 shrink-0"
+                  >
+                    <img 
+                      src={galleryImages[idx % galleryImages.length]} 
+                      alt={filter.name}
+                      className="w-full h-full object-cover"
+                      style={{ filter: filter.css }}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Capture button row */}
+              <div className="flex items-center justify-between px-6 pb-4">
+                {/* Gallery thumbnail */}
+                <button 
+                  onClick={() => { setStep('gallery'); hapticFeedback('light'); }}
+                  className="w-12 h-12 rounded-xl overflow-hidden border-2 border-white/30"
+                  aria-label="Open gallery"
+                >
+                  <img 
+                    src={galleryImages[0]} 
+                    alt="Gallery" 
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+
+                {/* Capture button */}
+                <button 
+                  onClick={capturePhoto}
+                  className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center active:scale-95 transition-transform"
+                  aria-label={captureMode === 'photo' ? 'Take photo' : 'Record video'}
+                >
+                  <div className={`rounded-full transition-all ${
+                    captureMode === 'photo' 
+                      ? 'w-16 h-16 bg-white' 
+                      : 'w-6 h-6 bg-red-500 rounded-md'
+                  }`} />
+                </button>
+
+                {/* Flip camera */}
+                <button 
+                  onClick={flipCamera}
+                  className="w-12 h-12 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center"
+                  aria-label="Flip camera"
+                >
+                  <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M16 3h5v5" />
+                    <path d="M8 21H3v-5" />
+                    <path d="M21 3l-7.5 7.5" />
+                    <path d="M3 21l7.5-7.5" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Mode label - Photo only for now */}
+              <div className="flex items-center justify-center pb-6">
+                <span className="px-4 py-1.5 rounded-full bg-white/20 text-white font-semibold text-[15px]">
+                  STORY
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : step === 'gallery' ? (
+        <div className="flex flex-col h-full bg-black">
+          {/* Gallery header */}
           <div className="flex items-center justify-between px-4 h-14 shrink-0">
-            <button onClick={handleClose} aria-label="Close" className="w-10 h-10 flex items-center justify-center">
-              <X className="w-7 h-7 text-white" />
+            <button onClick={handleBack} aria-label="Back" className="w-10 h-10 flex items-center justify-center">
+              <ChevronLeft className="w-7 h-7 text-white" />
             </button>
             <span className="text-white font-semibold text-[17px]">New Story</span>
             <div className="w-10" />
           </div>
 
-          <div className="flex items-center justify-between px-4 py-2 shrink-0">
-            <button className="flex items-center gap-1.5 text-white" aria-label="Select album">
-              <span className="font-semibold text-[15px]">Recents</span>
-              <ChevronDown className="w-4 h-4" />
-            </button>
+          {/* Folder picker dropdown */}
+          <div className="px-4 py-2 shrink-0 relative">
             <button 
-              onClick={openCamera}
-              className="flex items-center gap-2 bg-white/10 px-3.5 py-2 rounded-full active:bg-white/20 transition-colors"
-              aria-label="Open camera"
+              onClick={() => { setShowFolderPicker(!showFolderPicker); hapticFeedback('light'); }}
+              className="flex items-center gap-1.5 text-white"
+              aria-label="Select album"
             >
-              <Camera className="w-4 h-4 text-white" />
-              <span className="text-white text-[13px] font-medium">Camera</span>
+              <span className="font-semibold text-[15px]">{selectedFolder}</span>
+              <ChevronDown className={`w-4 h-4 transition-transform ${showFolderPicker ? 'rotate-180' : ''}`} />
             </button>
+            
+            {/* Folder dropdown */}
+            <AnimatePresence>
+              {showFolderPicker && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="absolute left-0 right-0 top-full mt-1 mx-0 bg-zinc-800 rounded-2xl overflow-hidden z-50 shadow-2xl border border-white/10"
+                >
+                  {galleryFolders.map(folder => (
+                    <button
+                      key={folder.id}
+                      onClick={() => {
+                        setSelectedFolder(folder.name);
+                        setShowFolderPicker(false);
+                        hapticFeedback('light');
+                      }}
+                      className={`w-full flex items-center justify-between px-4 py-3.5 transition-colors ${
+                        selectedFolder === folder.name ? 'bg-white/10' : 'active:bg-white/5'
+                      }`}
+                    >
+                      <span className="text-white font-medium">{folder.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-white/50 text-sm">{folder.count}</span>
+                        {selectedFolder === folder.name && (
+                          <Check className="w-5 h-5 text-blue-500" />
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
+          {/* Gallery grid - just images, no redundant tiles */}
           <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
             <div className="grid grid-cols-3 gap-[2px] p-[2px]">
-              <button 
-                onClick={openCamera}
-                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2 active:bg-zinc-800 transition-colors"
-                aria-label="Take photo"
-              >
-                <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
-                  <Camera className="w-7 h-7 text-white/70" />
-                </div>
-                <span className="text-white/60 text-xs">Camera</span>
-              </button>
-              
-              <button 
-                onClick={openGallery}
-                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2 active:bg-zinc-800 transition-colors"
-                aria-label="Open gallery"
-              >
-                <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
-                  <ImageIcon className="w-7 h-7 text-white/70" />
-                </div>
-                <span className="text-white/60 text-xs">Gallery</span>
-              </button>
-              
               {galleryImages.map((imgUrl, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleSelectImage(imgUrl)}
-                  className="aspect-[9/16] relative overflow-hidden group"
+                  className="aspect-[3/4] relative overflow-hidden group"
                   aria-label={`Select image ${idx + 1}`}
                 >
                   <img 
@@ -1251,7 +1534,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           </div>
         </div>
       ) : (
-        <div className="flex flex-col h-full relative">
+        <div className="flex flex-col h-full relative bg-black">
           <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 pt-3 safe-area-inset-top">
             <button 
               onClick={handleBack}
@@ -1316,11 +1599,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
           <div 
             ref={canvasContainerRef}
-            className="flex-1 relative overflow-hidden"
+            className="flex-1 relative overflow-hidden bg-black"
             onClick={() => { if (editMode !== 'none' && editMode !== 'draw') setEditMode('none'); setActiveElementId(null); }}
           >
             {mediaPreview && (
-              <div className="absolute inset-0">
+              <div className="absolute inset-0 bg-black">
                 {mediaType === 'video' ? (
                   <video 
                     src={mediaPreview} 
