@@ -54,13 +54,11 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
 
   const createProfileMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      return apiRequest("/api/profile/setup", {
-        method: "POST",
-        body: JSON.stringify({
-          username: data.username,
-          displayName: data.displayName,
-        }),
+      const res = await apiRequest("POST", "/api/profile/setup", {
+        username: data.username,
+        displayName: data.displayName,
       });
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });

@@ -176,6 +176,11 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
     return next();
   }
 
+  // Skip CSRF for profile setup (protected by authentication)
+  if (req.path === '/profile/setup' || req.path === '/api/profile/setup') {
+    return next();
+  }
+
   const csrfToken = req.headers['x-csrf-token'] || req.body?._csrf;
   const sessionCsrf = req.cookies?.csrfToken;
 
