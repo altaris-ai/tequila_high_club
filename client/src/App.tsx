@@ -1,14 +1,17 @@
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PlatformProvider } from "@/lib/platform";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import { RouteGuard } from "@/components/route-guard";
-import OnboardingCarousel from "@/components/onboarding-carousel";
+import OnboardingFlow from "@/components/onboarding-flow";
+import ProfileSetupModal from "@/components/profile-setup-modal";
+import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect } from "react";
+import LandingPage from "@/pages/landing";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -118,13 +121,33 @@ function Router() {
   );
 }
 
-function App() {
+function AppContent() {
+  const { user, isLoading, isAuthenticated } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showProfileSetup, setShowProfileSetup] = useState(false);
+  const [profileCheckDone, setProfileCheckDone] = useState(false);
+
+  // Check profile status from server
+  const { data: profileStatus } = useQuery<{ hasProfile: boolean; user: any }>({
+    queryKey: ["/api/profile/status"],
+    enabled: isAuthenticated && !isLoading,
+    staleTime: 60000,
+  });
 
   useEffect(() => {
-    const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
-    if (!hasSeenOnboarding) {
-      setShowOnboarding(true);
+    // Show onboarding for authenticated users who haven't seen it
+    if (isAuthenticated && user) {
+      const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
+      
+      if (!hasSeenOnboarding) {
+        setShowOnboarding(true);
+      } else if (profileStatus !== undefined && !profileCheckDone) {
+        // Check server-side profile status after onboarding
+        setProfileCheckDone(true);
+        if (!profileStatus.hasProfile) {
+          setShowProfileSetup(true);
+        }
+      }
     }
     
     // Prefetch brands and distilleries for instant discover page loading
@@ -136,32 +159,77 @@ function App() {
       queryKey: [`/api/distilleries/search?q=${encodeURIComponent("")}`],
       staleTime: 5 * 60 * 1000,
     });
-  }, []);
+  }, [isAuthenticated, user, profileStatus, profileCheckDone]);
 
   const handleOnboardingComplete = () => {
     localStorage.setItem('thc_onboarding_complete', 'true');
     setShowOnboarding(false);
+    // Check if profile setup is needed based on server status
+    if (profileStatus && !profileStatus.hasProfile) {
+      setShowProfileSetup(true);
+    }
   };
 
+  const handleProfileSetupComplete = () => {
+    setShowProfileSetup(false);
+    // Invalidate profile status cache so it fetches fresh data
+    queryClient.invalidateQueries({ queryKey: ["/api/profile/status"] });
+  };
+
+  // Show loading spinner while checking auth
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-black">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-16 h-16 bg-gradient-to-br from-red-500 to-orange-500 rounded-2xl flex items-center justify-center animate-pulse">
+            <span className="text-3xl">🥃</span>
+          </div>
+          <div className="text-white/60 text-sm">Loading...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show landing page for non-authenticated users
+  if (!isAuthenticated) {
+    return <LandingPage />;
+  }
+
+  // Show onboarding for new authenticated users
+  return (
+    <>
+      <Toaster />
+      <PlatformDevToggle />
+      <AnimatePresence>
+        {showOnboarding && (
+          <OnboardingFlow 
+            onComplete={handleOnboardingComplete}
+            onSkip={handleOnboardingComplete}
+          />
+        )}
+        {showProfileSetup && !showOnboarding && (
+          <ProfileSetupModal
+            authUser={user as any}
+            onComplete={handleProfileSetupComplete}
+            onSkip={handleProfileSetupComplete}
+          />
+        )}
+      </AnimatePresence>
+      <RouteGuard>
+        <ScrollToTop />
+        <Router />
+      </RouteGuard>
+    </>
+  );
+}
+
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <PlatformProvider>
           <TooltipProvider>
-            <Toaster />
-            <PlatformDevToggle />
-            <AnimatePresence>
-              {showOnboarding && (
-                <OnboardingCarousel 
-                  onComplete={handleOnboardingComplete}
-                  onSkip={handleOnboardingComplete}
-                />
-              )}
-            </AnimatePresence>
-            <RouteGuard>
-              <ScrollToTop />
-              <Router />
-            </RouteGuard>
+            <AppContent />
           </TooltipProvider>
         </PlatformProvider>
       </ThemeProvider>

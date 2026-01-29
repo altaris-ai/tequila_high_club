@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { runScraper } from "./scripts/scrape-tequilas";
 import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
@@ -36,8 +37,100 @@ async function broadcastToConversation(conversationId: number, data: object, exc
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup Replit Auth (BEFORE other routes)
+  await setupAuth(app);
+  registerAuthRoutes(app);
+  
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
+  
+  // Check username availability
+  app.get("/api/check-username", async (req, res) => {
+    try {
+      const username = req.query.username as string;
+      if (!username || username.length < 3) {
+        return res.json({ available: false, message: "Username must be at least 3 characters" });
+      }
+      
+      const existing = await storage.getUserByUsername(username.toLowerCase());
+      res.json({ available: !existing });
+    } catch (error) {
+      console.error("Error checking username:", error);
+      res.status(500).json({ message: "Failed to check username" });
+    }
+  });
+
+  // Profile setup for new users (protected by auth)
+  app.post("/api/profile/setup", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const authUserId = user.claims?.sub;
+      const authEmail = user.claims?.email;
+      const authFirstName = user.claims?.first_name;
+      const authLastName = user.claims?.last_name;
+      const authAvatar = user.claims?.profile_image_url;
+      
+      if (!authUserId) {
+        return res.status(400).json({ message: "Invalid authentication - missing user ID" });
+      }
+      
+      const { username, displayName } = req.body;
+      
+      if (!username || username.length < 3) {
+        return res.status(400).json({ message: "Username must be at least 3 characters" });
+      }
+      
+      if (username.length > 20) {
+        return res.status(400).json({ message: "Username must be 20 characters or less" });
+      }
+      
+      // Check if username is taken using storage interface
+      const existingUsername = await storage.getUserByUsername(username.toLowerCase());
+      if (existingUsername) {
+        return res.status(400).json({ message: "Username already taken" });
+      }
+      
+      // Check if user already has a profile linked to this auth user (by authId)
+      const existingProfile = await storage.getUserByAuthId(authUserId);
+      if (existingProfile) {
+        return res.json({ success: true, user: existingProfile, existing: true });
+      }
+      
+      // Create new user profile using storage interface
+      const newUser = await storage.createUserFromAuth({
+        username: username.toLowerCase(),
+        displayName: displayName || `${authFirstName || ''} ${authLastName || ''}`.trim() || username,
+        email: authEmail || null,
+        authId: authUserId,
+        avatar: authAvatar || null,
+      });
+      
+      res.json({ success: true, user: newUser });
+    } catch (error) {
+      console.error("Error creating profile:", error);
+      res.status(500).json({ message: "Failed to create profile" });
+    }
+  });
+  
+  // Check if current user has completed profile setup
+  app.get("/api/profile/status", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const authUserId = user.claims?.sub;
+      
+      if (!authUserId) {
+        return res.json({ hasProfile: false, error: "No auth user ID" });
+      }
+      
+      // Check by authId using storage interface
+      const existingProfile = await storage.getUserByAuthId(authUserId);
+      res.json({ hasProfile: !!existingProfile, user: existingProfile || null });
+    } catch (error) {
+      console.error("Error checking profile status:", error);
+      res.status(500).json({ message: "Failed to check profile status" });
+    }
+  });
+
   // Get featured tequila
   app.get("/api/tequila/featured", async (req, res) => {
     try {

@@ -188,7 +188,9 @@ export interface IStorage {
   // Users
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByAuthId(authId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  createUserFromAuth(data: { username: string; displayName?: string; email?: string | null; authId: string; avatar?: string | null }): Promise<User>;
 
   // Brands
   getBrands(): Promise<Brand[]>;
@@ -827,9 +829,43 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).find(user => user.username === username);
   }
 
+  async getUserByAuthId(authId: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(user => user.authId === authId);
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.currentUserId++;
     const user: User = { ...insertUser, id };
+    this.users.set(id, user);
+    return user;
+  }
+
+  async createUserFromAuth(data: { username: string; displayName?: string; email?: string | null; authId: string; avatar?: string | null }): Promise<User> {
+    const id = this.currentUserId++;
+    const user: User = {
+      id,
+      username: data.username.toLowerCase(),
+      displayName: data.displayName || data.username,
+      email: data.email || null,
+      authId: data.authId,
+      avatar: data.avatar || null,
+      password: "oauth_" + data.authId,
+      subscriptionTier: "free",
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      xp: 20,
+      level: 1,
+      streakDays: 0,
+      lastCheckIn: null,
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
+      backupCodes: null,
+      lastPasswordChange: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      isAdmin: false,
+      adminRole: null,
+    };
     this.users.set(id, user);
     return user;
   }
@@ -1052,10 +1088,34 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getUserByAuthId(authId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.authId, authId));
+    return user || undefined;
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
       .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async createUserFromAuth(data: { username: string; displayName?: string; email?: string | null; authId: string; avatar?: string | null }): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values({
+        username: data.username.toLowerCase(),
+        displayName: data.displayName || data.username,
+        email: data.email || null,
+        authId: data.authId,
+        avatar: data.avatar || null,
+        password: "oauth_" + data.authId,
+        subscriptionTier: "free",
+        xp: 20,
+        level: 1,
+        streakDays: 0,
+      })
       .returning();
     return user;
   }

@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   email: text("email"),
+  authId: text("auth_id"), // OAuth provider user ID (claims.sub)
   displayName: text("display_name"),
   avatar: text("avatar"),
   subscriptionTier: text("subscription_tier").notNull().default("free"), // free, premium, aficionado, collector
@@ -2445,3 +2446,6 @@ export const ADMIN_PERMISSIONS = {
   // GDPR
   GDPR_PROCESS: 'gdpr:process',
 } as const;
+
+// Re-export auth models for Replit Auth integration
+export * from "./models/auth";
