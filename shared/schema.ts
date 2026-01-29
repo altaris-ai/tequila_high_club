@@ -1508,6 +1508,118 @@ export const storyHighlightItems = pgTable("story_highlight_items", {
 });
 
 // ============================================
+// CLOSE FRIENDS (Story privacy feature)
+// ============================================
+export const closeFriends = pgTable("close_friends", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  friendId: integer("friend_id").notNull().references(() => users.id),
+  addedAt: timestamp("added_at").defaultNow(),
+}, (table) => ({
+  closeFriendUnique: unique().on(table.userId, table.friendId),
+}));
+
+// ============================================
+// STORY DRAFTS (Save stories for later)
+// ============================================
+export const storyDrafts = pgTable("story_drafts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: text("media_type").notNull(), // "image" or "video"
+  caption: text("caption"),
+  location: text("location"),
+  musicTrackId: text("music_track_id"),
+  musicTrackName: text("music_track_name"),
+  musicArtist: text("music_artist"),
+  musicPreviewUrl: text("music_preview_url"),
+  elements: json("elements").$type<Array<{id: string; type: string; x: number; y: number; scale: number; rotation: number; content: any}>>(),
+  drawPaths: json("draw_paths").$type<Array<{points: {x: number; y: number}[]; color: string; size: number; isEraser: boolean}>>(),
+  activeFilter: text("active_filter"),
+  isCloseFriends: boolean("is_close_friends").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================
+// SCHEDULED STORIES (Post stories later)
+// ============================================
+export const scheduledStories = pgTable("scheduled_stories", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: text("media_type").notNull(),
+  caption: text("caption"),
+  location: text("location"),
+  musicTrackId: text("music_track_id"),
+  musicTrackName: text("music_track_name"),
+  musicArtist: text("music_artist"),
+  musicPreviewUrl: text("music_preview_url"),
+  elements: json("elements").$type<Array<{id: string; type: string; x: number; y: number; scale: number; rotation: number; content: any}>>(),
+  drawPaths: json("draw_paths").$type<Array<{points: {x: number; y: number}[]; color: string; size: number; isEraser: boolean}>>(),
+  activeFilter: text("active_filter"),
+  isCloseFriends: boolean("is_close_friends").default(false),
+  scheduledFor: timestamp("scheduled_for").notNull(),
+  status: text("status").notNull().default("pending"), // pending, published, cancelled
+  publishedStoryId: integer("published_story_id").references(() => stories.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
+// STORY ARCHIVE (Keep expired stories)
+// ============================================
+export const storyArchive = pgTable("story_archive", {
+  id: serial("id").primaryKey(),
+  originalStoryId: integer("original_story_id").notNull(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: text("media_type").notNull(),
+  caption: text("caption"),
+  location: text("location"),
+  musicTrackId: text("music_track_id"),
+  musicTrackName: text("music_track_name"),
+  musicArtist: text("music_artist"),
+  viewCount: integer("view_count").default(0),
+  reactionCount: integer("reaction_count").default(0),
+  replyCount: integer("reply_count").default(0),
+  originalCreatedAt: timestamp("original_created_at").notNull(),
+  archivedAt: timestamp("archived_at").defaultNow(),
+});
+
+// ============================================
+// STORY MUSIC LIBRARY (Searchable tracks)
+// ============================================
+export const storyMusicTracks = pgTable("story_music_tracks", {
+  id: serial("id").primaryKey(),
+  externalId: text("external_id"), // Spotify/Apple Music ID
+  name: text("name").notNull(),
+  artist: text("artist").notNull(),
+  album: text("album"),
+  albumArtUrl: text("album_art_url"),
+  previewUrl: text("preview_url"), // 30-second preview
+  duration: integer("duration"), // in seconds
+  genre: text("genre"),
+  isPopular: boolean("is_popular").default(false),
+  usageCount: integer("usage_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
+// AR EFFECTS/FILTERS (Face filters, backgrounds)
+// ============================================
+export const storyArEffects = pgTable("story_ar_effects", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  category: text("category").notNull(), // face, background, color, frame, overlay
+  thumbnailUrl: text("thumbnail_url").notNull(),
+  effectData: json("effect_data").$type<{type: string; assets: string[]; settings: Record<string, any>}>(),
+  isPremium: boolean("is_premium").default(false),
+  usageCount: integer("usage_count").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
 // LIVE STREAMS (Premium feature)
 // ============================================
 export const liveStreams = pgTable("live_streams", {
@@ -1709,6 +1821,38 @@ export const insertStoryHighlightItemSchema = createInsertSchema(storyHighlightI
   orderIndex: true,
 });
 
+export const insertCloseFriendSchema = createInsertSchema(closeFriends).pick({
+  userId: true,
+  friendId: true,
+});
+
+export const insertStoryDraftSchema = createInsertSchema(storyDrafts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertScheduledStorySchema = createInsertSchema(scheduledStories).omit({
+  id: true,
+  createdAt: true,
+  publishedStoryId: true,
+});
+
+export const insertStoryArchiveSchema = createInsertSchema(storyArchive).omit({
+  id: true,
+  archivedAt: true,
+});
+
+export const insertStoryMusicTrackSchema = createInsertSchema(storyMusicTracks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertStoryArEffectSchema = createInsertSchema(storyArEffects).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertLiveStreamSchema = createInsertSchema(liveStreams).pick({
   userId: true,
   title: true,
@@ -1828,6 +1972,24 @@ export type InsertStoryHighlight = z.infer<typeof insertStoryHighlightSchema>;
 
 export type StoryHighlightItem = typeof storyHighlightItems.$inferSelect;
 export type InsertStoryHighlightItem = z.infer<typeof insertStoryHighlightItemSchema>;
+
+export type CloseFriend = typeof closeFriends.$inferSelect;
+export type InsertCloseFriend = z.infer<typeof insertCloseFriendSchema>;
+
+export type StoryDraft = typeof storyDrafts.$inferSelect;
+export type InsertStoryDraft = z.infer<typeof insertStoryDraftSchema>;
+
+export type ScheduledStory = typeof scheduledStories.$inferSelect;
+export type InsertScheduledStory = z.infer<typeof insertScheduledStorySchema>;
+
+export type StoryArchiveItem = typeof storyArchive.$inferSelect;
+export type InsertStoryArchive = z.infer<typeof insertStoryArchiveSchema>;
+
+export type StoryMusicTrack = typeof storyMusicTracks.$inferSelect;
+export type InsertStoryMusicTrack = z.infer<typeof insertStoryMusicTrackSchema>;
+
+export type StoryArEffect = typeof storyArEffects.$inferSelect;
+export type InsertStoryArEffect = z.infer<typeof insertStoryArEffectSchema>;
 
 export type LiveStream = typeof liveStreams.$inferSelect;
 export type InsertLiveStream = z.infer<typeof insertLiveStreamSchema>;

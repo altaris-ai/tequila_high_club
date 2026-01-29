@@ -2532,6 +2532,262 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // ============================================
+  // CLOSE FRIENDS ROUTES
+  // ============================================
+  app.get("/api/users/:userId/close-friends", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const closeFriends = await storage.getCloseFriends(userId);
+      res.json(closeFriends);
+    } catch (error) {
+      console.error("Error fetching close friends:", error);
+      res.status(500).json({ error: "Failed to fetch close friends" });
+    }
+  });
+
+  app.post("/api/users/:userId/close-friends", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { friendId } = req.body;
+      await storage.addCloseFriend(userId, friendId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding close friend:", error);
+      res.status(500).json({ error: "Failed to add close friend" });
+    }
+  });
+
+  app.delete("/api/users/:userId/close-friends/:friendId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const friendId = parseInt(req.params.friendId);
+      await storage.removeCloseFriend(userId, friendId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing close friend:", error);
+      res.status(500).json({ error: "Failed to remove close friend" });
+    }
+  });
+
+  // ============================================
+  // STORY DRAFTS ROUTES
+  // ============================================
+  app.get("/api/users/:userId/story-drafts", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const drafts = await storage.getStoryDrafts(userId);
+      res.json(drafts);
+    } catch (error) {
+      console.error("Error fetching story drafts:", error);
+      res.status(500).json({ error: "Failed to fetch story drafts" });
+    }
+  });
+
+  app.post("/api/story-drafts", async (req, res) => {
+    try {
+      const draft = await storage.createStoryDraft(req.body);
+      res.json(draft);
+    } catch (error) {
+      console.error("Error creating story draft:", error);
+      res.status(500).json({ error: "Failed to create story draft" });
+    }
+  });
+
+  app.put("/api/story-drafts/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const draft = await storage.updateStoryDraft(id, req.body);
+      res.json(draft);
+    } catch (error) {
+      console.error("Error updating story draft:", error);
+      res.status(500).json({ error: "Failed to update story draft" });
+    }
+  });
+
+  app.delete("/api/story-drafts/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteStoryDraft(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting story draft:", error);
+      res.status(500).json({ error: "Failed to delete story draft" });
+    }
+  });
+
+  // ============================================
+  // SCHEDULED STORIES ROUTES
+  // ============================================
+  app.get("/api/users/:userId/scheduled-stories", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const scheduledStories = await storage.getScheduledStories(userId);
+      res.json(scheduledStories);
+    } catch (error) {
+      console.error("Error fetching scheduled stories:", error);
+      res.status(500).json({ error: "Failed to fetch scheduled stories" });
+    }
+  });
+
+  app.post("/api/scheduled-stories", async (req, res) => {
+    try {
+      const scheduled = await storage.createScheduledStory(req.body);
+      res.json(scheduled);
+    } catch (error) {
+      console.error("Error creating scheduled story:", error);
+      res.status(500).json({ error: "Failed to create scheduled story" });
+    }
+  });
+
+  app.delete("/api/scheduled-stories/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.cancelScheduledStory(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error cancelling scheduled story:", error);
+      res.status(500).json({ error: "Failed to cancel scheduled story" });
+    }
+  });
+
+  // ============================================
+  // STORY ARCHIVE ROUTES
+  // ============================================
+  app.get("/api/users/:userId/story-archive", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const archive = await storage.getStoryArchive(userId);
+      res.json(archive);
+    } catch (error) {
+      console.error("Error fetching story archive:", error);
+      res.status(500).json({ error: "Failed to fetch story archive" });
+    }
+  });
+
+  // ============================================
+  // GIF SEARCH (GIPHY PROXY)
+  // ============================================
+  app.get("/api/gifs/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      const limit = parseInt(req.query.limit as string) || 25;
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      // Use GIPHY API - in production, use process.env.GIPHY_API_KEY
+      // For demo, we use the public beta key
+      const apiKey = process.env.GIPHY_API_KEY || 'dc6zaTOxFJmzC';
+      const response = await fetch(
+        `https://api.giphy.com/v1/gifs/search?api_key=${apiKey}&q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}&rating=pg-13`
+      );
+      const data = await response.json();
+      
+      // Transform to simpler format
+      const gifs = data.data?.map((gif: any) => ({
+        id: gif.id,
+        title: gif.title,
+        url: gif.images.fixed_height.url,
+        previewUrl: gif.images.fixed_height_small.url,
+        width: parseInt(gif.images.fixed_height.width),
+        height: parseInt(gif.images.fixed_height.height),
+      })) || [];
+      
+      res.json({ gifs, pagination: data.pagination });
+    } catch (error) {
+      console.error("Error searching GIFs:", error);
+      res.status(500).json({ error: "Failed to search GIFs" });
+    }
+  });
+
+  app.get("/api/gifs/trending", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 25;
+      
+      const apiKey = process.env.GIPHY_API_KEY || 'dc6zaTOxFJmzC';
+      const response = await fetch(
+        `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${limit}&rating=pg-13`
+      );
+      const data = await response.json();
+      
+      const gifs = data.data?.map((gif: any) => ({
+        id: gif.id,
+        title: gif.title,
+        url: gif.images.fixed_height.url,
+        previewUrl: gif.images.fixed_height_small.url,
+        width: parseInt(gif.images.fixed_height.width),
+        height: parseInt(gif.images.fixed_height.height),
+      })) || [];
+      
+      res.json({ gifs });
+    } catch (error) {
+      console.error("Error fetching trending GIFs:", error);
+      res.status(500).json({ error: "Failed to fetch trending GIFs" });
+    }
+  });
+
+  // ============================================
+  // STORY MUSIC TRACKS
+  // ============================================
+  app.get("/api/story-music/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      const tracks = await storage.searchMusicTracks(query);
+      res.json(tracks);
+    } catch (error) {
+      console.error("Error searching music:", error);
+      res.status(500).json({ error: "Failed to search music" });
+    }
+  });
+
+  app.get("/api/story-music/popular", async (req, res) => {
+    try {
+      const tracks = await storage.getPopularMusicTracks();
+      res.json(tracks);
+    } catch (error) {
+      console.error("Error fetching popular music:", error);
+      res.status(500).json({ error: "Failed to fetch popular music" });
+    }
+  });
+
+  // ============================================
+  // AR EFFECTS
+  // ============================================
+  app.get("/api/story-effects", async (req, res) => {
+    try {
+      const category = req.query.category as string | undefined;
+      const effects = await storage.getStoryArEffects(category);
+      res.json(effects);
+    } catch (error) {
+      console.error("Error fetching AR effects:", error);
+      res.status(500).json({ error: "Failed to fetch AR effects" });
+    }
+  });
+
+  // ============================================
+  // STORY REPLIES INBOX
+  // ============================================
+  app.get("/api/users/:userId/story-replies", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const replies = await storage.getStoryRepliesInbox(userId);
+      res.json(replies);
+    } catch (error) {
+      console.error("Error fetching story replies:", error);
+      res.status(500).json({ error: "Failed to fetch story replies" });
+    }
+  });
+
+  app.post("/api/story-replies/:id/read", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.markStoryReplyRead(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking reply as read:", error);
+      res.status(500).json({ error: "Failed to mark reply as read" });
+    }
+  });
+
+  // ============================================
   // LIVE STREAMS ROUTES
   // ============================================
   app.get("/api/live-streams", async (req, res) => {

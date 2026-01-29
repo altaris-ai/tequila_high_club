@@ -493,6 +493,36 @@ export interface IStorage {
     pendingPayout: number;
   }>;
   getVenueRedemptions(venueId: number, page: number, limit: number): Promise<{ redemptions: ShotGift[]; total: number }>;
+
+  // Close Friends
+  getCloseFriends(userId: number): Promise<User[]>;
+  addCloseFriend(userId: number, friendId: number): Promise<void>;
+  removeCloseFriend(userId: number, friendId: number): Promise<void>;
+
+  // Story Drafts
+  getStoryDrafts(userId: number): Promise<any[]>;
+  createStoryDraft(draft: any): Promise<any>;
+  updateStoryDraft(id: number, updates: any): Promise<any>;
+  deleteStoryDraft(id: number): Promise<void>;
+
+  // Scheduled Stories
+  getScheduledStories(userId: number): Promise<any[]>;
+  createScheduledStory(scheduled: any): Promise<any>;
+  cancelScheduledStory(id: number): Promise<void>;
+
+  // Story Archive
+  getStoryArchive(userId: number): Promise<any[]>;
+
+  // Music Tracks
+  searchMusicTracks(query: string): Promise<any[]>;
+  getPopularMusicTracks(): Promise<any[]>;
+
+  // AR Effects
+  getStoryArEffects(category?: string): Promise<any[]>;
+
+  // Story Replies Inbox
+  getStoryRepliesInbox(userId: number): Promise<any[]>;
+  markStoryReplyRead(replyId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -4056,6 +4086,167 @@ export class DatabaseStorage implements IStorage {
       redemptions: result,
       total: totalResult?.count || 0,
     };
+  }
+
+  // Close Friends - using in-memory storage for now
+  private closeFriends: Map<number, Set<number>> = new Map();
+
+  async getCloseFriends(userId: number): Promise<User[]> {
+    const friendIds = this.closeFriends.get(userId) || new Set();
+    if (friendIds.size === 0) return [];
+    const friendsList: User[] = [];
+    for (const friendId of friendIds) {
+      const [user] = await db.select().from(users).where(eq(users.id, friendId));
+      if (user) friendsList.push(user);
+    }
+    return friendsList;
+  }
+
+  async addCloseFriend(userId: number, friendId: number): Promise<void> {
+    if (!this.closeFriends.has(userId)) {
+      this.closeFriends.set(userId, new Set());
+    }
+    this.closeFriends.get(userId)!.add(friendId);
+  }
+
+  async removeCloseFriend(userId: number, friendId: number): Promise<void> {
+    this.closeFriends.get(userId)?.delete(friendId);
+  }
+
+  // Story Drafts - in-memory storage
+  private storyDrafts: Map<number, any[]> = new Map();
+  private draftIdCounter = 1;
+
+  async getStoryDrafts(userId: number): Promise<any[]> {
+    return this.storyDrafts.get(userId) || [];
+  }
+
+  async createStoryDraft(draft: any): Promise<any> {
+    const id = this.draftIdCounter++;
+    const newDraft = { ...draft, id, createdAt: new Date().toISOString() };
+    const userDrafts = this.storyDrafts.get(draft.userId) || [];
+    userDrafts.push(newDraft);
+    this.storyDrafts.set(draft.userId, userDrafts);
+    return newDraft;
+  }
+
+  async updateStoryDraft(id: number, updates: any): Promise<any> {
+    for (const [userId, drafts] of this.storyDrafts.entries()) {
+      const draftIndex = drafts.findIndex(d => d.id === id);
+      if (draftIndex !== -1) {
+        drafts[draftIndex] = { ...drafts[draftIndex], ...updates };
+        return drafts[draftIndex];
+      }
+    }
+    throw new Error('Draft not found');
+  }
+
+  async deleteStoryDraft(id: number): Promise<void> {
+    for (const [userId, drafts] of this.storyDrafts.entries()) {
+      const filtered = drafts.filter(d => d.id !== id);
+      this.storyDrafts.set(userId, filtered);
+    }
+  }
+
+  // Scheduled Stories - in-memory storage
+  private scheduledStories: Map<number, any[]> = new Map();
+  private scheduledIdCounter = 1;
+
+  async getScheduledStories(userId: number): Promise<any[]> {
+    return (this.scheduledStories.get(userId) || []).filter(s => s.status === 'scheduled');
+  }
+
+  async createScheduledStory(scheduled: any): Promise<any> {
+    const id = this.scheduledIdCounter++;
+    const newScheduled = { ...scheduled, id, status: 'scheduled', createdAt: new Date().toISOString() };
+    const userScheduled = this.scheduledStories.get(scheduled.userId) || [];
+    userScheduled.push(newScheduled);
+    this.scheduledStories.set(scheduled.userId, userScheduled);
+    return newScheduled;
+  }
+
+  async cancelScheduledStory(id: number): Promise<void> {
+    for (const [userId, scheduled] of this.scheduledStories.entries()) {
+      const story = scheduled.find(s => s.id === id);
+      if (story) {
+        story.status = 'cancelled';
+        return;
+      }
+    }
+  }
+
+  // Story Archive - returns expired stories
+  async getStoryArchive(userId: number): Promise<any[]> {
+    const result = await db.select().from(stories)
+      .where(and(
+        eq(stories.userId, userId),
+        lt(stories.expiresAt, new Date())
+      ))
+      .orderBy(desc(stories.createdAt));
+    return result;
+  }
+
+  // Music Tracks - sample data
+  private musicTracks = [
+    { id: 1, name: "La Chona", artist: "Los Tucanes de Tijuana", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=100&h=100&fit=crop", genre: "Regional Mexican", isPopular: true },
+    { id: 2, name: "El Rey", artist: "Vicente Fernández", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=100&h=100&fit=crop", genre: "Ranchera", isPopular: true },
+    { id: 3, name: "Cielito Lindo", artist: "Mariachi Vargas", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&h=100&fit=crop", genre: "Traditional", isPopular: true },
+    { id: 4, name: "Amor Eterno", artist: "Rocío Dúrcal", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=100&h=100&fit=crop", genre: "Ballad", isPopular: true },
+    { id: 5, name: "Tequila", artist: "The Champs", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1598653222000-6b7b7a552625?w=100&h=100&fit=crop", genre: "Instrumental", isPopular: true },
+    { id: 6, name: "México Lindo y Querido", artist: "Jorge Negrete", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=100&h=100&fit=crop", genre: "Traditional", isPopular: true },
+    { id: 7, name: "Paloma Negra", artist: "Chavela Vargas", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=100&h=100&fit=crop", genre: "Ranchera", isPopular: false },
+    { id: 8, name: "Bésame Mucho", artist: "Consuelo Velázquez", previewUrl: "/audio/sample.mp3", duration: 30, cover: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&h=100&fit=crop", genre: "Bolero", isPopular: true },
+  ];
+
+  async searchMusicTracks(query: string): Promise<any[]> {
+    const loweredQuery = query.toLowerCase();
+    return this.musicTracks.filter(track => 
+      track.name.toLowerCase().includes(loweredQuery) || 
+      track.artist.toLowerCase().includes(loweredQuery) ||
+      track.genre.toLowerCase().includes(loweredQuery)
+    );
+  }
+
+  async getPopularMusicTracks(): Promise<any[]> {
+    return this.musicTracks.filter(t => t.isPopular);
+  }
+
+  // AR Effects - sample data
+  private arEffects = [
+    { id: 1, name: "Tequila Glow", previewUrl: "https://images.unsplash.com/photo-1569517282132-25d22f4573e6?w=100&h=100&fit=crop", category: "face", type: "filter", isPopular: true },
+    { id: 2, name: "Agave Crown", previewUrl: "https://images.unsplash.com/photo-1596524430615-b46475ddff6e?w=100&h=100&fit=crop", category: "face", type: "3d", isPopular: true },
+    { id: 3, name: "Fiesta Mode", previewUrl: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=100&h=100&fit=crop", category: "background", type: "animation", isPopular: true },
+    { id: 4, name: "Golden Hour", previewUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop", category: "color", type: "filter", isPopular: true },
+    { id: 5, name: "Mariachi Hat", previewUrl: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=100&h=100&fit=crop", category: "face", type: "3d", isPopular: false },
+    { id: 6, name: "Neon Agave", previewUrl: "https://images.unsplash.com/photo-1557683316-973673baf926?w=100&h=100&fit=crop", category: "background", type: "filter", isPopular: true },
+    { id: 7, name: "Sparkle Rain", previewUrl: "https://images.unsplash.com/photo-1501612780327-45045538702b?w=100&h=100&fit=crop", category: "overlay", type: "animation", isPopular: true },
+    { id: 8, name: "Vintage Film", previewUrl: "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=100&h=100&fit=crop", category: "color", type: "filter", isPopular: true },
+  ];
+
+  async getStoryArEffects(category?: string): Promise<any[]> {
+    if (category) {
+      return this.arEffects.filter(e => e.category === category);
+    }
+    return this.arEffects;
+  }
+
+  // Story Replies Inbox
+  private storyReplies: any[] = [];
+  private replyIdCounter = 1;
+
+  async getStoryRepliesInbox(userId: number): Promise<any[]> {
+    const userStories = await db.select().from(stories).where(eq(stories.userId, userId));
+    const storyIds = userStories.map(s => s.id);
+    return this.storyReplies.filter(r => storyIds.includes(r.storyId)).sort((a, b) => 
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  async markStoryReplyRead(replyId: number): Promise<void> {
+    const reply = this.storyReplies.find(r => r.id === replyId);
+    if (reply) {
+      reply.isRead = true;
+    }
   }
 }
 

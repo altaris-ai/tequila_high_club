@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, TouchEvent as ReactTouchEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { 
   X, Camera, ChevronDown, Check, ChevronLeft, 
   Type, Smile, Music2, Palette, 
@@ -8,7 +9,8 @@ import {
   Brush, Eraser, Circle, Square,
   AlignLeft, AlignCenter, AlignRight,
   Bold, Italic, Underline, RotateCcw, ZoomIn,
-  Image as ImageIcon
+  Image as ImageIcon, Grid3X3, Calendar, Save, Users, Clock,
+  RefreshCcw, Wand2
 } from "lucide-react";
 import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -160,6 +162,25 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   
   const [isCloseFriends, setIsCloseFriends] = useState(false);
   const [activeFilter, setActiveFilter] = useState('none');
+  
+  const [gifSearchQuery, setGifSearchQuery] = useState('');
+  const [gifResults, setGifResults] = useState<any[]>([]);
+  const [isLoadingGifs, setIsLoadingGifs] = useState(false);
+  const [showMusicSearch, setShowMusicSearch] = useState(false);
+  const [musicSearchQuery, setMusicSearchQuery] = useState('');
+  const [musicResults, setMusicResults] = useState<any[]>([]);
+  const [isPlayingPreview, setIsPlayingPreview] = useState<number | null>(null);
+  const [boomerangMode, setBoomerangMode] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<'single' | '2x1' | '1x2' | '2x2' | '3'>('single');
+  const [layoutImages, setLayoutImages] = useState<string[]>([]);
+  const [showLayoutPicker, setShowLayoutPicker] = useState(false);
+  const [showScheduler, setShowScheduler] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [scheduledTime, setScheduledTime] = useState('');
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [showCloseFriendsManager, setShowCloseFriendsManager] = useState(false);
+  const [showArEffects, setShowArEffects] = useState(false);
+  const [selectedArEffect, setSelectedArEffect] = useState<any>(null);
   
   const [history, setHistory] = useState<HistoryState[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -965,6 +986,72 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setShowStickerSheet(false);
   };
 
+  const searchGifs = async (query: string) => {
+    if (!query.trim()) {
+      setGifResults([]);
+      return;
+    }
+    setIsLoadingGifs(true);
+    try {
+      const res = await fetch(`/api/gifs/search?q=${encodeURIComponent(query)}&limit=25`);
+      const data = await res.json();
+      setGifResults(data.gifs || []);
+    } catch (error) {
+      console.error('Error searching GIFs:', error);
+      toast({ title: "Error", description: "Failed to search GIFs", variant: "destructive" });
+    } finally {
+      setIsLoadingGifs(false);
+    }
+  };
+
+  const loadTrendingGifs = async () => {
+    setIsLoadingGifs(true);
+    try {
+      const res = await fetch('/api/gifs/trending?limit=25');
+      const data = await res.json();
+      setGifResults(data.gifs || []);
+    } catch (error) {
+      console.error('Error loading trending GIFs:', error);
+    } finally {
+      setIsLoadingGifs(false);
+    }
+  };
+
+  const addGifElement = (gif: any) => {
+    addElement({
+      type: 'gif',
+      content: { url: gif.url, id: gif.id, title: gif.title },
+    });
+    setGifSearchQuery('');
+    setGifResults([]);
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const searchMusic = async (query: string) => {
+    if (!query.trim()) {
+      setMusicResults([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/story-music/search?q=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      setMusicResults(data || []);
+    } catch (error) {
+      console.error('Error searching music:', error);
+    }
+  };
+
+  const loadPopularMusic = async () => {
+    try {
+      const res = await fetch('/api/story-music/popular');
+      const data = await res.json();
+      setMusicResults(data || []);
+    } catch (error) {
+      console.error('Error loading popular music:', error);
+    }
+  };
+
   const handleCanvasTouchStart = (e: ReactTouchEvent<HTMLCanvasElement>) => {
     if (editMode !== 'draw') return;
     e.preventDefault();
@@ -1333,6 +1420,18 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             </div>
           );
         
+        case 'gif':
+          return (
+            <div className="rounded-2xl overflow-hidden shadow-2xl border-2 border-white/20">
+              <img 
+                src={element.content.url} 
+                alt={element.content.title || 'GIF'} 
+                className="w-48 h-auto object-cover"
+                style={{ maxHeight: '200px' }}
+              />
+            </div>
+          );
+        
         default:
           return null;
       }
@@ -1499,32 +1598,24 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
               
               <button 
-                onClick={() => toast({ title: "Boomerang", description: "Coming soon!" })}
+                onClick={() => { setBoomerangMode(!boomerangMode); hapticFeedback('medium'); toast({ title: boomerangMode ? "Boomerang Off" : "Boomerang On", description: boomerangMode ? "Normal video mode" : "Creates looping back-and-forth videos" }); }}
                 className="flex items-center gap-2"
                 aria-label="Boomerang mode"
               >
                 <span className="text-white text-[15px] font-medium drop-shadow-lg opacity-90">Boomerang</span>
-                <div className="w-11 h-11 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 12a9 9 0 11-9-9c2.52 0 4.85.83 6.72 2.24" />
-                    <path d="M21 3v6h-6" />
-                  </svg>
+                <div className={`w-11 h-11 backdrop-blur-sm rounded-full flex items-center justify-center ${boomerangMode ? 'bg-purple-500' : 'bg-black/30'}`}>
+                  <RefreshCcw className="w-5 h-5 text-white" />
                 </div>
               </button>
               
               <button 
-                onClick={() => toast({ title: "Layout", description: "Coming soon!" })}
+                onClick={() => { setShowLayoutPicker(true); hapticFeedback('light'); }}
                 className="flex items-center gap-2"
                 aria-label="Layout mode"
               >
                 <span className="text-white text-[15px] font-medium drop-shadow-lg opacity-90">Layout</span>
-                <div className="w-11 h-11 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="3" width="7" height="7" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" rx="1" />
-                    <rect x="14" y="14" width="7" height="7" rx="1" />
-                  </svg>
+                <div className={`w-11 h-11 backdrop-blur-sm rounded-full flex items-center justify-center ${layoutMode !== 'single' ? 'bg-blue-500' : 'bg-black/30'}`}>
+                  <Grid3X3 className="w-5 h-5 text-white" />
                 </div>
               </button>
               
@@ -2470,6 +2561,320 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       Add @{mentionText}
                     </button>
                   )}
+                </div>
+              </BottomSheet>
+            )}
+
+            {stickerType === 'gif' && (
+              <BottomSheet title="Add GIF" onClose={() => { setStickerType(null); setShowStickerSheet(false); setGifResults([]); setGifSearchQuery(''); }} height="80vh">
+                <div className="space-y-4 pt-2">
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
+                    <input
+                      type="text"
+                      value={gifSearchQuery}
+                      onChange={(e) => {
+                        setGifSearchQuery(e.target.value);
+                        searchGifs(e.target.value);
+                      }}
+                      placeholder="Search GIPHY..."
+                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      autoFocus
+                      aria-label="Search GIFs"
+                    />
+                  </div>
+                  
+                  {!gifSearchQuery && gifResults.length === 0 && (
+                    <button
+                      onClick={loadTrendingGifs}
+                      className="text-white/60 text-sm hover:text-white transition-colors flex items-center gap-2"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      Load Trending GIFs
+                    </button>
+                  )}
+                  
+                  {isLoadingGifs ? (
+                    <div className="flex items-center justify-center py-12">
+                      <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto">
+                      {gifResults.map(gif => (
+                        <button
+                          key={gif.id}
+                          onClick={() => { addGifElement(gif); hapticFeedback('medium'); }}
+                          className="relative aspect-video rounded-xl overflow-hidden bg-white/5 hover:ring-2 hover:ring-white/40 transition-all active:scale-95"
+                          aria-label={gif.title || 'GIF'}
+                        >
+                          <img 
+                            src={gif.previewUrl || gif.url} 
+                            alt={gif.title} 
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  
+                  <div className="text-center pt-2">
+                    <span className="text-white/40 text-xs">Powered by GIPHY</span>
+                  </div>
+                </div>
+              </BottomSheet>
+            )}
+
+            {showLayoutPicker && (
+              <BottomSheet title="Layout" onClose={() => setShowLayoutPicker(false)}>
+                <div className="space-y-6 pt-2">
+                  <p className="text-white/60 text-sm text-center">Choose a layout for your story collage</p>
+                  
+                  <div className="grid grid-cols-4 gap-3">
+                    {[
+                      { mode: 'single' as const, label: 'Single', cells: 1 },
+                      { mode: '2x1' as const, label: '2 Side', cells: 2 },
+                      { mode: '1x2' as const, label: '2 Stack', cells: 2 },
+                      { mode: '2x2' as const, label: 'Grid', cells: 4 },
+                    ].map(({ mode, label, cells }) => (
+                      <button
+                        key={mode}
+                        onClick={() => { 
+                          setLayoutMode(mode); 
+                          setLayoutImages(Array(cells).fill('')); 
+                          hapticFeedback('medium');
+                          setShowLayoutPicker(false);
+                          if (mode !== 'single') {
+                            toast({ title: `${label} Layout`, description: `Tap each section to add photos` });
+                          }
+                        }}
+                        className={`aspect-square rounded-xl border-2 p-2 transition-all ${
+                          layoutMode === mode 
+                            ? 'border-white bg-white/10' 
+                            : 'border-white/20 hover:border-white/40'
+                        }`}
+                        aria-label={`${label} layout`}
+                      >
+                        <div className={`w-full h-full gap-1 ${
+                          mode === 'single' ? 'flex' :
+                          mode === '2x1' ? 'flex flex-row' :
+                          mode === '1x2' ? 'flex flex-col' :
+                          'grid grid-cols-2 grid-rows-2'
+                        }`}>
+                          {Array(cells).fill(0).map((_, i) => (
+                            <div key={i} className="flex-1 bg-white/20 rounded" />
+                          ))}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </BottomSheet>
+            )}
+
+            {showScheduler && (
+              <BottomSheet title="Schedule Story" onClose={() => setShowScheduler(false)}>
+                <div className="space-y-5 pt-2">
+                  <p className="text-white/60 text-sm text-center">Choose when to publish your story</p>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-white/60 text-sm mb-2 block">Date</label>
+                      <input
+                        type="date"
+                        value={scheduledDate}
+                        onChange={(e) => setScheduledDate(e.target.value)}
+                        className="w-full bg-white/10 rounded-xl px-4 py-4 text-white outline-none"
+                        min={new Date().toISOString().split('T')[0]}
+                        aria-label="Schedule date"
+                      />
+                    </div>
+                    
+                    <div>
+                      <label className="text-white/60 text-sm mb-2 block">Time</label>
+                      <input
+                        type="time"
+                        value={scheduledTime}
+                        onChange={(e) => setScheduledTime(e.target.value)}
+                        className="w-full bg-white/10 rounded-xl px-4 py-4 text-white outline-none"
+                        aria-label="Schedule time"
+                      />
+                    </div>
+                  </div>
+                  
+                  <button
+                    onClick={() => {
+                      if (scheduledDate && scheduledTime) {
+                        toast({ title: "Story Scheduled", description: `Will be posted on ${scheduledDate} at ${scheduledTime}` });
+                        setShowScheduler(false);
+                        hapticSuccess();
+                      }
+                    }}
+                    disabled={!scheduledDate || !scheduledTime}
+                    className="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform shadow-lg"
+                  >
+                    <Calendar className="w-5 h-5" />
+                    Schedule Story
+                  </button>
+                </div>
+              </BottomSheet>
+            )}
+
+            {showArEffects && (
+              <BottomSheet title="AR Effects" onClose={() => setShowArEffects(false)} height="70vh">
+                <div className="space-y-4 pt-2">
+                  <div className="flex gap-2 overflow-x-auto pb-2">
+                    {['All', 'Face', 'Background', 'Color', 'Overlay'].map(cat => (
+                      <button
+                        key={cat}
+                        className="px-4 py-2 rounded-full bg-white/10 text-white text-sm font-medium shrink-0 hover:bg-white/20 transition-colors"
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      { id: 1, name: 'Tequila Glow', preview: 'https://images.unsplash.com/photo-1569517282132-25d22f4573e6?w=100&h=100&fit=crop' },
+                      { id: 2, name: 'Agave Crown', preview: 'https://images.unsplash.com/photo-1596524430615-b46475ddff6e?w=100&h=100&fit=crop' },
+                      { id: 3, name: 'Fiesta Mode', preview: 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=100&h=100&fit=crop' },
+                      { id: 4, name: 'Golden Hour', preview: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop' },
+                      { id: 5, name: 'Neon Agave', preview: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=100&h=100&fit=crop' },
+                      { id: 6, name: 'Vintage Film', preview: 'https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=100&h=100&fit=crop' },
+                    ].map(effect => (
+                      <button
+                        key={effect.id}
+                        onClick={() => { 
+                          setSelectedArEffect(effect); 
+                          hapticFeedback('medium');
+                          toast({ title: effect.name, description: "Effect applied!" });
+                          setShowArEffects(false);
+                        }}
+                        className={`relative aspect-square rounded-2xl overflow-hidden ${
+                          selectedArEffect?.id === effect.id ? 'ring-2 ring-white' : ''
+                        }`}
+                        aria-label={`Apply ${effect.name} effect`}
+                      >
+                        <img src={effect.preview} alt={effect.name} className="w-full h-full object-cover" />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2">
+                          <p className="text-white text-xs font-medium text-center truncate">{effect.name}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </BottomSheet>
+            )}
+
+            {editMode === 'music' && (
+              <BottomSheet title="Add Music" onClose={() => setEditMode('none')} height="70vh">
+                <div className="space-y-4 pt-2">
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
+                    <input
+                      type="text"
+                      value={musicSearchQuery}
+                      onChange={(e) => {
+                        setMusicSearchQuery(e.target.value);
+                        searchMusic(e.target.value);
+                      }}
+                      placeholder="Search songs..."
+                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
+                      autoFocus
+                      aria-label="Search music"
+                    />
+                  </div>
+                  
+                  {!musicSearchQuery && (
+                    <div className="flex items-center justify-between">
+                      <p className="text-white/60 text-sm">Popular</p>
+                      <button onClick={loadPopularMusic} className="text-white/40 text-xs hover:text-white">
+                        Load more
+                      </button>
+                    </div>
+                  )}
+                  
+                  <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+                    {(musicResults.length > 0 ? musicResults : musicTracks).map((track: any) => (
+                      <button
+                        key={track.id}
+                        onClick={() => { 
+                          setSelectedMusic(track); 
+                          hapticFeedback('medium'); 
+                          setEditMode('none');
+                          setTimeout(() => saveToHistory(), 0);
+                        }}
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl transition-colors active:scale-[0.98] ${
+                          selectedMusic?.id === track.id ? 'bg-white/20' : 'bg-white/5 hover:bg-white/10'
+                        }`}
+                        aria-label={`Select ${track.name} by ${track.artist}`}
+                      >
+                        <img src={track.cover} alt="" className="w-12 h-12 rounded-lg object-cover shadow-lg" />
+                        <div className="flex-1 text-left">
+                          <p className="text-white font-semibold text-sm truncate">{track.name}</p>
+                          <p className="text-white/60 text-xs truncate">{track.artist}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-white/40 text-xs">{track.duration}</span>
+                          {selectedMusic?.id === track.id ? (
+                            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center">
+                              <Check className="w-4 h-4 text-black" />
+                            </div>
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                              <Play className="w-4 h-4 text-white" />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </BottomSheet>
+            )}
+
+            {editMode === 'effects' && (
+              <BottomSheet title="Effects & Filters" onClose={() => setEditMode('none')}>
+                <div className="space-y-4 pt-2">
+                  <button
+                    onClick={() => { setShowArEffects(true); setEditMode('none'); }}
+                    className="w-full flex items-center gap-4 p-4 bg-gradient-to-r from-purple-500/20 to-pink-500/20 rounded-xl border border-purple-500/30"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+                      <Wand2 className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-white font-semibold">AR Effects</p>
+                      <p className="text-white/60 text-sm">Face filters, backgrounds & more</p>
+                    </div>
+                  </button>
+                  
+                  <div>
+                    <p className="text-white/60 text-sm mb-3">Photo Filters</p>
+                    <div className="flex gap-3 overflow-x-auto pb-2">
+                      {photoFilters.map(filter => (
+                        <button
+                          key={filter.id}
+                          onClick={() => { setActiveFilter(filter.id); hapticFeedback('light'); setTimeout(() => saveToHistory(), 0); }}
+                          className={`shrink-0 ${activeFilter === filter.id ? 'ring-2 ring-white' : ''}`}
+                          aria-label={`Apply ${filter.name} filter`}
+                        >
+                          <div 
+                            className="w-16 h-16 rounded-xl overflow-hidden mb-1"
+                            style={{ filter: filter.css }}
+                          >
+                            <img 
+                              src={mediaPreview || galleryImages[0]} 
+                              alt={filter.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <p className="text-white/60 text-xs text-center">{filter.name}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </BottomSheet>
             )}
