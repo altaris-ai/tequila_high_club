@@ -173,8 +173,13 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
@@ -601,32 +606,178 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     setTimeout(() => saveToHistory(), 0);
   };
 
-  const startCamera = async () => {
+  const startCamera = async (withAudio: boolean = false) => {
     try {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
-        audio: false
+        audio: withAudio
       });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        videoRef.current.muted = true; // Prevent audio feedback
         await videoRef.current.play();
         setIsCameraReady(true);
       }
-    } catch {
+    } catch (err) {
+      streamRef.current = null;
       setIsCameraReady(false);
+      // If audio request failed, try video-only fallback
+      if (withAudio) {
+        toast({ title: "Microphone access denied", description: "Video will be recorded without audio" });
+        // Retry without audio
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
+            audio: false
+          });
+          streamRef.current = stream;
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+            videoRef.current.muted = true;
+            await videoRef.current.play();
+            setIsCameraReady(true);
+          }
+        } catch {
+          streamRef.current = null;
+          setIsCameraReady(false);
+        }
+      }
     }
   };
 
   const stopCamera = () => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    // Only stop MediaRecorder if it's actually recording
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
     }
     setIsCameraReady(false);
+    setIsRecording(false);
+    setRecordingSeconds(0);
+  };
+
+  const startRecording = async () => {
+    if (!streamRef.current || isRecording) return;
+    
+    // Restart camera with audio for video recording
+    if (!streamRef.current.getAudioTracks().length) {
+      await startCamera(true);
+      // Wait for stream to be ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    
+    if (!streamRef.current) return;
+    
+    recordedChunksRef.current = [];
+    
+    try {
+      // Find a supported mimeType
+      let mimeType: string | undefined;
+      const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+      for (const type of mimeTypes) {
+        if (MediaRecorder.isTypeSupported(type)) {
+          mimeType = type;
+          break;
+        }
+      }
+      
+      // Create MediaRecorder with or without explicit mimeType
+      const mediaRecorder = mimeType 
+        ? new MediaRecorder(streamRef.current, { mimeType })
+        : new MediaRecorder(streamRef.current);
+      mediaRecorderRef.current = mediaRecorder;
+      
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          recordedChunksRef.current.push(event.data);
+        }
+      };
+      
+      mediaRecorder.onstop = () => {
+        // Clear timer in onstop to handle all stop scenarios
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        const actualMimeType = mediaRecorder.mimeType || 'video/webm';
+        const extension = actualMimeType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunksRef.current, { type: actualMimeType });
+        const file = new File([blob], `recording.${extension}`, { type: actualMimeType });
+        setMediaFile(file);
+        setMediaPreview(URL.createObjectURL(blob));
+        setMediaType('video');
+        setIsRecording(false);
+        setRecordingSeconds(0);
+        setStep('edit');
+        setTimeout(() => saveToHistory(), 0);
+        hapticSuccess();
+        // Clean up stream after UI transition
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = null;
+        }
+        setIsCameraReady(false);
+      };
+      
+      mediaRecorder.onerror = () => {
+        // Clean up on error
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        setIsRecording(false);
+        setRecordingSeconds(0);
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = null;
+        }
+        setIsCameraReady(false);
+        toast({ title: "Recording failed", description: "An error occurred during recording", variant: "destructive" });
+      };
+      
+      mediaRecorder.start(100); // Collect data every 100ms
+      setIsRecording(true);
+      setRecordingSeconds(0);
+      hapticFeedback('medium');
+      
+      // Start timer
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds(prev => {
+          if (prev >= 60) {
+            stopRecording();
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+      
+    } catch (err) {
+      toast({ title: "Recording failed", description: "Your browser may not support video recording", variant: "destructive" });
+    }
+  };
+
+  const stopRecording = () => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    // Only stop if actually recording
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
   };
 
   const capturePhoto = () => {
@@ -1419,17 +1570,60 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 </button>
 
                 {/* Capture button */}
-                <button 
-                  onClick={capturePhoto}
-                  className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center active:scale-95 transition-transform"
-                  aria-label={captureMode === 'photo' ? 'Take photo' : 'Record video'}
-                >
-                  <div className={`rounded-full transition-all ${
-                    captureMode === 'photo' 
-                      ? 'w-16 h-16 bg-white' 
-                      : 'w-6 h-6 bg-red-500 rounded-md'
-                  }`} />
-                </button>
+                <div className="relative">
+                  {/* Recording progress ring */}
+                  {isRecording && (
+                    <svg className="absolute inset-0 w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r="36"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.3)"
+                        strokeWidth="4"
+                      />
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r="36"
+                        fill="none"
+                        stroke="#FF3B30"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={`${(recordingSeconds / 60) * 226} 226`}
+                        className="transition-all duration-1000"
+                      />
+                    </svg>
+                  )}
+                  <button 
+                    onClick={captureMode === 'photo' ? capturePhoto : undefined}
+                    onPointerDown={captureMode === 'video' && !isRecording ? () => startRecording() : undefined}
+                    onPointerUp={captureMode === 'video' && isRecording ? () => stopRecording() : undefined}
+                    onPointerLeave={captureMode === 'video' && isRecording ? () => stopRecording() : undefined}
+                    className={`w-20 h-20 rounded-full border-4 flex items-center justify-center transition-all ${
+                      isRecording ? 'border-red-500 scale-110' : 'border-white active:scale-95'
+                    }`}
+                    aria-label={captureMode === 'photo' ? 'Take photo' : isRecording ? 'Stop recording' : 'Hold to record'}
+                  >
+                    <div className={`transition-all ${
+                      captureMode === 'photo' 
+                        ? 'w-16 h-16 bg-white rounded-full' 
+                        : isRecording
+                          ? 'w-6 h-6 bg-red-500 rounded-md'
+                          : 'w-16 h-16 bg-red-500 rounded-full'
+                    }`} />
+                  </button>
+                </div>
+
+                {/* Recording timer */}
+                {isRecording && (
+                  <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-red-500/90 px-3 py-1.5 rounded-full">
+                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                    <span className="text-white font-semibold text-sm">
+                      {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, '0')}
+                    </span>
+                  </div>
+                )}
 
                 {/* Flip camera */}
                 <button 
@@ -1446,11 +1640,24 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 </button>
               </div>
 
-              {/* Mode label - Photo only for now */}
-              <div className="flex items-center justify-center pb-6">
-                <span className="px-4 py-1.5 rounded-full bg-white/20 text-white font-semibold text-[15px]">
-                  STORY
-                </span>
+              {/* Mode toggle - VIDEO / PHOTO */}
+              <div className="flex items-center justify-center gap-6 pb-6">
+                <button 
+                  onClick={() => { setCaptureMode('video'); hapticFeedback('light'); }}
+                  className={`text-[15px] font-semibold transition-colors ${
+                    captureMode === 'video' ? 'text-white' : 'text-white/50'
+                  }`}
+                >
+                  VIDEO
+                </button>
+                <button 
+                  onClick={() => { setCaptureMode('photo'); hapticFeedback('light'); }}
+                  className={`text-[15px] font-semibold transition-colors ${
+                    captureMode === 'photo' ? 'text-white' : 'text-white/50'
+                  }`}
+                >
+                  PHOTO
+                </button>
               </div>
             </div>
           </div>
