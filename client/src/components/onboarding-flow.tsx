@@ -195,15 +195,15 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
 
   return (
     <motion.div 
-      className="fixed inset-0 z-50 bg-black flex flex-col"
+      className="fixed inset-0 z-50 bg-[#e05841] flex flex-col"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
       {/* Progress Bar */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-white/10">
+      <div className="absolute top-0 left-0 right-0 h-1 bg-white/20">
         <motion.div 
-          className="h-full bg-gradient-to-r from-red-500 to-orange-500"
+          className="h-full bg-white"
           initial={{ width: 0 }}
           animate={{ width: `${progress}%` }}
           transition={{ duration: 0.3 }}
@@ -287,12 +287,12 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
                 {(slide.features as string[]).map((feature, i) => (
                   <div 
                     key={i}
-                    className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3"
+                    className="flex items-center gap-3 bg-white/20 rounded-xl px-4 py-3"
                   >
-                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${slide.gradient} flex items-center justify-center`}>
+                    <div className="w-8 h-8 rounded-lg bg-white/30 flex items-center justify-center">
                       <Sparkles className="w-4 h-4 text-white" />
                     </div>
-                    <span className="text-white/90 text-left">{feature}</span>
+                    <span className="text-white text-left">{feature}</span>
                   </div>
                 ))}
               </motion.div>
@@ -309,16 +309,16 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
                 {(slide.features as { name: string; reward: string; icon: any }[]).map((item, i) => (
                   <div 
                     key={i}
-                    className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3"
+                    className="flex items-center gap-3 bg-white/20 rounded-xl px-4 py-3"
                   >
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-lg bg-white/30 flex items-center justify-center">
                       <item.icon className="w-5 h-5 text-white" />
                     </div>
                     <div className="flex-1 text-left">
-                      <div className="text-amber-400 text-sm font-bold">{item.name}</div>
+                      <div className="text-white text-sm font-bold">{item.name}</div>
                       <div className="text-white/80 text-sm">{item.reward}</div>
                     </div>
-                    <Award className="w-5 h-5 text-amber-400" />
+                    <Award className="w-5 h-5 text-white" />
                   </div>
                 ))}
               </motion.div>
@@ -336,20 +336,20 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
                   <div 
                     key={i}
                     className={`flex items-center gap-3 rounded-xl px-4 py-3 ${
-                      item.unlocked ? 'bg-green-500/20 border border-green-500/30' : 'bg-white/5'
+                      item.unlocked ? 'bg-white/30 border border-white/40' : 'bg-white/10'
                     }`}
                   >
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                      item.unlocked ? 'bg-green-500' : 'bg-gray-600'
+                      item.unlocked ? 'bg-white' : 'bg-white/20'
                     }`}>
                       {item.unlocked ? (
-                        <Zap className="w-5 h-5 text-white" />
+                        <Zap className="w-5 h-5 text-[#e05841]" />
                       ) : (
-                        <Lock className="w-5 h-5 text-white" />
+                        <Lock className="w-5 h-5 text-white/70" />
                       )}
                     </div>
                     <div className="flex-1 text-left">
-                      <div className={`text-sm font-bold ${item.unlocked ? 'text-green-400' : 'text-gray-400'}`}>
+                      <div className={`text-sm font-bold ${item.unlocked ? 'text-white' : 'text-white/70'}`}>
                         {item.xp}
                       </div>
                       <div className={`text-sm ${item.unlocked ? 'text-white' : 'text-white/60'}`}>
@@ -375,15 +375,15 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
                 {slide.quickActions.map((item, i) => (
                   <div 
                     key={i}
-                    className="flex items-center gap-3 bg-gradient-to-r from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-xl px-4 py-3"
+                    className="flex items-center gap-3 bg-white/20 border border-white/30 rounded-xl px-4 py-3"
                   >
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-lg bg-white/30 flex items-center justify-center">
                       <Heart className="w-5 h-5 text-white" />
                     </div>
                     <div className="flex-1 text-left">
                       <div className="text-white text-sm">{item.action}</div>
                     </div>
-                    <span className="text-amber-400 font-bold text-sm">{item.xp}</span>
+                    <span className="text-white font-bold text-sm">{item.xp}</span>
                   </div>
                 ))}
               </motion.div>
@@ -400,7 +400,7 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
               variant="outline"
               size="lg"
               onClick={prevSlide}
-              className="bg-transparent border-white/30 text-white hover:bg-white/10"
+              className="bg-transparent border-white text-white hover:bg-white/20"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
@@ -409,7 +409,7 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
           <Button
             size="lg"
             onClick={nextSlide}
-            className={`flex-1 bg-gradient-to-r ${slide.gradient} text-white font-semibold py-6`}
+            className="flex-1 bg-white text-[#e05841] font-semibold py-6 hover:bg-white/90"
           >
             {isLastSlide ? "Let's Go!" : "Continue"}
             <ChevronRight className="w-5 h-5 ml-2" />
