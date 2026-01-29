@@ -840,6 +840,29 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     return () => stopCamera();
   }, [step, isOpen, facingMode]);
 
+  const saveDraft = async () => {
+    if (!mediaPreview) return;
+    try {
+      await fetch('/api/story-drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 1,
+          mediaUrl: mediaPreview,
+          mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
+          stickers: elements.map(el => ({ type: el.type, content: el.content, position: el.position })),
+          music: selectedMusic ? { id: selectedMusic.id, name: selectedMusic.name, artist: selectedMusic.artist } : null,
+          filter: activeFilter,
+          drawPaths: drawPaths,
+        }),
+      });
+      toast({ title: "Draft Saved", description: "Your story has been saved as a draft" });
+      hapticSuccess();
+    } catch (err) {
+      toast({ title: "Error", description: "Failed to save draft", variant: "destructive" });
+    }
+  };
+
   const handleClose = () => {
     if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
     stopCamera();
@@ -1977,6 +2000,16 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                 </button>
 
                 <button
+                  onClick={() => { saveDraft(); hapticFeedback('medium'); }}
+                  disabled={!mediaFile}
+                  className="bg-white/15 backdrop-blur-sm text-white px-4 py-2.5 rounded-full font-medium text-[15px] flex items-center gap-2 disabled:opacity-50 active:scale-95 transition-transform"
+                  aria-label="Save as draft"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Draft</span>
+                </button>
+
+                <button
                   onClick={() => { hapticFeedback('medium'); createStoryMutation.mutate(); }}
                   disabled={!mediaFile || createStoryMutation.isPending}
                   className="bg-white text-black px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
@@ -2703,14 +2736,34 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   </div>
                   
                   <button
-                    onClick={() => {
-                      if (scheduledDate && scheduledTime) {
-                        toast({ title: "Story Scheduled", description: `Will be posted on ${scheduledDate} at ${scheduledTime}` });
-                        setShowScheduler(false);
-                        hapticSuccess();
+                    onClick={async () => {
+                      if (scheduledDate && scheduledTime && mediaPreview) {
+                        try {
+                          const scheduledAt = new Date(`${scheduledDate}T${scheduledTime}`);
+                          await fetch('/api/scheduled-stories', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              userId: 1,
+                              mediaUrl: mediaPreview,
+                              mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
+                              scheduledAt: scheduledAt.toISOString(),
+                              status: 'scheduled',
+                              stickers: elements.map(el => ({ type: el.type, content: el.content, position: el.position })),
+                              music: selectedMusic ? { id: selectedMusic.id, name: selectedMusic.name, artist: selectedMusic.artist } : null,
+                              filter: activeFilter,
+                            }),
+                          });
+                          toast({ title: "Story Scheduled", description: `Will be posted on ${scheduledDate} at ${scheduledTime}` });
+                          setShowScheduler(false);
+                          hapticSuccess();
+                          onClose?.();
+                        } catch (err) {
+                          toast({ title: "Error", description: "Failed to schedule story", variant: "destructive" });
+                        }
                       }
                     }}
-                    disabled={!scheduledDate || !scheduledTime}
+                    disabled={!scheduledDate || !scheduledTime || !mediaPreview}
                     className="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform shadow-lg"
                   >
                     <Calendar className="w-5 h-5" />

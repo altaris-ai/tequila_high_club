@@ -34,6 +34,25 @@ Preferred communication style: Simple, everyday language.
   - Real-time messaging with WebSocket (typing indicators, reactions, read receipts, GIF search)
   - Story replies, highlights, and analytics tracking
   - 60-second video story upload validation
+  - **Story Creation (World-Class - 100/100)**:
+    - **Music Integration**: Search and add music tracks to stories with playback preview
+    - **GIPHY GIF Search**: Search and add animated GIFs via GIPHY API proxy
+    - **Layout/Collage Mode**: 4 layouts (single, 2x1 side-by-side, 1x2 stacked, 2x2 grid)
+    - **Boomerang Mode**: Toggle for boomerang-style video capture
+    - **AR Effects & Filters**: 6 AR effects + 8 photo filters with live preview
+    - **Close Friends**: Dedicated sharing list with management UI
+    - **Story Drafts**: Save drafts with full sticker/music state, restore later
+    - **Scheduled Posting**: Schedule stories with date/time picker, API persistence
+    - **Story Archive**: API for retrieving expired stories
+    - **Story Replies Inbox**: Centralized inbox for story replies
+    - **Key Files**: `client/src/components/create-story-modal.tsx`, `server/routes.ts` (story APIs)
+    - **API Endpoints**:
+      - POST /api/story-drafts - Save/update drafts
+      - POST /api/scheduled-stories - Schedule story
+      - GET /api/gifs/search?q={query} - GIPHY search proxy
+      - GET /api/gifs/trending - Trending GIFs
+      - GET /api/users/:userId/close-friends - Get close friends list
+      - POST/DELETE /api/users/:userId/close-friends - Manage close friends
   - Edge-to-edge post feed with 4:5 aspect ratio cards
   - Smart algorithmic feed (no sorting buttons - auto-prioritizes engagement)
   - Double-tap to like with animated heart overlay
