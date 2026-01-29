@@ -27,7 +27,7 @@ interface GamificationStats {
 }
 
 const XP_ACTIONS = [
-  { category: "Community", icon: Users, color: "text-blue-500", bgColor: "bg-blue-50", actions: [
+  { category: "Club", icon: Users, color: "text-blue-500", bgColor: "bg-blue-50", actions: [
     { name: "Post a story", xp: 15 },
     { name: "Like a post", xp: 2 },
     { name: "Comment on post", xp: 5 },
@@ -79,7 +79,7 @@ const XP_ACTIONS = [
 const XP_REWARDS = [
   { xpRequired: 50, type: "access", name: "Unlock Basic Masterclasses", description: "Access beginner-level education content", icon: "📚", unlocked: false },
   { xpRequired: 100, type: "badge", name: "Tequila Novice Badge", description: "Display on your profile", icon: "🏅", unlocked: false },
-  { xpRequired: 250, type: "access", name: "Join Community Chat", description: "Access exclusive member discussions", icon: "💬", unlocked: false },
+  { xpRequired: 250, type: "access", name: "Join Club Chat", description: "Access exclusive member discussions", icon: "💬", unlocked: false },
   { xpRequired: 500, type: "discount", name: "10% Shot Gift Discount", description: "Save on sending shots to friends", icon: "🎫", unlocked: false },
   { xpRequired: 1000, type: "event", name: "Local Tastings Access", description: "Attend local tequila tasting events", icon: "🥃", unlocked: false },
   { xpRequired: 2500, type: "physical", name: "THC Branded Glass", description: "Premium tasting glass shipped to you", icon: "🥂", unlocked: false },

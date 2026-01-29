@@ -45,7 +45,7 @@ export default function GetTheApp() {
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-medium">Community</h4>
+                  <h4 className="font-medium">Club</h4>
                   <p className="text-sm text-white/80">Connect with tequila lovers</p>
                 </div>
               </div>

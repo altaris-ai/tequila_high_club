@@ -31,8 +31,8 @@ const features = [
   },
   {
     icon: Users,
-    title: "Exclusive Community Access",
-    description: "Connect with passionate tequila collectors, master distillers, and fellow enthusiasts worldwide. Share discoveries, trade notes, and build your network in the most engaged spirits community online.",
+    title: "Exclusive Club Access",
+    description: "Connect with passionate tequila collectors, master distillers, and fellow enthusiasts worldwide. Share discoveries, trade notes, and build your network in the most engaged spirits club online.",
     highlight: "10,000+ active daily members",
     color: "from-blue-500 to-purple-500"
   },

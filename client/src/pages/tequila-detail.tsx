@@ -320,10 +320,10 @@ export default function TequilaDetail() {
           </div>
         </section>
 
-        {/* Community Ratings */}
+        {/* Club Ratings */}
         <section className="bg-white mt-1 p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-1 text-center">Ratings</h3>
-          <p className="text-sm text-gray-600 text-center mb-6">Personal Scores & Reviews From Our Community</p>
+          <p className="text-sm text-gray-600 text-center mb-6">Personal Scores & Reviews From Our Club</p>
           
           <CommunityRatings tequilaId={tequila.id} />
         </section>

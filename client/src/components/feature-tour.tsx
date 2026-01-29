@@ -34,11 +34,11 @@ const tourSteps: TourStep[] = [
     highlight: 'learn',
   },
   {
-    id: 'community',
-    title: 'Join the Community',
+    id: 'club',
+    title: 'Join the Club',
     description: 'Connect with fellow enthusiasts, share reviews, discover hidden gems, and send virtual shots to friends around the world.',
     icon: <Users className="w-12 h-12" />,
-    highlight: 'community',
+    highlight: 'club',
   },
   {
     id: 'rewards',

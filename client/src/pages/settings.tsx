@@ -14,7 +14,7 @@ export default function Settings() {
       items: [
         { name: "Price Alerts", description: "Get notified when wishlist items go on sale", enabled: true },
         { name: "New Masterclasses", description: "Alerts for new educational content", enabled: true },
-        { name: "Community Updates", description: "Updates from people you follow", enabled: false }
+        { name: "Club Updates", description: "Updates from people you follow", enabled: false }
       ]
     },
     {

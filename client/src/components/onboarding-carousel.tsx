@@ -17,7 +17,7 @@ const slides = [
   },
   {
     icon: Users,
-    title: "Join the Community",
+    title: "Join the Club",
     description: "Connect with fellow enthusiasts. Share reviews, send shots to friends, and discover hidden gems.",
     gradient: "from-amber-500 to-yellow-500",
     bgPattern: "🌵",

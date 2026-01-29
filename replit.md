@@ -28,7 +28,7 @@ Preferred communication style: Simple, everyday language.
 - **User Accounts**: With tiered subscriptions (free, premium, pro).
 - **Tequila Catalog**: Extensive database with ratings, types, and metadata (286 brands, 1,027 tequilas).
 - **Masterclasses**: Educational content with tier-based access.
-- **Community (Club Section)**: 
+- **Club Section**: 
   - Instagram-style stories with auto-advance (5 seconds) and animated progress bars
   - Story ring colors: gradient (unwatched), gray (watched), RED (close amigos)
   - Real-time messaging with WebSocket (typing indicators, reactions, read receipts, GIF search)
@@ -127,7 +127,7 @@ Preferred communication style: Simple, everyday language.
     - 100,000 XP: Lifetime VIP (permanent status + annual gifts)
   - **XP-Gated Features**:
     - Basic masterclasses require 50+ XP
-    - Community chat requires 250+ XP
+    - Club chat requires 250+ XP
     - Local tastings require 1,000+ XP
     - Private events require 7,500+ XP
   - **Gamification Dashboard** (/gamification):
