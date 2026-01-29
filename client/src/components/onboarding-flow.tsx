@@ -400,7 +400,7 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingFlowPro
               variant="outline"
               size="lg"
               onClick={prevSlide}
-              className="border-white/30 text-white hover:bg-white/10"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>

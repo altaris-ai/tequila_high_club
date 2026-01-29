@@ -255,7 +255,7 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
           <Button
             variant="outline"
             onClick={onSkip}
-            className="flex-1 border-white/30 text-white hover:bg-white/10"
+            className="flex-1 bg-transparent border-white/30 text-white hover:bg-white/10"
           >
             Skip for now
           </Button>
