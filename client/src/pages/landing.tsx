@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { SiApple, SiGoogle } from "react-icons/si";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import logoImage from "@assets/Crop THC_1751565329757.png";
+import logoImage from "@assets/thc_logo_transparent_v2_1769693160526.png";
 
 export default function LandingPage() {
   const handleLogin = () => {
@@ -10,7 +10,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: '#d16048' }}>
+    <div className="min-h-screen flex flex-col" style={{ backgroundColor: '#e05841' }}>
       <div className="flex-1 flex flex-col items-center justify-center px-8 py-12 safe-area-inset">
         <motion.div
           className="w-full max-w-sm flex flex-col items-center"
@@ -54,7 +54,7 @@ export default function LandingPage() {
                 <div className="w-full border-t border-white/30"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-4 text-white/70" style={{ backgroundColor: '#d16048' }}>or</span>
+                <span className="px-4 text-white/70" style={{ backgroundColor: '#e05841' }}>or</span>
               </div>
             </div>
 
