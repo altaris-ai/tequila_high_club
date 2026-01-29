@@ -1,6 +1,15 @@
-import { useState, useRef, useEffect } from "react";
-import { X, Camera, Image, Video, Music2, MapPin, Type, Loader2, ChevronLeft, ArrowRight, Smile, BarChart2, MessageCircleQuestion, Clock, Hash, AtSign, Thermometer, Gift, Check, ChevronDown, Play, Pause, Search } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { 
+  X, Camera, ChevronDown, Check, ChevronLeft, 
+  Type, Smile, Music2, Palette, 
+  Undo2, Download, Send, 
+  BarChart3, MessageCircle, Timer, MapPin, AtSign, Hash,
+  Sparkles, Search, Play, Pause, Volume2, VolumeX,
+  Brush, Eraser, Circle, Square,
+  AlignLeft, AlignCenter, AlignRight,
+  Bold, Italic, Underline
+} from "lucide-react";
+import { motion, AnimatePresence, useDragControls, PanInfo } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
@@ -11,29 +20,28 @@ interface CreateStoryModalProps {
   onClose: () => void;
 }
 
-interface PollData {
-  question: string;
-  options: string[];
+type Step = 'gallery' | 'edit';
+type EditMode = 'none' | 'text' | 'draw' | 'stickers' | 'music' | 'effects';
+type StickerType = 'poll' | 'question' | 'countdown' | 'quiz' | 'slider' | 'location' | 'mention' | 'hashtag' | 'gif' | 'time' | 'weather';
+
+interface DraggableElement {
+  id: string;
+  type: 'text' | 'sticker' | 'poll' | 'question' | 'countdown' | 'slider' | 'mention' | 'location' | 'gif';
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  content: any;
 }
 
-interface QuestionData {
-  prompt: string;
+interface TextStyle {
+  font: string;
+  color: string;
+  backgroundColor: string;
+  alignment: 'left' | 'center' | 'right';
+  isBold: boolean;
+  isItalic: boolean;
 }
-
-interface CountdownData {
-  title: string;
-  endDate: Date;
-}
-
-interface MusicTrack {
-  id: number;
-  name: string;
-  artist: string;
-  duration: string;
-  cover: string;
-}
-
-type ActiveSheet = 'none' | 'text' | 'stickers' | 'music' | 'poll' | 'question' | 'countdown' | 'location' | 'mention' | 'gif';
 
 const galleryImages = [
   "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400&h=700&fit=crop",
@@ -50,90 +58,101 @@ const galleryImages = [
   "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=700&fit=crop",
 ];
 
-const musicTracks: MusicTrack[] = [
-  { id: 1, name: "Cielito Lindo", artist: "Traditional Mexican", duration: "3:24", cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=80&h=80&fit=crop" },
-  { id: 2, name: "La Bamba", artist: "Ritchie Valens", duration: "2:14", cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=80&h=80&fit=crop" },
-  { id: 3, name: "Despacito", artist: "Luis Fonsi", duration: "3:48", cover: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=80&h=80&fit=crop" },
-  { id: 4, name: "Bailando", artist: "Enrique Iglesias", duration: "4:03", cover: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=80&h=80&fit=crop" },
-  { id: 5, name: "Vivir Mi Vida", artist: "Marc Anthony", duration: "4:12", cover: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=80&h=80&fit=crop" },
-  { id: 6, name: "Suavemente", artist: "Elvis Crespo", duration: "3:56", cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=80&h=80&fit=crop" },
+const fonts = [
+  { id: 'classic', name: 'Classic', family: 'system-ui' },
+  { id: 'modern', name: 'Modern', family: "'SF Pro Display', -apple-system" },
+  { id: 'neon', name: 'Neon', family: "'Courier New', monospace" },
+  { id: 'typewriter', name: 'Typewriter', family: "'American Typewriter', serif" },
+  { id: 'strong', name: 'Strong', family: "'Impact', sans-serif" },
 ];
 
-const stickerCategories = [
-  { id: 'interactive', name: 'Interactive', icon: BarChart2 },
-  { id: 'trending', name: 'Trending', icon: Hash },
-  { id: 'mood', name: 'Mood', icon: Smile },
-  { id: 'food', name: 'Food & Drink', icon: Gift },
+const textColors = [
+  '#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', 
+  '#34C759', '#007AFF', '#5856D6', '#AF52DE', '#FF2D55'
+];
+
+const musicTracks = [
+  { id: 1, name: "Cielito Lindo", artist: "Traditional", duration: "0:30", cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=80" },
+  { id: 2, name: "La Bamba", artist: "Ritchie Valens", duration: "0:15", cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=80" },
+  { id: 3, name: "Despacito", artist: "Luis Fonsi", duration: "0:30", cover: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=80" },
+  { id: 4, name: "Bailando", artist: "Enrique Iglesias", duration: "0:15", cover: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=80" },
+];
+
+const emojiStickers = ['🔥', '❤️', '😍', '🎉', '💯', '✨', '🙌', '😎', '🥃', '🌵', '🇲🇽', '💪', '👏', '🎊', '⭐', '💫'];
+
+const photoFilters = [
+  { id: 'none', name: 'Normal', css: '' },
+  { id: 'clarendon', name: 'Clarendon', css: 'saturate(1.3) contrast(1.1)' },
+  { id: 'gingham', name: 'Gingham', css: 'sepia(0.04) contrast(1.1) brightness(1.1)' },
+  { id: 'moon', name: 'Moon', css: 'grayscale(1) contrast(1.1) brightness(1.1)' },
+  { id: 'lark', name: 'Lark', css: 'contrast(0.9) saturate(1.2) brightness(1.1)' },
+  { id: 'reyes', name: 'Reyes', css: 'sepia(0.22) contrast(0.85) brightness(1.1) saturate(0.75)' },
+  { id: 'juno', name: 'Juno', css: 'sepia(0.08) contrast(1.15) brightness(1.1) saturate(1.4)' },
+  { id: 'slumber', name: 'Slumber', css: 'saturate(0.66) brightness(1.05) sepia(0.1)' },
+  { id: 'crema', name: 'Crema', css: 'sepia(0.15) contrast(0.9) brightness(1.1)' },
+  { id: 'ludwig', name: 'Ludwig', css: 'saturate(1.5) sepia(0.08)' },
+  { id: 'aden', name: 'Aden', css: 'sepia(0.2) brightness(1.1) saturate(0.85)' },
+  { id: 'perpetua', name: 'Perpetua', css: 'contrast(1.1) brightness(1.15) saturate(1.1)' },
 ];
 
 export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalProps) {
-  const [step, setStep] = useState<'gallery' | 'edit'>('gallery');
+  const [step, setStep] = useState<Step>('gallery');
+  const [editMode, setEditMode] = useState<EditMode>('none');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
-  const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
   
-  const [textOverlay, setTextOverlay] = useState("");
-  const [textStyle, setTextStyle] = useState<'classic' | 'modern' | 'neon' | 'typewriter'>('classic');
-  const [textColor, setTextColor] = useState("#ffffff");
+  const [elements, setElements] = useState<DraggableElement[]>([]);
+  const [activeElementId, setActiveElementId] = useState<string | null>(null);
   
-  const [selectedMusic, setSelectedMusic] = useState<MusicTrack | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentText, setCurrentText] = useState('');
+  const [textStyle, setTextStyle] = useState<TextStyle>({
+    font: 'classic',
+    color: '#FFFFFF',
+    backgroundColor: 'transparent',
+    alignment: 'center',
+    isBold: false,
+    isItalic: false,
+  });
   
-  const [location, setLocation] = useState("");
-  const [locationSearch, setLocationSearch] = useState("");
+  const [drawColor, setDrawColor] = useState('#FFFFFF');
+  const [brushSize, setBrushSize] = useState(4);
+  const [isEraser, setIsEraser] = useState(false);
+  const [drawPaths, setDrawPaths] = useState<string[]>([]);
   
-  const [pollData, setPollData] = useState<PollData | null>(null);
-  const [pollQuestion, setPollQuestion] = useState("");
-  const [pollOption1, setPollOption1] = useState("");
-  const [pollOption2, setPollOption2] = useState("");
+  const [selectedMusic, setSelectedMusic] = useState<typeof musicTracks[0] | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
   
-  const [questionData, setQuestionData] = useState<QuestionData | null>(null);
-  const [questionPrompt, setQuestionPrompt] = useState("Ask me anything");
+  const [showStickerSheet, setShowStickerSheet] = useState(false);
+  const [stickerType, setStickerType] = useState<StickerType | null>(null);
   
-  const [countdownData, setCountdownData] = useState<CountdownData | null>(null);
-  const [countdownTitle, setCountdownTitle] = useState("");
-  const [countdownDate, setCountdownDate] = useState("");
-  
-  const [mentionSearch, setMentionSearch] = useState("");
-  const [mentions, setMentions] = useState<string[]>([]);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [questionPrompt, setQuestionPrompt] = useState('Ask me anything');
+  const [countdownTitle, setCountdownTitle] = useState('');
+  const [countdownDate, setCountdownDate] = useState('');
+  const [sliderEmoji, setSliderEmoji] = useState('❤️');
+  const [locationText, setLocationText] = useState('');
+  const [mentionText, setMentionText] = useState('');
   
   const [isCloseFriends, setIsCloseFriends] = useState(false);
-  const [caption, setCaption] = useState("");
+  const [activeFilter, setActiveFilter] = useState('none');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
-  const textColors = ['#ffffff', '#000000', '#e05841', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899'];
-  
-  const suggestedLocations = [
-    { name: "Mexico City, Mexico", icon: "🇲🇽" },
-    { name: "Jalisco, Mexico", icon: "🌵" },
-    { name: "Tequila, Jalisco", icon: "🥃" },
-    { name: "Los Angeles, CA", icon: "🌴" },
-    { name: "Miami, FL", icon: "🌊" },
-  ];
-
-  const suggestedMentions = [
-    { username: "tequila_lover", name: "Maria Garcia", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=40&h=40&fit=crop" },
-    { username: "agave_master", name: "Carlos Rodriguez", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40&h=40&fit=crop" },
-    { username: "mezcal_queen", name: "Sofia Martinez", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=40&h=40&fit=crop" },
-  ];
 
   const createStoryMutation = useMutation({
     mutationFn: async () => {
       if (!mediaFile) throw new Error("No media selected");
-
       const base64Data = await new Promise<string>((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result as string);
         reader.readAsDataURL(mediaFile);
       });
-
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 24);
-
       const response = await fetch('/api/stories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -141,25 +160,21 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           userId: 1,
           mediaUrl: base64Data,
           mediaType,
-          caption: caption || textOverlay || undefined,
-          location: location || undefined,
-          musicTrack: selectedMusic?.name || undefined,
           duration: mediaType === 'image' ? 5 : 15,
           expiresAt: expiresAt.toISOString(),
         }),
       });
-
       if (!response.ok) throw new Error('Failed to create story');
       return response.json();
     },
     onSuccess: () => {
       hapticSuccess();
       queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-      toast({ title: "Story shared!", description: "Your story is now live for 24 hours." });
+      toast({ title: "Story shared!" });
       handleClose();
     },
     onError: () => {
-      toast({ title: "Failed to share story", variant: "destructive" });
+      toast({ title: "Failed to share", variant: "destructive" });
     },
   });
 
@@ -181,7 +196,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     const isVideo = file.type.startsWith('video/');
     
     if (isVideo) {
@@ -203,11 +217,19 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         });
 
         if (!isValidDuration) {
-          toast({ title: "Video too long", description: "Max 60 seconds", variant: "destructive" });
+          toast({ 
+            title: "Video too long", 
+            description: "Story videos can be up to 60 seconds.",
+            variant: "destructive" 
+          });
           return;
         }
       } catch {
-        toast({ title: "Invalid video", variant: "destructive" });
+        toast({ 
+          title: "Invalid video", 
+          description: "Could not process this video file.",
+          variant: "destructive" 
+        });
         return;
       }
     }
@@ -223,57 +245,132 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
     if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
     setMediaFile(null);
     setMediaPreview(null);
-    setTextOverlay("");
-    setSelectedMusic(null);
-    setLocation("");
-    setPollData(null);
-    setQuestionData(null);
-    setCountdownData(null);
-    setMentions([]);
-    setIsCloseFriends(false);
-    setCaption("");
     setStep('gallery');
-    setActiveSheet('none');
+    setEditMode('none');
+    setElements([]);
+    setSelectedMusic(null);
+    setDrawPaths([]);
+    setActiveFilter('none');
+    setCurrentText('');
+    setIsCloseFriends(false);
     onClose();
   };
 
   const handleBack = () => {
-    if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
-    setMediaFile(null);
-    setMediaPreview(null);
-    setStep('gallery');
-  };
-
-  const closeSheet = () => setActiveSheet('none');
-
-  const addPoll = () => {
-    if (pollQuestion && pollOption1 && pollOption2) {
-      setPollData({ question: pollQuestion, options: [pollOption1, pollOption2] });
-      setPollQuestion("");
-      setPollOption1("");
-      setPollOption2("");
-      closeSheet();
-      hapticFeedback('medium');
+    if (step === 'edit') {
+      if (mediaPreview?.startsWith('blob:')) URL.revokeObjectURL(mediaPreview);
+      setMediaFile(null);
+      setMediaPreview(null);
+      setStep('gallery');
+      setEditMode('none');
+      setElements([]);
     }
   };
 
-  const addQuestion = () => {
-    if (questionPrompt) {
-      setQuestionData({ prompt: questionPrompt });
-      setQuestionPrompt("Ask me anything");
-      closeSheet();
-      hapticFeedback('medium');
-    }
+  const addElement = (element: Omit<DraggableElement, 'id' | 'x' | 'y' | 'scale' | 'rotation'>) => {
+    const newElement: DraggableElement = {
+      ...element,
+      id: `el-${Date.now()}`,
+      x: 50,
+      y: 40,
+      scale: 1,
+      rotation: 0,
+    };
+    setElements(prev => [...prev, newElement]);
+    setActiveElementId(newElement.id);
+    hapticFeedback('medium');
   };
 
-  const addCountdown = () => {
-    if (countdownTitle && countdownDate) {
-      setCountdownData({ title: countdownTitle, endDate: new Date(countdownDate) });
-      setCountdownTitle("");
-      setCountdownDate("");
-      closeSheet();
-      hapticFeedback('medium');
-    }
+  const updateElement = (id: string, updates: Partial<DraggableElement>) => {
+    setElements(prev => prev.map(el => el.id === id ? { ...el, ...updates } : el));
+  };
+
+  const removeElement = (id: string) => {
+    setElements(prev => prev.filter(el => el.id !== id));
+    if (activeElementId === id) setActiveElementId(null);
+  };
+
+  const addTextElement = () => {
+    if (!currentText.trim()) return;
+    addElement({
+      type: 'text',
+      content: { text: currentText, style: { ...textStyle } },
+    });
+    setCurrentText('');
+    setEditMode('none');
+  };
+
+  const addStickerElement = (emoji: string) => {
+    addElement({
+      type: 'sticker',
+      content: { emoji },
+    });
+    setShowStickerSheet(false);
+  };
+
+  const addPollElement = () => {
+    if (!pollQuestion || !pollOptions[0] || !pollOptions[1]) return;
+    addElement({
+      type: 'poll',
+      content: { question: pollQuestion, options: [...pollOptions] },
+    });
+    setPollQuestion('');
+    setPollOptions(['', '']);
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const addQuestionElement = () => {
+    addElement({
+      type: 'question',
+      content: { prompt: questionPrompt },
+    });
+    setQuestionPrompt('Ask me anything');
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const addCountdownElement = () => {
+    if (!countdownTitle || !countdownDate) return;
+    addElement({
+      type: 'countdown',
+      content: { title: countdownTitle, endDate: countdownDate },
+    });
+    setCountdownTitle('');
+    setCountdownDate('');
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const addSliderElement = () => {
+    addElement({
+      type: 'slider',
+      content: { emoji: sliderEmoji, value: 50 },
+    });
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const addLocationElement = () => {
+    if (!locationText) return;
+    addElement({
+      type: 'location',
+      content: { name: locationText },
+    });
+    setLocationText('');
+    setStickerType(null);
+    setShowStickerSheet(false);
+  };
+
+  const addMentionElement = () => {
+    if (!mentionText) return;
+    addElement({
+      type: 'mention',
+      content: { username: mentionText },
+    });
+    setMentionText('');
+    setStickerType(null);
+    setShowStickerSheet(false);
   };
 
   useEffect(() => {
@@ -284,22 +381,184 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
   if (!isOpen) return null;
 
-  const BottomSheet = ({ children, title, onClose: sheetClose }: { children: React.ReactNode; title: string; onClose: () => void }) => (
+  const DraggableSticker = ({ element }: { element: DraggableElement }) => {
+    const [position, setPosition] = useState({ x: element.x, y: element.y });
+    const isActive = activeElementId === element.id;
+
+    const handleDrag = (e: any, info: PanInfo) => {
+      const rawX = position.x + (info.delta.x / 2.5);
+      const rawY = position.y + (info.delta.y / 2.5);
+      const clampedX = Math.max(10, Math.min(90, rawX));
+      const clampedY = Math.max(10, Math.min(90, rawY));
+      setPosition({ x: clampedX, y: clampedY });
+      updateElement(element.id, { x: clampedX, y: clampedY });
+    };
+
+    const renderContent = () => {
+      switch (element.type) {
+        case 'text':
+          const style = element.content.style as TextStyle;
+          const fontFamily = fonts.find(f => f.id === style.font)?.family || 'system-ui';
+          return (
+            <div 
+              className={`px-4 py-2 rounded-lg ${style.backgroundColor !== 'transparent' ? '' : ''}`}
+              style={{ 
+                backgroundColor: style.backgroundColor !== 'transparent' ? style.backgroundColor : 'rgba(0,0,0,0.5)',
+                textAlign: style.alignment,
+              }}
+            >
+              <span 
+                style={{ 
+                  color: style.color, 
+                  fontFamily,
+                  fontWeight: style.isBold ? 'bold' : 'normal',
+                  fontStyle: style.isItalic ? 'italic' : 'normal',
+                }}
+                className="text-xl whitespace-pre-wrap"
+              >
+                {element.content.text}
+              </span>
+            </div>
+          );
+        
+        case 'sticker':
+          return <span className="text-6xl drop-shadow-lg">{element.content.emoji}</span>;
+        
+        case 'poll':
+          return (
+            <div className="bg-white rounded-2xl p-4 w-64 shadow-2xl">
+              <p className="text-black font-bold text-center mb-3">{element.content.question}</p>
+              <div className="space-y-2">
+                {element.content.options.map((opt: string, i: number) => (
+                  <div 
+                    key={i} 
+                    className={`py-2.5 px-4 rounded-xl text-center font-semibold ${
+                      i === 0 ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white' : 'bg-gray-100 text-gray-800'
+                    }`}
+                  >
+                    {opt}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        
+        case 'question':
+          return (
+            <div className="bg-gradient-to-br from-fuchsia-500 via-purple-500 to-indigo-500 rounded-2xl p-4 w-64 shadow-2xl">
+              <p className="text-white font-bold text-center text-lg mb-3">{element.content.prompt}</p>
+              <div className="bg-white/20 backdrop-blur rounded-xl py-3 px-4 text-center text-white/80">
+                Type your answer...
+              </div>
+            </div>
+          );
+        
+        case 'countdown':
+          return (
+            <div className="bg-gradient-to-br from-cyan-400 to-blue-600 rounded-2xl p-4 w-52 shadow-2xl text-center">
+              <Timer className="w-8 h-8 text-white mx-auto mb-2" />
+              <p className="text-white font-bold text-lg">{element.content.title}</p>
+              <div className="mt-3 flex justify-center gap-1.5">
+                {['00', '12', '30', '45'].map((n, i) => (
+                  <div key={i} className="bg-white/20 rounded-lg px-2 py-1">
+                    <span className="text-white font-bold">{n}</span>
+                    <span className="text-white/60 text-xs ml-0.5">{['D', 'H', 'M', 'S'][i]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        
+        case 'slider':
+          return (
+            <div className="bg-gradient-to-r from-orange-400 to-pink-500 rounded-2xl p-4 w-64 shadow-2xl">
+              <div className="relative h-2 bg-white/30 rounded-full">
+                <div className="absolute left-1/2 -translate-x-1/2 -top-4 text-2xl">{element.content.emoji}</div>
+                <div className="absolute left-0 top-0 h-full w-1/2 bg-white rounded-full" />
+              </div>
+            </div>
+          );
+        
+        case 'location':
+          return (
+            <div className="bg-white/95 backdrop-blur rounded-full px-4 py-2 shadow-lg flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-rose-500" />
+              <span className="text-gray-900 font-medium text-sm">{element.content.name}</span>
+            </div>
+          );
+        
+        case 'mention':
+          return (
+            <div className="bg-black/40 backdrop-blur rounded-full px-4 py-2 shadow-lg">
+              <span className="text-white font-semibold">@{element.content.username}</span>
+            </div>
+          );
+        
+        default:
+          return null;
+      }
+    };
+
+    return (
+      <motion.div
+        drag
+        dragMomentum={false}
+        onDrag={handleDrag}
+        onTap={() => setActiveElementId(element.id)}
+        className="absolute cursor-move touch-none"
+        style={{ 
+          left: `${position.x}%`, 
+          top: `${position.y}%`, 
+          transform: 'translate(-50%, -50%)',
+          zIndex: isActive ? 50 : 10,
+        }}
+        whileTap={{ scale: 1.05 }}
+      >
+        {renderContent()}
+        {isActive && (
+          <button
+            onClick={(e) => { e.stopPropagation(); removeElement(element.id); }}
+            className="absolute -top-2 -right-2 w-6 h-6 bg-black/80 rounded-full flex items-center justify-center shadow-lg"
+          >
+            <X className="w-3 h-3 text-white" />
+          </button>
+        )}
+      </motion.div>
+    );
+  };
+
+  const BottomSheet = ({ children, title, onClose: sheetClose, height = 'auto' }: { 
+    children: React.ReactNode; 
+    title: string; 
+    onClose: () => void;
+    height?: string;
+  }) => (
     <motion.div
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
-      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-      className="absolute bottom-0 left-0 right-0 bg-[#1c1c1e] rounded-t-3xl z-50 max-h-[85%] flex flex-col"
+      transition={{ type: 'spring', damping: 28, stiffness: 350 }}
+      className="absolute bottom-0 left-0 right-0 z-50"
+      style={{ maxHeight: height === 'auto' ? '75vh' : height }}
     >
-      <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-        <div className="w-8" />
-        <h3 className="text-white font-semibold text-lg">{title}</h3>
-        <button onClick={sheetClose} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-          <X className="w-4 h-4 text-white" />
-        </button>
+      <div className="bg-[#1c1c1e]/95 backdrop-blur-xl rounded-t-[20px] flex flex-col" style={{ maxHeight: 'inherit' }}>
+        <div className="flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 bg-white/30 rounded-full" />
+        </div>
+        <div className="flex items-center justify-between px-4 py-2">
+          <div className="w-8" />
+          <h3 className="text-white font-semibold text-[17px]">{title}</h3>
+          <button 
+            onClick={sheetClose} 
+            className="w-8 h-8 bg-white/10 rounded-full flex items-center justify-center"
+          >
+            <X className="w-4 h-4 text-white/80" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+          {children}
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto">{children}</div>
     </motion.div>
   );
 
@@ -308,334 +567,446 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
 
       {step === 'gallery' ? (
-        <>
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-            <button onClick={handleClose} className="text-white p-2 -ml-2">
-              <X className="w-6 h-6" />
+        <div className="flex flex-col h-full">
+          <div className="flex items-center justify-between px-4 h-14 shrink-0">
+            <button onClick={handleClose} aria-label="Close" className="w-10 h-10 flex items-center justify-center">
+              <X className="w-7 h-7 text-white" />
             </button>
-            <h2 className="text-white font-semibold text-lg">New Story</h2>
+            <span className="text-white font-semibold text-[17px]">New Story</span>
             <div className="w-10" />
           </div>
 
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-            <button className="flex items-center gap-2 text-white">
-              <span className="font-medium">Recents</span>
+          <div className="flex items-center justify-between px-4 py-2 shrink-0">
+            <button className="flex items-center gap-1.5 text-white">
+              <span className="font-semibold text-[15px]">Recents</span>
               <ChevronDown className="w-4 h-4" />
             </button>
-            <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 text-white bg-white/10 px-3 py-1.5 rounded-lg">
-              <Camera className="w-4 h-4" />
-              <span className="text-sm font-medium">Camera</span>
+            <button 
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 bg-white/10 px-3.5 py-2 rounded-full"
+            >
+              <Camera className="w-4 h-4 text-white" />
+              <span className="text-white text-[13px] font-medium">Camera</span>
             </button>
           </div>
 
           <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <div className="grid grid-cols-3 gap-0.5 p-0.5">
-              <button onClick={() => fileInputRef.current?.click()} className="aspect-[9/16] bg-[#1a1a1a] flex items-center justify-center border border-white/10">
-                <div className="flex flex-col items-center gap-2">
-                  <Camera className="w-8 h-8 text-white/60" />
-                  <span className="text-white/60 text-xs">Camera</span>
+            <div className="grid grid-cols-3 gap-[2px] p-[2px]">
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="aspect-[9/16] bg-zinc-900 flex flex-col items-center justify-center gap-2"
+              >
+                <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
+                  <Camera className="w-7 h-7 text-white/70" />
                 </div>
+                <span className="text-white/60 text-xs">Camera</span>
               </button>
+              
               {galleryImages.map((imgUrl, idx) => (
-                <button key={idx} onClick={() => handleSelectImage(imgUrl)} className="aspect-[9/16] overflow-hidden relative">
-                  <img src={imgUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
+                <button
+                  key={idx}
+                  onClick={() => handleSelectImage(imgUrl)}
+                  className="aspect-[9/16] relative overflow-hidden group"
+                >
+                  <img 
+                    src={imgUrl} 
+                    alt="Gallery image" 
+                    className="w-full h-full object-cover transition-transform group-active:scale-95"
+                    loading="lazy"
+                  />
                 </button>
               ))}
             </div>
           </div>
-
-          <div className="px-4 py-3 border-t border-white/10 flex items-center justify-center gap-8 shrink-0">
-            <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 text-white/70">
-              <Image className="w-5 h-5" />
-              <span className="text-sm">Photo</span>
-            </button>
-            <button onClick={() => { if (fileInputRef.current) { fileInputRef.current.accept = 'video/*'; fileInputRef.current.click(); fileInputRef.current.accept = 'image/*,video/*'; } }} className="flex items-center gap-2 text-white/70">
-              <Video className="w-5 h-5" />
-              <span className="text-sm">Video</span>
-            </button>
-          </div>
-        </>
+        </div>
       ) : (
-        <>
-          <div className="flex items-center justify-between px-4 py-3 shrink-0 relative z-10">
-            <button onClick={handleBack} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
+        <div className="flex flex-col h-full relative">
+          <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 pt-3">
+            <button 
+              onClick={handleBack}
+              aria-label="Go back"
+              className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center"
+            >
               <ChevronLeft className="w-6 h-6 text-white" />
             </button>
-            <div className="flex items-center gap-1">
+            
+            <div className="flex items-center gap-2">
               {[
-                { icon: Type, label: 'Text', sheet: 'text' as ActiveSheet },
-                { icon: Smile, label: 'Stickers', sheet: 'stickers' as ActiveSheet },
-                { icon: Music2, label: 'Music', sheet: 'music' as ActiveSheet },
-              ].map(({ icon: Icon, label, sheet }) => (
+                { mode: 'text' as EditMode, icon: Type, label: 'Aa' },
+                { mode: 'stickers' as EditMode, icon: Smile, label: null },
+                { mode: 'draw' as EditMode, icon: Brush, label: null },
+                { mode: 'music' as EditMode, icon: Music2, label: null },
+                { mode: 'effects' as EditMode, icon: Sparkles, label: null },
+              ].map(({ mode, icon: Icon, label }) => (
                 <button
-                  key={sheet}
-                  onClick={() => setActiveSheet(sheet)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-full transition-all ${
-                    activeSheet === sheet ? 'bg-white text-black' : 'bg-black/40 backdrop-blur-sm text-white'
+                  key={mode}
+                  onClick={() => {
+                    if (mode === 'stickers') {
+                      setShowStickerSheet(true);
+                      setEditMode('none');
+                    } else {
+                      setEditMode(editMode === mode ? 'none' : mode);
+                    }
+                  }}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                    editMode === mode ? 'bg-white' : 'bg-black/30 backdrop-blur-sm'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  <span className="text-sm font-medium">{label}</span>
+                  {label ? (
+                    <span className={`font-semibold text-sm ${editMode === mode ? 'text-black' : 'text-white'}`}>{label}</span>
+                  ) : (
+                    <Icon className={`w-5 h-5 ${editMode === mode ? 'text-black' : 'text-white'}`} />
+                  )}
                 </button>
               ))}
             </div>
+            
+            <button className="w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center">
+              <Download className="w-5 h-5 text-white" />
+            </button>
           </div>
 
-          <div className="flex-1 relative overflow-hidden">
+          <div 
+            className="flex-1 relative overflow-hidden"
+            onClick={() => { if (editMode !== 'none') setEditMode('none'); setActiveElementId(null); }}
+          >
             {mediaPreview && (
               <div className="absolute inset-0">
                 {mediaType === 'video' ? (
-                  <video src={mediaPreview} className="w-full h-full object-cover" autoPlay muted loop playsInline />
+                  <video 
+                    src={mediaPreview} 
+                    className="w-full h-full object-cover" 
+                    autoPlay 
+                    loop 
+                    muted={isMuted}
+                    playsInline 
+                  />
                 ) : (
-                  <img src={mediaPreview} alt="Story preview" className="w-full h-full object-cover" />
+                  <img 
+                    src={mediaPreview} 
+                    alt="" 
+                    className="w-full h-full object-cover transition-all duration-300" 
+                    style={{ filter: photoFilters.find(f => f.id === activeFilter)?.css || '' }}
+                  />
                 )}
-                
-                <div className="absolute inset-0 pointer-events-none">
-                  {textOverlay && (
-                    <motion.div
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                    >
-                      <div className={`px-6 py-3 rounded-lg ${
-                        textStyle === 'classic' ? 'bg-black/60' :
-                        textStyle === 'modern' ? 'bg-gradient-to-r from-purple-500 to-pink-500' :
-                        textStyle === 'neon' ? 'bg-transparent' :
-                        'bg-white'
-                      }`}>
-                        <p className={`text-xl font-bold text-center ${
-                          textStyle === 'neon' ? 'text-[#00ff00] drop-shadow-[0_0_10px_#00ff00]' :
-                          textStyle === 'typewriter' ? 'text-black font-mono' :
-                          'text-white'
-                        }`} style={textStyle === 'classic' ? { color: textColor } : {}}>
-                          {textOverlay}
-                        </p>
-                      </div>
-                    </motion.div>
-                  )}
 
-                  {selectedMusic && (
-                    <motion.div
-                      initial={{ x: -50, opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      className="absolute bottom-24 left-4 flex items-center gap-3 bg-black/60 backdrop-blur-sm px-3 py-2 rounded-full"
-                    >
-                      <img src={selectedMusic.cover} alt="" className="w-8 h-8 rounded-full object-cover" />
+                {elements.map(el => (
+                  <DraggableSticker key={el.id} element={el} />
+                ))}
+
+                {selectedMusic && (
+                  <motion.div
+                    initial={{ y: 20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    className="absolute bottom-28 left-4 right-4"
+                  >
+                    <div className="bg-black/40 backdrop-blur-md rounded-2xl p-3 flex items-center gap-3">
+                      <img src={selectedMusic.cover} alt="" className="w-12 h-12 rounded-xl object-cover" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-white text-sm font-medium truncate">{selectedMusic.name}</p>
+                        <p className="text-white font-semibold text-sm truncate">{selectedMusic.name}</p>
                         <p className="text-white/60 text-xs truncate">{selectedMusic.artist}</p>
+                        <div className="mt-1 h-0.5 bg-white/20 rounded-full overflow-hidden">
+                          <motion.div 
+                            className="h-full bg-white rounded-full"
+                            initial={{ width: '0%' }}
+                            animate={{ width: '100%' }}
+                            transition={{ duration: 30, ease: 'linear', repeat: Infinity }}
+                          />
+                        </div>
                       </div>
-                      <button onClick={() => setIsPlaying(!isPlaying)} className="w-6 h-6 rounded-full bg-white flex items-center justify-center">
-                        {isPlaying ? <Pause className="w-3 h-3 text-black" /> : <Play className="w-3 h-3 text-black ml-0.5" />}
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {location && (
-                    <motion.div
-                      initial={{ y: -20, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      className="absolute top-4 left-4 flex items-center gap-2 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-full"
-                    >
-                      <MapPin className="w-4 h-4 text-[#e05841]" />
-                      <span className="text-black text-sm font-medium">{location}</span>
-                      <button onClick={() => setLocation("")} className="ml-1">
-                        <X className="w-3 h-3 text-black/60" />
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {mentions.length > 0 && (
-                    <motion.div
-                      initial={{ y: -20, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      className="absolute top-4 right-4 flex items-center gap-2 bg-black/60 backdrop-blur-sm px-3 py-1.5 rounded-full"
-                    >
-                      <AtSign className="w-4 h-4 text-white" />
-                      <span className="text-white text-sm font-medium">{mentions.join(', ')}</span>
-                    </motion.div>
-                  )}
-
-                  {pollData && (
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-white rounded-2xl p-5 w-[280px] shadow-2xl pointer-events-auto"
-                    >
-                      <p className="font-bold text-center mb-4 text-lg text-black">{pollData.question}</p>
-                      <div className="space-y-3">
-                        {pollData.options.map((opt, i) => (
-                          <div key={i} className={`py-3 px-4 rounded-xl text-center font-semibold ${
-                            i === 0 ? 'bg-gradient-to-r from-[#e05841] to-[#f97316] text-white' : 'bg-gray-100 text-black'
-                          }`}>
-                            {opt}
-                          </div>
-                        ))}
-                      </div>
-                      <button onClick={() => setPollData(null)} className="absolute -top-2 -right-2 w-7 h-7 bg-black rounded-full flex items-center justify-center shadow-lg">
+                      <button 
+                        onClick={() => setSelectedMusic(null)}
+                        className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+                      >
                         <X className="w-4 h-4 text-white" />
                       </button>
-                    </motion.div>
-                  )}
-
-                  {questionData && (
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-gradient-to-br from-purple-500 via-pink-500 to-orange-400 rounded-2xl p-5 w-[280px] shadow-2xl pointer-events-auto"
-                    >
-                      <p className="text-white font-bold text-center mb-3 text-lg">{questionData.prompt}</p>
-                      <div className="bg-white/20 backdrop-blur-sm rounded-xl py-4 px-4 text-white/80 text-center">
-                        Type your answer...
-                      </div>
-                      <button onClick={() => setQuestionData(null)} className="absolute -top-2 -right-2 w-7 h-7 bg-black rounded-full flex items-center justify-center shadow-lg">
-                        <X className="w-4 h-4 text-white" />
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {countdownData && (
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute top-1/3 left-1/2 -translate-x-1/2 bg-gradient-to-br from-blue-500 to-cyan-400 rounded-2xl p-5 w-[220px] shadow-2xl text-center pointer-events-auto"
-                    >
-                      <Clock className="w-10 h-10 text-white mx-auto mb-3" />
-                      <p className="text-white font-bold text-xl">{countdownData.title}</p>
-                      <p className="text-white/80 text-sm mt-2">
-                        {countdownData.endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </p>
-                      <div className="mt-4 flex justify-center gap-2">
-                        {['D', 'H', 'M', 'S'].map((unit, i) => (
-                          <div key={unit} className="bg-white/20 rounded-lg px-2 py-1">
-                            <span className="text-white font-bold text-lg">{['00', '12', '30', '45'][i]}</span>
-                            <span className="text-white/60 text-xs ml-1">{unit}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <button onClick={() => setCountdownData(null)} className="absolute -top-2 -right-2 w-7 h-7 bg-black rounded-full flex items-center justify-center shadow-lg">
-                        <X className="w-4 h-4 text-white" />
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {isCloseFriends && (
-                    <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-[#00a400] px-3 py-1.5 rounded-full shadow-lg">
-                      <svg className="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-                      </svg>
-                      <span className="text-white text-xs font-semibold">Close Friends</span>
                     </div>
-                  )}
-                </div>
+                  </motion.div>
+                )}
               </div>
             )}
           </div>
 
-          <div className="shrink-0 bg-gradient-to-t from-black via-black/80 to-transparent pt-8 pb-4 px-4">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex-1 bg-white/10 rounded-full px-4 py-2.5 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Add a caption..."
-                  className="flex-1 bg-transparent text-white placeholder:text-white/50 outline-none text-sm"
-                />
+          <div className="absolute bottom-0 left-0 right-0 z-20">
+            <div className="bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-16 pb-6 px-4">
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => setIsCloseFriends(!isCloseFriends)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all ${
+                    isCloseFriends 
+                      ? 'bg-[#1ED760]' 
+                      : 'bg-white/15 backdrop-blur-sm'
+                  }`}
+                >
+                  <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                  </svg>
+                  <span className="text-white font-medium text-[15px]">Close Friends</span>
+                </button>
+
+                <button
+                  onClick={() => createStoryMutation.mutate()}
+                  disabled={!mediaFile || createStoryMutation.isPending}
+                  className="bg-white text-black px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2 disabled:opacity-50"
+                >
+                  {createStoryMutation.isPending ? (
+                    <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Share</span>
+                      <Send className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setIsCloseFriends(!isCloseFriends)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-full transition-all ${
-                  isCloseFriends ? 'bg-[#00a400]' : 'bg-white/10'
-                }`}
-              >
-                <svg className={`w-5 h-5 ${isCloseFriends ? 'text-white' : 'text-white/70'}`} viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-                </svg>
-                <span className={`text-sm font-medium ${isCloseFriends ? 'text-white' : 'text-white/70'}`}>Close Friends</span>
-              </button>
-
-              <button
-                onClick={() => createStoryMutation.mutate()}
-                disabled={!mediaFile || createStoryMutation.isPending}
-                className="bg-gradient-to-r from-[#e05841] to-[#f97316] text-white px-6 py-2.5 rounded-full font-semibold flex items-center gap-2 disabled:opacity-50 shadow-lg"
-              >
-                {createStoryMutation.isPending ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <>
-                    <span>Share to Story</span>
-                    <ArrowRight className="w-5 h-5" />
-                  </>
-                )}
-              </button>
             </div>
           </div>
 
           <AnimatePresence>
-            {activeSheet === 'text' && (
-              <BottomSheet title="Add Text" onClose={closeSheet}>
-                <div className="p-5 space-y-6">
-                  <input
-                    type="text"
-                    value={textOverlay}
-                    onChange={(e) => setTextOverlay(e.target.value)}
-                    placeholder="Type your text..."
-                    className="w-full bg-white/10 rounded-xl px-4 py-4 text-white placeholder:text-white/40 text-lg outline-none focus:ring-2 focus:ring-[#e05841]"
+            {editMode === 'text' && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-30 bg-black/60 flex flex-col"
+                onClick={(e) => { if (e.target === e.currentTarget) { addTextElement(); setEditMode('none'); } }}
+              >
+                <div className="flex-1 flex items-center justify-center p-8">
+                  <textarea
+                    value={currentText}
+                    onChange={(e) => setCurrentText(e.target.value)}
+                    placeholder="Type something..."
                     autoFocus
+                    className="bg-transparent text-white text-2xl text-center placeholder:text-white/50 outline-none resize-none w-full"
+                    style={{
+                      fontFamily: fonts.find(f => f.id === textStyle.font)?.family,
+                      color: textStyle.color,
+                      fontWeight: textStyle.isBold ? 'bold' : 'normal',
+                      fontStyle: textStyle.isItalic ? 'italic' : 'normal',
+                    }}
+                    rows={3}
                   />
+                </div>
+                
+                <div className="bg-zinc-900/95 backdrop-blur-xl border-t border-white/10 p-4 space-y-4">
+                  <div className="flex justify-center gap-3">
+                    {fonts.map(font => (
+                      <button
+                        key={font.id}
+                        onClick={() => setTextStyle(s => ({ ...s, font: font.id }))}
+                        className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                          textStyle.font === font.id 
+                            ? 'bg-white text-black' 
+                            : 'bg-white/10 text-white'
+                        }`}
+                        style={{ fontFamily: font.family }}
+                      >
+                        {font.name}
+                      </button>
+                    ))}
+                  </div>
                   
-                  <div>
-                    <p className="text-white/60 text-sm mb-3">Style</p>
+                  <div className="flex items-center justify-between">
                     <div className="flex gap-2">
-                      {(['classic', 'modern', 'neon', 'typewriter'] as const).map((style) => (
+                      {[
+                        { icon: AlignLeft, value: 'left' as const },
+                        { icon: AlignCenter, value: 'center' as const },
+                        { icon: AlignRight, value: 'right' as const },
+                      ].map(({ icon: Icon, value }) => (
                         <button
-                          key={style}
-                          onClick={() => setTextStyle(style)}
-                          className={`flex-1 py-3 rounded-xl font-medium capitalize transition-all ${
-                            textStyle === style ? 'bg-[#e05841] text-white' : 'bg-white/10 text-white/70'
+                          key={value}
+                          onClick={() => setTextStyle(s => ({ ...s, alignment: value }))}
+                          className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                            textStyle.alignment === value ? 'bg-white/20' : ''
                           }`}
                         >
-                          {style}
+                          <Icon className="w-5 h-5 text-white" />
                         </button>
                       ))}
+                      <button
+                        onClick={() => setTextStyle(s => ({ ...s, isBold: !s.isBold }))}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center ${textStyle.isBold ? 'bg-white/20' : ''}`}
+                      >
+                        <Bold className="w-5 h-5 text-white" />
+                      </button>
                     </div>
-                  </div>
-
-                  <div>
-                    <p className="text-white/60 text-sm mb-3">Color</p>
-                    <div className="flex gap-3">
-                      {textColors.map((color) => (
+                    
+                    <div className="flex gap-1.5">
+                      {textColors.slice(0, 7).map(color => (
                         <button
                           key={color}
-                          onClick={() => setTextColor(color)}
-                          className={`w-10 h-10 rounded-full border-2 transition-all ${
-                            textColor === color ? 'border-white scale-110' : 'border-transparent'
+                          onClick={() => setTextStyle(s => ({ ...s, color }))}
+                          className={`w-7 h-7 rounded-full border-2 transition-transform ${
+                            textStyle.color === color ? 'border-white scale-110' : 'border-transparent'
                           }`}
                           style={{ backgroundColor: color }}
                         />
                       ))}
                     </div>
                   </div>
-
+                  
                   <button
-                    onClick={closeSheet}
-                    className="w-full bg-[#e05841] text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    onClick={() => { addTextElement(); setEditMode('none'); }}
+                    disabled={!currentText.trim()}
+                    className="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold disabled:opacity-50"
                   >
-                    <Check className="w-5 h-5" />
                     Done
                   </button>
+                </div>
+              </motion.div>
+            )}
+
+            {editMode === 'draw' && (
+              <motion.div
+                initial={{ y: 100 }}
+                animate={{ y: 0 }}
+                exit={{ y: 100 }}
+                className="absolute bottom-20 left-0 right-0 z-30"
+              >
+                <div className="bg-zinc-900/95 backdrop-blur-xl mx-4 rounded-2xl p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setIsEraser(false)}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center ${!isEraser ? 'bg-white/20' : ''}`}
+                      >
+                        <Brush className="w-5 h-5 text-white" />
+                      </button>
+                      <button
+                        onClick={() => setIsEraser(true)}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center ${isEraser ? 'bg-white/20' : ''}`}
+                      >
+                        <Eraser className="w-5 h-5 text-white" />
+                      </button>
+                    </div>
+                    
+                    <div className="flex items-center gap-3">
+                      {[2, 4, 8, 12].map(size => (
+                        <button
+                          key={size}
+                          onClick={() => setBrushSize(size)}
+                          className={`rounded-full bg-white transition-all ${brushSize === size ? 'ring-2 ring-blue-500' : ''}`}
+                          style={{ width: size + 8, height: size + 8 }}
+                        />
+                      ))}
+                    </div>
+                    
+                    <button
+                      onClick={() => setDrawPaths([])}
+                      className="w-10 h-10 rounded-full flex items-center justify-center bg-white/10"
+                    >
+                      <Undo2 className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+                  
+                  <div className="flex justify-center gap-2">
+                    {textColors.map(color => (
+                      <button
+                        key={color}
+                        onClick={() => setDrawColor(color)}
+                        className={`w-8 h-8 rounded-full border-2 transition-transform ${
+                          drawColor === color ? 'border-white scale-110' : 'border-transparent'
+                        }`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {editMode === 'music' && (
+              <BottomSheet title="Add Music" onClose={() => setEditMode('none')}>
+                <div className="space-y-3 pt-2">
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
+                    <input
+                      type="text"
+                      placeholder="Search songs..."
+                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
+                    />
+                  </div>
+                  
+                  <div className="space-y-1">
+                    {musicTracks.map(track => (
+                      <button
+                        key={track.id}
+                        onClick={() => { setSelectedMusic(track); setEditMode('none'); hapticFeedback('medium'); }}
+                        className={`w-full flex items-center gap-4 p-3 rounded-2xl transition-all ${
+                          selectedMusic?.id === track.id ? 'bg-blue-500/20' : 'hover:bg-white/5'
+                        }`}
+                      >
+                        <div className="relative">
+                          <img src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover" />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
+                            <Play className="w-6 h-6 text-white" />
+                          </div>
+                        </div>
+                        <div className="flex-1 text-left min-w-0">
+                          <p className="text-white font-semibold truncate">{track.name}</p>
+                          <p className="text-white/60 text-sm truncate">{track.artist}</p>
+                        </div>
+                        <span className="text-white/40 text-sm">{track.duration}</span>
+                        {selectedMusic?.id === track.id && (
+                          <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center">
+                            <Check className="w-4 h-4 text-white" />
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </BottomSheet>
             )}
 
-            {activeSheet === 'stickers' && (
-              <BottomSheet title="Stickers" onClose={closeSheet}>
-                <div className="p-5">
-                  <div className="relative mb-6">
+            {editMode === 'effects' && (
+              <motion.div
+                initial={{ y: 100, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 100, opacity: 0 }}
+                className="absolute bottom-24 left-0 right-0 z-30"
+              >
+                <div className="px-2">
+                  <div className="flex gap-3 overflow-x-auto pb-2 px-2" style={{ WebkitOverflowScrolling: 'touch' }}>
+                    {photoFilters.map(filter => (
+                      <button
+                        key={filter.id}
+                        onClick={() => { setActiveFilter(filter.id); hapticFeedback('light'); }}
+                        className="flex flex-col items-center gap-2 shrink-0"
+                      >
+                        <div className={`relative w-20 h-28 rounded-xl overflow-hidden border-2 transition-all ${
+                          activeFilter === filter.id ? 'border-white scale-105' : 'border-transparent'
+                        }`}>
+                          <img 
+                            src={mediaPreview || ''} 
+                            alt="" 
+                            className="w-full h-full object-cover"
+                            style={{ filter: filter.css }}
+                          />
+                          {activeFilter === filter.id && (
+                            <div className="absolute inset-0 bg-white/10 flex items-center justify-center">
+                              <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center">
+                                <Check className="w-4 h-4 text-black" />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <span className={`text-xs font-medium ${
+                          activeFilter === filter.id ? 'text-white' : 'text-white/60'
+                        }`}>
+                          {filter.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {showStickerSheet && !stickerType && (
+              <BottomSheet title="Stickers" onClose={() => setShowStickerSheet(false)}>
+                <div className="space-y-6 pt-2">
+                  <div className="relative">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
                     <input
                       type="text"
@@ -644,42 +1015,39 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     />
                   </div>
 
-                  <div className="grid grid-cols-4 gap-4 mb-6">
+                  <div className="grid grid-cols-4 gap-4">
                     {[
-                      { icon: BarChart2, label: 'Poll', color: 'from-orange-500 to-red-500', sheet: 'poll' as ActiveSheet },
-                      { icon: MessageCircleQuestion, label: 'Question', color: 'from-purple-500 to-pink-500', sheet: 'question' as ActiveSheet },
-                      { icon: Clock, label: 'Countdown', color: 'from-blue-500 to-cyan-500', sheet: 'countdown' as ActiveSheet },
-                      { icon: MapPin, label: 'Location', color: 'from-green-500 to-emerald-500', sheet: 'location' as ActiveSheet },
-                      { icon: AtSign, label: 'Mention', color: 'from-violet-500 to-purple-500', sheet: 'mention' as ActiveSheet },
-                      { icon: Hash, label: 'Hashtag', color: 'from-yellow-500 to-orange-500', sheet: 'none' as ActiveSheet },
-                      { icon: Thermometer, label: 'Quiz', color: 'from-pink-500 to-rose-500', sheet: 'none' as ActiveSheet },
-                      { icon: Gift, label: 'GIF', color: 'from-teal-500 to-cyan-500', sheet: 'gif' as ActiveSheet },
-                    ].map(({ icon: Icon, label, color, sheet }) => (
+                      { type: 'poll' as StickerType, icon: BarChart3, label: 'Poll', gradient: 'from-orange-500 to-rose-500' },
+                      { type: 'question' as StickerType, icon: MessageCircle, label: 'Question', gradient: 'from-fuchsia-500 to-purple-600' },
+                      { type: 'countdown' as StickerType, icon: Timer, label: 'Countdown', gradient: 'from-cyan-400 to-blue-600' },
+                      { type: 'slider' as StickerType, icon: Sparkles, label: 'Slider', gradient: 'from-yellow-400 to-orange-500' },
+                      { type: 'location' as StickerType, icon: MapPin, label: 'Location', gradient: 'from-emerald-400 to-teal-600' },
+                      { type: 'mention' as StickerType, icon: AtSign, label: 'Mention', gradient: 'from-violet-500 to-indigo-600' },
+                      { type: 'hashtag' as StickerType, icon: Hash, label: 'Hashtag', gradient: 'from-pink-500 to-rose-600' },
+                      { type: 'gif' as StickerType, icon: Smile, label: 'GIF', gradient: 'from-lime-400 to-green-600' },
+                    ].map(({ type, icon: Icon, label, gradient }) => (
                       <button
-                        key={label}
-                        onClick={() => sheet !== 'none' && setActiveSheet(sheet)}
+                        key={type}
+                        onClick={() => setStickerType(type)}
                         className="flex flex-col items-center gap-2"
                       >
-                        <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg`}>
-                          <Icon className="w-7 h-7 text-white" />
+                        <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
+                          <Icon className="w-8 h-8 text-white" />
                         </div>
-                        <span className="text-white/80 text-xs">{label}</span>
+                        <span className="text-white/80 text-xs font-medium">{label}</span>
                       </button>
                     ))}
                   </div>
 
-                  <div className="border-t border-white/10 pt-4">
-                    <div className="flex gap-3 mb-4 overflow-x-auto pb-2">
-                      {stickerCategories.map((cat) => (
-                        <button key={cat.id} className="flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full whitespace-nowrap">
-                          <cat.icon className="w-4 h-4 text-white/70" />
-                          <span className="text-white/70 text-sm">{cat.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-4 gap-3">
-                      {['😍', '🔥', '🎉', '🥃', '🌵', '🇲🇽', '💯', '✨', '🙌', '😎', '🍹', '🎊'].map((emoji) => (
-                        <button key={emoji} className="text-4xl h-16 flex items-center justify-center bg-white/5 rounded-xl hover:bg-white/10 transition-colors">
+                  <div>
+                    <p className="text-white/60 text-sm font-medium mb-3">Popular</p>
+                    <div className="grid grid-cols-4 gap-4">
+                      {emojiStickers.map(emoji => (
+                        <button
+                          key={emoji}
+                          onClick={() => addStickerElement(emoji)}
+                          className="h-16 text-4xl flex items-center justify-center bg-white/5 rounded-2xl hover:bg-white/10 transition-colors active:scale-95"
+                        >
                           {emoji}
                         </button>
                       ))}
@@ -689,48 +1057,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </BottomSheet>
             )}
 
-            {activeSheet === 'music' && (
-              <BottomSheet title="Add Music" onClose={closeSheet}>
-                <div className="p-5">
-                  <div className="relative mb-6">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
-                    <input
-                      type="text"
-                      placeholder="Search music..."
-                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    {musicTracks.map((track) => (
-                      <button
-                        key={track.id}
-                        onClick={() => { setSelectedMusic(track); closeSheet(); hapticFeedback('medium'); }}
-                        className={`w-full flex items-center gap-4 p-3 rounded-2xl transition-all ${
-                          selectedMusic?.id === track.id ? 'bg-[#e05841]' : 'bg-white/5 hover:bg-white/10'
-                        }`}
-                      >
-                        <img src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover" />
-                        <div className="flex-1 text-left min-w-0">
-                          <p className="text-white font-semibold truncate">{track.name}</p>
-                          <p className="text-white/60 text-sm truncate">{track.artist}</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-white/40 text-sm">{track.duration}</span>
-                          {selectedMusic?.id === track.id && <Check className="w-5 h-5 text-white" />}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </BottomSheet>
-            )}
-
-            {activeSheet === 'poll' && (
-              <BottomSheet title="Create Poll" onClose={closeSheet}>
-                <div className="p-5 space-y-5">
+            {stickerType === 'poll' && (
+              <BottomSheet title="Create Poll" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-5 pt-2">
                   <div>
-                    <p className="text-white/60 text-sm mb-2">Your question</p>
+                    <label className="text-white/60 text-sm mb-2 block">Your question</label>
                     <input
                       type="text"
                       value={pollQuestion}
@@ -740,200 +1071,236 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                       autoFocus
                     />
                   </div>
-
-                  <div>
-                    <p className="text-white/60 text-sm mb-2">Options</p>
-                    <div className="space-y-3">
-                      <input
-                        type="text"
-                        value={pollOption1}
-                        onChange={(e) => setPollOption1(e.target.value)}
-                        placeholder="Option 1"
-                        className="w-full bg-gradient-to-r from-[#e05841]/20 to-[#f97316]/20 border border-[#e05841]/30 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={pollOption2}
-                        onChange={(e) => setPollOption2(e.target.value)}
-                        placeholder="Option 2"
-                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
-                      />
-                    </div>
+                  
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      value={pollOptions[0]}
+                      onChange={(e) => setPollOptions([e.target.value, pollOptions[1]])}
+                      placeholder="Option 1"
+                      className="w-full bg-gradient-to-r from-rose-500/20 to-orange-500/20 border border-rose-500/30 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={pollOptions[1]}
+                      onChange={(e) => setPollOptions([pollOptions[0], e.target.value])}
+                      placeholder="Option 2"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/40 outline-none"
+                    />
                   </div>
-
+                  
                   <button
-                    onClick={addPoll}
-                    disabled={!pollQuestion || !pollOption1 || !pollOption2}
-                    className="w-full bg-gradient-to-r from-[#e05841] to-[#f97316] text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+                    onClick={addPollElement}
+                    disabled={!pollQuestion || !pollOptions[0] || !pollOptions[1]}
+                    className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    <BarChart2 className="w-5 h-5" />
+                    <BarChart3 className="w-5 h-5" />
                     Add Poll
                   </button>
                 </div>
               </BottomSheet>
             )}
 
-            {activeSheet === 'question' && (
-              <BottomSheet title="Ask a Question" onClose={closeSheet}>
-                <div className="p-5 space-y-5">
-                  <div className="bg-gradient-to-br from-purple-500 via-pink-500 to-orange-400 rounded-2xl p-5">
+            {stickerType === 'question' && (
+              <BottomSheet title="Ask a Question" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-5 pt-2">
+                  <div className="bg-gradient-to-br from-fuchsia-500 via-purple-500 to-indigo-500 rounded-2xl p-5">
                     <input
                       type="text"
                       value={questionPrompt}
                       onChange={(e) => setQuestionPrompt(e.target.value)}
-                      placeholder="Ask me anything..."
-                      className="w-full bg-white/20 backdrop-blur-sm rounded-xl px-4 py-4 text-white placeholder:text-white/60 outline-none text-center text-lg font-medium"
+                      className="w-full bg-white/20 backdrop-blur rounded-xl px-4 py-4 text-white placeholder:text-white/60 outline-none text-center font-medium"
                       autoFocus
                     />
-                    <div className="mt-4 bg-white/10 rounded-xl py-3 text-white/60 text-center text-sm">
+                    <div className="mt-4 bg-white/10 rounded-xl py-3 text-center text-white/60 text-sm">
                       Responses will appear here
                     </div>
                   </div>
-
+                  
                   <button
-                    onClick={addQuestion}
-                    className="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    onClick={addQuestionElement}
+                    className="w-full bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
                   >
-                    <MessageCircleQuestion className="w-5 h-5" />
+                    <MessageCircle className="w-5 h-5" />
                     Add Question
                   </button>
                 </div>
               </BottomSheet>
             )}
 
-            {activeSheet === 'countdown' && (
-              <BottomSheet title="Countdown" onClose={closeSheet}>
-                <div className="p-5 space-y-5">
+            {stickerType === 'countdown' && (
+              <BottomSheet title="Countdown" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-5 pt-2">
                   <div>
-                    <p className="text-white/60 text-sm mb-2">Event name</p>
+                    <label className="text-white/60 text-sm mb-2 block">Event name</label>
                     <input
                       type="text"
                       value={countdownTitle}
                       onChange={(e) => setCountdownTitle(e.target.value)}
-                      placeholder="What are you counting down to?"
+                      placeholder="What's the countdown for?"
                       className="w-full bg-white/10 rounded-xl px-4 py-4 text-white placeholder:text-white/40 outline-none"
                       autoFocus
                     />
                   </div>
-
+                  
                   <div>
-                    <p className="text-white/60 text-sm mb-2">End date</p>
+                    <label className="text-white/60 text-sm mb-2 block">End date & time</label>
                     <input
-                      type="date"
+                      type="datetime-local"
                       value={countdownDate}
                       onChange={(e) => setCountdownDate(e.target.value)}
                       className="w-full bg-white/10 rounded-xl px-4 py-4 text-white outline-none"
-                      min={new Date().toISOString().split('T')[0]}
+                      min={new Date().toISOString().slice(0, 16)}
                     />
                   </div>
-
+                  
                   <button
-                    onClick={addCountdown}
+                    onClick={addCountdownElement}
                     disabled={!countdownTitle || !countdownDate}
-                    className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full bg-gradient-to-r from-cyan-400 to-blue-600 text-white py-4 rounded-xl font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    <Clock className="w-5 h-5" />
+                    <Timer className="w-5 h-5" />
                     Add Countdown
                   </button>
                 </div>
               </BottomSheet>
             )}
 
-            {activeSheet === 'location' && (
-              <BottomSheet title="Add Location" onClose={closeSheet}>
-                <div className="p-5">
-                  <div className="relative mb-6">
+            {stickerType === 'slider' && (
+              <BottomSheet title="Emoji Slider" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-5 pt-2">
+                  <div className="bg-gradient-to-r from-orange-400 to-pink-500 rounded-2xl p-6">
+                    <div className="text-center text-2xl mb-4">{sliderEmoji}</div>
+                    <div className="relative h-3 bg-white/30 rounded-full">
+                      <div className="absolute left-1/2 -translate-x-1/2 -top-3 text-2xl">{sliderEmoji}</div>
+                      <div className="absolute left-0 top-0 h-full w-1/2 bg-white rounded-full" />
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <label className="text-white/60 text-sm mb-3 block">Choose emoji</label>
+                    <div className="grid grid-cols-8 gap-2">
+                      {['❤️', '🔥', '😍', '👏', '😢', '😮', '😂', '🙌', '💯', '✨', '⭐', '💪', '🎉', '🥳', '😎', '🤩'].map(emoji => (
+                        <button
+                          key={emoji}
+                          onClick={() => setSliderEmoji(emoji)}
+                          className={`text-2xl h-12 flex items-center justify-center rounded-xl transition-all ${
+                            sliderEmoji === emoji ? 'bg-white/20 scale-110' : 'bg-white/5'
+                          }`}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <button
+                    onClick={addSliderElement}
+                    className="w-full bg-gradient-to-r from-orange-400 to-pink-500 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                  >
+                    <Sparkles className="w-5 h-5" />
+                    Add Slider
+                  </button>
+                </div>
+              </BottomSheet>
+            )}
+
+            {stickerType === 'location' && (
+              <BottomSheet title="Add Location" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-4 pt-2">
+                  <div className="relative">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
                     <input
                       type="text"
-                      value={locationSearch}
-                      onChange={(e) => setLocationSearch(e.target.value)}
+                      value={locationText}
+                      onChange={(e) => setLocationText(e.target.value)}
                       placeholder="Search locations..."
                       className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
                       autoFocus
                     />
                   </div>
-
-                  <div className="space-y-2">
-                    {suggestedLocations.map((loc) => (
+                  
+                  <div className="space-y-1">
+                    {[
+                      { name: 'Tequila, Jalisco', emoji: '🥃' },
+                      { name: 'Mexico City, Mexico', emoji: '🇲🇽' },
+                      { name: 'Los Angeles, CA', emoji: '🌴' },
+                      { name: 'Miami Beach, FL', emoji: '🏖️' },
+                      { name: 'New York City', emoji: '🗽' },
+                    ].map(loc => (
                       <button
                         key={loc.name}
-                        onClick={() => { setLocation(loc.name); closeSheet(); hapticFeedback('light'); }}
+                        onClick={() => { setLocationText(loc.name); addLocationElement(); }}
                         className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
                       >
-                        <span className="text-2xl">{loc.icon}</span>
+                        <span className="text-2xl">{loc.emoji}</span>
                         <span className="text-white font-medium">{loc.name}</span>
                       </button>
                     ))}
                   </div>
+                  
+                  {locationText && (
+                    <button
+                      onClick={addLocationElement}
+                      className="w-full bg-gradient-to-r from-emerald-400 to-teal-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    >
+                      <MapPin className="w-5 h-5" />
+                      Add "{locationText}"
+                    </button>
+                  )}
                 </div>
               </BottomSheet>
             )}
 
-            {activeSheet === 'mention' && (
-              <BottomSheet title="Mention Someone" onClose={closeSheet}>
-                <div className="p-5">
-                  <div className="relative mb-6">
+            {stickerType === 'mention' && (
+              <BottomSheet title="Mention Someone" onClose={() => { setStickerType(null); setShowStickerSheet(false); }}>
+                <div className="space-y-4 pt-2">
+                  <div className="relative">
                     <AtSign className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
                     <input
                       type="text"
-                      value={mentionSearch}
-                      onChange={(e) => setMentionSearch(e.target.value)}
+                      value={mentionText}
+                      onChange={(e) => setMentionText(e.target.value)}
                       placeholder="Search people..."
                       className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
                       autoFocus
                     />
                   </div>
-
-                  <div className="space-y-2">
-                    {suggestedMentions.map((user) => (
+                  
+                  <div className="space-y-1">
+                    {[
+                      { username: 'tequila_lover', name: 'Maria Garcia', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=40' },
+                      { username: 'agave_master', name: 'Carlos Rodriguez', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40' },
+                      { username: 'mezcal_queen', name: 'Sofia Martinez', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=40' },
+                    ].map(user => (
                       <button
                         key={user.username}
-                        onClick={() => { setMentions([...mentions, `@${user.username}`]); closeSheet(); hapticFeedback('light'); }}
+                        onClick={() => { setMentionText(user.username); addMentionElement(); }}
                         className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
                       >
                         <img src={user.avatar} alt="" className="w-12 h-12 rounded-full object-cover" />
                         <div className="text-left">
-                          <p className="text-white font-medium">{user.name}</p>
+                          <p className="text-white font-semibold">{user.name}</p>
                           <p className="text-white/60 text-sm">@{user.username}</p>
                         </div>
                       </button>
                     ))}
                   </div>
-                </div>
-              </BottomSheet>
-            )}
-
-            {activeSheet === 'gif' && (
-              <BottomSheet title="Add GIF" onClose={closeSheet}>
-                <div className="p-5">
-                  <div className="relative mb-6">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
-                    <input
-                      type="text"
-                      placeholder="Search GIFs..."
-                      className="w-full bg-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder:text-white/40 outline-none"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif',
-                      'https://media.giphy.com/media/3o7TKsQ8UQ4k6B1RV6/giphy.gif',
-                      'https://media.giphy.com/media/l0HlBO7eyXzSZkJri/giphy.gif',
-                      'https://media.giphy.com/media/3oz8xIsloV7zOmt81G/giphy.gif',
-                    ].map((gif, i) => (
-                      <button key={i} onClick={closeSheet} className="aspect-video rounded-xl overflow-hidden bg-white/10">
-                        <img src={gif} alt="" className="w-full h-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
+                  
+                  {mentionText && (
+                    <button
+                      onClick={addMentionElement}
+                      className="w-full bg-gradient-to-r from-violet-500 to-indigo-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2"
+                    >
+                      <AtSign className="w-5 h-5" />
+                      Add @{mentionText}
+                    </button>
+                  )}
                 </div>
               </BottomSheet>
             )}
           </AnimatePresence>
-        </>
+        </div>
       )}
     </div>
   );
