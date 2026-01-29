@@ -175,7 +175,7 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="bottom" className="h-[85vh] rounded-t-3xl p-0">
+      <SheetContent side="bottom" className="h-[60vh] rounded-t-3xl p-0">
         <div className="flex flex-col h-full">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
             <h2 className="text-lg font-semibold">Comments</h2>

@@ -60,14 +60,14 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
               hapticFeedback('light');
               setIsMenuOpen(true);
             }}
-            className="p-2 touch-manipulation touch-target flex items-center justify-center"
+            className="p-2 touch-manipulation touch-target flex items-center justify-center z-10"
             whileTap={{ scale: 0.9 }}
             aria-label="Open menu"
           >
             <Menu className="text-[#eee9de] w-5 h-5" />
           </motion.button>
           
-          <div className="flex-1 flex justify-center">
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <img 
               src={logoImage} 
               alt="Tequila High Club" 
@@ -75,7 +75,9 @@ export default function MobileLayout({ children, hideHeader = false, hideBottomN
             />
           </div>
           
-          <div className="flex items-center gap-1">
+          <div className="flex-1" />
+          
+          <div className="flex items-center gap-1 z-10">
             {isClubPage && (
               <Link href="/explore">
                 <motion.button 

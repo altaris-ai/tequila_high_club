@@ -1499,6 +1499,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
               
               <button 
+                onClick={() => toast({ title: "Boomerang", description: "Coming soon!" })}
                 className="flex items-center gap-2"
                 aria-label="Boomerang mode"
               >
@@ -1512,6 +1513,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
               
               <button 
+                onClick={() => toast({ title: "Layout", description: "Coming soon!" })}
                 className="flex items-center gap-2"
                 aria-label="Layout mode"
               >
@@ -1537,23 +1539,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
             {/* Bottom controls */}
             <div className="absolute bottom-0 left-0 right-0 z-10 safe-area-inset-bottom">
-              {/* Effects carousel */}
-              <div className="flex items-center justify-center gap-3 px-4 mb-4 overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-                {photoFilters.slice(0, 5).map((filter, idx) => (
-                  <button
-                    key={filter.id}
-                    className="w-16 h-16 rounded-full overflow-hidden border-2 border-white/30 shrink-0"
-                  >
-                    <img 
-                      src={galleryImages[idx % galleryImages.length]} 
-                      alt={filter.name}
-                      className="w-full h-full object-cover"
-                      style={{ filter: filter.css }}
-                    />
-                  </button>
-                ))}
-              </div>
-
               {/* Capture button row */}
               <div className="flex items-center justify-between px-6 pb-4">
                 {/* Gallery thumbnail */}
@@ -1632,10 +1617,11 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   aria-label="Flip camera"
                 >
                   <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M16 3h5v5" />
-                    <path d="M8 21H3v-5" />
-                    <path d="M21 3l-7.5 7.5" />
-                    <path d="M3 21l7.5-7.5" />
+                    <path d="M20 7h-4a2 2 0 00-2 2v6a2 2 0 002 2h4a2 2 0 002-2V9a2 2 0 00-2-2z" />
+                    <path d="M14 10.5v3" />
+                    <path d="M2 7h4a2 2 0 012 2v6a2 2 0 01-2 2H2a2 2 0 01-2-2V9a2 2 0 012-2z" />
+                    <path d="M8 12h3" />
+                    <path d="M11 9l3 3-3 3" />
                   </svg>
                 </button>
               </div>

@@ -160,18 +160,6 @@ export default function Profile() {
           </div>
 
           <div className="bg-white dark:bg-gray-800 rounded-xl overflow-hidden">
-            <Link href="/advertiser-dashboard">
-              <motion.button 
-                className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
-                whileTap={{ scale: 0.98 }}
-              >
-                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
-                  <BarChart3 className="w-5 h-5 text-brand-red" />
-                </div>
-                <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">Advertiser Dashboard</span>
-                <ChevronRight className="w-5 h-5 text-gray-400" />
-              </motion.button>
-            </Link>
             <Link href="/settings">
               <motion.button 
                 className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"

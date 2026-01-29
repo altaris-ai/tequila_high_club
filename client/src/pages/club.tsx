@@ -107,6 +107,7 @@ export default function Community() {
   const [isMuted, setIsMuted] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const [likesModalPostId, setLikesModalPostId] = useState<number | null>(null);
+  const videoRefs = useRef<Map<number, HTMLVideoElement>>(new Map());
   const { toast } = useToast();
 
   // Mock users who liked posts - in production this would come from API
@@ -260,6 +261,40 @@ export default function Community() {
 
     return () => observer.disconnect();
   }, [hasMore, isFetchingMore, offset]);
+
+  // Video visibility observer - directly control playback in callback to avoid stale state
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach(entry => {
+          const postId = parseInt(entry.target.getAttribute('data-video-post-id') || '0');
+          const video = videoRefs.current.get(postId);
+          if (video) {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+              // Pause all other videos first
+              videoRefs.current.forEach((v, id) => {
+                if (id !== postId && !v.paused) {
+                  v.pause();
+                }
+              });
+              // Play this video
+              video.play().catch(() => {});
+            } else {
+              // Pause this video when not visible
+              video.pause();
+            }
+          }
+        });
+      },
+      { threshold: 0.5 }
+    );
+
+    // Observe all video containers
+    const containers = document.querySelectorAll('[data-video-post-id]');
+    containers.forEach(container => observer.observe(container));
+
+    return () => observer.disconnect();
+  }, [allPosts]);
 
   const likeMutation = useMutation({
     mutationFn: async (postId: number) => {
@@ -584,11 +619,17 @@ export default function Community() {
                             }}
                           />
                         ) : post.imageUrl?.match(/\.(mp4|mov|webm)$/i) ? (
-                          <div className="relative w-full aspect-[4/5]">
+                          <div className="relative w-full aspect-[4/5]" data-video-post-id={post.id}>
                             <video
+                              ref={(el) => {
+                                if (el) {
+                                  videoRefs.current.set(post.id, el);
+                                } else {
+                                  videoRefs.current.delete(post.id);
+                                }
+                              }}
                               src={post.imageUrl}
                               className="w-full h-full object-cover"
-                              autoPlay
                               loop
                               muted={isMuted}
                               playsInline
