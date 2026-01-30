@@ -54,14 +54,11 @@ export function ReportDialog({
 
   const reportMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/moderation/report", {
-        method: "POST",
-        body: JSON.stringify({
-          contentType,
-          contentId,
-          reason,
-          description: description.trim() || undefined,
-        }),
+      return apiRequest("POST", "/api/moderation/report", {
+        contentType,
+        contentId,
+        reason,
+        description: description.trim() || undefined,
       });
     },
     onSuccess: () => {

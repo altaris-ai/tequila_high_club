@@ -18,6 +18,7 @@ import { NotificationPanel, NotificationBell } from "@/components/admin/notifica
 import { BulkActions, SelectAllCheckbox, RowCheckbox } from "@/components/admin/bulk-actions";
 import { CommandPalette } from "@/components/admin/command-palette";
 import { AffiliateManagement } from "@/components/admin/affiliate-management";
+import { ModerationPanel } from "@/components/admin/moderation-panel";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
@@ -793,6 +794,7 @@ export default function AdminDashboard() {
           <NavItem id="payments" label="Payments" icon={DollarSign} />
           
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Content</p>
+          <NavItem id="moderation" label="Moderation" icon={Shield} />
           <NavItem id="brands" label="Brands" icon={Wine} />
           <NavItem id="distilleries" label="Distilleries" icon={Factory} />
           <NavItem id="venues" label="Venues" icon={Building2} />
@@ -2470,6 +2472,16 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
             </div>
+          </div>
+        )}
+
+        {activeTab === "moderation" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Content Moderation</h2>
+              <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>Review reports, manage violations, and maintain community safety</p>
+            </div>
+            <ModerationPanel darkMode={darkMode} />
           </div>
         )}
 
