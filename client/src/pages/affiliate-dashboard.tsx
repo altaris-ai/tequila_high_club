@@ -1,117 +1,233 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Users, DollarSign, TrendingUp, Link2, Copy, Check, 
-  ExternalLink, ArrowRight, Clock, CheckCircle, XCircle,
-  ChevronRight, Award, Wallet, BarChart3, Gift, Plus,
-  Settings, Share2, Download
+  TrendingUp, DollarSign, Users, Link2, Copy, Check, ExternalLink,
+  Award, Trophy, Target, Zap, Gift, ChevronRight, Eye, EyeOff,
+  Plus, Settings, Code, Webhook, Globe, Calendar, BarChart3,
+  Ticket, Star, Crown, Medal, Shield, Lock, Unlock, Download,
+  Share2, ArrowUpRight, ArrowDownRight, Percent, Tag, Clock,
+  AlertCircle, CheckCircle, XCircle, HelpCircle, FileText,
+  Network, Sparkles, TrendingDown, Activity, PieChart
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-
-interface AffiliateDashboardData {
-  affiliate: {
-    id: number;
-    affiliateCode: string;
-    status: string;
-    totalReferrals: number;
-    activeReferrals: number;
-    totalEarnings: number;
-    pendingEarnings: number;
-    paidEarnings: number;
-    conversionRate: number;
-    website?: string;
-    paypalEmail?: string;
-  };
-  tier?: {
-    name: string;
-    commissionRate: number;
-    recurringCommissionRate: number;
-    secondTierRate: number;
-    minimumPayout: number;
-  };
-  stats: {
-    totalReferrals: number;
-    activeReferrals: number;
-    totalEarnings: number;
-    pendingEarnings: number;
-    paidEarnings: number;
-    conversionRate: number;
-    monthlyClicks: number;
-    monthlyConversions: number;
-  };
-  recentReferrals: Array<{
-    id: number;
-    status: string;
-    lifetimeValue: number;
-    createdAt: string;
-    username: string;
-  }>;
-  recentCommissions: Array<{
-    id: number;
-    type: string;
-    orderAmount: number;
-    commissionAmount: number;
-    status: string;
-    createdAt: string;
-  }>;
-  payouts: Array<{
-    id: number;
-    amount: number;
-    status: string;
-    method: string;
-    createdAt: string;
-  }>;
-  links: Array<{
-    id: number;
-    name: string;
-    slug: string;
-    clicks: number;
-    conversions: number;
-    revenue: number;
-  }>;
-  referralLink: string;
-}
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface AffiliateTier {
   id: number;
   name: string;
   commissionRate: number;
-  recurringCommissionRate: number;
   secondTierRate: number;
-  cookieDays: number;
-  minimumPayout: number;
-  benefits?: any;
+  minReferrals: number;
+  minEarnings: number;
+  cookieDuration: number;
+  minPayout: number;
 }
+
+interface AffiliateData {
+  affiliate: {
+    id: number;
+    affiliateCode: string;
+    status: string;
+    tierId: number;
+    totalReferrals: number;
+    activeReferrals: number;
+    totalEarnings: number;
+    pendingEarnings: number;
+    paidEarnings: number;
+    conversionRate: number;
+    lifetimeClicks: number;
+    website?: string;
+    socialMedia?: any;
+    paypalEmail?: string;
+    createdAt: string;
+  };
+  tier: AffiliateTier;
+  links: Array<{
+    id: number;
+    name: string;
+    shortCode: string;
+    destinationUrl: string;
+    clicks: number;
+    conversions: number;
+  }>;
+  recentCommissions: Array<{
+    id: number;
+    amount: number;
+    type: string;
+    status: string;
+    createdAt: string;
+  }>;
+  networkStats: {
+    totalSubAffiliates: number;
+    activeSubAffiliates: number;
+    networkEarnings: number;
+  };
+}
+
+interface AnalyticsData {
+  daily: Array<{
+    date: string;
+    clicks: number;
+    conversions: number;
+    revenue: number;
+    commissions: number;
+  }>;
+  summary: {
+    totalClicks: number;
+    totalConversions: number;
+    totalRevenue: number;
+    avgConversionRate: number;
+    bestDay: string;
+    topProduct: string;
+  };
+}
+
+interface Achievement {
+  id: number;
+  name: string;
+  description: string;
+  icon: string;
+  category: string;
+  requirement: any;
+  xpReward: number;
+  bonusAmount?: number;
+  badgeColor: string;
+  isSecret: boolean;
+  unlocked: boolean;
+  unlockedAt?: string;
+  progress?: number;
+}
+
+interface PromoCode {
+  id: number;
+  code: string;
+  discountType: string;
+  discountValue: number;
+  maxUses?: number;
+  usedCount: number;
+  isActive: boolean;
+  validUntil?: string;
+}
+
+interface LeaderboardEntry {
+  rank: number;
+  affiliateCode: string;
+  username: string;
+  avatar?: string;
+  earnings: number;
+  referrals: number;
+  isCurrentUser: boolean;
+}
+
+interface NetworkMember {
+  id: number;
+  affiliateCode: string;
+  username: string;
+  tier: string;
+  status: string;
+  referrals: number;
+  earnings: number;
+  joinedAt: string;
+  subAffiliates?: NetworkMember[];
+}
+
+const TIER_COLORS: Record<string, string> = {
+  starter: "bg-gray-500",
+  bronze: "bg-amber-600",
+  silver: "bg-gray-400",
+  gold: "bg-yellow-500",
+  platinum: "bg-purple-600",
+};
+
+const TIER_ICONS: Record<string, any> = {
+  starter: Star,
+  bronze: Medal,
+  silver: Shield,
+  gold: Crown,
+  platinum: Sparkles,
+};
 
 export default function AffiliateDashboard() {
   const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const [copied, setCopied] = useState(false);
-  const [newLinkName, setNewLinkName] = useState("");
-  const [newLinkDestination, setNewLinkDestination] = useState("/");
+  const [copied, setCopied] = useState<string | null>(null);
   const [showCreateLink, setShowCreateLink] = useState(false);
+  const [showCreatePromo, setShowCreatePromo] = useState(false);
+  const [showCreateWebhook, setShowCreateWebhook] = useState(false);
+  const [showCreateApiKey, setShowCreateApiKey] = useState(false);
+  const [showDispute, setShowDispute] = useState(false);
+  const [selectedCurrency, setSelectedCurrency] = useState("USD");
+  const [dateRange, setDateRange] = useState("30d");
   
-  // Fetch affiliate dashboard
-  const { data, isLoading, error } = useQuery<AffiliateDashboardData>({
+  const [newLink, setNewLink] = useState({ name: "", destinationUrl: "" });
+  const [newPromo, setNewPromo] = useState({ 
+    code: "", discountType: "percentage", discountValue: 10, maxUses: 100 
+  });
+  const [newWebhook, setNewWebhook] = useState({ url: "", events: ["conversion"] });
+  const [disputeForm, setDisputeForm] = useState({ type: "", description: "" });
+  
+  const [applicationForm, setApplicationForm] = useState({
+    website: "",
+    socialMedia: "",
+    promotionMethods: "",
+    expectedReferrals: "",
+    paypalEmail: "",
+  });
+  
+  const { data: dashboard, isLoading } = useQuery<AffiliateData>({
     queryKey: ["/api/affiliate/dashboard"],
   });
   
-  // Fetch tiers for non-affiliates
+  const { data: analytics } = useQuery<AnalyticsData>({
+    queryKey: ["/api/affiliate/analytics", dateRange],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: achievements } = useQuery<Achievement[]>({
+    queryKey: ["/api/affiliate/achievements"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: promoCodes } = useQuery<PromoCode[]>({
+    queryKey: ["/api/affiliate/promo-codes"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: leaderboard } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["/api/affiliate/leaderboard"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: network } = useQuery<NetworkMember[]>({
+    queryKey: ["/api/affiliate/network"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: webhooks } = useQuery<any[]>({
+    queryKey: ["/api/affiliate/webhooks"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
+  const { data: apiKeys } = useQuery<any[]>({
+    queryKey: ["/api/affiliate/api-keys"],
+    enabled: !!dashboard?.affiliate,
+  });
+  
   const { data: tiers } = useQuery<AffiliateTier[]>({
     queryKey: ["/api/affiliate/tiers"],
   });
   
-  // Apply mutation
   const applyMutation = useMutation({
     mutationFn: async (formData: any) => {
       const res = await apiRequest("POST", "/api/affiliate/apply", formData);
@@ -126,7 +242,6 @@ export default function AffiliateDashboard() {
     },
   });
   
-  // Create link mutation
   const createLinkMutation = useMutation({
     mutationFn: async (data: { name: string; destinationUrl: string }) => {
       const res = await apiRequest("POST", "/api/affiliate/links", data);
@@ -136,15 +251,76 @@ export default function AffiliateDashboard() {
       toast({ title: "Link created!" });
       queryClient.invalidateQueries({ queryKey: ["/api/affiliate/dashboard"] });
       setShowCreateLink(false);
-      setNewLinkName("");
-      setNewLinkDestination("/");
+      setNewLink({ name: "", destinationUrl: "" });
     },
     onError: (error: any) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
   
-  // Request payout mutation
+  const createPromoMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/affiliate/promo-codes", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Promo code created!" });
+      queryClient.invalidateQueries({ queryKey: ["/api/affiliate/promo-codes"] });
+      setShowCreatePromo(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+  
+  const createWebhookMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/affiliate/webhooks", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Webhook created!" });
+      queryClient.invalidateQueries({ queryKey: ["/api/affiliate/webhooks"] });
+      setShowCreateWebhook(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+  
+  const createApiKeyMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/affiliate/api-keys", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: "API Key created!", 
+        description: `Save this key: ${data.key} - it won't be shown again!` 
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/affiliate/api-keys"] });
+      setShowCreateApiKey(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+  
+  const submitDisputeMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/affiliate/disputes", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Dispute submitted", description: "We'll review it within 48 hours." });
+      setShowDispute(false);
+      setDisputeForm({ type: "", description: "" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+  
   const payoutMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/affiliate/payouts/request", {});
@@ -159,564 +335,1156 @@ export default function AffiliateDashboard() {
     },
   });
   
-  const copyToClipboard = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 2000);
     toast({ title: "Copied to clipboard!" });
   };
   
-  const formatCurrency = (cents: number) => {
+  const formatCurrency = (cents: number, currency = "USD") => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
-    }).format(cents / 100);
+      currency,
+    }).format((cents || 0) / 100);
   };
   
-  // Not an affiliate yet - show application
-  if (error || (!isLoading && !data?.affiliate)) {
-    return (
-      <div className="min-h-screen bg-gray-50 pb-20">
-        <div className="bg-gradient-to-br from-[#e05841] to-[#c94a35] text-white p-6">
-          <div className="max-w-2xl mx-auto text-center py-8">
-            <Gift className="w-16 h-16 mx-auto mb-4 opacity-90" />
-            <h1 className="text-3xl font-bold mb-2">Affiliate Program</h1>
-            <p className="text-white/80 text-lg">
-              Earn money by sharing Tequila High Club with your audience
-            </p>
-          </div>
-        </div>
-        
-        <div className="max-w-4xl mx-auto px-4 -mt-6">
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle>Why Join Our Affiliate Program?</CardTitle>
-            </CardHeader>
-            <CardContent className="grid md:grid-cols-3 gap-6">
-              <div className="text-center p-4">
-                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <DollarSign className="w-6 h-6 text-green-600" />
-                </div>
-                <h3 className="font-semibold mb-2">Generous Commissions</h3>
-                <p className="text-sm text-gray-600">Earn up to 30% on every subscription and purchase</p>
-              </div>
-              <div className="text-center p-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <TrendingUp className="w-6 h-6 text-blue-600" />
-                </div>
-                <h3 className="font-semibold mb-2">Recurring Revenue</h3>
-                <p className="text-sm text-gray-600">Earn on renewals for the lifetime of each customer</p>
-              </div>
-              <div className="text-center p-4">
-                <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Users className="w-6 h-6 text-purple-600" />
-                </div>
-                <h3 className="font-semibold mb-2">Two-Tier System</h3>
-                <p className="text-sm text-gray-600">Earn from affiliates you refer too</p>
-              </div>
-            </CardContent>
-          </Card>
-          
-          {/* Tier breakdown */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle>Commission Tiers</CardTitle>
-              <CardDescription>Level up as you grow your referrals</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {(tiers || [
-                  { name: "Starter", commissionRate: 0.15, recurringCommissionRate: 0.10, secondTierRate: 0.05, cookieDays: 30, minimumPayout: 5000 },
-                  { name: "Bronze", commissionRate: 0.18, recurringCommissionRate: 0.12, secondTierRate: 0.05, cookieDays: 45, minimumPayout: 2500 },
-                  { name: "Silver", commissionRate: 0.20, recurringCommissionRate: 0.15, secondTierRate: 0.07, cookieDays: 60, minimumPayout: 2500 },
-                  { name: "Gold", commissionRate: 0.25, recurringCommissionRate: 0.18, secondTierRate: 0.08, cookieDays: 90, minimumPayout: 1000 },
-                  { name: "Platinum", commissionRate: 0.30, recurringCommissionRate: 0.20, secondTierRate: 0.10, cookieDays: 120, minimumPayout: 1000 },
-                ]).map((tier, i) => (
-                  <div key={i} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                        tier.name === 'Starter' ? 'bg-gray-200' :
-                        tier.name === 'Bronze' ? 'bg-amber-200' :
-                        tier.name === 'Silver' ? 'bg-gray-300' :
-                        tier.name === 'Gold' ? 'bg-yellow-300' :
-                        'bg-purple-200'
-                      }`}>
-                        <Award className={`w-5 h-5 ${
-                          tier.name === 'Starter' ? 'text-gray-600' :
-                          tier.name === 'Bronze' ? 'text-amber-700' :
-                          tier.name === 'Silver' ? 'text-gray-600' :
-                          tier.name === 'Gold' ? 'text-yellow-700' :
-                          'text-purple-700'
-                        }`} />
-                      </div>
-                      <div>
-                        <p className="font-semibold">{tier.name}</p>
-                        <p className="text-sm text-gray-500">{tier.cookieDays}-day cookie</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-[#e05841]">{(tier.commissionRate * 100).toFixed(0)}%</p>
-                      <p className="text-xs text-gray-500">+ {(tier.recurringCommissionRate * 100).toFixed(0)}% recurring</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          
-          {/* Application form */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Apply Now</CardTitle>
-              <CardDescription>Fill out your details to join the program</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                const formData = new FormData(e.target as HTMLFormElement);
-                applyMutation.mutate({
-                  website: formData.get('website'),
-                  paypalEmail: formData.get('paypalEmail'),
-                  promotionMethods: [formData.get('promotionMethod')],
-                  socialMedia: {
-                    instagram: formData.get('instagram'),
-                    youtube: formData.get('youtube'),
-                  },
-                });
-              }} className="space-y-4">
-                <div>
-                  <Label htmlFor="paypalEmail">PayPal Email (for payouts)</Label>
-                  <Input id="paypalEmail" name="paypalEmail" type="email" required placeholder="your@email.com" />
-                </div>
-                <div>
-                  <Label htmlFor="website">Website or Blog (optional)</Label>
-                  <Input id="website" name="website" placeholder="https://yoursite.com" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="instagram">Instagram Handle</Label>
-                    <Input id="instagram" name="instagram" placeholder="@username" />
-                  </div>
-                  <div>
-                    <Label htmlFor="youtube">YouTube Channel</Label>
-                    <Input id="youtube" name="youtube" placeholder="Channel name" />
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="promotionMethod">How will you promote?</Label>
-                  <Input id="promotionMethod" name="promotionMethod" placeholder="Blog, social media, email list, etc." />
-                </div>
-                <Button type="submit" className="w-full bg-[#e05841] hover:bg-[#c94a35]" disabled={applyMutation.isPending}>
-                  {applyMutation.isPending ? "Submitting..." : "Apply to Become an Affiliate"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const formatPercent = (value: number) => {
+    return `${(value || 0).toFixed(1)}%`;
+  };
+  
+  const getTierProgress = () => {
+    if (!dashboard?.affiliate || !tiers) return { progress: 0, nextTier: null };
+    const currentTier = dashboard.tier;
+    const sortedTiers = [...tiers].sort((a, b) => a.minEarnings - b.minEarnings);
+    const currentIndex = sortedTiers.findIndex(t => t.id === currentTier.id);
+    const nextTier = sortedTiers[currentIndex + 1];
+    
+    if (!nextTier) return { progress: 100, nextTier: null };
+    
+    const currentEarnings = dashboard.affiliate.totalEarnings;
+    const needed = nextTier.minEarnings - currentTier.minEarnings;
+    const earned = currentEarnings - currentTier.minEarnings;
+    const progress = Math.min(100, (earned / needed) * 100);
+    
+    return { progress, nextTier };
+  };
   
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-[#e05841] border-t-transparent rounded-full"></div>
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center">
+        <div className="animate-spin w-12 h-12 border-4 border-[#e05841] border-t-transparent rounded-full"></div>
       </div>
     );
   }
   
-  const affiliate = data!.affiliate;
-  const tier = data!.tier;
-  const stats = data!.stats;
-  
-  // Pending status
-  if (affiliate.status === "pending") {
+  if (!dashboard?.affiliate) {
     return (
-      <div className="min-h-screen bg-gray-50 pb-20">
-        <div className="bg-gradient-to-br from-[#e05841] to-[#c94a35] text-white p-6">
-          <div className="max-w-2xl mx-auto text-center py-8">
-            <Clock className="w-16 h-16 mx-auto mb-4 opacity-90" />
-            <h1 className="text-3xl font-bold mb-2">Application Pending</h1>
-            <p className="text-white/80 text-lg">
-              We're reviewing your affiliate application
-            </p>
-          </div>
-        </div>
-        <div className="max-w-2xl mx-auto px-4 -mt-6">
-          <Card>
-            <CardContent className="p-8 text-center">
-              <div className="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Clock className="w-10 h-10 text-yellow-600" />
-              </div>
-              <h2 className="text-xl font-bold mb-2">Under Review</h2>
-              <p className="text-gray-600 mb-4">
-                Your application is being reviewed by our team. We typically respond within 24-48 hours.
-              </p>
-              <p className="text-sm text-gray-500">
-                Your affiliate code: <span className="font-mono font-bold">{affiliate.affiliateCode}</span>
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-  
-  // Suspended/Banned status
-  if (affiliate.status === "suspended" || affiliate.status === "banned") {
-    return (
-      <div className="min-h-screen bg-gray-50 pb-20">
-        <div className="bg-gradient-to-br from-red-600 to-red-700 text-white p-6">
-          <div className="max-w-2xl mx-auto text-center py-8">
-            <XCircle className="w-16 h-16 mx-auto mb-4 opacity-90" />
-            <h1 className="text-3xl font-bold mb-2">Account {affiliate.status}</h1>
-          </div>
-        </div>
-        <div className="max-w-2xl mx-auto px-4 -mt-6">
-          <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-gray-600">
-                Your affiliate account has been {affiliate.status}. Please contact support for more information.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-  
-  // Active affiliate dashboard
-  return (
-    <div className="min-h-screen bg-gray-50 pb-20">
-      {/* Header */}
-      <div className="bg-gradient-to-br from-[#e05841] to-[#c94a35] text-white p-6">
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-4 md:p-8">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl font-bold">Affiliate Dashboard</h1>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge className="bg-white/20 text-white capitalize">{tier?.name || 'Starter'}</Badge>
-                <span className="text-white/70 text-sm">
-                  {(tier?.commissionRate || 0.15) * 100}% commission
-                </span>
-              </div>
+          <div className="text-center mb-8">
+            <div className="w-20 h-20 bg-gradient-to-br from-[#e05841] to-[#c94a35] rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <Trophy className="w-10 h-10 text-white" />
             </div>
-            <Link href="/affiliate/settings">
-              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20">
-                <Settings className="w-5 h-5" />
-              </Button>
-            </Link>
+            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">Affiliate Program</h1>
+            <p className="text-gray-400 text-lg">Earn up to 30% commission on every referral</p>
           </div>
           
-          {/* Quick stats */}
-          <div className="grid grid-cols-3 gap-4 mt-6">
-            <div className="bg-white/10 rounded-lg p-4 text-center">
-              <p className="text-3xl font-bold">{formatCurrency(stats.totalEarnings)}</p>
-              <p className="text-white/70 text-sm">Total Earnings</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            {tiers?.slice(0, 3).map((tier) => {
+              const TierIcon = TIER_ICONS[tier.name.toLowerCase()] || Star;
+              return (
+                <Card key={tier.id} className="bg-gray-800/50 border-gray-700 text-white">
+                  <CardContent className="p-6 text-center">
+                    <div className={`w-12 h-12 ${TIER_COLORS[tier.name.toLowerCase()]} rounded-full flex items-center justify-center mx-auto mb-3`}>
+                      <TierIcon className="w-6 h-6 text-white" />
+                    </div>
+                    <h3 className="font-bold text-lg capitalize mb-1">{tier.name}</h3>
+                    <p className="text-3xl font-bold text-[#e05841] mb-2">{tier.commissionRate}%</p>
+                    <p className="text-sm text-gray-400">
+                      {tier.cookieDuration} day cookies
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          
+          <Card className="bg-gray-800/50 border-gray-700">
+            <CardHeader>
+              <CardTitle className="text-white">Apply to Join</CardTitle>
+              <CardDescription className="text-gray-400">
+                Tell us about yourself and how you plan to promote Tequila High Club
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-gray-300">Website or Blog</Label>
+                  <Input
+                    placeholder="https://your-website.com"
+                    value={applicationForm.website}
+                    onChange={(e) => setApplicationForm({ ...applicationForm, website: e.target.value })}
+                    className="bg-gray-700 border-gray-600 text-white"
+                  />
+                </div>
+                <div>
+                  <Label className="text-gray-300">Social Media Profiles</Label>
+                  <Input
+                    placeholder="@yourhandle on Instagram, Twitter, etc."
+                    value={applicationForm.socialMedia}
+                    onChange={(e) => setApplicationForm({ ...applicationForm, socialMedia: e.target.value })}
+                    className="bg-gray-700 border-gray-600 text-white"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-gray-300">How will you promote us?</Label>
+                <Textarea
+                  placeholder="Describe your promotion strategy..."
+                  value={applicationForm.promotionMethods}
+                  onChange={(e) => setApplicationForm({ ...applicationForm, promotionMethods: e.target.value })}
+                  className="bg-gray-700 border-gray-600 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-gray-300">Expected Monthly Referrals</Label>
+                  <Select 
+                    value={applicationForm.expectedReferrals}
+                    onValueChange={(v) => setApplicationForm({ ...applicationForm, expectedReferrals: v })}
+                  >
+                    <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+                      <SelectValue placeholder="Select range" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1-10">1-10</SelectItem>
+                      <SelectItem value="10-50">10-50</SelectItem>
+                      <SelectItem value="50-100">50-100</SelectItem>
+                      <SelectItem value="100+">100+</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-gray-300">PayPal Email (for payouts)</Label>
+                  <Input
+                    type="email"
+                    placeholder="your@email.com"
+                    value={applicationForm.paypalEmail}
+                    onChange={(e) => setApplicationForm({ ...applicationForm, paypalEmail: e.target.value })}
+                    className="bg-gray-700 border-gray-600 text-white"
+                  />
+                </div>
+              </div>
+              <Button 
+                className="w-full bg-[#e05841] hover:bg-[#c94a35]"
+                onClick={() => applyMutation.mutate(applicationForm)}
+                disabled={applyMutation.isPending}
+              >
+                {applyMutation.isPending ? "Submitting..." : "Submit Application"}
+              </Button>
+            </CardContent>
+          </Card>
+          
+          <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-[#e05841]">30%</p>
+              <p className="text-sm text-gray-400">Max Commission</p>
             </div>
-            <div className="bg-white/10 rounded-lg p-4 text-center">
-              <p className="text-3xl font-bold">{stats.totalReferrals}</p>
-              <p className="text-white/70 text-sm">Total Referrals</p>
+            <div className="text-center">
+              <p className="text-3xl font-bold text-[#e05841]">120</p>
+              <p className="text-sm text-gray-400">Day Cookies</p>
             </div>
-            <div className="bg-white/10 rounded-lg p-4 text-center">
-              <p className="text-3xl font-bold">{stats.conversionRate.toFixed(1)}%</p>
-              <p className="text-white/70 text-sm">Conversion Rate</p>
+            <div className="text-center">
+              <p className="text-3xl font-bold text-[#e05841]">2-Tier</p>
+              <p className="text-sm text-gray-400">Network Earnings</p>
+            </div>
+            <div className="text-center">
+              <p className="text-3xl font-bold text-[#e05841]">Lifetime</p>
+              <p className="text-sm text-gray-400">Recurring Revenue</p>
             </div>
           </div>
         </div>
       </div>
-      
-      <div className="max-w-4xl mx-auto px-4 -mt-4">
-        {/* Referral Link Card */}
-        <Card className="mb-6">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Link2 className="w-5 h-5" />
-              Your Referral Link
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Input 
-                value={data!.referralLink} 
-                readOnly 
-                className="font-mono text-sm"
-              />
-              <Button 
-                onClick={() => copyToClipboard(data!.referralLink)}
-                variant="outline"
-                className="shrink-0"
-              >
-                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              </Button>
-              <Button 
-                onClick={() => {
-                  if (navigator.share) {
-                    navigator.share({ url: data!.referralLink, title: 'Join Tequila High Club' });
-                  }
-                }}
-                variant="outline"
-                className="shrink-0"
-              >
-                <Share2 className="w-4 h-4" />
-              </Button>
+    );
+  }
+  
+  if (dashboard.affiliate.status === "pending") {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center p-4">
+        <Card className="bg-gray-800/50 border-gray-700 max-w-md w-full">
+          <CardContent className="p-8 text-center">
+            <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Clock className="w-8 h-8 text-yellow-500" />
             </div>
-            <p className="text-xs text-gray-500 mt-2">
-              Share this link to earn {((tier?.commissionRate || 0.15) * 100).toFixed(0)}% on every subscription
+            <h2 className="text-2xl font-bold text-white mb-2">Application Pending</h2>
+            <p className="text-gray-400 mb-4">
+              Your affiliate application is being reviewed. We'll notify you once it's approved.
             </p>
+            <Badge className="bg-yellow-500/20 text-yellow-500 border-yellow-500/50">
+              Under Review
+            </Badge>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+  
+  const { progress: tierProgress, nextTier } = getTierProgress();
+  const TierIcon = TIER_ICONS[dashboard.tier.name.toLowerCase()] || Star;
+  
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+      <div className="max-w-7xl mx-auto p-4 md:p-8">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-white mb-1">Affiliate Dashboard</h1>
+            <p className="text-gray-400">Track your earnings and grow your network</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Select value={selectedCurrency} onValueChange={setSelectedCurrency}>
+              <SelectTrigger className="w-24 bg-gray-800 border-gray-700 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USD">USD</SelectItem>
+                <SelectItem value="EUR">EUR</SelectItem>
+                <SelectItem value="GBP">GBP</SelectItem>
+                <SelectItem value="MXN">MXN</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button 
+              variant="outline" 
+              className="border-gray-700 text-gray-300"
+              onClick={() => setShowDispute(true)}
+            >
+              <HelpCircle className="w-4 h-4 mr-2" />
+              Support
+            </Button>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <Card className="bg-gradient-to-br from-green-600/20 to-green-800/20 border-green-700/50">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-green-300 text-sm mb-1">Total Earnings</p>
+                  <p className="text-3xl font-bold text-white">{formatCurrency(dashboard.affiliate.totalEarnings)}</p>
+                  <div className="flex items-center gap-1 mt-1 text-green-400 text-sm">
+                    <ArrowUpRight className="w-3 h-3" />
+                    <span>+12% this month</span>
+                  </div>
+                </div>
+                <div className="w-14 h-14 bg-green-500/20 rounded-xl flex items-center justify-center">
+                  <DollarSign className="w-7 h-7 text-green-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-br from-blue-600/20 to-blue-800/20 border-blue-700/50">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-blue-300 text-sm mb-1">Total Referrals</p>
+                  <p className="text-3xl font-bold text-white">{dashboard.affiliate.totalReferrals}</p>
+                  <p className="text-blue-400 text-sm mt-1">{dashboard.affiliate.activeReferrals} active</p>
+                </div>
+                <div className="w-14 h-14 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                  <Users className="w-7 h-7 text-blue-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-br from-purple-600/20 to-purple-800/20 border-purple-700/50">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-purple-300 text-sm mb-1">Conversion Rate</p>
+                  <p className="text-3xl font-bold text-white">{formatPercent(dashboard.affiliate.conversionRate)}</p>
+                  <p className="text-purple-400 text-sm mt-1">{dashboard.affiliate.lifetimeClicks} clicks</p>
+                </div>
+                <div className="w-14 h-14 bg-purple-500/20 rounded-xl flex items-center justify-center">
+                  <Target className="w-7 h-7 text-purple-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-br from-amber-600/20 to-amber-800/20 border-amber-700/50">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-amber-300 text-sm mb-1">Pending Payout</p>
+                  <p className="text-3xl font-bold text-white">{formatCurrency(dashboard.affiliate.pendingEarnings)}</p>
+                  <Button 
+                    size="sm" 
+                    className="mt-2 bg-amber-600 hover:bg-amber-700"
+                    disabled={dashboard.affiliate.pendingEarnings < (dashboard.tier.minPayout * 100)}
+                    onClick={() => payoutMutation.mutate()}
+                  >
+                    Request Payout
+                  </Button>
+                </div>
+                <div className="w-14 h-14 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                  <Gift className="w-7 h-7 text-amber-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <Card className="bg-gray-800/50 border-gray-700 mb-6">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-4">
+                <div className={`w-14 h-14 ${TIER_COLORS[dashboard.tier.name.toLowerCase()]} rounded-xl flex items-center justify-center`}>
+                  <TierIcon className="w-7 h-7 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white capitalize">{dashboard.tier.name} Tier</h3>
+                  <p className="text-gray-400">{dashboard.tier.commissionRate}% commission rate</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-gray-400 text-sm">Your code</p>
+                <div className="flex items-center gap-2">
+                  <code className="text-lg font-mono text-[#e05841]">{dashboard.affiliate.affiliateCode}</code>
+                  <Button 
+                    size="icon" 
+                    variant="ghost"
+                    onClick={() => copyToClipboard(dashboard.affiliate.affiliateCode, "code")}
+                  >
+                    {copied === "code" ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                  </Button>
+                </div>
+              </div>
+            </div>
+            {nextTier && (
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-sm mb-2">
+                  <span className="text-gray-400">Progress to {nextTier.name}</span>
+                  <span className="text-gray-300">{formatCurrency(dashboard.affiliate.totalEarnings)} / {formatCurrency(nextTier.minEarnings * 100)}</span>
+                </div>
+                <Progress value={tierProgress} className="h-2" />
+              </div>
+            )}
           </CardContent>
         </Card>
         
-        {/* Pending Earnings Card */}
-        {stats.pendingEarnings > 0 && (
-          <Card className="mb-6 border-green-200 bg-green-50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                    <Wallet className="w-5 h-5 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-green-900">Available for Payout</p>
-                    <p className="text-2xl font-bold text-green-700">{formatCurrency(stats.pendingEarnings)}</p>
-                  </div>
-                </div>
-                <Button 
-                  onClick={() => payoutMutation.mutate()}
-                  disabled={payoutMutation.isPending || stats.pendingEarnings < (tier?.minimumPayout || 5000)}
-                  className="bg-green-600 hover:bg-green-700"
-                >
-                  {payoutMutation.isPending ? "Processing..." : "Request Payout"}
-                </Button>
-              </div>
-              {stats.pendingEarnings < (tier?.minimumPayout || 5000) && (
-                <p className="text-xs text-green-700 mt-2">
-                  Minimum payout: {formatCurrency(tier?.minimumPayout || 5000)}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
-        
-        {/* Tabs */}
-        <Tabs defaultValue="overview" className="mb-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="links">Links</TabsTrigger>
-            <TabsTrigger value="referrals">Referrals</TabsTrigger>
-            <TabsTrigger value="payouts">Payouts</TabsTrigger>
+        <Tabs defaultValue="analytics" className="space-y-6">
+          <TabsList className="bg-gray-800 border-gray-700 flex-wrap h-auto gap-1 p-1">
+            <TabsTrigger value="analytics" className="data-[state=active]:bg-[#e05841]">
+              <BarChart3 className="w-4 h-4 mr-2" />Analytics
+            </TabsTrigger>
+            <TabsTrigger value="links" className="data-[state=active]:bg-[#e05841]">
+              <Link2 className="w-4 h-4 mr-2" />Links
+            </TabsTrigger>
+            <TabsTrigger value="promo" className="data-[state=active]:bg-[#e05841]">
+              <Tag className="w-4 h-4 mr-2" />Promo Codes
+            </TabsTrigger>
+            <TabsTrigger value="network" className="data-[state=active]:bg-[#e05841]">
+              <Network className="w-4 h-4 mr-2" />Network
+            </TabsTrigger>
+            <TabsTrigger value="leaderboard" className="data-[state=active]:bg-[#e05841]">
+              <Trophy className="w-4 h-4 mr-2" />Leaderboard
+            </TabsTrigger>
+            <TabsTrigger value="achievements" className="data-[state=active]:bg-[#e05841]">
+              <Award className="w-4 h-4 mr-2" />Achievements
+            </TabsTrigger>
+            <TabsTrigger value="developer" className="data-[state=active]:bg-[#e05841]">
+              <Code className="w-4 h-4 mr-2" />Developer
+            </TabsTrigger>
           </TabsList>
           
-          <TabsContent value="overview" className="mt-4 space-y-4">
-            {/* This Month Stats */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">This Month</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-500">Clicks</p>
-                    <p className="text-2xl font-bold">{stats.monthlyClicks}</p>
+          <TabsContent value="analytics">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <Card className="lg:col-span-2 bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-white">Performance Overview</CardTitle>
+                    <Select value={dateRange} onValueChange={setDateRange}>
+                      <SelectTrigger className="w-32 bg-gray-700 border-gray-600 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="7d">Last 7 days</SelectItem>
+                        <SelectItem value="30d">Last 30 days</SelectItem>
+                        <SelectItem value="90d">Last 90 days</SelectItem>
+                        <SelectItem value="1y">Last year</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-500">Conversions</p>
-                    <p className="text-2xl font-bold">{stats.monthlyConversions}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            {/* Recent Commissions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Recent Commissions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {data!.recentCommissions.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">No commissions yet</p>
-                ) : (
-                  <div className="space-y-3">
-                    {data!.recentCommissions.map((commission) => (
-                      <div key={commission.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                        <div>
-                          <p className="font-medium capitalize">{commission.type.replace('_', ' ')}</p>
-                          <p className="text-sm text-gray-500">
-                            {new Date(commission.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-green-600">+{formatCurrency(commission.commissionAmount)}</p>
-                          <Badge variant={commission.status === 'paid' ? 'default' : 'secondary'} className="text-xs">
-                            {commission.status}
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          
-          <TabsContent value="links" className="mt-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Tracking Links</CardTitle>
-                <Dialog open={showCreateLink} onOpenChange={setShowCreateLink}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" className="bg-[#e05841] hover:bg-[#c94a35]">
-                      <Plus className="w-4 h-4 mr-1" /> New Link
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Create Tracking Link</DialogTitle>
-                      <DialogDescription>
-                        Create a custom link to track different campaigns
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 mt-4">
-                      <div>
-                        <Label>Link Name</Label>
-                        <Input 
-                          value={newLinkName}
-                          onChange={(e) => setNewLinkName(e.target.value)}
-                          placeholder="e.g., Instagram Bio, YouTube Description"
-                        />
-                      </div>
-                      <div>
-                        <Label>Destination Page</Label>
-                        <Input 
-                          value={newLinkDestination}
-                          onChange={(e) => setNewLinkDestination(e.target.value)}
-                          placeholder="/"
-                        />
-                      </div>
-                      <Button 
-                        onClick={() => createLinkMutation.mutate({ name: newLinkName, destinationUrl: newLinkDestination })}
-                        disabled={!newLinkName || createLinkMutation.isPending}
-                        className="w-full bg-[#e05841] hover:bg-[#c94a35]"
-                      >
-                        Create Link
-                      </Button>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-64 flex items-center justify-center">
+                    <div className="text-center">
+                      <Activity className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                      <p className="text-gray-400">Analytics chart coming soon</p>
+                      <p className="text-gray-500 text-sm">Track clicks, conversions, and earnings over time</p>
                     </div>
-                  </DialogContent>
-                </Dialog>
+                  </div>
+                  
+                  {analytics?.daily && analytics.daily.length > 0 && (
+                    <div className="grid grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-700">
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white">{analytics.summary?.totalClicks || 0}</p>
+                        <p className="text-gray-400 text-sm">Total Clicks</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white">{analytics.summary?.totalConversions || 0}</p>
+                        <p className="text-gray-400 text-sm">Conversions</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white">{formatPercent(analytics.summary?.avgConversionRate || 0)}</p>
+                        <p className="text-gray-400 text-sm">Avg Conv. Rate</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white">{formatCurrency(analytics.summary?.totalRevenue || 0)}</p>
+                        <p className="text-gray-400 text-sm">Revenue Generated</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">Recent Commissions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-64">
+                    {dashboard.recentCommissions?.length ? (
+                      <div className="space-y-3">
+                        {dashboard.recentCommissions.map((commission) => (
+                          <div key={commission.id} className="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
+                            <div>
+                              <p className="text-white font-medium capitalize">{commission.type}</p>
+                              <p className="text-gray-400 text-sm">
+                                {new Date(commission.createdAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-green-400 font-bold">+{formatCurrency(commission.amount)}</p>
+                              <Badge className={
+                                commission.status === 'paid' ? 'bg-green-500/20 text-green-400' :
+                                commission.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' :
+                                'bg-gray-500/20 text-gray-400'
+                              }>
+                                {commission.status}
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        No commissions yet. Start sharing your links!
+                      </div>
+                    )}
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="links">
+            <Card className="bg-gray-800/50 border-gray-700">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-white">Referral Links</CardTitle>
+                  <Button onClick={() => setShowCreateLink(true)} className="bg-[#e05841] hover:bg-[#c94a35]">
+                    <Plus className="w-4 h-4 mr-2" />Create Link
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                {data!.links.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">No custom links yet</p>
+                {dashboard.links?.length ? (
+                  <div className="space-y-4">
+                    {dashboard.links.map((link) => {
+                      const fullUrl = `${window.location.origin}/r/${link.shortCode}`;
+                      return (
+                        <div key={link.id} className="p-4 bg-gray-700/50 rounded-xl">
+                          <div className="flex items-center justify-between mb-3">
+                            <div>
+                              <h4 className="text-white font-medium">{link.name}</h4>
+                              <p className="text-gray-400 text-sm">{link.destinationUrl}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-gray-600"
+                                onClick={() => copyToClipboard(fullUrl, link.shortCode)}
+                              >
+                                {copied === link.shortCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-gray-600"
+                                onClick={() => window.open(fullUrl, '_blank')}
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <code className="flex-1 text-sm bg-gray-800 text-gray-300 px-3 py-2 rounded-lg truncate">
+                              {fullUrl}
+                            </code>
+                          </div>
+                          <div className="flex items-center gap-6 mt-3 text-sm">
+                            <span className="text-gray-400">
+                              <Eye className="w-4 h-4 inline mr-1" />{link.clicks} clicks
+                            </span>
+                            <span className="text-gray-400">
+                              <Users className="w-4 h-4 inline mr-1" />{link.conversions} conversions
+                            </span>
+                            <span className="text-gray-400">
+                              <Percent className="w-4 h-4 inline mr-1" />
+                              {link.clicks > 0 ? ((link.conversions / link.clicks) * 100).toFixed(1) : 0}% rate
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 ) : (
-                  <div className="space-y-3">
-                    {data!.links.map((link) => (
-                      <div key={link.id} className="p-4 bg-gray-50 rounded-lg">
-                        <div className="flex items-center justify-between mb-2">
-                          <p className="font-medium">{link.name}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => copyToClipboard(`${window.location.origin}/api/affiliate/link/${link.slug}`)}
-                          >
-                            <Copy className="w-4 h-4" />
-                          </Button>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-sm">
-                          <div>
-                            <p className="text-gray-500">Clicks</p>
-                            <p className="font-semibold">{link.clicks}</p>
-                          </div>
-                          <div>
-                            <p className="text-gray-500">Conversions</p>
-                            <p className="font-semibold">{link.conversions}</p>
-                          </div>
-                          <div>
-                            <p className="text-gray-500">Revenue</p>
-                            <p className="font-semibold">{formatCurrency(link.revenue)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="text-center py-12">
+                    <Link2 className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-400 mb-4">No referral links yet</p>
+                    <Button onClick={() => setShowCreateLink(true)} className="bg-[#e05841] hover:bg-[#c94a35]">
+                      Create Your First Link
+                    </Button>
                   </div>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
           
-          <TabsContent value="referrals" className="mt-4">
-            <Card>
+          <TabsContent value="promo">
+            <Card className="bg-gray-800/50 border-gray-700">
               <CardHeader>
-                <CardTitle className="text-lg">Recent Referrals</CardTitle>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-white">Promo Codes</CardTitle>
+                    <CardDescription className="text-gray-400">
+                      Create custom discount codes for your audience
+                    </CardDescription>
+                  </div>
+                  <Button onClick={() => setShowCreatePromo(true)} className="bg-[#e05841] hover:bg-[#c94a35]">
+                    <Plus className="w-4 h-4 mr-2" />Create Code
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                {data!.recentReferrals.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">No referrals yet</p>
+                {promoCodes?.length ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {promoCodes.map((promo) => (
+                      <div key={promo.id} className="p-4 bg-gray-700/50 rounded-xl">
+                        <div className="flex items-center justify-between mb-3">
+                          <code className="text-xl font-bold text-[#e05841]">{promo.code}</code>
+                          <Badge className={promo.isActive ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                            {promo.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-400">Discount</span>
+                            <span className="text-white">
+                              {promo.discountType === 'percentage' ? `${promo.discountValue}%` : formatCurrency(promo.discountValue)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-400">Used</span>
+                            <span className="text-white">
+                              {promo.usedCount} / {promo.maxUses || '∞'}
+                            </span>
+                          </div>
+                          {promo.validUntil && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-gray-400">Expires</span>
+                              <span className="text-white">
+                                {new Date(promo.validUntil).toLocaleDateString()}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full mt-3 border-gray-600"
+                          onClick={() => copyToClipboard(promo.code, `promo-${promo.id}`)}
+                        >
+                          {copied === `promo-${promo.id}` ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                          Copy Code
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
+                  <div className="text-center py-12">
+                    <Tag className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-400 mb-4">No promo codes yet</p>
+                    <Button onClick={() => setShowCreatePromo(true)} className="bg-[#e05841] hover:bg-[#c94a35]">
+                      Create Your First Code
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          <TabsContent value="network">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <Card className="bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">Network Stats</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="p-4 bg-gray-700/50 rounded-lg">
+                    <p className="text-gray-400 text-sm">Sub-Affiliates</p>
+                    <p className="text-2xl font-bold text-white">{dashboard.networkStats?.totalSubAffiliates || 0}</p>
+                    <p className="text-green-400 text-sm">{dashboard.networkStats?.activeSubAffiliates || 0} active</p>
+                  </div>
+                  <div className="p-4 bg-gray-700/50 rounded-lg">
+                    <p className="text-gray-400 text-sm">Network Earnings</p>
+                    <p className="text-2xl font-bold text-white">{formatCurrency(dashboard.networkStats?.networkEarnings || 0)}</p>
+                    <p className="text-gray-400 text-sm">{dashboard.tier.secondTierRate}% of sub-affiliate earnings</p>
+                  </div>
+                  <div className="p-4 bg-gradient-to-r from-[#e05841]/20 to-purple-500/20 rounded-lg border border-[#e05841]/30">
+                    <p className="text-white font-medium mb-2">Grow Your Network</p>
+                    <p className="text-gray-400 text-sm mb-3">
+                      Recruit other affiliates and earn {dashboard.tier.secondTierRate}% of their commissions!
+                    </p>
+                    <Button
+                      size="sm"
+                      className="bg-[#e05841] hover:bg-[#c94a35]"
+                      onClick={() => copyToClipboard(
+                        `${window.location.origin}/affiliate?ref=${dashboard.affiliate.affiliateCode}`,
+                        "network-link"
+                      )}
+                    >
+                      {copied === "network-link" ? <Check className="w-4 h-4 mr-2" /> : <Share2 className="w-4 h-4 mr-2" />}
+                      Copy Recruitment Link
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="lg:col-span-2 bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">Network Tree</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Your affiliate network hierarchy
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {network?.length ? (
+                    <ScrollArea className="h-80">
+                      <div className="space-y-3">
+                        {network.map((member) => (
+                          <div key={member.id} className="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-gray-600 rounded-full flex items-center justify-center">
+                                <Users className="w-5 h-5 text-gray-400" />
+                              </div>
+                              <div>
+                                <p className="text-white font-medium">{member.username}</p>
+                                <p className="text-gray-400 text-sm">{member.affiliateCode}</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-white">{member.referrals} referrals</p>
+                              <p className="text-green-400 text-sm">{formatCurrency(member.earnings)} earned</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  ) : (
+                    <div className="text-center py-12">
+                      <Network className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                      <p className="text-gray-400 mb-2">No sub-affiliates yet</p>
+                      <p className="text-gray-500 text-sm">Share your recruitment link to grow your network</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="leaderboard">
+            <Card className="bg-gray-800/50 border-gray-700">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-white">Top Affiliates</CardTitle>
+                    <CardDescription className="text-gray-400">
+                      This month's top performers
+                    </CardDescription>
+                  </div>
+                  <Badge className="bg-[#e05841]/20 text-[#e05841]">
+                    <Trophy className="w-4 h-4 mr-1" />
+                    Monthly Contest
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {leaderboard?.length ? (
                   <div className="space-y-3">
-                    {data!.recentReferrals.map((referral) => (
-                      <div key={referral.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
-                            <Users className="w-5 h-5 text-gray-500" />
+                    {leaderboard.map((entry) => (
+                      <div 
+                        key={entry.affiliateCode}
+                        className={`flex items-center justify-between p-4 rounded-xl ${
+                          entry.isCurrentUser 
+                            ? 'bg-[#e05841]/20 border border-[#e05841]/50' 
+                            : 'bg-gray-700/50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg ${
+                            entry.rank === 1 ? 'bg-yellow-500 text-yellow-900' :
+                            entry.rank === 2 ? 'bg-gray-300 text-gray-700' :
+                            entry.rank === 3 ? 'bg-amber-600 text-white' :
+                            'bg-gray-600 text-gray-300'
+                          }`}>
+                            {entry.rank <= 3 ? (
+                              entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉'
+                            ) : entry.rank}
                           </div>
                           <div>
-                            <p className="font-medium">{referral.username}</p>
-                            <p className="text-sm text-gray-500">
-                              {new Date(referral.createdAt).toLocaleDateString()}
+                            <p className="text-white font-medium">
+                              {entry.username}
+                              {entry.isCurrentUser && <span className="text-[#e05841] ml-2">(You)</span>}
                             </p>
+                            <p className="text-gray-400 text-sm">{entry.referrals} referrals</p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <Badge variant={referral.status === 'converted' ? 'default' : 'secondary'}>
-                            {referral.status}
-                          </Badge>
-                          <p className="text-sm text-gray-500 mt-1">
-                            LTV: {formatCurrency(referral.lifetimeValue)}
-                          </p>
+                          <p className="text-2xl font-bold text-white">{formatCurrency(entry.earnings)}</p>
+                          {entry.rank <= 3 && (
+                            <Badge className="bg-gradient-to-r from-yellow-500/20 to-amber-500/20 text-yellow-400">
+                              Top Performer
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <Trophy className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-400">Leaderboard data coming soon</p>
                   </div>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
           
-          <TabsContent value="payouts" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Payout History</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {data!.payouts.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">No payouts yet</p>
-                ) : (
-                  <div className="space-y-3">
-                    {data!.payouts.map((payout) => (
-                      <div key={payout.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                        <div>
-                          <p className="font-medium">{formatCurrency(payout.amount)}</p>
-                          <p className="text-sm text-gray-500">
-                            via {payout.method} - {new Date(payout.createdAt).toLocaleDateString()}
+          <TabsContent value="achievements">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <Card className="lg:col-span-2 bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">Your Achievements</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Unlock badges and earn bonus rewards
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {achievements?.length ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      {achievements.map((achievement) => (
+                        <div 
+                          key={achievement.id}
+                          className={`p-4 rounded-xl text-center transition-all ${
+                            achievement.unlocked
+                              ? 'bg-gradient-to-br from-[#e05841]/20 to-purple-500/20 border border-[#e05841]/30'
+                              : achievement.isSecret && !achievement.unlocked
+                              ? 'bg-gray-800/50 border border-gray-700'
+                              : 'bg-gray-700/30 border border-gray-700 opacity-60'
+                          }`}
+                        >
+                          <div className={`text-4xl mb-2 ${!achievement.unlocked && 'grayscale'}`}>
+                            {achievement.isSecret && !achievement.unlocked ? '❓' : achievement.icon}
+                          </div>
+                          <h4 className="text-white font-medium text-sm mb-1">
+                            {achievement.isSecret && !achievement.unlocked ? '???' : achievement.name}
+                          </h4>
+                          <p className="text-gray-400 text-xs mb-2">
+                            {achievement.isSecret && !achievement.unlocked 
+                              ? 'Secret achievement' 
+                              : achievement.description}
                           </p>
+                          {achievement.unlocked ? (
+                            <Badge className="bg-green-500/20 text-green-400">
+                              <CheckCircle className="w-3 h-3 mr-1" />Unlocked
+                            </Badge>
+                          ) : achievement.progress !== undefined ? (
+                            <div className="mt-2">
+                              <Progress value={achievement.progress} className="h-1" />
+                              <p className="text-gray-500 text-xs mt-1">{achievement.progress}%</p>
+                            </div>
+                          ) : (
+                            <Badge className="bg-gray-600/50 text-gray-400">
+                              <Lock className="w-3 h-3 mr-1" />Locked
+                            </Badge>
+                          )}
                         </div>
-                        <Badge variant={
-                          payout.status === 'completed' ? 'default' :
-                          payout.status === 'pending' ? 'secondary' :
-                          payout.status === 'processing' ? 'outline' :
-                          'destructive'
-                        }>
-                          {payout.status}
-                        </Badge>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12">
+                      <Award className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                      <p className="text-gray-400">Achievements coming soon</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">Progress</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="text-center p-4 bg-gray-700/50 rounded-xl">
+                    <p className="text-4xl font-bold text-[#e05841] mb-1">
+                      {achievements?.filter(a => a.unlocked).length || 0}
+                    </p>
+                    <p className="text-gray-400">Achievements Unlocked</p>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  <div className="text-center p-4 bg-gray-700/50 rounded-xl">
+                    <p className="text-4xl font-bold text-green-400 mb-1">
+                      {formatCurrency(achievements?.filter(a => a.unlocked && a.bonusAmount)
+                        .reduce((sum, a) => sum + (a.bonusAmount || 0), 0) || 0)}
+                    </p>
+                    <p className="text-gray-400">Bonus Earned</p>
+                  </div>
+                  <div className="text-center p-4 bg-gray-700/50 rounded-xl">
+                    <p className="text-4xl font-bold text-purple-400 mb-1">
+                      {achievements?.filter(a => a.unlocked)
+                        .reduce((sum, a) => sum + a.xpReward, 0) || 0}
+                    </p>
+                    <p className="text-gray-400">XP Earned</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="developer">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-white">API Keys</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Programmatic access to your affiliate data
+                      </CardDescription>
+                    </div>
+                    <Button onClick={() => setShowCreateApiKey(true)} size="sm" className="bg-[#e05841] hover:bg-[#c94a35]">
+                      <Plus className="w-4 h-4 mr-2" />Create Key
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {apiKeys?.length ? (
+                    <div className="space-y-3">
+                      {apiKeys.map((key: any) => (
+                        <div key={key.id} className="p-3 bg-gray-700/50 rounded-lg flex items-center justify-between">
+                          <div>
+                            <p className="text-white font-medium">{key.name}</p>
+                            <code className="text-gray-400 text-sm">{key.keyPrefix}...</code>
+                          </div>
+                          <Badge className={key.isActive ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                            {key.isActive ? "Active" : "Revoked"}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <Code className="w-10 h-10 text-gray-600 mx-auto mb-2" />
+                      <p className="text-gray-400 text-sm">No API keys yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-white">Webhooks</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Get notified of events in real-time
+                      </CardDescription>
+                    </div>
+                    <Button onClick={() => setShowCreateWebhook(true)} size="sm" className="bg-[#e05841] hover:bg-[#c94a35]">
+                      <Plus className="w-4 h-4 mr-2" />Add Webhook
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {webhooks?.length ? (
+                    <div className="space-y-3">
+                      {webhooks.map((webhook: any) => (
+                        <div key={webhook.id} className="p-3 bg-gray-700/50 rounded-lg">
+                          <div className="flex items-center justify-between mb-2">
+                            <code className="text-gray-300 text-sm truncate max-w-[200px]">{webhook.url}</code>
+                            <Badge className={webhook.isActive ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
+                              {webhook.isActive ? "Active" : "Failed"}
+                            </Badge>
+                          </div>
+                          <div className="flex gap-1">
+                            {webhook.events?.map((event: string) => (
+                              <Badge key={event} variant="outline" className="text-xs border-gray-600 text-gray-400">
+                                {event}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <Webhook className="w-10 h-10 text-gray-600 mx-auto mb-2" />
+                      <p className="text-gray-400 text-sm">No webhooks configured</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="lg:col-span-2 bg-gray-800/50 border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-white">API Documentation</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-gray-700/50 rounded-lg">
+                      <h4 className="text-white font-medium mb-2">GET /api/affiliate/stats</h4>
+                      <p className="text-gray-400 text-sm">Fetch your affiliate statistics and earnings</p>
+                    </div>
+                    <div className="p-4 bg-gray-700/50 rounded-lg">
+                      <h4 className="text-white font-medium mb-2">GET /api/affiliate/referrals</h4>
+                      <p className="text-gray-400 text-sm">List all your referrals with details</p>
+                    </div>
+                    <div className="p-4 bg-gray-700/50 rounded-lg">
+                      <h4 className="text-white font-medium mb-2">GET /api/affiliate/commissions</h4>
+                      <p className="text-gray-400 text-sm">View commission history and pending payments</p>
+                    </div>
+                    <div className="p-4 bg-gray-700/50 rounded-lg">
+                      <h4 className="text-white font-medium mb-2">POST /api/affiliate/links</h4>
+                      <p className="text-gray-400 text-sm">Create new tracking links programmatically</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" className="mt-4 border-gray-600 text-gray-300">
+                    <FileText className="w-4 h-4 mr-2" />View Full Documentation
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
+      
+      <Dialog open={showCreateLink} onOpenChange={setShowCreateLink}>
+        <DialogContent className="bg-gray-800 border-gray-700">
+          <DialogHeader>
+            <DialogTitle className="text-white">Create Referral Link</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-gray-300">Link Name</Label>
+              <Input
+                placeholder="e.g., Instagram Bio"
+                value={newLink.name}
+                onChange={(e) => setNewLink({ ...newLink, name: e.target.value })}
+                className="bg-gray-700 border-gray-600 text-white"
+              />
+            </div>
+            <div>
+              <Label className="text-gray-300">Destination URL</Label>
+              <Input
+                placeholder="https://tequilahighclub.com/premium"
+                value={newLink.destinationUrl}
+                onChange={(e) => setNewLink({ ...newLink, destinationUrl: e.target.value })}
+                className="bg-gray-700 border-gray-600 text-white"
+              />
+            </div>
+            <Button 
+              className="w-full bg-[#e05841] hover:bg-[#c94a35]"
+              onClick={() => createLinkMutation.mutate(newLink)}
+              disabled={createLinkMutation.isPending}
+            >
+              Create Link
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={showCreatePromo} onOpenChange={setShowCreatePromo}>
+        <DialogContent className="bg-gray-800 border-gray-700">
+          <DialogHeader>
+            <DialogTitle className="text-white">Create Promo Code</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-gray-300">Promo Code</Label>
+              <Input
+                placeholder="e.g., JOHN20"
+                value={newPromo.code}
+                onChange={(e) => setNewPromo({ ...newPromo, code: e.target.value.toUpperCase() })}
+                className="bg-gray-700 border-gray-600 text-white uppercase"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label className="text-gray-300">Discount Type</Label>
+                <Select 
+                  value={newPromo.discountType}
+                  onValueChange={(v) => setNewPromo({ ...newPromo, discountType: v })}
+                >
+                  <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="percentage">Percentage</SelectItem>
+                    <SelectItem value="fixed">Fixed Amount</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-gray-300">
+                  {newPromo.discountType === 'percentage' ? 'Discount %' : 'Amount ($)'}
+                </Label>
+                <Input
+                  type="number"
+                  value={newPromo.discountValue}
+                  onChange={(e) => setNewPromo({ ...newPromo, discountValue: parseInt(e.target.value) })}
+                  className="bg-gray-700 border-gray-600 text-white"
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-gray-300">Max Uses (optional)</Label>
+              <Input
+                type="number"
+                placeholder="Unlimited"
+                value={newPromo.maxUses || ""}
+                onChange={(e) => setNewPromo({ ...newPromo, maxUses: parseInt(e.target.value) || 0 })}
+                className="bg-gray-700 border-gray-600 text-white"
+              />
+            </div>
+            <Button 
+              className="w-full bg-[#e05841] hover:bg-[#c94a35]"
+              onClick={() => createPromoMutation.mutate(newPromo)}
+              disabled={createPromoMutation.isPending}
+            >
+              Create Promo Code
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={showCreateWebhook} onOpenChange={setShowCreateWebhook}>
+        <DialogContent className="bg-gray-800 border-gray-700">
+          <DialogHeader>
+            <DialogTitle className="text-white">Add Webhook</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-gray-300">Webhook URL</Label>
+              <Input
+                placeholder="https://your-server.com/webhook"
+                value={newWebhook.url}
+                onChange={(e) => setNewWebhook({ ...newWebhook, url: e.target.value })}
+                className="bg-gray-700 border-gray-600 text-white"
+              />
+            </div>
+            <div>
+              <Label className="text-gray-300">Events</Label>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {['click', 'conversion', 'commission', 'payout'].map((event) => (
+                  <Badge
+                    key={event}
+                    className={`cursor-pointer ${
+                      newWebhook.events.includes(event)
+                        ? 'bg-[#e05841] text-white'
+                        : 'bg-gray-700 text-gray-400'
+                    }`}
+                    onClick={() => {
+                      const events = newWebhook.events.includes(event)
+                        ? newWebhook.events.filter(e => e !== event)
+                        : [...newWebhook.events, event];
+                      setNewWebhook({ ...newWebhook, events });
+                    }}
+                  >
+                    {event}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <Button 
+              className="w-full bg-[#e05841] hover:bg-[#c94a35]"
+              onClick={() => createWebhookMutation.mutate(newWebhook)}
+              disabled={createWebhookMutation.isPending}
+            >
+              Add Webhook
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={showDispute} onOpenChange={setShowDispute}>
+        <DialogContent className="bg-gray-800 border-gray-700">
+          <DialogHeader>
+            <DialogTitle className="text-white">Submit Dispute</DialogTitle>
+            <DialogDescription className="text-gray-400">
+              Report an issue with your commissions or payouts
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-gray-300">Issue Type</Label>
+              <Select 
+                value={disputeForm.type}
+                onValueChange={(v) => setDisputeForm({ ...disputeForm, type: v })}
+              >
+                <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+                  <SelectValue placeholder="Select issue type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="missing_commission">Missing Commission</SelectItem>
+                  <SelectItem value="incorrect_amount">Incorrect Amount</SelectItem>
+                  <SelectItem value="delayed_payout">Delayed Payout</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-gray-300">Description</Label>
+              <Textarea
+                placeholder="Describe the issue in detail..."
+                value={disputeForm.description}
+                onChange={(e) => setDisputeForm({ ...disputeForm, description: e.target.value })}
+                className="bg-gray-700 border-gray-600 text-white min-h-[100px]"
+              />
+            </div>
+            <Button 
+              className="w-full bg-[#e05841] hover:bg-[#c94a35]"
+              onClick={() => submitDisputeMutation.mutate(disputeForm)}
+              disabled={submitDisputeMutation.isPending}
+            >
+              Submit Dispute
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

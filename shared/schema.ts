@@ -2682,6 +2682,122 @@ export const affiliateBonusClaims = pgTable("affiliate_bonus_claims", {
   affiliateBonusUnique: unique().on(table.affiliateId, table.bonusId),
 }));
 
+// Promo codes for affiliates (custom discount codes)
+export const affiliatePromoCodes = pgTable("affiliate_promo_codes", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  code: text("code").notNull().unique(), // e.g., "JOHN20" for 20% off
+  discountType: text("discount_type").notNull().default("percentage"), // 'percentage', 'fixed'
+  discountValue: integer("discount_value").notNull(), // percentage or cents
+  maxUses: integer("max_uses"), // null = unlimited
+  usedCount: integer("used_count").notNull().default(0),
+  minPurchase: integer("min_purchase"), // minimum purchase in cents
+  validFrom: timestamp("valid_from"),
+  validUntil: timestamp("valid_until"),
+  applicableProducts: text("applicable_products").array(), // product IDs or 'all'
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Affiliate achievements/badges
+export const affiliateAchievements = pgTable("affiliate_achievements", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(), // emoji or icon name
+  category: text("category").notNull(), // 'milestone', 'engagement', 'streak', 'special'
+  requirement: jsonb("requirement").notNull(), // e.g., { type: 'referrals', count: 100 }
+  xpReward: integer("xp_reward").notNull().default(0),
+  bonusAmount: integer("bonus_amount"), // cents
+  badgeColor: text("badge_color").default("#e05841"),
+  isSecret: boolean("is_secret").notNull().default(false), // hidden until unlocked
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Affiliate achievement unlocks
+export const affiliateAchievementUnlocks = pgTable("affiliate_achievement_unlocks", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  achievementId: integer("achievement_id").notNull().references(() => affiliateAchievements.id),
+  unlockedAt: timestamp("unlocked_at").defaultNow(),
+  notified: boolean("notified").notNull().default(false),
+}, (table) => ({
+  affiliateAchievementUnique: unique().on(table.affiliateId, table.achievementId),
+}));
+
+// Affiliate webhooks for power users
+export const affiliateWebhooks = pgTable("affiliate_webhooks", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  url: text("url").notNull(),
+  secret: text("secret").notNull(), // for signature verification
+  events: text("events").array().notNull(), // ['click', 'conversion', 'commission', 'payout']
+  isActive: boolean("is_active").notNull().default(true),
+  failureCount: integer("failure_count").notNull().default(0),
+  lastTriggeredAt: timestamp("last_triggered_at"),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Commission disputes
+export const affiliateDisputes = pgTable("affiliate_disputes", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  commissionId: integer("commission_id").references(() => affiliateCommissions.id),
+  type: text("type").notNull(), // 'missing_commission', 'incorrect_amount', 'delayed_payout', 'other'
+  description: text("description").notNull(),
+  evidence: jsonb("evidence"), // screenshots, transaction IDs, etc.
+  status: text("status").notNull().default("open"), // 'open', 'investigating', 'resolved', 'rejected'
+  resolution: text("resolution"),
+  resolvedBy: integer("resolved_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Daily analytics snapshots for performance tracking
+export const affiliateAnalytics = pgTable("affiliate_analytics", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  date: date("date").notNull(),
+  clicks: integer("clicks").notNull().default(0),
+  uniqueVisitors: integer("unique_visitors").notNull().default(0),
+  signups: integer("signups").notNull().default(0),
+  conversions: integer("conversions").notNull().default(0),
+  revenue: integer("revenue").notNull().default(0), // cents
+  commissions: integer("commissions").notNull().default(0), // cents
+  conversionRate: real("conversion_rate").notNull().default(0),
+  avgOrderValue: integer("avg_order_value").notNull().default(0),
+  topReferrer: text("top_referrer"), // top traffic source
+  topProduct: text("top_product"), // best selling product
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  affiliateDateUnique: unique().on(table.affiliateId, table.date),
+}));
+
+// Affiliate currency preferences
+export const affiliateCurrencies = pgTable("affiliate_currencies", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id).unique(),
+  preferredCurrency: text("preferred_currency").notNull().default("USD"),
+  payoutCurrency: text("payout_currency").notNull().default("USD"),
+  autoConvert: boolean("auto_convert").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Affiliate API keys for programmatic access
+export const affiliateApiKeys = pgTable("affiliate_api_keys", {
+  id: serial("id").primaryKey(),
+  affiliateId: integer("affiliate_id").notNull().references(() => affiliates.id),
+  name: text("name").notNull(),
+  keyHash: text("key_hash").notNull(), // hashed API key
+  keyPrefix: text("key_prefix").notNull(), // first 8 chars for identification
+  permissions: text("permissions").array().notNull(), // ['read', 'write', 'webhooks']
+  lastUsedAt: timestamp("last_used_at"),
+  expiresAt: timestamp("expires_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas for affiliate tables
 export const insertAffiliateTierSchema = createInsertSchema(affiliateTiers).omit({ id: true, createdAt: true });
 export const insertAffiliateSchema = createInsertSchema(affiliates).omit({ id: true, createdAt: true, updatedAt: true });
@@ -2718,6 +2834,34 @@ export type AffiliateBonus = typeof affiliateBonuses.$inferSelect;
 export type InsertAffiliateBonus = z.infer<typeof insertAffiliateBonusSchema>;
 export type AffiliateBonusClaim = typeof affiliateBonusClaims.$inferSelect;
 export type InsertAffiliateBonusClaim = z.infer<typeof insertAffiliateBonusClaimSchema>;
+
+// Insert schemas for new affiliate tables
+export const insertAffiliatePromoCodeSchema = createInsertSchema(affiliatePromoCodes).omit({ id: true, createdAt: true });
+export const insertAffiliateAchievementSchema = createInsertSchema(affiliateAchievements).omit({ id: true, createdAt: true });
+export const insertAffiliateAchievementUnlockSchema = createInsertSchema(affiliateAchievementUnlocks).omit({ id: true, unlockedAt: true });
+export const insertAffiliateWebhookSchema = createInsertSchema(affiliateWebhooks).omit({ id: true, createdAt: true });
+export const insertAffiliateDisputeSchema = createInsertSchema(affiliateDisputes).omit({ id: true, createdAt: true });
+export const insertAffiliateAnalyticsSchema = createInsertSchema(affiliateAnalytics).omit({ id: true, createdAt: true });
+export const insertAffiliateCurrencySchema = createInsertSchema(affiliateCurrencies).omit({ id: true, createdAt: true });
+export const insertAffiliateApiKeySchema = createInsertSchema(affiliateApiKeys).omit({ id: true, createdAt: true });
+
+// Types for new affiliate tables
+export type AffiliatePromoCode = typeof affiliatePromoCodes.$inferSelect;
+export type InsertAffiliatePromoCode = z.infer<typeof insertAffiliatePromoCodeSchema>;
+export type AffiliateAchievement = typeof affiliateAchievements.$inferSelect;
+export type InsertAffiliateAchievement = z.infer<typeof insertAffiliateAchievementSchema>;
+export type AffiliateAchievementUnlock = typeof affiliateAchievementUnlocks.$inferSelect;
+export type InsertAffiliateAchievementUnlock = z.infer<typeof insertAffiliateAchievementUnlockSchema>;
+export type AffiliateWebhook = typeof affiliateWebhooks.$inferSelect;
+export type InsertAffiliateWebhook = z.infer<typeof insertAffiliateWebhookSchema>;
+export type AffiliateDispute = typeof affiliateDisputes.$inferSelect;
+export type InsertAffiliateDispute = z.infer<typeof insertAffiliateDisputeSchema>;
+export type AffiliateAnalyticsEntry = typeof affiliateAnalytics.$inferSelect;
+export type InsertAffiliateAnalyticsEntry = z.infer<typeof insertAffiliateAnalyticsSchema>;
+export type AffiliateCurrency = typeof affiliateCurrencies.$inferSelect;
+export type InsertAffiliateCurrency = z.infer<typeof insertAffiliateCurrencySchema>;
+export type AffiliateApiKey = typeof affiliateApiKeys.$inferSelect;
+export type InsertAffiliateApiKey = z.infer<typeof insertAffiliateApiKeySchema>;
 
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";

@@ -12,6 +12,14 @@ import {
   affiliateLeaderboards,
   affiliateBonuses,
   affiliateBonusClaims,
+  affiliatePromoCodes,
+  affiliateAchievements,
+  affiliateAchievementUnlocks,
+  affiliateWebhooks,
+  affiliateDisputes,
+  affiliateAnalytics,
+  affiliateCurrencies,
+  affiliateApiKeys,
   users
 } from "@shared/schema";
 import { eq, desc, and, gte, lte, sql, count, sum } from "drizzle-orm";
@@ -1057,6 +1065,688 @@ router.post("/admin/assets", async (req: Request, res: Response) => {
   } catch (error) {
     console.error("Create asset error:", error);
     res.status(500).json({ error: "Failed to create asset" });
+  }
+});
+
+// ========================================
+// PROMO CODES
+// ========================================
+
+// Get affiliate's promo codes
+router.get("/promo-codes", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const codes = await db
+      .select()
+      .from(affiliatePromoCodes)
+      .where(eq(affiliatePromoCodes.affiliateId, affiliate.id))
+      .orderBy(desc(affiliatePromoCodes.createdAt));
+    
+    res.json(codes);
+  } catch (error) {
+    console.error("Get promo codes error:", error);
+    res.status(500).json({ error: "Failed to get promo codes" });
+  }
+});
+
+// Create promo code
+router.post("/promo-codes", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate || affiliate.status !== "active") {
+      return res.status(403).json({ error: "Active affiliate account required" });
+    }
+    
+    const { code, discountType, discountValue, maxUses, validUntil } = req.body;
+    
+    const [promoCode] = await db
+      .insert(affiliatePromoCodes)
+      .values({
+        affiliateId: affiliate.id,
+        code: code.toUpperCase(),
+        discountType: discountType || "percentage",
+        discountValue,
+        maxUses,
+        validUntil: validUntil ? new Date(validUntil) : null,
+      })
+      .returning();
+    
+    res.status(201).json(promoCode);
+  } catch (error: any) {
+    if (error.code === '23505') {
+      return res.status(400).json({ error: "Promo code already exists" });
+    }
+    console.error("Create promo code error:", error);
+    res.status(500).json({ error: "Failed to create promo code" });
+  }
+});
+
+// ========================================
+// ACHIEVEMENTS
+// ========================================
+
+// Get all achievements with unlock status
+router.get("/achievements", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const allAchievements = await db.select().from(affiliateAchievements);
+    const unlocked = await db
+      .select()
+      .from(affiliateAchievementUnlocks)
+      .where(eq(affiliateAchievementUnlocks.affiliateId, affiliate.id));
+    
+    const unlockedIds = new Set(unlocked.map(u => u.achievementId));
+    
+    const result = allAchievements.map(achievement => ({
+      ...achievement,
+      unlocked: unlockedIds.has(achievement.id),
+      unlockedAt: unlocked.find(u => u.achievementId === achievement.id)?.unlockedAt,
+    }));
+    
+    res.json(result);
+  } catch (error) {
+    console.error("Get achievements error:", error);
+    res.status(500).json({ error: "Failed to get achievements" });
+  }
+});
+
+// ========================================
+// LEADERBOARD
+// ========================================
+
+// Get affiliate leaderboard
+router.get("/leaderboard", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    
+    const topAffiliates = await db
+      .select({
+        affiliateCode: affiliates.affiliateCode,
+        totalEarnings: affiliates.totalEarnings,
+        totalReferrals: affiliates.totalReferrals,
+        userId: affiliates.userId,
+      })
+      .from(affiliates)
+      .where(eq(affiliates.status, "active"))
+      .orderBy(desc(affiliates.totalEarnings))
+      .limit(20);
+    
+    const userIds = topAffiliates.map(a => a.userId);
+    const userDetails = await db
+      .select({ id: users.id, username: users.username, avatar: users.avatar })
+      .from(users)
+      .where(sql`${users.id} = ANY(${userIds})`);
+    
+    const userMap = new Map(userDetails.map(u => [u.id, u]));
+    
+    const leaderboard = topAffiliates.map((a, i) => {
+      const user = userMap.get(a.userId);
+      return {
+        rank: i + 1,
+        affiliateCode: a.affiliateCode,
+        username: user?.username || "Anonymous",
+        avatar: user?.avatar,
+        earnings: a.totalEarnings,
+        referrals: a.totalReferrals,
+        isCurrentUser: userId ? a.userId === userId : false,
+      };
+    });
+    
+    res.json(leaderboard);
+  } catch (error) {
+    console.error("Get leaderboard error:", error);
+    res.status(500).json({ error: "Failed to get leaderboard" });
+  }
+});
+
+// ========================================
+// NETWORK (Sub-affiliates)
+// ========================================
+
+// Get affiliate network (sub-affiliates)
+router.get("/network", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const subAffiliates = await db
+      .select({
+        id: affiliates.id,
+        affiliateCode: affiliates.affiliateCode,
+        userId: affiliates.userId,
+        status: affiliates.status,
+        totalReferrals: affiliates.totalReferrals,
+        totalEarnings: affiliates.totalEarnings,
+        createdAt: affiliates.createdAt,
+      })
+      .from(affiliates)
+      .where(eq(affiliates.parentAffiliateId, affiliate.id));
+    
+    const userIds = subAffiliates.map(a => a.userId);
+    const userDetails = userIds.length > 0 
+      ? await db.select({ id: users.id, username: users.username }).from(users).where(sql`${users.id} = ANY(${userIds})`)
+      : [];
+    
+    const userMap = new Map(userDetails.map(u => [u.id, u]));
+    
+    const network = subAffiliates.map(sub => ({
+      ...sub,
+      username: userMap.get(sub.userId)?.username || "Unknown",
+      tier: "starter",
+      joinedAt: sub.createdAt,
+      earnings: sub.totalEarnings,
+      referrals: sub.totalReferrals,
+    }));
+    
+    res.json(network);
+  } catch (error) {
+    console.error("Get network error:", error);
+    res.status(500).json({ error: "Failed to get network" });
+  }
+});
+
+// ========================================
+// ANALYTICS
+// ========================================
+
+// Get affiliate analytics
+router.get("/analytics", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const { range = "30d" } = req.query;
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    // Calculate date range
+    let days = 30;
+    if (range === "7d") days = 7;
+    else if (range === "90d") days = 90;
+    else if (range === "1y") days = 365;
+    
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    
+    // Get analytics data
+    const analyticsData = await db
+      .select()
+      .from(affiliateAnalytics)
+      .where(and(
+        eq(affiliateAnalytics.affiliateId, affiliate.id),
+        gte(affiliateAnalytics.date, startDate.toISOString().split('T')[0])
+      ))
+      .orderBy(affiliateAnalytics.date);
+    
+    // Get click data for the period
+    const clickData = await db
+      .select({ count: count() })
+      .from(affiliateClicks)
+      .where(and(
+        eq(affiliateClicks.affiliateId, affiliate.id),
+        gte(affiliateClicks.createdAt, startDate)
+      ));
+    
+    // Get conversion data
+    const conversionData = await db
+      .select({ count: count() })
+      .from(affiliateReferrals)
+      .where(and(
+        eq(affiliateReferrals.affiliateId, affiliate.id),
+        gte(affiliateReferrals.createdAt, startDate)
+      ));
+    
+    const totalClicks = clickData[0]?.count || 0;
+    const totalConversions = conversionData[0]?.count || 0;
+    
+    res.json({
+      daily: analyticsData.map(d => ({
+        date: d.date,
+        clicks: d.clicks,
+        conversions: d.conversions,
+        revenue: d.revenue,
+        commissions: d.commissions,
+      })),
+      summary: {
+        totalClicks,
+        totalConversions,
+        totalRevenue: affiliate.totalEarnings,
+        avgConversionRate: totalClicks > 0 ? (totalConversions / totalClicks) * 100 : 0,
+        bestDay: analyticsData.length > 0 
+          ? analyticsData.reduce((best, d) => d.commissions > best.commissions ? d : best).date 
+          : null,
+        topProduct: "Premium Subscription",
+      }
+    });
+  } catch (error) {
+    console.error("Get analytics error:", error);
+    res.status(500).json({ error: "Failed to get analytics" });
+  }
+});
+
+// ========================================
+// WEBHOOKS
+// ========================================
+
+// Get affiliate webhooks
+router.get("/webhooks", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const hooks = await db
+      .select({
+        id: affiliateWebhooks.id,
+        url: affiliateWebhooks.url,
+        events: affiliateWebhooks.events,
+        isActive: affiliateWebhooks.isActive,
+        lastTriggeredAt: affiliateWebhooks.lastTriggeredAt,
+        failureCount: affiliateWebhooks.failureCount,
+      })
+      .from(affiliateWebhooks)
+      .where(eq(affiliateWebhooks.affiliateId, affiliate.id));
+    
+    res.json(hooks);
+  } catch (error) {
+    console.error("Get webhooks error:", error);
+    res.status(500).json({ error: "Failed to get webhooks" });
+  }
+});
+
+// Create webhook
+router.post("/webhooks", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate || affiliate.status !== "active") {
+      return res.status(403).json({ error: "Active affiliate account required" });
+    }
+    
+    const { url, events } = req.body;
+    const secret = crypto.randomBytes(32).toString('hex');
+    
+    const [webhook] = await db
+      .insert(affiliateWebhooks)
+      .values({
+        affiliateId: affiliate.id,
+        url,
+        secret,
+        events: events || ["conversion"],
+      })
+      .returning();
+    
+    res.status(201).json({ ...webhook, secret });
+  } catch (error) {
+    console.error("Create webhook error:", error);
+    res.status(500).json({ error: "Failed to create webhook" });
+  }
+});
+
+// ========================================
+// API KEYS
+// ========================================
+
+// Get API keys
+router.get("/api-keys", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const keys = await db
+      .select({
+        id: affiliateApiKeys.id,
+        name: affiliateApiKeys.name,
+        keyPrefix: affiliateApiKeys.keyPrefix,
+        permissions: affiliateApiKeys.permissions,
+        isActive: affiliateApiKeys.isActive,
+        lastUsedAt: affiliateApiKeys.lastUsedAt,
+        createdAt: affiliateApiKeys.createdAt,
+      })
+      .from(affiliateApiKeys)
+      .where(eq(affiliateApiKeys.affiliateId, affiliate.id));
+    
+    res.json(keys);
+  } catch (error) {
+    console.error("Get API keys error:", error);
+    res.status(500).json({ error: "Failed to get API keys" });
+  }
+});
+
+// Create API key
+router.post("/api-keys", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate || affiliate.status !== "active") {
+      return res.status(403).json({ error: "Active affiliate account required" });
+    }
+    
+    const { name, permissions } = req.body;
+    const rawKey = `thc_aff_${crypto.randomBytes(24).toString('hex')}`;
+    const keyHash = crypto.createHash('sha256').update(rawKey).digest('hex');
+    const keyPrefix = rawKey.slice(0, 12);
+    
+    const [apiKey] = await db
+      .insert(affiliateApiKeys)
+      .values({
+        affiliateId: affiliate.id,
+        name: name || "API Key",
+        keyHash,
+        keyPrefix,
+        permissions: permissions || ["read"],
+      })
+      .returning();
+    
+    // Return the raw key only once (won't be stored or shown again)
+    res.status(201).json({ 
+      id: apiKey.id,
+      name: apiKey.name,
+      key: rawKey,
+      keyPrefix,
+      permissions: apiKey.permissions,
+    });
+  } catch (error) {
+    console.error("Create API key error:", error);
+    res.status(500).json({ error: "Failed to create API key" });
+  }
+});
+
+// ========================================
+// DISPUTES
+// ========================================
+
+// Get disputes
+router.get("/disputes", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const disputes = await db
+      .select()
+      .from(affiliateDisputes)
+      .where(eq(affiliateDisputes.affiliateId, affiliate.id))
+      .orderBy(desc(affiliateDisputes.createdAt));
+    
+    res.json(disputes);
+  } catch (error) {
+    console.error("Get disputes error:", error);
+    res.status(500).json({ error: "Failed to get disputes" });
+  }
+});
+
+// Submit dispute
+router.post("/disputes", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const { type, description, commissionId, evidence } = req.body;
+    
+    const [dispute] = await db
+      .insert(affiliateDisputes)
+      .values({
+        affiliateId: affiliate.id,
+        type,
+        description,
+        commissionId,
+        evidence,
+      })
+      .returning();
+    
+    res.status(201).json(dispute);
+  } catch (error) {
+    console.error("Submit dispute error:", error);
+    res.status(500).json({ error: "Failed to submit dispute" });
+  }
+});
+
+// ========================================
+// CURRENCY PREFERENCES
+// ========================================
+
+// Get currency preferences
+router.get("/currency", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const [currency] = await db
+      .select()
+      .from(affiliateCurrencies)
+      .where(eq(affiliateCurrencies.affiliateId, affiliate.id))
+      .limit(1);
+    
+    res.json(currency || { preferredCurrency: "USD", payoutCurrency: "USD", autoConvert: true });
+  } catch (error) {
+    console.error("Get currency error:", error);
+    res.status(500).json({ error: "Failed to get currency preferences" });
+  }
+});
+
+// Update currency preferences
+router.put("/currency", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+    
+    const [affiliate] = await db
+      .select()
+      .from(affiliates)
+      .where(eq(affiliates.userId, userId))
+      .limit(1);
+    
+    if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
+    
+    const { preferredCurrency, payoutCurrency, autoConvert } = req.body;
+    
+    const [existing] = await db
+      .select()
+      .from(affiliateCurrencies)
+      .where(eq(affiliateCurrencies.affiliateId, affiliate.id))
+      .limit(1);
+    
+    if (existing) {
+      await db
+        .update(affiliateCurrencies)
+        .set({ preferredCurrency, payoutCurrency, autoConvert })
+        .where(eq(affiliateCurrencies.affiliateId, affiliate.id));
+    } else {
+      await db.insert(affiliateCurrencies).values({
+        affiliateId: affiliate.id,
+        preferredCurrency,
+        payoutCurrency,
+        autoConvert,
+      });
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Update currency error:", error);
+    res.status(500).json({ error: "Failed to update currency preferences" });
+  }
+});
+
+// ========================================
+// ADMIN: MANAGE DISPUTES
+// ========================================
+
+// Get all disputes (admin)
+router.get("/admin/disputes", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!user?.isAdmin) return res.status(403).json({ error: "Admin access required" });
+    
+    const { status = "all" } = req.query;
+    
+    let query = db.select().from(affiliateDisputes);
+    if (status !== "all") {
+      query = query.where(eq(affiliateDisputes.status, status as string)) as any;
+    }
+    
+    const disputes = await query.orderBy(desc(affiliateDisputes.createdAt));
+    res.json(disputes);
+  } catch (error) {
+    console.error("Admin get disputes error:", error);
+    res.status(500).json({ error: "Failed to get disputes" });
+  }
+});
+
+// Resolve dispute (admin)
+router.patch("/admin/disputes/:id/resolve", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!user?.isAdmin) return res.status(403).json({ error: "Admin access required" });
+    
+    const { id } = req.params;
+    const { status, resolution } = req.body;
+    
+    await db
+      .update(affiliateDisputes)
+      .set({
+        status,
+        resolution,
+        resolvedBy: userId,
+        resolvedAt: new Date(),
+      })
+      .where(eq(affiliateDisputes.id, parseInt(id)));
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Resolve dispute error:", error);
+    res.status(500).json({ error: "Failed to resolve dispute" });
+  }
+});
+
+// ========================================
+// ADMIN: MANAGE ACHIEVEMENTS
+// ========================================
+
+// Create achievement (admin)
+router.post("/admin/achievements", async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).userId;
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!user?.isAdmin) return res.status(403).json({ error: "Admin access required" });
+    
+    const { name, description, icon, category, requirement, xpReward, bonusAmount, badgeColor, isSecret } = req.body;
+    
+    const [achievement] = await db
+      .insert(affiliateAchievements)
+      .values({
+        name,
+        description,
+        icon,
+        category,
+        requirement,
+        xpReward: xpReward || 0,
+        bonusAmount,
+        badgeColor: badgeColor || "#e05841",
+        isSecret: isSecret || false,
+      })
+      .returning();
+    
+    res.status(201).json(achievement);
+  } catch (error) {
+    console.error("Create achievement error:", error);
+    res.status(500).json({ error: "Failed to create achievement" });
   }
 });
 
