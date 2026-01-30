@@ -17,6 +17,7 @@ import { BusinessIntelligence } from "@/components/admin/business-intelligence";
 import { NotificationPanel, NotificationBell } from "@/components/admin/notification-panel";
 import { BulkActions, SelectAllCheckbox, RowCheckbox } from "@/components/admin/bulk-actions";
 import { CommandPalette } from "@/components/admin/command-palette";
+import { AffiliateManagement } from "@/components/admin/affiliate-management";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
@@ -796,6 +797,7 @@ export default function AdminDashboard() {
           <NavItem id="events" label="Events" icon={Calendar} />
           <NavItem id="transactions" label="Transactions" icon={CreditCard} />
           <NavItem id="advertising" label="Advertising" icon={Megaphone} />
+          <NavItem id="affiliates" label="Affiliates" icon={Target} />
           
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Enterprise</p>
           <NavItem id="team" label="Team & Roles" icon={Shield} />
@@ -2466,6 +2468,16 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
             </div>
+          </div>
+        )}
+
+        {activeTab === "affiliates" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Affiliate Program</h2>
+              <p className="text-gray-500">Manage affiliate accounts, payouts, and performance</p>
+            </div>
+            <AffiliateManagement />
           </div>
         )}
 

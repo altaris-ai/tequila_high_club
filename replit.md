@@ -39,6 +39,7 @@ The application is built as a mobile-first web application with a clear separati
 - **Shot Gift System**: Allows users to send virtual "shots" to friends redeemable at partner venues via QR codes, with Stripe integration and a revenue-sharing model.
 - **Venue Dashboard**: Provides venues with tools to manage pending shots and track revenue.
 - **Events Platform**: Features a Partiful-inspired design for displaying and managing company/brand-managed events with RSVP functionality, guest lists, and ticketing.
+- **Affiliate Marketing System**: Multi-tier commission structure (15%-30% based on tier), 2-tier referral network, recurring commissions on subscription renewals, cookie-based attribution tracking (30-120 days), and admin management with payout processing. Affiliates can access dashboard at `/affiliate`, admins manage via the Affiliates section in the admin dashboard.
 
 ### Security Infrastructure
 - **Authentication**: JWT-based with secure token verification.

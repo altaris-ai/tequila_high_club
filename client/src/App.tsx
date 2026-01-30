@@ -66,6 +66,7 @@ import Explore from "@/pages/explore";
 import Notifications from "@/pages/notifications";
 import Events from "@/pages/events";
 import EventDetail from "@/pages/event-detail";
+import AffiliateDashboard from "@/pages/affiliate-dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -116,6 +117,7 @@ function Router() {
       <Route path="/notifications" component={Notifications} />
       <Route path="/events" component={Events} />
       <Route path="/events/:id" component={EventDetail} />
+      <Route path="/affiliate" component={AffiliateDashboard} />
       <Route component={NotFound} />
     </Switch>
   );
