@@ -2863,5 +2863,149 @@ export type InsertAffiliateCurrency = z.infer<typeof insertAffiliateCurrencySche
 export type AffiliateApiKey = typeof affiliateApiKeys.$inferSelect;
 export type InsertAffiliateApiKey = z.infer<typeof insertAffiliateApiKeySchema>;
 
+// ========================================
+// CONTENT MODERATION SYSTEM
+// ========================================
+
+// Content reports from users
+export const contentReports = pgTable("content_reports", {
+  id: serial("id").primaryKey(),
+  reporterId: integer("reporter_id").notNull().references(() => users.id),
+  contentType: text("content_type").notNull(), // 'post', 'comment', 'story', 'message', 'user'
+  contentId: integer("content_id").notNull(), // ID of the reported content
+  reportedUserId: integer("reported_user_id").references(() => users.id), // User who created the content
+  reason: text("reason").notNull(), // 'illegal', 'csam', 'violence', 'hate_speech', 'harassment', 'spam', 'misinformation', 'nudity', 'other'
+  description: text("description"), // Optional details from reporter
+  status: text("status").notNull().default("pending"), // 'pending', 'reviewing', 'resolved', 'dismissed'
+  priority: text("priority").notNull().default("normal"), // 'low', 'normal', 'high', 'critical'
+  reviewedBy: integer("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  resolution: text("resolution"), // 'removed', 'warning_issued', 'no_violation', 'user_banned'
+  notes: text("notes"), // Admin notes
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Content violations (confirmed violations after review)
+export const contentViolations = pgTable("content_violations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  reportId: integer("report_id").references(() => contentReports.id),
+  contentType: text("content_type").notNull(),
+  contentId: integer("content_id").notNull(),
+  violationType: text("violation_type").notNull(), // 'illegal', 'csam', 'violence', 'hate_speech', etc.
+  severity: text("severity").notNull(), // 'minor', 'moderate', 'severe', 'critical'
+  action: text("action").notNull(), // 'warning', 'content_removed', 'temp_ban', 'permanent_ban'
+  originalContent: text("original_content"), // Snapshot of removed content
+  issuedBy: integer("issued_by").references(() => users.id),
+  appealed: boolean("appealed").notNull().default(false),
+  appealStatus: text("appeal_status"), // 'pending', 'approved', 'rejected'
+  appealReason: text("appeal_reason"),
+  appealReviewedBy: integer("appeal_reviewed_by").references(() => users.id),
+  appealReviewedAt: timestamp("appeal_reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User warnings (strike system)
+export const userWarnings = pgTable("user_warnings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  violationId: integer("violation_id").references(() => contentViolations.id),
+  warningType: text("warning_type").notNull(), // 'strike_1', 'strike_2', 'strike_3', 'final_warning'
+  reason: text("reason").notNull(),
+  expiresAt: timestamp("expires_at"), // Strikes expire after 90 days
+  issuedBy: integer("issued_by").references(() => users.id),
+  acknowledged: boolean("acknowledged").notNull().default(false),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User bans
+export const userBans = pgTable("user_bans", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  banType: text("ban_type").notNull(), // 'posting', 'commenting', 'messaging', 'full'
+  reason: text("reason").notNull(),
+  violationId: integer("violation_id").references(() => contentViolations.id),
+  duration: text("duration"), // 'temporary', 'permanent'
+  expiresAt: timestamp("expires_at"), // null for permanent bans
+  issuedBy: integer("issued_by").references(() => users.id),
+  liftedBy: integer("lifted_by").references(() => users.id),
+  liftedAt: timestamp("lifted_at"),
+  liftReason: text("lift_reason"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Automated moderation logs (AI detection)
+export const automatedModerationLogs = pgTable("automated_moderation_logs", {
+  id: serial("id").primaryKey(),
+  contentType: text("content_type").notNull(),
+  contentId: integer("content_id").notNull(),
+  userId: integer("user_id").references(() => users.id),
+  detectionType: text("detection_type").notNull(), // 'text_analysis', 'image_analysis', 'keyword_match'
+  flaggedCategories: text("flagged_categories").array(), // ['violence', 'hate', 'sexual', etc.]
+  confidenceScores: jsonb("confidence_scores"), // { 'violence': 0.95, 'hate': 0.12 }
+  action: text("action").notNull(), // 'auto_removed', 'flagged_review', 'allowed'
+  rawResponse: jsonb("raw_response"), // Full API response for debugging
+  reviewedBy: integer("reviewed_by").references(() => users.id),
+  reviewOutcome: text("review_outcome"), // 'confirmed', 'false_positive'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Banned words/phrases for keyword filtering
+export const bannedKeywords = pgTable("banned_keywords", {
+  id: serial("id").primaryKey(),
+  keyword: text("keyword").notNull(),
+  category: text("category").notNull(), // 'illegal', 'csam', 'violence', 'hate_speech', 'spam'
+  matchType: text("match_type").notNull().default("exact"), // 'exact', 'contains', 'regex'
+  severity: text("severity").notNull().default("high"), // 'low', 'medium', 'high', 'critical'
+  action: text("action").notNull().default("flag"), // 'flag', 'block', 'shadow_ban'
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Moderation queue for pending reviews
+export const moderationQueue = pgTable("moderation_queue", {
+  id: serial("id").primaryKey(),
+  contentType: text("content_type").notNull(),
+  contentId: integer("content_id").notNull(),
+  userId: integer("user_id").references(() => users.id),
+  source: text("source").notNull(), // 'user_report', 'auto_detection', 'appeal'
+  reportId: integer("report_id").references(() => contentReports.id),
+  autoModLogId: integer("auto_mod_log_id").references(() => automatedModerationLogs.id),
+  priority: text("priority").notNull().default("normal"),
+  status: text("status").notNull().default("pending"), // 'pending', 'in_review', 'completed'
+  assignedTo: integer("assigned_to").references(() => users.id),
+  assignedAt: timestamp("assigned_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for content moderation
+export const insertContentReportSchema = createInsertSchema(contentReports).omit({ id: true, createdAt: true });
+export const insertContentViolationSchema = createInsertSchema(contentViolations).omit({ id: true, createdAt: true });
+export const insertUserWarningSchema = createInsertSchema(userWarnings).omit({ id: true, createdAt: true });
+export const insertUserBanSchema = createInsertSchema(userBans).omit({ id: true, createdAt: true });
+export const insertAutomatedModerationLogSchema = createInsertSchema(automatedModerationLogs).omit({ id: true, createdAt: true });
+export const insertBannedKeywordSchema = createInsertSchema(bannedKeywords).omit({ id: true, createdAt: true });
+export const insertModerationQueueSchema = createInsertSchema(moderationQueue).omit({ id: true, createdAt: true });
+
+// Types for content moderation
+export type ContentReport = typeof contentReports.$inferSelect;
+export type InsertContentReport = z.infer<typeof insertContentReportSchema>;
+export type ContentViolation = typeof contentViolations.$inferSelect;
+export type InsertContentViolation = z.infer<typeof insertContentViolationSchema>;
+export type UserWarning = typeof userWarnings.$inferSelect;
+export type InsertUserWarning = z.infer<typeof insertUserWarningSchema>;
+export type UserBan = typeof userBans.$inferSelect;
+export type InsertUserBan = z.infer<typeof insertUserBanSchema>;
+export type AutomatedModerationLog = typeof automatedModerationLogs.$inferSelect;
+export type InsertAutomatedModerationLog = z.infer<typeof insertAutomatedModerationLogSchema>;
+export type BannedKeyword = typeof bannedKeywords.$inferSelect;
+export type InsertBannedKeyword = z.infer<typeof insertBannedKeywordSchema>;
+export type ModerationQueueItem = typeof moderationQueue.$inferSelect;
+export type InsertModerationQueueItem = z.infer<typeof insertModerationQueueSchema>;
+
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";

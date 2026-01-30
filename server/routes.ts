@@ -15,6 +15,7 @@ import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
+import moderationRoutes from "./moderation-routes";
 
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
@@ -47,6 +48,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register affiliate program routes
   app.use("/api/affiliate", affiliateRoutes);
+  
+  // Register content moderation routes
+  app.use("/api/moderation", moderationRoutes);
   
   // Check username availability
   app.get("/api/check-username", async (req, res) => {
