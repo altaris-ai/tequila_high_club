@@ -772,8 +772,8 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
-      <aside className="w-64 bg-white border-r border-gray-200 p-4 fixed h-full">
-        <div className="flex items-center gap-3 mb-8 px-4">
+      <aside className="w-64 bg-white border-r border-gray-200 fixed h-full flex flex-col">
+        <div className="flex items-center gap-3 p-4 pb-2 px-8 shrink-0">
           <div className="w-10 h-10 bg-[#e05841] rounded-xl flex items-center justify-center">
             <Wine className="w-6 h-6 text-white" />
           </div>
@@ -783,7 +783,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="space-y-1 flex-1 overflow-y-auto px-4 pb-32">
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mb-2">Main</p>
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
@@ -806,7 +806,7 @@ export default function AdminDashboard() {
           <NavItem id="settings" label="Settings" icon={Settings} />
         </nav>
 
-        <div className="absolute bottom-4 left-4 right-4">
+        <div className="shrink-0 p-4 border-t border-gray-100 bg-white">
           <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="flex items-center gap-2">
               {darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
