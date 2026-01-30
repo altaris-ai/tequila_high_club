@@ -735,14 +735,14 @@ export default function AdminDashboard() {
   };
 
   const StatCard = ({ title, value, change, icon: Icon, color }: { title: string; value: string | number; change?: number; icon: any; color: string }) => (
-    <Card className="bg-white border border-gray-100">
+    <Card className={`border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
       <CardContent className="p-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-gray-500 mb-1">{title}</p>
-            <p className="text-2xl font-bold text-gray-900">{value}</p>
+            <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{title}</p>
+            <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{value}</p>
             {change !== undefined && (
-              <div className={`flex items-center gap-1 mt-1 text-sm ${change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              <div className={`flex items-center gap-1 mt-1 text-sm ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                 {change >= 0 ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />}
                 <span>{Math.abs(change)}% from last month</span>
               </div>
@@ -762,7 +762,9 @@ export default function AdminDashboard() {
       className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
         activeTab === id 
           ? 'bg-[#e05841] text-white' 
-          : 'text-gray-600 hover:bg-gray-100'
+          : darkMode 
+            ? 'text-gray-300 hover:bg-gray-700' 
+            : 'text-gray-600 hover:bg-gray-100'
       }`}
     >
       <Icon className="w-5 h-5" />
@@ -771,15 +773,15 @@ export default function AdminDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      <aside className="w-64 bg-white border-r border-gray-200 fixed h-full flex flex-col">
+    <div className={`min-h-screen flex ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+      <aside className={`w-64 border-r fixed h-full flex flex-col ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
         <div className="flex items-center gap-3 p-4 pb-2 px-8 shrink-0">
           <div className="w-10 h-10 bg-[#e05841] rounded-xl flex items-center justify-center">
             <Wine className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-gray-900">THC Admin</h1>
-            <p className="text-xs text-gray-500">Management Portal</p>
+            <h1 className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>THC Admin</h1>
+            <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Management Portal</p>
           </div>
         </div>
 
@@ -806,9 +808,9 @@ export default function AdminDashboard() {
           <NavItem id="settings" label="Settings" icon={Settings} />
         </nav>
 
-        <div className="shrink-0 p-4 border-t border-gray-100 bg-white">
-          <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="flex items-center gap-2">
+        <div className={`shrink-0 p-4 border-t ${darkMode ? 'border-gray-700 bg-gray-800' : 'border-gray-100 bg-white'}`}>
+          <div className={`flex items-center justify-between p-3 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
+            <div className={`flex items-center gap-2 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               {darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               <span className="text-sm">Dark Mode</span>
             </div>
@@ -823,7 +825,7 @@ export default function AdminDashboard() {
 
       <main className="flex-1 ml-64">
         {/* Top Header Bar */}
-        <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-8 py-4">
+        <div className={`sticky top-0 z-40 border-b px-8 py-4 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="flex items-center justify-between">
             <div className="relative w-96">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -852,10 +854,10 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Dashboard Overview</h2>
-                <p className="text-gray-500">Welcome back! Here's what's happening.</p>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Dashboard Overview</h2>
+                <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>Welcome back! Here's what's happening.</p>
               </div>
-              <Button variant="outline" className="gap-2" onClick={handleRefresh} disabled={isRefreshing}>
+              <Button variant="outline" className={`gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} onClick={handleRefresh} disabled={isRefreshing}>
                 <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                 {isRefreshing ? 'Refreshing...' : 'Refresh'}
               </Button>
@@ -893,61 +895,61 @@ export default function AdminDashboard() {
             </div>
 
             <div className="grid grid-cols-3 gap-4">
-              <Card className="bg-white">
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
                 <CardHeader>
-                  <CardTitle className="text-lg">Content Stats</CardTitle>
+                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Content Stats</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Total Tequilas</span>
-                    <span className="font-semibold">{formatNumber(stats?.totalTequilas || 0)}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Tequilas</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatNumber(stats?.totalTequilas || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Total Brands</span>
-                    <span className="font-semibold">{formatNumber(stats?.totalBrands || 0)}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Brands</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatNumber(stats?.totalBrands || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Total Venues</span>
-                    <span className="font-semibold">{stats?.totalVenues || 0}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Venues</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.totalVenues || 0}</span>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="bg-white">
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
                 <CardHeader>
-                  <CardTitle className="text-lg">Revenue Breakdown</CardTitle>
+                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Revenue Breakdown</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Shot Revenue</span>
-                    <span className="font-semibold">{formatCurrency(stats?.totalRevenue || 0)}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Shot Revenue</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.totalRevenue || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Ad Revenue</span>
-                    <span className="font-semibold">{formatCurrency(stats?.totalAdRevenue || 0)}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Ad Revenue</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.totalAdRevenue || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600">Pending Transactions</span>
-                    <span className="font-semibold">{stats?.pendingTransactions || 0}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Pending Transactions</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.pendingTransactions || 0}</span>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="bg-white">
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
                 <CardHeader>
-                  <CardTitle className="text-lg">Quick Actions</CardTitle>
+                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Quick Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("events")}>
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("events")}>
                     <Calendar className="w-4 h-4" /> Create Event
                   </Button>
-                  <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("venues")}>
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("venues")}>
                     <Plus className="w-4 h-4" /> Add New Venue
                   </Button>
-                  <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("advertising")}>
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("advertising")}>
                     <Megaphone className="w-4 h-4" /> Create Ad Placement
                   </Button>
-                  <Button className="w-full justify-start gap-2" variant="outline" onClick={() => setActiveTab("content")}>
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("content")}>
                     <Wine className="w-4 h-4" /> Add Tequila
                   </Button>
                 </CardContent>
