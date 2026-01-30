@@ -24,6 +24,38 @@ import {
 } from "@shared/schema";
 import { eq, desc, and, gte, lte, sql, count, sum } from "drizzle-orm";
 import crypto from "crypto";
+import { z } from "zod";
+
+// Validation schemas for new endpoints
+const createPromoCodeSchema = z.object({
+  code: z.string().min(3).max(20),
+  discountType: z.enum(["percentage", "fixed"]).default("percentage"),
+  discountValue: z.number().min(1).max(100),
+  maxUses: z.number().optional(),
+  validUntil: z.string().optional(),
+});
+
+const createWebhookSchema = z.object({
+  url: z.string().url(),
+  events: z.array(z.enum(["click", "conversion", "commission", "payout"])).min(1),
+});
+
+const createApiKeySchema = z.object({
+  name: z.string().min(1).max(100),
+  permissions: z.array(z.enum(["read", "write", "webhooks"])).default(["read"]),
+});
+
+const submitDisputeSchema = z.object({
+  type: z.enum(["missing_commission", "incorrect_amount", "delayed_payout", "other"]),
+  description: z.string().min(10).max(2000),
+  commissionId: z.number().optional(),
+  evidence: z.any().optional(),
+});
+
+const createLinkSchema = z.object({
+  name: z.string().min(1).max(100),
+  destinationUrl: z.string().url(),
+});
 
 const router = Router();
 
@@ -201,8 +233,8 @@ router.get("/tiers", async (_req: Request, res: Response) => {
   }
 });
 
-// Get public leaderboard
-router.get("/leaderboard", async (req: Request, res: Response) => {
+// Get public historical leaderboard (from affiliateLeaderboards table)
+router.get("/leaderboard/historical", async (req: Request, res: Response) => {
   try {
     const { period = "monthly", limit = 10 } = req.query;
     
@@ -1105,6 +1137,11 @@ router.post("/promo-codes", async (req: Request, res: Response) => {
     const userId = (req as any).userId;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
     
+    const validation = createPromoCodeSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+    
     const [affiliate] = await db
       .select()
       .from(affiliates)
@@ -1115,14 +1152,14 @@ router.post("/promo-codes", async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Active affiliate account required" });
     }
     
-    const { code, discountType, discountValue, maxUses, validUntil } = req.body;
+    const { code, discountType, discountValue, maxUses, validUntil } = validation.data;
     
     const [promoCode] = await db
       .insert(affiliatePromoCodes)
       .values({
         affiliateId: affiliate.id,
         code: code.toUpperCase(),
-        discountType: discountType || "percentage",
+        discountType,
         discountValue,
         maxUses,
         validUntil: validUntil ? new Date(validUntil) : null,
@@ -1409,6 +1446,11 @@ router.post("/webhooks", async (req: Request, res: Response) => {
     const userId = (req as any).userId;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
     
+    const validation = createWebhookSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+    
     const [affiliate] = await db
       .select()
       .from(affiliates)
@@ -1419,7 +1461,7 @@ router.post("/webhooks", async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Active affiliate account required" });
     }
     
-    const { url, events } = req.body;
+    const { url, events } = validation.data;
     const secret = crypto.randomBytes(32).toString('hex');
     
     const [webhook] = await db
@@ -1428,7 +1470,7 @@ router.post("/webhooks", async (req: Request, res: Response) => {
         affiliateId: affiliate.id,
         url,
         secret,
-        events: events || ["conversion"],
+        events,
       })
       .returning();
     
@@ -1483,6 +1525,11 @@ router.post("/api-keys", async (req: Request, res: Response) => {
     const userId = (req as any).userId;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
     
+    const validation = createApiKeySchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+    
     const [affiliate] = await db
       .select()
       .from(affiliates)
@@ -1493,7 +1540,7 @@ router.post("/api-keys", async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Active affiliate account required" });
     }
     
-    const { name, permissions } = req.body;
+    const { name, permissions } = validation.data;
     const rawKey = `thc_aff_${crypto.randomBytes(24).toString('hex')}`;
     const keyHash = crypto.createHash('sha256').update(rawKey).digest('hex');
     const keyPrefix = rawKey.slice(0, 12);
@@ -1502,10 +1549,10 @@ router.post("/api-keys", async (req: Request, res: Response) => {
       .insert(affiliateApiKeys)
       .values({
         affiliateId: affiliate.id,
-        name: name || "API Key",
+        name,
         keyHash,
         keyPrefix,
-        permissions: permissions || ["read"],
+        permissions,
       })
       .returning();
     
@@ -1560,6 +1607,11 @@ router.post("/disputes", async (req: Request, res: Response) => {
     const userId = (req as any).userId;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
     
+    const validation = submitDisputeSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+    
     const [affiliate] = await db
       .select()
       .from(affiliates)
@@ -1568,7 +1620,7 @@ router.post("/disputes", async (req: Request, res: Response) => {
     
     if (!affiliate) return res.status(404).json({ error: "Affiliate not found" });
     
-    const { type, description, commissionId, evidence } = req.body;
+    const { type, description, commissionId, evidence } = validation.data;
     
     const [dispute] = await db
       .insert(affiliateDisputes)

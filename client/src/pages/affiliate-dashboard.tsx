@@ -191,6 +191,11 @@ export default function AffiliateDashboard() {
   
   const { data: analytics } = useQuery<AnalyticsData>({
     queryKey: ["/api/affiliate/analytics", dateRange],
+    queryFn: async () => {
+      const res = await fetch(`/api/affiliate/analytics?range=${dateRange}`, { credentials: 'include' });
+      if (!res.ok) throw new Error("Failed to fetch analytics");
+      return res.json();
+    },
     enabled: !!dashboard?.affiliate,
   });
   

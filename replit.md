@@ -39,7 +39,19 @@ The application is built as a mobile-first web application with a clear separati
 - **Shot Gift System**: Allows users to send virtual "shots" to friends redeemable at partner venues via QR codes, with Stripe integration and a revenue-sharing model.
 - **Venue Dashboard**: Provides venues with tools to manage pending shots and track revenue.
 - **Events Platform**: Features a Partiful-inspired design for displaying and managing company/brand-managed events with RSVP functionality, guest lists, and ticketing.
-- **Affiliate Marketing System**: Multi-tier commission structure (15%-30% based on tier), 2-tier referral network, recurring commissions on subscription renewals, cookie-based attribution tracking (30-120 days), and admin management with payout processing. Affiliates can access dashboard at `/affiliate`, admins manage via the Affiliates section in the admin dashboard.
+- **Affiliate Marketing System (World-Class)**: Enterprise-grade affiliate program with:
+  - **Commission Structure**: Multi-tier (15%-30% based on tier), 2-tier referral network, recurring commissions on subscription renewals
+  - **Attribution Tracking**: Cookie-based tracking (30-120 days), unique referral links with click analytics
+  - **Custom Promo Codes**: Affiliates create discount codes (percentage or fixed) with usage limits
+  - **Gamified Achievements**: Badges and XP rewards for milestones (first referral, 100 referrals, etc.)
+  - **Leaderboards**: Monthly rankings with top performer recognition (gold/silver/bronze)
+  - **Network Visualization**: 2-tier referral tree showing sub-affiliates and their performance
+  - **Multi-Currency Support**: USD, EUR, GBP, MXN with auto-conversion for payouts
+  - **Developer API**: Programmatic access with API keys (thc_aff_* format) and webhook integrations
+  - **Webhooks**: Real-time notifications for clicks, conversions, commissions, payouts
+  - **Commission Disputes**: Formal resolution process with admin management
+  - **Daily Analytics**: Snapshots tracking clicks, conversions, revenue, avg order value
+  - Dashboard: `/affiliate`, Admin management: Affiliates section in admin dashboard
 
 ### Security Infrastructure
 - **Authentication**: JWT-based with secure token verification.
