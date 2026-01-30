@@ -29,6 +29,16 @@ The application is built as a mobile-first web application with a clear separati
 - **Tequila Catalog**: An extensive database with ratings, types, and metadata.
 - **Masterclasses**: Educational content with tier-based access.
 - **Club Section**: Features Instagram-style stories with music and GIF integration, real-time messaging via WebSockets, an edge-to-edge post feed with algorithmic sorting, double-tap to like, and activity indicators. Includes advanced story creation tools (AR effects, layouts, scheduling).
+- **Content Moderation System**: Comprehensive moderation with X/Instagram-inspired balanced guidelines:
+  - **AI Detection**: OpenAI Moderation API integration for automatic content scanning
+  - **User Reporting**: Anonymous report system for posts, comments, stories, and users
+  - **Banned Keywords**: Configurable keyword filters with exact/contains/regex matching
+  - **Strike System**: 4-level progressive enforcement (warning → 24hr restriction → 7-day suspension → permanent ban)
+  - **Zero Tolerance**: Immediate permanent bans for CSAM, violence threats, doxxing
+  - **Appeals Process**: 30-day appeal window with different moderator review
+  - **Admin Queue**: Priority-based review queue with resolution workflow
+  - **Strike Expiration**: Strikes expire after 90 days of good behavior
+  - Community Guidelines page: `/community-guidelines`, Admin moderation: Moderation section in admin dashboard
 - **Bottle Scanning System**: Utilizes Google Vision API for OCR and label detection to identify tequila brands and types from bottle images, incorporating an advanced matching algorithm and iconic bottle pattern recognition.
 - **XP Rewards System**: A comprehensive gamification system rewarding users for various in-app activities (community engagement, reviews, collection building, education, events, subscriptions) with tiered milestone rewards and XP-gated features.
 - **Authentication & Onboarding**: OIDC-based authentication (Google, Apple, GitHub, email) with a custom landing page and a multi-screen onboarding flow introducing all app features.
