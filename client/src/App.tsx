@@ -68,6 +68,7 @@ import Events from "@/pages/events";
 import EventDetail from "@/pages/event-detail";
 import AffiliateDashboard from "@/pages/affiliate-dashboard";
 import CommunityGuidelines from "@/pages/community-guidelines";
+import InvestorDeck from "@/pages/investor-deck";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -120,6 +121,7 @@ function Router() {
       <Route path="/events/:id" component={EventDetail} />
       <Route path="/affiliate" component={AffiliateDashboard} />
       <Route path="/community-guidelines" component={CommunityGuidelines} />
+      <Route path="/investors" component={InvestorDeck} />
       <Route component={NotFound} />
     </Switch>
   );
