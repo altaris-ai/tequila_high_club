@@ -11,8 +11,8 @@ export default function Subscription() {
 
   const plans = [
     {
-      name: "Enthusiast",
-      tagline: "For curious explorers",
+      name: "Free",
+      tagline: "Everything you need to explore",
       price: {
         monthly: "$0",
         annual: "$0"
@@ -20,18 +20,19 @@ export default function Subscription() {
       period: "forever",
       current: true,
       features: [
-        "Full tequila database",
-        "Scan up to 10 bottles/month",
-        "Club access",
+        "Full tequila database (5,000+ bottles)",
+        "Community ratings & reviews",
+        "Club access (post, comment, stories)",
         "Basic collection tracking",
-        "Community ratings & reviews"
+        "5 AI bottle scans per month",
+        "3 intro masterclasses"
       ],
       color: "gray",
       icon: Star
     },
     {
       name: "Premium",
-      tagline: "For dedicated enthusiasts",
+      tagline: "Unlock the full experience",
       price: {
         monthly: "$9.99",
         annual: "$99"
@@ -39,33 +40,35 @@ export default function Subscription() {
       period: billingCycle === "monthly" ? "month" : "year",
       popular: true,
       features: [
-        "Everything in Enthusiast",
         "Unlimited AI bottle scanning",
-        "All premium masterclasses",
-        "Price alerts & notifications",
-        "Advanced collection analytics",
-        "Personalized recommendations",
-        "Scan history & insights"
+        "Full masterclass library (47 courses)",
+        "Personalized taste profile & recommendations",
+        "Price drop alerts",
+        "Advanced collection analytics & valuations",
+        "1.5x XP multiplier",
+        "Premium badge",
+        "Ad-free experience"
       ],
       color: "red",
       icon: Crown
     },
     {
-      name: "Aficionado",
-      tagline: "For passionate collectors",
+      name: "VIP",
+      tagline: "For serious enthusiasts",
       price: {
-        monthly: "$29",
-        annual: "$290"
+        monthly: "$29.99",
+        annual: "$249"
       },
       period: billingCycle === "monthly" ? "month" : "year",
       features: [
         "Everything in Premium",
-        "Priority customer support",
-        "Monthly virtual tastings",
-        "Exclusive member discounts (avg. $50/month savings)",
-        "Early access to new releases",
-        "Quarterly rare bottle raffles",
-        "Aficionado badge & recognition"
+        "Verified partner discounts (15-30% off at 15+ brands)",
+        "First access to limited releases (24hr head start)",
+        "Monthly live virtual tastings with experts",
+        "2x XP multiplier",
+        "VIP badge & gold profile ring",
+        "Priority support",
+        "Early event access"
       ],
       color: "amber",
       icon: Wine
@@ -78,15 +81,17 @@ export default function Subscription() {
         annual: "$999"
       },
       period: billingCycle === "monthly" ? "month" : "year",
-      savingsHighlight: "Members save avg. $500+/year on bottles",
+      limited: true,
+      spotsLeft: 147,
       features: [
-        "Everything in Aficionado",
-        "First access to limited releases before public",
-        "Exclusive brand partnerships (save $200+ on bottles)",
-        "VIP distillery tours & private tastings",
+        "Everything in VIP",
+        "Concierge bottle sourcing service",
+        "Private Collector Discord & WhatsApp group",
         "1-on-1 expert consultations (4x/year)",
-        "Private collector community & networking",
-        "Collector concierge service"
+        "VIP distillery tour invites (expenses covered)",
+        "Exclusive THC x Brand collaborations",
+        "3x XP multiplier",
+        "Founding Collector status (locked forever)"
       ],
       color: "purple",
       icon: Gem
@@ -114,8 +119,8 @@ export default function Subscription() {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-red to-red-600 mb-4 shadow-lg shadow-red-500/20">
               <Crown className="w-7 h-7 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Choose Your Plan</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">Unlock premium features and exclusive perks</p>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Join the Club</h1>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">Choose your membership level</p>
           </div>
 
           {/* Billing Toggle - Refined */}
@@ -161,8 +166,8 @@ export default function Subscription() {
           <div className="bg-white dark:bg-gray-800 rounded-xl p-4 border-l-4 border-brand-red shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">Current Plan</h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm">Enthusiast (Free)</p>
+                <h3 className="font-semibold text-gray-900 dark:text-white">Current Membership</h3>
+                <p className="text-gray-600 dark:text-gray-400 text-sm">Free Member</p>
               </div>
               <span className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1 rounded-full text-sm font-medium">
                 Active
@@ -183,7 +188,7 @@ export default function Subscription() {
                   key={plan.name}
                   className={`bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm relative ${
                     plan.popular ? 'ring-2 ring-brand-red' : ''
-                  }`}
+                  } ${'limited' in plan && plan.limited ? 'ring-2 ring-purple-500 bg-gradient-to-br from-white to-purple-50 dark:from-gray-800 dark:to-purple-900/20' : ''}`}
                   whileTap={{ scale: 0.99 }}
                 >
                   {plan.popular && (
@@ -194,18 +199,26 @@ export default function Subscription() {
                       </span>
                     </div>
                   )}
+                  {'limited' in plan && plan.limited && (
+                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+                      <span className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-1 rounded-full text-sm font-semibold flex items-center space-x-1 shadow-lg">
+                        <Gem className="w-3 h-3" />
+                        <span>Only {('spotsLeft' in plan) ? plan.spotsLeft : 200} of 200 spots left</span>
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex items-start gap-4 mb-4">
                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                      plan.name === "Enthusiast" ? "bg-gray-100 dark:bg-gray-700" :
+                      plan.name === "Free" ? "bg-gray-100 dark:bg-gray-700" :
                       plan.name === "Premium" ? "bg-red-100 dark:bg-red-900/30" :
-                      plan.name === "Aficionado" ? "bg-amber-100 dark:bg-amber-900/30" :
+                      plan.name === "VIP" ? "bg-amber-100 dark:bg-amber-900/30" :
                       "bg-purple-100 dark:bg-purple-900/30"
                     }`}>
                       <IconComponent className={`w-6 h-6 ${
-                        plan.name === "Enthusiast" ? "text-gray-600 dark:text-gray-400" :
+                        plan.name === "Free" ? "text-gray-600 dark:text-gray-400" :
                         plan.name === "Premium" ? "text-brand-red" :
-                        plan.name === "Aficionado" ? "text-amber-600 dark:text-amber-400" :
+                        plan.name === "VIP" ? "text-amber-600 dark:text-amber-400" :
                         "text-purple-600 dark:text-purple-400"
                       }`} />
                     </div>
@@ -232,12 +245,6 @@ export default function Subscription() {
                         Billed annually
                       </p>
                     )}
-                    {'savingsHighlight' in plan && plan.savingsHighlight && (
-                      <p className="text-green-600 dark:text-green-400 text-sm font-medium mt-2 flex items-center gap-1">
-                        <Sparkles className="w-4 h-4" />
-                        {plan.savingsHighlight}
-                      </p>
-                    )}
                   </div>
 
                   <ul className="space-y-2.5 mb-6">
@@ -261,7 +268,7 @@ export default function Subscription() {
                     whileTap={plan.current ? {} : { scale: 0.98 }}
                     onClick={() => !plan.current && hapticFeedback("medium")}
                   >
-                    {plan.current ? 'Current Plan' : `Upgrade to ${plan.name}`}
+                    {plan.current ? 'Current Membership' : `Join ${plan.name}`}
                   </motion.button>
                 </motion.div>
               );
@@ -272,7 +279,7 @@ export default function Subscription() {
         {/* Why Upgrade */}
         <section className="px-4 py-4">
           <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm">
-            <h3 className="font-bold text-gray-900 dark:text-white mb-4">Why Upgrade?</h3>
+            <h3 className="font-bold text-gray-900 dark:text-white mb-4">Why Join?</h3>
             
             <div className="space-y-4">
               <div className="flex items-start space-x-3">
@@ -312,7 +319,7 @@ export default function Subscription() {
         <section className="px-4 py-4">
           <div className="text-center">
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-2">
-              Cancel anytime • 7-day free trial • No hidden fees
+              Cancel anytime • 7-day free trial • No hidden fees • Memberships auto-renew
             </p>
             <button className="text-brand-red font-medium text-sm">
               View Terms & Conditions
