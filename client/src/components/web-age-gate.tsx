@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import thcLogo from "@assets/thc_logo_transparent_v2_1769695276142.png";
 
@@ -102,18 +101,28 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
 
   return (
     <motion.div 
-      className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-6"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-6"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.9)' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
       <motion.div
-        className="bg-[#e05841] rounded-2xl p-8 max-w-md w-full"
+        className="rounded-2xl p-8 max-w-md w-full"
+        style={{ backgroundColor: '#e05841' }}
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
       >
         <div className="text-center mb-6">
-          <div className="w-20 h-20 rounded-2xl bg-white flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <img src={thcLogo} alt="Tequila High Club" className="w-16 h-16 object-contain" />
+          <div 
+            className="w-24 h-24 rounded-2xl flex items-center justify-center mx-auto mb-4"
+            style={{ backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}
+          >
+            <img 
+              src={thcLogo} 
+              alt="Tequila High Club" 
+              className="w-20 h-20 object-contain"
+              style={{ imageRendering: 'auto' }}
+            />
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">
             Age Verification
@@ -128,7 +137,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
             <label className="block text-white text-sm font-bold mb-2">Country</label>
             <Select value={country} onValueChange={setCountry}>
               <SelectTrigger className="bg-white/20 border-white/30 text-white font-medium [&>span]:text-white">
-                <SelectValue placeholder="Select your country" className="text-white" />
+                <SelectValue placeholder="Select your country" />
               </SelectTrigger>
               <SelectContent>
                 {COUNTRIES.map(c => (
@@ -185,15 +194,25 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
           )}
         </div>
 
-        <Button
-          size="lg"
+        <button
           onClick={verifyAge}
           disabled={!canVerify}
-          className="w-full mt-6 !bg-[#ffffff] text-[#e05841] font-bold py-6 hover:!bg-gray-50 disabled:!bg-white/50 disabled:cursor-not-allowed shadow-lg border-0"
-          style={{ backgroundColor: '#ffffff' }}
+          style={{
+            width: '100%',
+            marginTop: '1.5rem',
+            padding: '1rem 2rem',
+            backgroundColor: canVerify ? '#ffffff' : 'rgba(255,255,255,0.5)',
+            color: '#e05841',
+            fontWeight: 'bold',
+            fontSize: '1rem',
+            borderRadius: '0.5rem',
+            border: 'none',
+            cursor: canVerify ? 'pointer' : 'not-allowed',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+          }}
         >
           Enter Site
-        </Button>
+        </button>
         
         <p className="text-white/40 text-xs text-center mt-4">
           By entering, you confirm you are of legal drinking age in your country.
