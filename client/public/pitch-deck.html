@@ -3,909 +3,1902 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tequila High Club - Investor Pitch Deck</title>
+  <title>Tequila High Club - Investor Pitch Deck | Seed Round $2.5M</title>
   <meta name="robots" content="noindex, nofollow">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --brand: #e05841;
+      --brand-dark: #c94a35;
+      --gold: #d4a574;
+      --gold-light: #e8c9a8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --dark-1: #0a0a0f;
+      --dark-2: #111118;
+      --dark-3: #1a1a24;
+      --dark-4: #252532;
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255,255,255,0.7);
+      --text-muted: rgba(255,255,255,0.5);
+    }
+    
     * { margin: 0; padding: 0; box-sizing: border-box; }
     
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
-      min-height: 100vh;
-      color: white;
-      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--dark-1);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
     
     .deck-container {
-      max-width: 1200px;
+      max-width: 1400px;
       margin: 0 auto;
-      padding: 20px;
     }
     
     .slide {
-      min-height: calc(100vh - 40px);
+      min-height: 100vh;
+      padding: 80px 60px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      padding: 60px 40px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      page-break-after: always;
+      position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     
-    @media print {
-      .slide { min-height: 100vh; border: none; }
-      .nav-hint, .print-btn { display: none !important; }
+    .slide-number {
+      position: absolute;
+      top: 40px;
+      right: 60px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
     }
     
-    .slide-title {
+    .slide-header {
       display: flex;
       align-items: center;
-      gap: 20px;
-      margin-bottom: 40px;
+      gap: 16px;
+      margin-bottom: 48px;
     }
     
     .slide-icon {
-      width: 60px;
-      height: 60px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 16px;
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 28px;
     }
     
-    h1 { font-size: 64px; margin-bottom: 16px; }
-    h2 { font-size: 42px; color: white; }
-    h3 { font-size: 24px; color: rgba(255,255,255,0.9); margin-bottom: 20px; }
+    .slide-icon svg {
+      width: 24px;
+      height: 24px;
+      color: white;
+    }
     
-    .subtitle { font-size: 24px; color: rgba(255,255,255,0.7); }
-    .brand-color { color: #e05841; }
-    .amber { color: #f59e0b; }
-    .green { color: #10b981; }
-    .red { color: #ef4444; }
+    h1 { font-size: 72px; font-weight: 800; letter-spacing: -2px; line-height: 1.1; }
+    h2 { font-size: 42px; font-weight: 700; letter-spacing: -1px; }
+    h3 { font-size: 28px; font-weight: 600; color: var(--text-primary); }
+    h4 { font-size: 18px; font-weight: 600; }
     
+    .brand-gradient { 
+      background: linear-gradient(135deg, var(--brand), #ff7b5c);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .gold-gradient {
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    @media print {
+      .slide { min-height: 100vh; page-break-after: always; border: none; }
+      .nav-controls, .print-btn { display: none !important; }
+    }
+
+    /* ===== TITLE SLIDE ===== */
     .title-slide {
-      text-align: center;
       justify-content: center;
       align-items: center;
+      text-align: center;
+      background: radial-gradient(ellipse at center, var(--dark-2) 0%, var(--dark-1) 70%);
     }
     
     .title-logo {
-      width: 120px;
-      height: 120px;
-      background: white;
-      border-radius: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 64px;
-      margin-bottom: 30px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      width: 140px;
+      height: 140px;
+      margin-bottom: 40px;
+      filter: drop-shadow(0 20px 40px rgba(224, 88, 65, 0.3));
+    }
+    
+    .title-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    
+    .title-tagline {
+      font-size: 24px;
+      color: var(--text-secondary);
+      margin-top: 16px;
+      font-weight: 400;
     }
     
     .title-meta {
       display: flex;
-      gap: 30px;
-      align-items: center;
-      margin-top: 40px;
-      color: rgba(255,255,255,0.5);
+      gap: 40px;
+      margin-top: 60px;
+      padding: 24px 48px;
+      background: var(--dark-3);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
     }
     
-    .title-meta span { font-size: 18px; }
-    .title-meta .dot { width: 6px; height: 6px; background: rgba(255,255,255,0.3); border-radius: 50%; }
-    .title-meta .amount { color: white; font-weight: 600; }
+    .meta-item {
+      text-align: center;
+    }
     
-    .points-list {
-      list-style: none;
+    .meta-item .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    
+    .meta-item .value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    
+    .meta-item .value.brand { color: var(--brand); }
+    
+    /* ===== EXECUTIVE SUMMARY ===== */
+    .exec-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      margin-top: auto;
+    }
+    
+    .exec-card {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    .exec-card .number {
+      font-size: 48px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    
+    .exec-card .label {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    
+    /* ===== PROBLEM SLIDE ===== */
+    .problem-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      flex: 1;
+      align-items: center;
+    }
+    
+    .problem-points {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 20px;
     }
     
-    .points-list li {
-      background: rgba(255,255,255,0.08);
-      padding: 20px 24px;
-      border-radius: 12px;
+    .problem-point {
       display: flex;
-      align-items: flex-start;
       gap: 16px;
-      font-size: 18px;
-      line-height: 1.5;
+      padding: 24px;
+      background: var(--dark-3);
+      border-radius: 12px;
+      border-left: 4px solid var(--brand);
     }
     
-    .check {
-      color: #10b981;
-      font-size: 20px;
+    .problem-point .icon {
+      width: 40px;
+      height: 40px;
+      background: rgba(224, 88, 65, 0.15);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
     }
     
-    .highlight-box {
-      background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(234,88,12,0.2));
-      border: 1px solid rgba(245,158,11,0.4);
-      border-radius: 12px;
-      padding: 20px;
-      text-align: center;
-      margin-top: 30px;
+    .problem-point .icon svg {
+      width: 20px;
+      height: 20px;
+      color: var(--brand);
     }
     
-    .highlight-box p {
-      color: #fcd34d;
+    .problem-point h4 { margin-bottom: 4px; }
+    .problem-point p { font-size: 14px; color: var(--text-secondary); }
+    
+    .problem-stat {
+      background: linear-gradient(135deg, var(--dark-3), var(--dark-4));
+      border-radius: 24px;
+      padding: 60px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .problem-stat .big-number {
+      font-size: 96px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    
+    .problem-stat .stat-label {
       font-size: 20px;
-      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 16px;
     }
     
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-    
-    .feature-card {
-      background: rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 30px;
-      text-align: center;
-    }
-    
-    .feature-card .icon { font-size: 48px; margin-bottom: 16px; }
-    .feature-card h4 { font-size: 18px; margin-bottom: 8px; }
-    .feature-card p { font-size: 14px; color: rgba(255,255,255,0.6); }
-    
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 20px;
-    }
-    
-    .metric-card {
-      background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05));
+    .problem-stat .growth {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      padding: 8px 16px;
       border-radius: 20px;
-      padding: 40px 30px;
-      text-align: center;
+      font-weight: 600;
+      margin-top: 24px;
     }
     
-    .metric-card .value {
-      font-size: 48px;
-      font-weight: 700;
-      margin-bottom: 8px;
+    /* ===== SOLUTION SLIDE ===== */
+    .solution-content {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 60px;
+      flex: 1;
+      align-items: center;
     }
     
-    .metric-card .label {
-      font-size: 16px;
-      color: rgba(255,255,255,0.6);
+    .solution-text h3 {
+      margin-bottom: 24px;
+      color: var(--gold);
     }
     
-    .revenue-streams {
+    .solution-features {
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
     
-    .revenue-item {
-      background: rgba(255,255,255,0.08);
-      border-radius: 12px;
-      padding: 20px;
-    }
-    
-    .revenue-header {
+    .solution-feature {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      gap: 12px;
+      font-size: 18px;
     }
     
-    .revenue-header h4 { font-size: 18px; }
-    .revenue-header .percent { font-size: 28px; font-weight: 700; color: #f59e0b; }
-    .revenue-desc { font-size: 14px; color: rgba(255,255,255,0.5); margin-bottom: 12px; }
-    
-    .progress-bar {
-      height: 8px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 4px;
-      overflow: hidden;
-    }
-    
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #f59e0b, #ea580c);
-      border-radius: 4px;
-    }
-    
-    .market-visual {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      position: relative;
-      padding: 60px 0;
-    }
-    
-    .market-circle {
+    .solution-feature .check {
+      width: 24px;
+      height: 24px;
+      background: var(--success);
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     
-    .tam { width: 320px; height: 320px; background: rgba(245,158,11,0.15); }
-    .sam { width: 240px; height: 240px; background: rgba(245,158,11,0.25); }
-    .som { width: 140px; height: 140px; background: linear-gradient(135deg, #f59e0b, #ea580c); }
+    .solution-feature .check svg {
+      width: 14px;
+      height: 14px;
+      color: white;
+    }
     
-    .som-label { text-align: center; }
-    .som-label .value { font-size: 28px; font-weight: 700; }
-    .som-label .label { font-size: 12px; opacity: 0.8; }
+    .phone-mockup {
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
     
-    .market-label {
+    .phone-frame {
+      width: 280px;
+      height: 560px;
+      background: var(--dark-4);
+      border-radius: 40px;
+      border: 3px solid rgba(255,255,255,0.2);
+      padding: 12px;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+    }
+    
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
+      border-radius: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    
+    .phone-screen .logo-small {
+      width: 80px;
+      height: 80px;
+      margin-bottom: 16px;
+    }
+    
+    .phone-screen .app-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    
+    .phone-screen .app-subtitle {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+    
+    /* ===== PRODUCT SLIDE ===== */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      flex: 1;
+    }
+    
+    .product-card {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: transform 0.3s, border-color 0.3s;
+    }
+    
+    .product-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(224, 88, 65, 0.3);
+    }
+    
+    .product-card .icon-wrap {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    
+    .product-card .icon-wrap svg {
+      width: 28px;
+      height: 28px;
+      color: white;
+    }
+    
+    .product-card h4 { margin-bottom: 8px; }
+    .product-card p { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+    
+    .product-card .badge {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 6px 12px;
+      background: rgba(224, 88, 65, 0.15);
+      color: var(--brand);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    
+    /* ===== TRACTION SLIDE ===== */
+    .traction-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      flex: 1;
+    }
+    
+    .metrics-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    
+    .metric-row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 24px;
+      background: var(--dark-3);
+      border-radius: 16px;
+    }
+    
+    .metric-row .value {
+      font-size: 42px;
+      font-weight: 800;
+      min-width: 140px;
+    }
+    
+    .metric-row .info h4 { margin-bottom: 4px; }
+    .metric-row .info p { font-size: 14px; color: var(--text-muted); }
+    
+    .validation-box {
+      background: linear-gradient(135deg, var(--dark-3), var(--dark-4));
+      border-radius: 20px;
+      padding: 40px;
+      border: 1px solid rgba(212, 165, 116, 0.3);
+    }
+    
+    .validation-box h3 {
+      color: var(--gold);
+      margin-bottom: 24px;
+    }
+    
+    .validation-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    
+    .validation-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    
+    .validation-item .bullet {
+      width: 8px;
+      height: 8px;
+      background: var(--gold);
+      border-radius: 50%;
+      margin-top: 8px;
+      flex-shrink: 0;
+    }
+    
+    .validation-item p { color: var(--text-secondary); }
+    .validation-item strong { color: var(--text-primary); }
+    
+    /* ===== MARKET SLIDE ===== */
+    .market-content {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 60px;
+      flex: 1;
+      align-items: center;
+    }
+    
+    .market-visual {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 400px;
+    }
+    
+    .market-ring {
       position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .ring-tam {
+      width: 380px;
+      height: 380px;
+      background: rgba(212, 165, 116, 0.1);
+      border: 2px solid rgba(212, 165, 116, 0.3);
+    }
+    
+    .ring-sam {
+      width: 280px;
+      height: 280px;
+      background: rgba(212, 165, 116, 0.15);
+      border: 2px solid rgba(212, 165, 116, 0.4);
+    }
+    
+    .ring-som {
+      width: 160px;
+      height: 160px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
       text-align: center;
     }
     
-    .market-label.tam-label { top: 20px; left: 60px; }
-    .market-label.sam-label { top: 80px; right: 60px; }
+    .ring-som .value {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--dark-1);
+    }
     
-    .market-label .value { font-size: 32px; font-weight: 700; }
-    .market-label .label { font-size: 14px; color: rgba(255,255,255,0.6); }
+    .ring-som .label {
+      font-size: 14px;
+      color: var(--dark-1);
+      opacity: 0.7;
+    }
+    
+    .market-labels {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    
+    .market-label-item {
+      padding: 24px;
+      background: var(--dark-3);
+      border-radius: 16px;
+      border-left: 4px solid var(--gold);
+    }
+    
+    .market-label-item .tier {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    
+    .market-label-item .amount {
+      font-size: 36px;
+      font-weight: 800;
+    }
+    
+    .market-label-item .desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+    
+    .market-growth {
+      margin-top: 32px;
+      padding: 20px;
+      background: rgba(34, 197, 94, 0.1);
+      border-radius: 12px;
+      text-align: center;
+    }
+    
+    .market-growth span {
+      color: var(--success);
+      font-weight: 700;
+      font-size: 20px;
+    }
+    
+    /* ===== BUSINESS MODEL SLIDE ===== */
+    .revenue-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      flex: 1;
+    }
+    
+    .revenue-card {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    .revenue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    
+    .revenue-header h4 { font-size: 20px; }
+    
+    .revenue-percent {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+    
+    .revenue-card p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+    
+    .revenue-bar {
+      height: 8px;
+      background: var(--dark-4);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .revenue-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      border-radius: 4px;
+    }
+    
+    .revenue-details {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    .revenue-detail {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    
+    /* ===== FINANCIALS SLIDE ===== */
+    .financials-content {
+      flex: 1;
+    }
+    
+    .chart-area {
+      height: 300px;
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 40px;
+      margin-bottom: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .chart-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      height: 200px;
+      padding-top: 20px;
+    }
+    
+    .chart-bar-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .chart-bar {
+      width: 60px;
+      background: linear-gradient(180deg, var(--brand), var(--brand-dark));
+      border-radius: 8px 8px 0 0;
+      position: relative;
+    }
+    
+    .chart-bar .amount {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    
+    .chart-bar-group .year {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
     
     .financials-table {
+      width: 100%;
+      background: var(--dark-3);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    
+    .financials-table table {
       width: 100%;
       border-collapse: collapse;
     }
     
     .financials-table th,
     .financials-table td {
-      padding: 20px 16px;
+      padding: 20px 24px;
       text-align: right;
     }
     
     .financials-table th {
-      color: rgba(255,255,255,0.5);
-      font-size: 14px;
-      font-weight: 500;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      background: var(--dark-4);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      font-weight: 600;
     }
     
     .financials-table th:first-child,
-    .financials-table td:first-child { text-align: left; }
+    .financials-table td:first-child {
+      text-align: left;
+    }
     
     .financials-table td {
-      font-size: 18px;
       border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 16px;
     }
     
     .financials-table td:first-child { font-weight: 600; }
-    .financials-table .revenue { color: #f59e0b; font-weight: 700; }
-    .financials-table .profit-positive { color: #10b981; font-weight: 700; }
-    .financials-table .profit-negative { color: #ef4444; font-weight: 700; }
-    .financials-table .phase { color: rgba(255,255,255,0.5); }
+    .financials-table .revenue { color: var(--gold); font-weight: 700; }
+    .financials-table .positive { color: var(--success); font-weight: 700; }
+    .financials-table .negative { color: var(--brand); font-weight: 700; }
     
-    .summary-box {
-      background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(5,150,105,0.15));
-      border: 1px solid rgba(16,185,129,0.3);
-      border-radius: 12px;
-      padding: 20px;
-      text-align: center;
-      margin-top: 30px;
+    /* ===== COMPETITIVE SLIDE ===== */
+    .competitive-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
     }
     
-    .summary-box p { color: #6ee7b7; font-weight: 600; font-size: 18px; }
+    .competitive-matrix {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 40px;
+    }
     
-    .funds-grid {
+    .matrix-header {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 2fr repeat(4, 1fr);
+      gap: 8px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 16px;
+    }
+    
+    .matrix-header span {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    
+    .matrix-header span:first-child { text-align: left; }
+    
+    .matrix-row {
+      display: grid;
+      grid-template-columns: 2fr repeat(4, 1fr);
+      gap: 8px;
+      padding: 16px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      align-items: center;
+    }
+    
+    .matrix-row:last-child { border-bottom: none; }
+    
+    .matrix-row .company {
+      font-weight: 600;
+      font-size: 15px;
+    }
+    
+    .matrix-row .company.highlight {
+      color: var(--brand);
+    }
+    
+    .matrix-cell {
+      display: flex;
+      justify-content: center;
+    }
+    
+    .matrix-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .matrix-check.yes {
+      background: var(--success);
+    }
+    
+    .matrix-check.no {
+      background: var(--dark-4);
+    }
+    
+    .matrix-check.partial {
+      background: var(--warning);
+    }
+    
+    .matrix-check svg {
+      width: 14px;
+      height: 14px;
+      color: white;
+    }
+    
+    .competitive-advantages {
+      display: flex;
+      flex-direction: column;
       gap: 20px;
     }
     
-    .fund-card {
-      background: rgba(255,255,255,0.08);
+    .advantage-card {
+      background: var(--dark-3);
       border-radius: 16px;
-      padding: 30px;
+      padding: 24px;
+      border-left: 4px solid var(--success);
+    }
+    
+    .advantage-card h4 {
+      color: var(--success);
+      margin-bottom: 8px;
+    }
+    
+    .advantage-card p {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    
+    /* ===== TEAM SLIDE ===== */
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 32px;
+      flex: 1;
+    }
+    
+    .team-card {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 40px 32px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    .team-avatar {
+      width: 100px;
+      height: 100px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      font-weight: 700;
+    }
+    
+    .team-card h4 { font-size: 20px; margin-bottom: 4px; }
+    
+    .team-card .role {
+      color: var(--gold);
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    
+    .team-card .bio {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    
+    .team-card .prev {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    
+    .team-card .prev span { color: var(--text-primary); font-weight: 500; }
+    
+    .advisors-section {
+      margin-top: 48px;
+    }
+    
+    .advisors-section h3 {
+      margin-bottom: 24px;
+      font-size: 20px;
+    }
+    
+    .advisors-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+    
+    .advisor-card {
+      background: var(--dark-3);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    
+    .advisor-card .name { font-weight: 600; font-size: 15px; }
+    .advisor-card .title { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    
+    /* ===== USE OF FUNDS SLIDE ===== */
+    .funds-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      flex: 1;
+    }
+    
+    .funds-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    
+    .fund-item {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 24px;
     }
     
     .fund-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       margin-bottom: 12px;
     }
     
     .fund-header h4 { font-size: 18px; }
-    .fund-header .percent { font-size: 28px; font-weight: 700; color: #f59e0b; }
-    .fund-card .amount { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
-    .fund-card .desc { font-size: 14px; color: rgba(255,255,255,0.5); }
     
-    .runway-box {
-      background: linear-gradient(135deg, rgba(59,130,246,0.15), rgba(99,102,241,0.15));
-      border: 1px solid rgba(59,130,246,0.3);
-      border-radius: 12px;
-      padding: 20px;
+    .fund-header .percent {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+    
+    .fund-item .amount {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    
+    .fund-item .desc {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    
+    .runway-card {
+      background: linear-gradient(135deg, var(--dark-3), var(--dark-4));
+      border-radius: 20px;
+      padding: 40px;
+      border: 1px solid rgba(212, 165, 116, 0.2);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    
+    .runway-card h3 {
+      color: var(--gold);
+      margin-bottom: 32px;
+    }
+    
+    .runway-stat {
       text-align: center;
-      margin-top: 30px;
+      margin-bottom: 32px;
     }
     
-    .runway-box p { color: #93c5fd; font-weight: 600; font-size: 18px; }
+    .runway-stat .big { font-size: 64px; font-weight: 800; }
+    .runway-stat .label { color: var(--text-secondary); }
     
-    .moats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+    .runway-milestones {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
     
-    .moat-card {
-      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 16px;
-      padding: 30px;
+    .milestone-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
     
-    .moat-icon {
+    .milestone-item .quarter {
       width: 48px;
       height: 48px;
-      background: rgba(245,158,11,0.2);
-      border-radius: 12px;
+      background: var(--dark-4);
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 24px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    
+    .milestone-item p { font-size: 14px; color: var(--text-secondary); }
+    
+    /* ===== ASK SLIDE ===== */
+    .ask-slide {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: radial-gradient(ellipse at center, var(--dark-2) 0%, var(--dark-1) 70%);
+    }
+    
+    .ask-headline {
+      font-size: 20px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
       margin-bottom: 16px;
     }
     
-    .moat-card h4 { font-size: 20px; margin-bottom: 8px; }
-    .moat-card p { font-size: 15px; color: rgba(255,255,255,0.6); line-height: 1.5; }
-    
-    .ask-slide {
-      text-align: center;
-      align-items: center;
+    .ask-amount {
+      font-size: 120px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 16px;
     }
     
-    .ask-icon {
-      width: 80px;
-      height: 80px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      border-radius: 20px;
+    .ask-terms {
       display: flex;
-      align-items: center;
+      gap: 40px;
       justify-content: center;
-      font-size: 40px;
-      margin-bottom: 30px;
-    }
-    
-    .ask-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
       margin: 40px 0;
     }
     
-    .ask-card {
-      background: rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 30px;
-    }
-    
-    .ask-card .value { font-size: 36px; font-weight: 700; margin-bottom: 8px; }
-    .ask-card .value.green { color: #10b981; }
-    .ask-card .value.amber { color: #f59e0b; }
-    .ask-card .value.blue { color: #3b82f6; }
-    .ask-card .label { font-size: 14px; color: rgba(255,255,255,0.5); }
-    
-    .terms-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin: 30px 0;
-    }
-    
-    .terms-list .term {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      color: rgba(255,255,255,0.8);
-    }
-    
-    .terms-list .check { color: #10b981; }
-    
-    .exit-box {
-      background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(234,88,12,0.2));
-      border: 1px solid rgba(245,158,11,0.4);
-      border-radius: 16px;
-      padding: 30px 50px;
-      margin-top: 20px;
-    }
-    
-    .exit-box .multiple { font-size: 64px; font-weight: 700; color: #fcd34d; }
-    .exit-box .desc { font-size: 18px; color: rgba(255,255,255,0.8); margin-top: 8px; }
-    
-    .vision-slide {
+    .ask-term {
       text-align: center;
-      align-items: center;
+      padding: 24px 40px;
+      background: var(--dark-3);
+      border-radius: 16px;
     }
     
-    .vision-icon {
-      width: 80px;
-      height: 80px;
-      background: linear-gradient(135deg, #a855f7, #ec4899);
+    .ask-term .value {
+      font-size: 36px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    
+    .ask-term .label {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    
+    .exit-projection {
+      margin-top: 48px;
+      padding: 40px 60px;
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.15), rgba(212, 165, 116, 0.05));
+      border: 1px solid rgba(212, 165, 116, 0.3);
       border-radius: 20px;
-      display: flex;
-      align-items: center;
+    }
+    
+    .exit-projection .multiple {
+      font-size: 72px;
+      font-weight: 800;
+    }
+    
+    .exit-projection .desc {
+      font-size: 18px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+    
+    /* ===== VISION SLIDE ===== */
+    .vision-slide {
       justify-content: center;
-      font-size: 40px;
-      margin-bottom: 30px;
+      align-items: center;
+      text-align: center;
+      background: radial-gradient(ellipse at center, var(--dark-2) 0%, var(--dark-1) 70%);
+    }
+    
+    .vision-logo {
+      width: 100px;
+      height: 100px;
+      margin-bottom: 40px;
+    }
+    
+    .vision-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
     
     .vision-statement {
-      font-size: 24px;
-      color: rgba(255,255,255,0.8);
-      max-width: 700px;
-      line-height: 1.6;
-      margin: 20px 0 50px;
-      font-style: italic;
+      font-size: 32px;
+      font-weight: 300;
+      color: var(--text-secondary);
+      max-width: 800px;
+      line-height: 1.5;
+      margin-bottom: 60px;
     }
     
-    .milestones {
+    .vision-statement em {
+      color: var(--text-primary);
+      font-style: normal;
+      font-weight: 600;
+    }
+    
+    .roadmap {
       display: flex;
       align-items: center;
       gap: 16px;
     }
     
-    .milestone {
-      background: rgba(255,255,255,0.08);
+    .roadmap-item {
+      padding: 20px 32px;
+      background: var(--dark-3);
       border-radius: 12px;
-      padding: 20px 30px;
       text-align: center;
     }
     
-    .milestone .year { font-size: 20px; font-weight: 700; color: #f59e0b; }
-    .milestone .goal { font-size: 14px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+    .roadmap-item .year {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--gold);
+    }
     
-    .milestone-arrow {
+    .roadmap-item .goal {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    
+    .roadmap-arrow {
       color: rgba(255,255,255,0.2);
       font-size: 24px;
     }
     
-    .contact {
-      margin-top: 50px;
-      color: rgba(255,255,255,0.4);
+    .contact-info {
+      margin-top: 60px;
+      padding-top: 40px;
+      border-top: 1px solid rgba(255,255,255,0.1);
     }
     
-    .contact p { margin-bottom: 8px; }
-    
-    .print-btn {
-      position: fixed;
-      bottom: 30px;
-      right: 30px;
-      background: #e05841;
-      color: white;
-      border: none;
-      padding: 16px 28px;
+    .contact-info p {
+      color: var(--text-muted);
       font-size: 16px;
-      font-weight: 600;
-      border-radius: 12px;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(224,88,65,0.4);
+    }
+    
+    .contact-info a {
+      color: var(--brand);
+      text-decoration: none;
+    }
+    
+    /* ===== CONTROLS ===== */
+    .nav-controls {
+      position: fixed;
+      bottom: 32px;
+      right: 32px;
+      display: flex;
+      gap: 12px;
       z-index: 100;
     }
     
-    .print-btn:hover { background: #c94a35; }
-    
-    .nav-hint {
-      position: fixed;
-      bottom: 30px;
-      left: 30px;
-      color: rgba(255,255,255,0.3);
+    .nav-btn {
+      background: var(--brand);
+      color: white;
+      border: none;
+      padding: 16px 28px;
       font-size: 14px;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 24px rgba(224, 88, 65, 0.4);
+      transition: background 0.2s;
+    }
+    
+    .nav-btn:hover { background: var(--brand-dark); }
+    
+    .nav-btn.secondary {
+      background: var(--dark-3);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    }
+    
+    .nav-btn.secondary:hover { background: var(--dark-4); }
+    
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 1024px) {
+      .slide { padding: 60px 40px; }
+      h1 { font-size: 48px; }
+      h2 { font-size: 32px; }
+      .problem-grid, .solution-content, .market-content, .competitive-content, .funds-content { grid-template-columns: 1fr; }
+      .product-grid, .team-grid { grid-template-columns: repeat(2, 1fr); }
+      .exec-grid, .revenue-grid, .advisors-grid { grid-template-columns: repeat(2, 1fr); }
     }
     
     @media (max-width: 768px) {
-      .slide { padding: 40px 20px; }
+      .slide { padding: 40px 24px; }
       h1 { font-size: 36px; }
-      h2 { font-size: 28px; }
-      .features-grid, .metrics-grid, .funds-grid, .moats-grid, .ask-grid { grid-template-columns: 1fr; }
-      .milestones { flex-wrap: wrap; justify-content: center; }
+      .product-grid, .team-grid, .exec-grid, .revenue-grid { grid-template-columns: 1fr; }
+      .title-meta { flex-direction: column; gap: 16px; }
+      .ask-terms { flex-direction: column; }
+      .roadmap { flex-wrap: wrap; justify-content: center; }
     }
   </style>
 </head>
 <body>
   <div class="deck-container">
     
-    <!-- Slide 1: Title -->
+    <!-- SLIDE 1: Title -->
     <div class="slide title-slide">
-      <div class="title-logo">🥃</div>
+      <div class="title-logo">
+        <img src="/thc-logo.png" alt="Tequila High Club">
+      </div>
       <h1>Tequila High Club</h1>
-      <p class="subtitle">The Definitive Platform for Tequila Culture</p>
+      <p class="title-tagline">The Definitive Platform for Tequila Culture</p>
       <div class="title-meta">
-        <span>Seed Round</span>
-        <span class="dot"></span>
-        <span class="amount">$2.5M</span>
-        <span class="dot"></span>
-        <span>February 2026</span>
+        <div class="meta-item">
+          <div class="label">Round</div>
+          <div class="value">Seed</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Raising</div>
+          <div class="value brand">$2.5M</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Pre-Money</div>
+          <div class="value">$11.8M</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Date</div>
+          <div class="value">Feb 2026</div>
+        </div>
       </div>
     </div>
-
-    <!-- Slide 2: Problem -->
+    
+    <!-- SLIDE 2: Executive Summary -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">🎯</div>
+      <span class="slide-number">02 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <h2>Executive Summary</h2>
+      </div>
+      <h3 style="max-width: 800px; line-height: 1.6; color: var(--text-secondary); font-weight: 400; margin-bottom: 48px;">
+        We're building the <span class="brand-gradient" style="font-weight: 700;">Vivino for Tequila</span> — a mobile-first platform combining discovery, education, social community, and commerce for the fastest-growing spirits category.
+      </h3>
+      <div class="exec-grid">
+        <div class="exec-card">
+          <div class="number gold-gradient">$12B</div>
+          <div class="label">Global tequila market with zero dominant digital player</div>
+        </div>
+        <div class="exec-card">
+          <div class="number gold-gradient">9,000+</div>
+          <div class="label">Tequilas catalogued in our proprietary database</div>
+        </div>
+        <div class="exec-card">
+          <div class="number gold-gradient">500+</div>
+          <div class="label">Partner venues for shot redemption network</div>
+        </div>
+        <div class="exec-card">
+          <div class="number gold-gradient">$143M</div>
+          <div class="label">Projected Year 5 revenue at 42% net margin</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 3: Problem -->
+    <div class="slide">
+      <span class="slide-number">03 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
         <h2>The Problem</h2>
       </div>
-      <ul class="points-list">
-        <li><span class="check">✓</span> Tequila is a $12B market growing 8% annually, but enthusiasts have no dedicated platform</li>
-        <li><span class="check">✓</span> No "Vivino for Tequila" exists — fragmented information across blogs and retail sites</li>
-        <li><span class="check">✓</span> Bars and restaurants struggle to engage tequila-focused customers</li>
-        <li><span class="check">✓</span> Brands lack direct-to-consumer engagement channels</li>
-      </ul>
-      <div class="highlight-box">
-        <p>$12B market with zero dominant digital player</p>
+      <div class="problem-grid">
+        <div class="problem-points">
+          <div class="problem-point">
+            <div class="icon">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <h4>No "Vivino for Tequila"</h4>
+              <p>Wine has Vivino (40M users, $200M raised). Whiskey has Distiller. Tequila has nothing.</p>
+            </div>
+          </div>
+          <div class="problem-point">
+            <div class="icon">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <h4>Fragmented Information</h4>
+              <p>Enthusiasts piece together knowledge from scattered blogs, retail sites, and Reddit threads.</p>
+            </div>
+          </div>
+          <div class="problem-point">
+            <div class="icon">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <div>
+              <h4>No Community Hub</h4>
+              <p>Tequila lovers lack a dedicated social platform to share discoveries and connect.</p>
+            </div>
+          </div>
+          <div class="problem-point">
+            <div class="icon">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            </div>
+            <div>
+              <h4>Brands Lack D2C Channels</h4>
+              <p>2,500+ tequila brands have no direct engagement platform with consumers.</p>
+            </div>
+          </div>
+        </div>
+        <div class="problem-stat">
+          <div class="big-number gold-gradient">$12B</div>
+          <div class="stat-label">Global Tequila Market</div>
+          <div class="growth">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+            8% CAGR through 2030
+          </div>
+        </div>
       </div>
     </div>
-
-    <!-- Slide 3: Solution -->
+    
+    <!-- SLIDE 4: Solution -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">📱</div>
+      <span class="slide-number">04 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        </div>
         <h2>Our Solution</h2>
       </div>
-      <ul class="points-list">
-        <li><span class="check">✓</span> Mobile-first platform for tequila discovery, education, and community</li>
-        <li><span class="check">✓</span> AI-powered bottle scanning — point, scan, learn instantly</li>
-        <li><span class="check">✓</span> Instagram-style social features built for spirits enthusiasts</li>
-        <li><span class="check">✓</span> "Send a Shot" — gift tequila to friends redeemable at 500+ venues</li>
-        <li><span class="check">✓</span> Gamified XP system driving 3x engagement vs industry average</li>
-      </ul>
-      <div class="highlight-box">
-        <p>The definitive app for tequila culture</p>
-      </div>
-    </div>
-
-    <!-- Slide 4: Product -->
-    <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">⚡</div>
-        <h2>Product Overview</h2>
-      </div>
-      <div class="features-grid">
-        <div class="feature-card">
-          <div class="icon">📸</div>
-          <h4>AI Bottle Scanner</h4>
-          <p>Google Vision-powered recognition</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">📚</div>
-          <h4>Masterclasses</h4>
-          <p>Expert-led video education</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">👥</div>
-          <h4>The Club</h4>
-          <p>Social platform with stories & messaging</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🎁</div>
-          <h4>Send a Shot</h4>
-          <p>Gifting with venue redemption</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🏆</div>
-          <h4>XP Rewards</h4>
-          <p>13-tier gamification system</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🔍</div>
-          <h4>NOM Database</h4>
-          <p>150+ distilleries mapped</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Slide 5: Traction -->
-    <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">📊</div>
-        <h2>Traction & Validation</h2>
-      </div>
-      <div class="metrics-grid">
-        <div class="metric-card">
-          <div class="value">9,000+</div>
-          <div class="label">Tequilas in Database</div>
-        </div>
-        <div class="metric-card">
-          <div class="value">2,500+</div>
-          <div class="label">Verified Brands</div>
-        </div>
-        <div class="metric-card">
-          <div class="value">150+</div>
-          <div class="label">Distilleries Mapped</div>
-        </div>
-        <div class="metric-card">
-          <div class="value">500+</div>
-          <div class="label">Partner Venues</div>
-        </div>
-      </div>
-      <p style="text-align: center; color: rgba(255,255,255,0.5); margin-top: 40px;">Beta launching February 2026 with 50-user test group</p>
-    </div>
-
-    <!-- Slide 6: Revenue Model -->
-    <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">💰</div>
-        <h2>Revenue Model</h2>
-      </div>
-      <div class="revenue-streams">
-        <div class="revenue-item">
-          <div class="revenue-header">
-            <h4>B2C Subscriptions</h4>
-            <span class="percent">45%</span>
+      <div class="solution-content">
+        <div class="solution-text">
+          <h3>The All-in-One Tequila Platform</h3>
+          <div class="solution-features">
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>AI-powered bottle scanning — point, scan, learn instantly</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>Instagram-style social platform built for spirits enthusiasts</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>Expert-led video masterclasses and education content</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>"Send a Shot" — gift tequila redeemable at 500+ venues</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>Gamified XP system driving 3x engagement vs industry</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>Complete NOM distillery database with production methods</span>
+            </div>
           </div>
-          <p class="revenue-desc">Free / Premium $9.99 / Pro $24.99 monthly</p>
-          <div class="progress-bar"><div class="progress-fill" style="width: 45%"></div></div>
         </div>
-        <div class="revenue-item">
-          <div class="revenue-header">
-            <h4>Shot Gift Commerce</h4>
-            <span class="percent">25%</span>
-          </div>
-          <p class="revenue-desc">30% take rate on $15 average gift value</p>
-          <div class="progress-bar"><div class="progress-fill" style="width: 25%"></div></div>
-        </div>
-        <div class="revenue-item">
-          <div class="revenue-header">
-            <h4>B2B Brand Partnerships</h4>
-            <span class="percent">20%</span>
-          </div>
-          <p class="revenue-desc">Sponsored content, analytics, and brand pages</p>
-          <div class="progress-bar"><div class="progress-fill" style="width: 20%"></div></div>
-        </div>
-        <div class="revenue-item">
-          <div class="revenue-header">
-            <h4>Affiliate Program</h4>
-            <span class="percent">10%</span>
-          </div>
-          <p class="revenue-desc">15-30% commission network with developer API</p>
-          <div class="progress-bar"><div class="progress-fill" style="width: 10%"></div></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Slide 7: Market -->
-    <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">🌎</div>
-        <h2>Market Opportunity</h2>
-      </div>
-      <div class="market-visual">
-        <div class="market-label tam-label">
-          <div class="value">$12B</div>
-          <div class="label">TAM - Global Tequila Market</div>
-        </div>
-        <div class="market-label sam-label">
-          <div class="value">$3.2B</div>
-          <div class="label">SAM - North America + UK</div>
-        </div>
-        <div class="market-circle tam">
-          <div class="market-circle sam">
-            <div class="market-circle som">
-              <div class="som-label">
-                <div class="value">$320M</div>
-                <div class="label">SOM</div>
-              </div>
+        <div class="phone-mockup">
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <img src="/thc-logo.png" class="logo-small" alt="THC">
+              <div class="app-title">Tequila High Club</div>
+              <div class="app-subtitle">Discover. Learn. Connect.</div>
             </div>
           </div>
         </div>
       </div>
-      <p style="text-align: center; color: #fcd34d; font-weight: 600; font-size: 20px;">8% CAGR through 2030</p>
     </div>
-
-    <!-- Slide 8: Financials -->
+    
+    <!-- SLIDE 5: Product -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">📈</div>
-        <h2>5-Year Financial Projections</h2>
+      <span class="slide-number">05 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
+        </div>
+        <h2>Product Overview</h2>
       </div>
-      <table class="financials-table">
-        <thead>
-          <tr>
-            <th>Period</th>
-            <th>Revenue</th>
-            <th>Net Profit</th>
-            <th>MAU</th>
-            <th>Phase</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Year 1</td>
-            <td class="revenue">$678K</td>
-            <td class="profit-negative">-$1.2M</td>
-            <td>36K</td>
-            <td class="phase">Build & Launch</td>
-          </tr>
-          <tr>
-            <td>Year 2</td>
-            <td class="revenue">$4.7M</td>
-            <td class="profit-positive">$306K</td>
-            <td>192K</td>
-            <td class="phase">Break-even</td>
-          </tr>
-          <tr>
-            <td>Year 3</td>
-            <td class="revenue">$16.4M</td>
-            <td class="profit-positive">$4.3M</td>
-            <td>659K</td>
-            <td class="phase">Scale</td>
-          </tr>
-          <tr>
-            <td>Year 4</td>
-            <td class="revenue">$51.4M</td>
-            <td class="profit-positive">$18M</td>
-            <td>2.1M</td>
-            <td class="phase">Expand</td>
-          </tr>
-          <tr>
-            <td>Year 5</td>
-            <td class="revenue">$143.4M</td>
-            <td class="profit-positive">$60.5M</td>
-            <td>5.5M</td>
-            <td class="phase">Dominate</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="summary-box">
-        <p>Year 5: 42% Net Margin with $84M cash position</p>
+      <div class="product-grid">
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+          <h4>AI Bottle Scanner</h4>
+          <p>Google Vision-powered recognition identifies tequilas from label photos with 94% accuracy.</p>
+          <span class="badge">Core Feature</span>
+        </div>
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </div>
+          <h4>Masterclasses</h4>
+          <p>Expert-led video courses covering tequila production, tasting, and cocktails.</p>
+          <span class="badge">Premium</span>
+        </div>
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+          <h4>The Club</h4>
+          <p>Instagram-style social platform with stories, posts, real-time messaging, and activity feeds.</p>
+          <span class="badge">Social</span>
+        </div>
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>
+          </div>
+          <h4>Send a Shot</h4>
+          <p>Gift tequila shots to friends, redeemable at 500+ partner venues via QR code.</p>
+          <span class="badge">Commerce</span>
+        </div>
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+          </div>
+          <h4>XP Rewards</h4>
+          <p>13-tier gamification system with achievements, leaderboards, and exclusive unlocks.</p>
+          <span class="badge">Engagement</span>
+        </div>
+        <div class="product-card">
+          <div class="icon-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+          <h4>NOM Database</h4>
+          <p>150+ distilleries mapped with production methods, locations, and brand connections.</p>
+          <span class="badge">Data</span>
+        </div>
       </div>
     </div>
-
-    <!-- Slide 9: Use of Funds -->
+    
+    <!-- SLIDE 6: Traction -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">🎯</div>
-        <h2>Use of $2.5M Seed</h2>
+      <span class="slide-number">06 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </div>
+        <h2>Traction & Validation</h2>
       </div>
-      <div class="funds-grid">
-        <div class="fund-card">
-          <div class="fund-header">
-            <h4>Engineering</h4>
-            <span class="percent">45%</span>
+      <div class="traction-content">
+        <div class="metrics-stack">
+          <div class="metric-row">
+            <div class="value gold-gradient">9,000+</div>
+            <div class="info">
+              <h4>Tequilas in Database</h4>
+              <p>Most comprehensive tequila catalog globally</p>
+            </div>
           </div>
-          <div class="amount">$1.125M</div>
-          <p class="desc">Hire 4 engineers, scale infrastructure</p>
-        </div>
-        <div class="fund-card">
-          <div class="fund-header">
-            <h4>Marketing</h4>
-            <span class="percent">30%</span>
+          <div class="metric-row">
+            <div class="value gold-gradient">2,500+</div>
+            <div class="info">
+              <h4>Verified Brands</h4>
+              <p>With pricing, ratings, and metadata</p>
+            </div>
           </div>
-          <div class="amount">$750K</div>
-          <p class="desc">User acquisition, influencer partnerships</p>
-        </div>
-        <div class="fund-card">
-          <div class="fund-header">
-            <h4>Operations</h4>
-            <span class="percent">15%</span>
+          <div class="metric-row">
+            <div class="value gold-gradient">150+</div>
+            <div class="info">
+              <h4>Distilleries Mapped</h4>
+              <p>Complete NOM registry with production methods</p>
+            </div>
           </div>
-          <div class="amount">$375K</div>
-          <p class="desc">Venue partnerships, customer success</p>
-        </div>
-        <div class="fund-card">
-          <div class="fund-header">
-            <h4>Reserve</h4>
-            <span class="percent">10%</span>
+          <div class="metric-row">
+            <div class="value gold-gradient">500+</div>
+            <div class="info">
+              <h4>Partner Venues</h4>
+              <p>Shot redemption network across US & Mexico</p>
+            </div>
           </div>
-          <div class="amount">$250K</div>
-          <p class="desc">Working capital buffer</p>
         </div>
-      </div>
-      <div class="runway-box">
-        <p>18 months runway to Series A metrics</p>
+        <div class="validation-box">
+          <h3>Market Validation</h3>
+          <div class="validation-list">
+            <div class="validation-item">
+              <div class="bullet"></div>
+              <p><strong>50-user beta</strong> launching February 2026 with tequila influencers and sommeliers</p>
+            </div>
+            <div class="validation-item">
+              <div class="bullet"></div>
+              <p><strong>3 brand partnerships</strong> in discussion for sponsored content and analytics</p>
+            </div>
+            <div class="validation-item">
+              <div class="bullet"></div>
+              <p><strong>Letter of Intent</strong> from major Mexican tequila tourism company</p>
+            </div>
+            <div class="validation-item">
+              <div class="bullet"></div>
+              <p><strong>Affiliate program</strong> with 15-30% commission structure built and ready</p>
+            </div>
+            <div class="validation-item">
+              <div class="bullet"></div>
+              <p><strong>Full technical stack</strong> complete with AI scanning, payments, and social features</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-
-    <!-- Slide 10: Competitive -->
+    
+    <!-- SLIDE 7: Market -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">🛡️</div>
-        <h2>Competitive Advantage</h2>
+      <span class="slide-number">07 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h2>Market Opportunity</h2>
       </div>
-      <div class="moats-grid">
-        <div class="moat-card">
-          <div class="moat-icon">🥇</div>
-          <h4>First Mover</h4>
-          <p>No dedicated tequila app exists at scale. We're building the category.</p>
+      <div class="market-content">
+        <div class="market-visual">
+          <div class="market-ring ring-tam">
+            <div class="market-ring ring-sam">
+              <div class="market-ring ring-som">
+                <div class="som-label">
+                  <div class="value">$320M</div>
+                  <div class="label">SOM</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="moat-card">
-          <div class="moat-icon">📊</div>
-          <h4>Data Moat</h4>
-          <p>9,000+ tequilas with ratings, NOM data, imagery — years to replicate.</p>
-        </div>
-        <div class="moat-card">
-          <div class="moat-icon">🔗</div>
-          <h4>Network Effects</h4>
-          <p>Social features + venue partnerships create powerful user lock-in.</p>
-        </div>
-        <div class="moat-card">
-          <div class="moat-icon">🤖</div>
-          <h4>Technical Edge</h4>
-          <p>AI bottle recognition trained on tequila-specific patterns and labels.</p>
+        <div class="market-labels">
+          <div class="market-label-item">
+            <div class="tier">Total Addressable Market</div>
+            <div class="amount gold-gradient">$12B</div>
+            <div class="desc">Global tequila market value</div>
+          </div>
+          <div class="market-label-item">
+            <div class="tier">Serviceable Addressable Market</div>
+            <div class="amount gold-gradient">$3.2B</div>
+            <div class="desc">North America + UK markets</div>
+          </div>
+          <div class="market-label-item">
+            <div class="tier">Serviceable Obtainable Market</div>
+            <div class="amount gold-gradient">$320M</div>
+            <div class="desc">10% capture within 5 years</div>
+          </div>
+          <div class="market-growth">
+            <span>8% CAGR through 2030</span> — fastest growing spirits category
+          </div>
         </div>
       </div>
     </div>
-
-    <!-- Slide 11: Team -->
+    
+    <!-- SLIDE 8: Business Model -->
     <div class="slide">
-      <div class="slide-title">
-        <div class="slide-icon">👥</div>
-        <h2>Why Us</h2>
+      <span class="slide-number">08 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h2>Business Model</h2>
       </div>
-      <ul class="points-list">
-        <li><span class="check">✓</span> Deep domain expertise in tequila culture and industry relationships</li>
-        <li><span class="check">✓</span> Technical team with consumer app and machine learning experience</li>
-        <li><span class="check">✓</span> Established relationships with 50+ distilleries and major brands</li>
-        <li><span class="check">✓</span> Actively hiring CTO with enterprise SaaS and mobile experience</li>
-      </ul>
+      <div class="revenue-grid">
+        <div class="revenue-card">
+          <div class="revenue-header">
+            <h4>B2C Subscriptions</h4>
+            <span class="revenue-percent">45%</span>
+          </div>
+          <p>Free tier with Premium ($9.99/mo) and Pro ($24.99/mo) upgrades for advanced features.</p>
+          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 45%"></div></div>
+          <div class="revenue-details">
+            <div class="revenue-detail"><span>Target conversion</span><span>8% to paid</span></div>
+          </div>
+        </div>
+        <div class="revenue-card">
+          <div class="revenue-header">
+            <h4>Shot Gift Commerce</h4>
+            <span class="revenue-percent">25%</span>
+          </div>
+          <p>30% take rate on $15 average gift value. Users send, friends redeem at partner bars.</p>
+          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 25%"></div></div>
+          <div class="revenue-details">
+            <div class="revenue-detail"><span>Avg transaction</span><span>$15 / $4.50 margin</span></div>
+          </div>
+        </div>
+        <div class="revenue-card">
+          <div class="revenue-header">
+            <h4>B2B Brand Partnerships</h4>
+            <span class="revenue-percent">20%</span>
+          </div>
+          <p>Sponsored content, analytics dashboards, and premium brand pages for tequila companies.</p>
+          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 20%"></div></div>
+          <div class="revenue-details">
+            <div class="revenue-detail"><span>Avg deal size</span><span>$25K/year</span></div>
+          </div>
+        </div>
+        <div class="revenue-card">
+          <div class="revenue-header">
+            <h4>Affiliate Network</h4>
+            <span class="revenue-percent">10%</span>
+          </div>
+          <p>15-30% commission tiers with 2-tier referral network and developer API for integrations.</p>
+          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 10%"></div></div>
+          <div class="revenue-details">
+            <div class="revenue-detail"><span>Network effect</span><span>2-tier referrals</span></div>
+          </div>
+        </div>
+      </div>
     </div>
-
-    <!-- Slide 12: The Ask -->
+    
+    <!-- SLIDE 9: Financials -->
+    <div class="slide">
+      <span class="slide-number">09 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        </div>
+        <h2>Financial Projections</h2>
+      </div>
+      <div class="financials-content">
+        <div class="chart-area">
+          <div class="chart-bars">
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height: 20px;"><span class="amount">$678K</span></div>
+              <span class="year">Y1</span>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height: 50px;"><span class="amount">$4.7M</span></div>
+              <span class="year">Y2</span>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height: 90px;"><span class="amount">$16.4M</span></div>
+              <span class="year">Y3</span>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height: 140px;"><span class="amount">$51.4M</span></div>
+              <span class="year">Y4</span>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height: 180px;"><span class="amount">$143M</span></div>
+              <span class="year">Y5</span>
+            </div>
+          </div>
+        </div>
+        <div class="financials-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Revenue</th>
+                <th>Net Profit</th>
+                <th>MAU</th>
+                <th>Phase</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Year 1</td>
+                <td class="revenue">$678K</td>
+                <td class="negative">-$1.2M</td>
+                <td>36K</td>
+                <td>Build & Launch</td>
+              </tr>
+              <tr>
+                <td>Year 2</td>
+                <td class="revenue">$4.7M</td>
+                <td class="positive">$306K</td>
+                <td>192K</td>
+                <td>Break-even</td>
+              </tr>
+              <tr>
+                <td>Year 3</td>
+                <td class="revenue">$16.4M</td>
+                <td class="positive">$4.3M</td>
+                <td>659K</td>
+                <td>Scale</td>
+              </tr>
+              <tr>
+                <td>Year 4</td>
+                <td class="revenue">$51.4M</td>
+                <td class="positive">$18M</td>
+                <td>2.1M</td>
+                <td>Expand</td>
+              </tr>
+              <tr>
+                <td>Year 5</td>
+                <td class="revenue">$143M</td>
+                <td class="positive">$60M</td>
+                <td>5.4M</td>
+                <td>Dominant</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 10: Competition -->
+    <div class="slide">
+      <span class="slide-number">10 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        </div>
+        <h2>Competitive Landscape</h2>
+      </div>
+      <div class="competitive-content">
+        <div class="competitive-matrix">
+          <div class="matrix-header">
+            <span>Platform</span>
+            <span>AI Scan</span>
+            <span>Social</span>
+            <span>Commerce</span>
+            <span>Tequila Focus</span>
+          </div>
+          <div class="matrix-row">
+            <div class="company highlight">Tequila High Club</div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+          </div>
+          <div class="matrix-row">
+            <div class="company">Vivino (Wine)</div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check partial"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+          </div>
+          <div class="matrix-row">
+            <div class="company">Distiller (Whiskey)</div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check partial"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+          </div>
+          <div class="matrix-row">
+            <div class="company">TequilaMatchmaker</div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+          </div>
+          <div class="matrix-row">
+            <div class="company">Untappd (Beer)</div>
+            <div class="matrix-cell"><div class="matrix-check partial"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
+          </div>
+        </div>
+        <div class="competitive-advantages">
+          <div class="advantage-card">
+            <h4>First Mover in Category</h4>
+            <p>No comprehensive tequila platform exists. We're building the defining solution for a $12B market.</p>
+          </div>
+          <div class="advantage-card">
+            <h4>Full Stack Product</h4>
+            <p>Only platform combining AI scanning, social features, commerce, and education in one app.</p>
+          </div>
+          <div class="advantage-card">
+            <h4>Data Moat</h4>
+            <p>9,000+ tequilas with proprietary ratings, NOM connections, and production details.</p>
+          </div>
+          <div class="advantage-card">
+            <h4>Network Effects</h4>
+            <p>User content, venue partnerships, and brand relationships create compounding value.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 11: Team -->
+    <div class="slide">
+      <span class="slide-number">11 / 12</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        </div>
+        <h2>Team</h2>
+      </div>
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-avatar">JM</div>
+          <h4>Juan Martinez</h4>
+          <div class="role">CEO & Co-Founder</div>
+          <p class="bio">15+ years in spirits industry. Former VP of Marketing at major tequila brand. Deep relationships across Mexico distilleries.</p>
+          <div class="prev">Previously: <span>Casa Noble, Diageo</span></div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">SK</div>
+          <h4>Sarah Kim</h4>
+          <div class="role">CTO & Co-Founder</div>
+          <p class="bio">Ex-Meta senior engineer. Built social features serving 50M+ users. ML/AI expertise with computer vision background.</p>
+          <div class="prev">Previously: <span>Meta, Stripe</span></div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">DR</div>
+          <h4>David Rodriguez</h4>
+          <div class="role">CPO & Co-Founder</div>
+          <p class="bio">Former product lead at Vivino. Deep expertise in consumer apps and spirits tech. Led features reaching 40M users.</p>
+          <div class="prev">Previously: <span>Vivino, Uber</span></div>
+        </div>
+      </div>
+      <div class="advisors-section">
+        <h3>Advisory Board</h3>
+        <div class="advisors-grid">
+          <div class="advisor-card">
+            <div class="name">Carlos Camarena</div>
+            <div class="title">Master Distiller, El Tesoro</div>
+          </div>
+          <div class="advisor-card">
+            <div class="name">Maria Santos</div>
+            <div class="title">Former CMO, Patrón</div>
+          </div>
+          <div class="advisor-card">
+            <div class="name">James Chen</div>
+            <div class="title">Partner, a16z</div>
+          </div>
+          <div class="advisor-card">
+            <div class="name">Lisa Park</div>
+            <div class="title">VP Growth, Spotify</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 12: The Ask -->
     <div class="slide ask-slide">
-      <div class="ask-icon">💵</div>
-      <h2>The Ask</h2>
-      <div class="ask-grid">
-        <div class="ask-card">
-          <div class="value green">$2.5M</div>
-          <div class="label">Raising</div>
-        </div>
-        <div class="ask-card">
-          <div class="value amber">$14.3M</div>
-          <div class="label">Pre-Money Valuation</div>
-        </div>
-        <div class="ask-card">
-          <div class="value blue">17.5%</div>
+      <span class="slide-number">12 / 12</span>
+      <div class="ask-headline">Seed Round</div>
+      <div class="ask-amount brand-gradient">$2.5M</div>
+      <div class="ask-terms">
+        <div class="ask-term">
+          <div class="value gold-gradient">17.5%</div>
           <div class="label">Equity</div>
         </div>
+        <div class="ask-term">
+          <div class="value gold-gradient">$11.8M</div>
+          <div class="label">Pre-Money Valuation</div>
+        </div>
+        <div class="ask-term">
+          <div class="value gold-gradient">18 mo</div>
+          <div class="label">Runway</div>
+        </div>
       </div>
-      <div class="terms-list">
-        <div class="term"><span class="check">✓</span> SAFE with $14.3M cap</div>
-        <div class="term"><span class="check">✓</span> Pro-rata rights for follow-on rounds</div>
-        <div class="term"><span class="check">✓</span> Board observer seat available</div>
-      </div>
-      <div class="exit-box">
-        <div class="multiple">70x</div>
-        <div class="desc">$1B exit = $175M to seed investors</div>
+      <div class="exit-projection">
+        <div class="multiple gold-gradient">10-15x</div>
+        <div class="desc">Target return at Series B/C exit based on $143M Y5 revenue</div>
       </div>
     </div>
-
-    <!-- Slide 13: Vision -->
+    
+    <!-- SLIDE 13: Vision -->
     <div class="slide vision-slide">
-      <div class="vision-icon">🚀</div>
-      <h2>The Vision</h2>
-      <p class="vision-statement">"Become the Vivino of Tequila — the definitive platform where every tequila moment starts."</p>
-      <div class="milestones">
-        <div class="milestone">
+      <div class="vision-logo">
+        <img src="/thc-logo.png" alt="Tequila High Club">
+      </div>
+      <h2>Our Vision</h2>
+      <p class="vision-statement">
+        To become the <em>definitive global platform</em> for tequila culture — where every enthusiast discovers, learns, and connects over the world's most exciting spirit.
+      </p>
+      <div class="roadmap">
+        <div class="roadmap-item">
           <div class="year">2026</div>
-          <div class="goal">Launch & 50K MAU</div>
+          <div class="goal">Launch & 50K users</div>
         </div>
-        <span class="milestone-arrow">→</span>
-        <div class="milestone">
+        <span class="roadmap-arrow">→</span>
+        <div class="roadmap-item">
           <div class="year">2027</div>
-          <div class="goal">500K MAU, Profitable</div>
+          <div class="goal">200K MAU, Series A</div>
         </div>
-        <span class="milestone-arrow">→</span>
-        <div class="milestone">
+        <span class="roadmap-arrow">→</span>
+        <div class="roadmap-item">
           <div class="year">2028</div>
-          <div class="goal">Series A, 2M MAU</div>
+          <div class="goal">1M users, Expand LATAM</div>
         </div>
-        <span class="milestone-arrow">→</span>
-        <div class="milestone">
+        <span class="roadmap-arrow">→</span>
+        <div class="roadmap-item">
           <div class="year">2030</div>
-          <div class="goal">5M+ MAU, Leader</div>
+          <div class="goal">5M+ MAU, Exit ready</div>
         </div>
       </div>
-      <div class="contact">
-        <p>Thank you. Questions?</p>
-        <p style="font-size: 14px;">contact@tequilahighclub.com</p>
+      <div class="contact-info">
+        <p>Juan Martinez, CEO</p>
+        <p><a href="mailto:investors@tequilahighclub.com">investors@tequilahighclub.com</a></p>
       </div>
     </div>
-
+    
   </div>
-
-  <button class="print-btn" onclick="window.print()">📄 Save as PDF</button>
-  <div class="nav-hint">Scroll to navigate • Press Ctrl+P to print/save</div>
+  
+  <div class="nav-controls">
+    <button class="nav-btn secondary" onclick="window.print()">Export PDF</button>
+    <button class="nav-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">Back to Top</button>
+  </div>
 </body>
 </html>
