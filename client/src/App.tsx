@@ -3,12 +3,13 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { PlatformProvider } from "@/lib/platform";
+import { PlatformProvider, usePlatform } from "@/lib/platform";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import { RouteGuard } from "@/components/route-guard";
 import OnboardingFlow from "@/components/onboarding-flow";
 import ProfileSetupModal from "@/components/profile-setup-modal";
+import WebAgeGate from "@/components/web-age-gate";
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect } from "react";
 import LandingPage from "@/pages/landing";
@@ -127,20 +128,31 @@ function Router() {
 
 function AppContent() {
   const { user, isLoading, isAuthenticated } = useAuth();
+  const { isWeb, isApp } = usePlatform();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [profileCheckDone, setProfileCheckDone] = useState(false);
+  const [showAgeGate, setShowAgeGate] = useState(false);
 
-  // Check profile status from server
+  // Check profile status from server (only for app mode)
   const { data: profileStatus } = useQuery<{ hasProfile: boolean; user: any }>({
     queryKey: ["/api/profile/status"],
-    enabled: isAuthenticated && !isLoading,
+    enabled: isApp && isAuthenticated && !isLoading,
     staleTime: 60000,
   });
 
   useEffect(() => {
-    // Show onboarding for authenticated users who haven't seen it
-    if (isAuthenticated && user) {
+    // Web mode: Only show age gate if not verified
+    if (isWeb) {
+      const ageVerified = localStorage.getItem('ageVerified');
+      if (!ageVerified) {
+        setShowAgeGate(true);
+      }
+      return;
+    }
+    
+    // App mode: Show onboarding for authenticated users who haven't seen it
+    if (isApp && isAuthenticated && user) {
       const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
       
       if (!hasSeenOnboarding) {
@@ -163,7 +175,7 @@ function AppContent() {
       queryKey: [`/api/distilleries/search?q=${encodeURIComponent("")}`],
       staleTime: 5 * 60 * 1000,
     });
-  }, [isAuthenticated, user, profileStatus, profileCheckDone]);
+  }, [isAuthenticated, user, profileStatus, profileCheckDone, isWeb, isApp]);
 
   const handleOnboardingComplete = () => {
     localStorage.setItem('thc_onboarding_complete', 'true');
@@ -180,7 +192,32 @@ function AppContent() {
     queryClient.invalidateQueries({ queryKey: ["/api/profile/status"] });
   };
 
-  // Show loading spinner while checking auth
+  const handleAgeVerified = () => {
+    localStorage.setItem('ageVerified', 'true');
+    localStorage.setItem('ageVerifiedDate', new Date().toISOString());
+    setShowAgeGate(false);
+  };
+
+  // Web mode: No auth required, just age gate and open content
+  if (isWeb) {
+    return (
+      <>
+        <Toaster />
+        <PlatformDevToggle />
+        <AnimatePresence>
+          {showAgeGate && (
+            <WebAgeGate onVerified={handleAgeVerified} />
+          )}
+        </AnimatePresence>
+        <RouteGuard>
+          <ScrollToTop />
+          <Router />
+        </RouteGuard>
+      </>
+    );
+  }
+
+  // App mode: Show loading spinner while checking auth
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-black">
@@ -194,12 +231,12 @@ function AppContent() {
     );
   }
 
-  // Show landing page for non-authenticated users
+  // App mode: Show landing page for non-authenticated users
   if (!isAuthenticated) {
     return <LandingPage />;
   }
 
-  // Show onboarding for new authenticated users
+  // App mode: Show onboarding for new authenticated users
   return (
     <>
       <Toaster />

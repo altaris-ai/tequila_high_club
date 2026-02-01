@@ -34,7 +34,7 @@ export function isRouteAllowedOnWeb(path: string): boolean {
 }
 
 function detectPlatform(): PlatformType {
-  if (typeof window === 'undefined') return 'app';
+  if (typeof window === 'undefined') return 'web';
   
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
   const isIOSStandalone = (window.navigator as any).standalone === true;
@@ -51,7 +51,8 @@ function detectPlatform(): PlatformType {
     return 'app';
   }
   
-  return 'app';
+  // Default to web for browser users - website is open, app requires auth
+  return 'web';
 }
 
 export function PlatformProvider({ children }: { children: ReactNode }) {
