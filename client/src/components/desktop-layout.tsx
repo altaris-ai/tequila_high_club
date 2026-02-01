@@ -174,7 +174,7 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
           <div className="grid md:grid-cols-3 gap-8 mb-8">
             <div>
               <img 
-                src="/attached_assets/Crop THC_1751565329757.png" 
+                src="/thc-logo.png" 
                 alt="Tequila High Club" 
                 className="h-10 w-auto mb-4 brightness-0 invert"
               />
