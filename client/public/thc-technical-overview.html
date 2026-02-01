@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tequila High Club - Technical Architecture Overview</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      line-height: 1.6;
+      color: #1a1a1a;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      background: white;
+    }
+    
+    @media print {
+      body {
+        padding: 20px;
+        font-size: 11pt;
+      }
+      .no-print { display: none; }
+      h2 { page-break-before: auto; }
+      table { page-break-inside: avoid; }
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding-bottom: 30px;
+      border-bottom: 3px solid #e05841;
+    }
+    
+    .header h1 {
+      color: #e05841;
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+    
+    .header .subtitle {
+      color: #666;
+      font-size: 18px;
+    }
+    
+    .header .date {
+      color: #999;
+      font-size: 14px;
+      margin-top: 10px;
+    }
+    
+    h2 {
+      color: #e05841;
+      font-size: 22px;
+      margin: 35px 0 20px 0;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+    
+    h3 {
+      color: #333;
+      font-size: 16px;
+      margin: 20px 0 12px 0;
+    }
+    
+    p {
+      margin-bottom: 12px;
+      color: #444;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 15px 0;
+      font-size: 14px;
+    }
+    
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border: 1px solid #e0e0e0;
+    }
+    
+    th {
+      background: #f8f8f8;
+      font-weight: 600;
+      color: #333;
+    }
+    
+    tr:nth-child(even) {
+      background: #fafafa;
+    }
+    
+    .tech-badge {
+      display: inline-block;
+      background: #e05841;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    
+    code {
+      background: #f4f4f4;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 13px;
+    }
+    
+    pre {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 15px 0;
+    }
+    
+    ul {
+      margin: 10px 0 10px 25px;
+    }
+    
+    li {
+      margin: 6px 0;
+      color: #444;
+    }
+    
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      margin: 15px 0;
+    }
+    
+    .feature-card {
+      background: #fafafa;
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      padding: 15px;
+    }
+    
+    .feature-card h4 {
+      color: #e05841;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    
+    .feature-card p {
+      font-size: 13px;
+      margin: 0;
+    }
+    
+    .summary-box {
+      background: linear-gradient(135deg, #fff5f3 0%, #fff 100%);
+      border-left: 4px solid #e05841;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 0 8px 8px 0;
+    }
+    
+    .summary-box p {
+      margin: 0;
+    }
+    
+    .print-btn {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #e05841;
+      color: white;
+      border: none;
+      padding: 15px 25px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(224, 88, 65, 0.4);
+    }
+    
+    .print-btn:hover {
+      background: #c94a35;
+    }
+    
+    .section-divider {
+      height: 1px;
+      background: linear-gradient(to right, transparent, #e05841, transparent);
+      margin: 40px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Tequila High Club</h1>
+    <div class="subtitle">Technical Architecture Overview</div>
+    <div class="date">Prepared: February 2026 | Confidential</div>
+  </div>
+
+  <div class="summary-box">
+    <p><strong>Executive Summary:</strong> Tequila High Club is a production-ready, mobile-first web application built with modern TypeScript across the full stack. The codebase is well-structured, scalable, and follows industry best practices for a Series Seed stage company.</p>
+  </div>
+
+  <h2>Technology Stack</h2>
+  
+  <h3>Frontend</h3>
+  <table>
+    <tr><th>Technology</th><th>Purpose</th></tr>
+    <tr><td><strong>React 18</strong></td><td>UI framework with TypeScript</td></tr>
+    <tr><td><strong>Vite</strong></td><td>Build tool and dev server (fast HMR)</td></tr>
+    <tr><td><strong>TanStack Query v5</strong></td><td>Server state management, caching, mutations</td></tr>
+    <tr><td><strong>Wouter</strong></td><td>Lightweight routing (~1.5kb)</td></tr>
+    <tr><td><strong>Tailwind CSS</strong></td><td>Utility-first styling</td></tr>
+    <tr><td><strong>shadcn/ui + Radix UI</strong></td><td>Accessible component primitives</td></tr>
+    <tr><td><strong>Framer Motion</strong></td><td>Animations and transitions</td></tr>
+  </table>
+
+  <h3>Backend</h3>
+  <table>
+    <tr><th>Technology</th><th>Purpose</th></tr>
+    <tr><td><strong>Node.js 20</strong></td><td>Runtime environment</td></tr>
+    <tr><td><strong>Express.js</strong></td><td>REST API framework</td></tr>
+    <tr><td><strong>TypeScript (ESM)</strong></td><td>Type safety, ES modules</td></tr>
+    <tr><td><strong>Drizzle ORM</strong></td><td>Type-safe database queries and migrations</td></tr>
+    <tr><td><strong>Zod</strong></td><td>Runtime validation for API inputs</td></tr>
+  </table>
+
+  <h3>Database & Infrastructure</h3>
+  <table>
+    <tr><th>Technology</th><th>Purpose</th></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Primary database (Neon serverless)</td></tr>
+    <tr><td><strong>WebSockets</strong></td><td>Real-time messaging in Club feature</td></tr>
+    <tr><td><strong>Replit Object Storage</strong></td><td>File uploads (images, media)</td></tr>
+    <tr><td><strong>Replit Auth (OIDC)</strong></td><td>OAuth (Google, Apple, GitHub)</td></tr>
+  </table>
+
+  <h3>External Integrations</h3>
+  <table>
+    <tr><th>Service</th><th>Purpose</th></tr>
+    <tr><td><strong>Stripe</strong></td><td>Subscriptions, B2B payments, Shot gifts</td></tr>
+    <tr><td><strong>OpenAI</strong></td><td>Content moderation API</td></tr>
+    <tr><td><strong>Google Vision API</strong></td><td>Bottle scanning OCR</td></tr>
+    <tr><td><strong>GIPHY API</strong></td><td>GIF search in stories</td></tr>
+  </table>
+
+  <div class="section-divider"></div>
+
+  <h2>Project Structure</h2>
+  <pre>
+├── client/                 # Frontend React application
+│   ├── src/
+│   │   ├── components/     # Reusable UI components
+│   │   ├── pages/          # Route pages
+│   │   ├── hooks/          # Custom React hooks
+│   │   ├── lib/            # Utilities (API client, query config)
+│   │   └── App.tsx         # Main app with routing
+│   └── index.html          # Entry point with splash screen
+│
+├── server/                 # Backend Express application
+│   ├── index.ts            # Server entry point
+│   ├── routes.ts           # Main API routes
+│   ├── moderation-routes.ts# Content moderation endpoints
+│   ├── affiliate-routes.ts # Affiliate program endpoints
+│   ├── storage.ts          # Database access layer
+│   └── vite.ts             # Vite dev server integration
+│
+├── shared/                 # Shared between frontend/backend
+│   └── schema.ts           # Drizzle ORM schemas + Zod types
+│
+├── scripts/                # Utility scripts (data imports, etc.)
+└── replit.md               # Project documentation</pre>
+
+  <div class="section-divider"></div>
+
+  <h2>Database Schema (116+ Tables)</h2>
+  
+  <h3>Core Entities</h3>
+  <ul>
+    <li><strong>users</strong> - User accounts with tier levels (free/premium/pro)</li>
+    <li><strong>tequilas</strong> - 9,000+ tequila products</li>
+    <li><strong>brands</strong> - 2,500+ verified brands</li>
+    <li><strong>distilleries</strong> - 150+ Mexican distilleries with NOM data</li>
+  </ul>
+
+  <h3>Social/Club Features</h3>
+  <ul>
+    <li><strong>club_posts</strong> - Instagram-style feed posts</li>
+    <li><strong>club_stories</strong> - 24-hour ephemeral stories</li>
+    <li><strong>club_messages</strong> - Real-time direct messaging</li>
+    <li><strong>club_follows</strong> - Social graph</li>
+  </ul>
+
+  <h3>Moderation System (7 tables)</h3>
+  <ul>
+    <li><strong>content_reports</strong> - User-submitted reports</li>
+    <li><strong>content_violations</strong> - Violation records</li>
+    <li><strong>user_warnings</strong> - Strike tracking (4-level system)</li>
+    <li><strong>user_bans</strong> - Account suspensions/bans</li>
+    <li><strong>moderation_queue</strong> - Admin review queue</li>
+    <li><strong>banned_keywords</strong> - Configurable filters</li>
+    <li><strong>automated_moderation_logs</strong> - AI detection logs</li>
+  </ul>
+
+  <h3>Affiliate Program (8 tables)</h3>
+  <ul>
+    <li><strong>affiliates</strong> - Affiliate accounts with tiers</li>
+    <li><strong>affiliate_referrals</strong> - Click/conversion tracking</li>
+    <li><strong>affiliate_commissions</strong> - Earnings per transaction</li>
+    <li><strong>affiliate_promo_codes</strong> - Custom discount codes</li>
+    <li><strong>affiliate_achievements</strong> - Gamification badges</li>
+    <li><strong>affiliate_payouts</strong> - Payout records</li>
+    <li><strong>affiliate_api_keys</strong> - Developer API access</li>
+    <li><strong>affiliate_webhooks</strong> - Real-time notifications</li>
+  </ul>
+
+  <h3>Commerce</h3>
+  <ul>
+    <li><strong>subscriptions</strong> - User subscription records</li>
+    <li><strong>shot_gifts</strong> - Virtual shot purchases</li>
+    <li><strong>shot_redemptions</strong> - QR code redemptions</li>
+    <li><strong>venues</strong> - Partner venue network</li>
+  </ul>
+
+  <div class="section-divider"></div>
+
+  <h2>Key Features Implemented</h2>
+
+  <div class="feature-grid">
+    <div class="feature-card">
+      <h4>1. Authentication & Onboarding</h4>
+      <p>OIDC-based auth (Google, Apple, GitHub). Age gate with country-specific legal drinking age verification. Multi-screen onboarding flow.</p>
+    </div>
+    <div class="feature-card">
+      <h4>2. Tequila Discovery</h4>
+      <p>Full-text search, NOM lookup, 5-category rating system, AI bottle scanning via Google Vision OCR.</p>
+    </div>
+    <div class="feature-card">
+      <h4>3. Social Platform ("The Club")</h4>
+      <p>Instagram-style stories with music/GIF support, edge-to-edge feed, double-tap to like, real-time messaging.</p>
+    </div>
+    <div class="feature-card">
+      <h4>4. Content Moderation</h4>
+      <p>OpenAI Moderation API, user reporting, 4-strike progressive enforcement, admin review queue.</p>
+    </div>
+    <div class="feature-card">
+      <h4>5. Gamification (XP System)</h4>
+      <p>13 tiers with milestone rewards, XP for reviews/scans/posts, XP-gated feature unlocks, leaderboards.</p>
+    </div>
+    <div class="feature-card">
+      <h4>6. Affiliate Program</h4>
+      <p>Multi-tier commissions (15-30%), 2-tier referral network, custom promo codes, developer API with webhooks.</p>
+    </div>
+    <div class="feature-card">
+      <h4>7. Commerce</h4>
+      <p>Stripe subscriptions (3 tiers), "Send a Shot" gift system with QR redemption, venue dashboard, B2B tools.</p>
+    </div>
+    <div class="feature-card">
+      <h4>8. Admin Dashboard</h4>
+      <p>User management, analytics, content moderation panel, affiliate management, revenue tracking, event management.</p>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <h2>Security Infrastructure</h2>
+  <table>
+    <tr><th>Feature</th><th>Implementation</th></tr>
+    <tr><td>Authentication</td><td>JWT with secure token verification</td></tr>
+    <tr><td>Password Security</td><td>zxcvbn scoring, breach checking</td></tr>
+    <tr><td>Session Management</td><td>Active session tracking, device history</td></tr>
+    <tr><td>Rate Limiting</td><td>Per-endpoint sliding windows</td></tr>
+    <tr><td>CSRF Protection</td><td>Global token validation</td></tr>
+    <tr><td>Input Sanitization</td><td>XSS/injection prevention</td></tr>
+    <tr><td>Encryption</td><td>AES-256-GCM for sensitive data</td></tr>
+    <tr><td>Audit Logging</td><td>Security event tracking</td></tr>
+  </table>
+
+  <div class="section-divider"></div>
+
+  <h2>Development Workflow</h2>
+  <pre>
+# Start development server (frontend + backend on port 5000)
+npm run dev
+
+# Database operations
+npm run db:push          # Sync schema to database
+npm run db:push --force  # Force sync (use carefully)
+npm run db:studio        # Open Drizzle Studio GUI
+
+# Type checking
+npx tsc --noEmit</pre>
+
+  <div class="section-divider"></div>
+
+  <h2>Deployment</h2>
+  <ul>
+    <li>Hosted on <strong>Replit</strong> with automatic scaling</li>
+    <li>PostgreSQL via <strong>Neon</strong> (serverless, auto-scaling)</li>
+    <li>Static assets served via Vite build</li>
+    <li>Environment secrets managed via Replit Secrets</li>
+  </ul>
+
+  <div class="section-divider"></div>
+
+  <h2>Onboarding for New CTO</h2>
+  <ol>
+    <li><strong>Review <code>replit.md</code></strong> - Contains detailed feature specs and preferences</li>
+    <li><strong>Explore <code>shared/schema.ts</code></strong> - Understand the full data model</li>
+    <li><strong>Run locally</strong> - <code>npm run dev</code> and explore the admin dashboard</li>
+    <li><strong>Database access</strong> - Use <code>npm run db:studio</code> to browse data</li>
+    <li><strong>Test the flows</strong> - Age gate → Onboarding → Club → Shot gift</li>
+  </ol>
+
+  <div class="section-divider"></div>
+
+  <h2>Code Quality Notes</h2>
+  <ul>
+    <li><strong>TypeScript throughout</strong> - Full type safety frontend to backend</li>
+    <li><strong>Shared types</strong> - Schema defined once, used everywhere via Drizzle + Zod</li>
+    <li><strong>Component library</strong> - Consistent UI with shadcn/ui</li>
+    <li><strong>API patterns</strong> - RESTful with proper validation and error handling</li>
+    <li><strong>Mobile-first</strong> - All UI designed for 375px+ screens first</li>
+  </ul>
+
+  <div class="summary-box" style="margin-top: 40px;">
+    <p><strong>Bottom Line:</strong> The codebase is production-ready and structured for a team to scale. The architecture follows modern best practices and is well-documented for handoff.</p>
+  </div>
+
+  <button class="print-btn no-print" onclick="window.print()">
+    📄 Save as PDF
+  </button>
+</body>
+</html>
