@@ -101,16 +101,17 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
 
   return (
     <motion.div 
-      className="fixed inset-0 z-[100] flex items-center justify-center p-6"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.9)' }}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-sm"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.7)' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
       <motion.div
-        className="rounded-2xl p-8 max-w-md w-full"
+        className="rounded-2xl p-8 max-w-md w-full shadow-2xl"
         style={{ backgroundColor: '#e05841' }}
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
       >
         <div className="text-center mb-6">
           <div 
