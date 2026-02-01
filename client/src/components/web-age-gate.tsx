@@ -201,7 +201,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
             width: '100%',
             marginTop: '1.5rem',
             padding: '1rem 2rem',
-            backgroundColor: canVerify ? '#ffffff' : 'rgba(255,255,255,0.5)',
+            backgroundColor: '#ffffff',
             color: '#e05841',
             fontWeight: 'bold',
             fontSize: '1rem',
@@ -209,6 +209,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
             border: 'none',
             cursor: canVerify ? 'pointer' : 'not-allowed',
             boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            opacity: canVerify ? 1 : 0.6,
           }}
         >
           Enter Site
