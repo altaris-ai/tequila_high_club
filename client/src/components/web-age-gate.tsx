@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ShieldCheck, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import thcLogo from "@assets/thc_logo_transparent_v2_1769695276142.png";
 
 interface WebAgeGateProps {
   onVerified: () => void;
@@ -111,8 +112,8 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
         animate={{ scale: 1, opacity: 1 }}
       >
         <div className="text-center mb-6">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <ShieldCheck className="w-8 h-8 text-white" />
+          <div className="w-20 h-20 rounded-2xl bg-white flex items-center justify-center mx-auto mb-4 shadow-lg">
+            <img src={thcLogo} alt="Tequila High Club" className="w-16 h-16 object-contain" />
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">
             Age Verification
@@ -188,7 +189,8 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
           size="lg"
           onClick={verifyAge}
           disabled={!canVerify}
-          className="w-full mt-6 bg-white text-[#e05841] font-bold py-6 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
+          className="w-full mt-6 !bg-[#ffffff] text-[#e05841] font-bold py-6 hover:!bg-gray-50 disabled:!bg-white/50 disabled:cursor-not-allowed shadow-lg border-0"
+          style={{ backgroundColor: '#ffffff' }}
         >
           Enter Site
         </Button>
