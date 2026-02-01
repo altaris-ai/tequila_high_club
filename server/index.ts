@@ -169,6 +169,15 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
+  // Serve static HTML files from client/public BEFORE Vite catches them
+  const clientPublicPath = path.resolve(import.meta.dirname, "..", "client", "public");
+  app.get('/pitch-deck.html', (_req, res) => {
+    res.sendFile(path.join(clientPublicPath, 'pitch-deck.html'));
+  });
+  app.get('/thc-technical-overview.html', (_req, res) => {
+    res.sendFile(path.join(clientPublicPath, 'thc-technical-overview.html'));
+  });
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
