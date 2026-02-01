@@ -124,10 +124,10 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
 
         <div className="space-y-4">
           <div>
-            <label className="block text-white/80 text-sm font-medium mb-2">Country</label>
+            <label className="block text-white text-sm font-bold mb-2">Country</label>
             <Select value={country} onValueChange={setCountry}>
-              <SelectTrigger className="bg-white/20 border-white/30 text-white">
-                <SelectValue placeholder="Select your country" />
+              <SelectTrigger className="bg-white/20 border-white/30 text-white font-medium [&>span]:text-white">
+                <SelectValue placeholder="Select your country" className="text-white" />
               </SelectTrigger>
               <SelectContent>
                 {COUNTRIES.map(c => (
@@ -140,10 +140,10 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
           </div>
 
           <div>
-            <label className="block text-white/80 text-sm font-medium mb-2">Date of Birth</label>
+            <label className="block text-white text-sm font-bold mb-2">Date of Birth</label>
             <div className="grid grid-cols-3 gap-2">
               <Select value={birthMonth} onValueChange={setBirthMonth}>
-                <SelectTrigger className="bg-white/20 border-white/30 text-white">
+                <SelectTrigger className="bg-white/20 border-white/30 text-white font-medium [&>span]:text-white">
                   <SelectValue placeholder="Month" />
                 </SelectTrigger>
                 <SelectContent>
@@ -154,7 +154,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
               </Select>
 
               <Select value={birthDay} onValueChange={setBirthDay}>
-                <SelectTrigger className="bg-white/20 border-white/30 text-white">
+                <SelectTrigger className="bg-white/20 border-white/30 text-white font-medium [&>span]:text-white">
                   <SelectValue placeholder="Day" />
                 </SelectTrigger>
                 <SelectContent>
@@ -165,7 +165,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
               </Select>
 
               <Select value={birthYear} onValueChange={setBirthYear}>
-                <SelectTrigger className="bg-white/20 border-white/30 text-white">
+                <SelectTrigger className="bg-white/20 border-white/30 text-white font-medium [&>span]:text-white">
                   <SelectValue placeholder="Year" />
                 </SelectTrigger>
                 <SelectContent>
@@ -188,7 +188,7 @@ export default function WebAgeGate({ onVerified }: WebAgeGateProps) {
           size="lg"
           onClick={verifyAge}
           disabled={!canVerify}
-          className="w-full mt-6 bg-white text-[#e05841] font-semibold py-6 hover:bg-white/90 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full mt-6 bg-white text-[#e05841] font-bold py-6 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
         >
           Enter Site
         </Button>
