@@ -100,7 +100,7 @@
     }
     
     @page {
-      size: 16in 9in;
+      size: A3 landscape;
       margin: 0;
     }
     
@@ -114,16 +114,18 @@
         margin: 0 !important;
         padding: 0 !important;
         background: var(--dark-1) !important;
+        width: 420mm !important;
       }
       .deck-container {
         max-width: none !important;
+        width: 420mm !important;
       }
       .slide { 
-        width: 16in !important;
-        height: 9in !important;
-        min-height: 9in !important;
-        max-height: 9in !important;
-        padding: 0.5in 0.75in !important;
+        width: 420mm !important;
+        height: 297mm !important;
+        min-height: 297mm !important;
+        max-height: 297mm !important;
+        padding: 15mm 20mm !important;
         page-break-after: always !important;
         page-break-inside: avoid !important;
         break-after: page !important;
@@ -132,6 +134,8 @@
         border: none !important;
         background: var(--dark-1) !important;
         box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
       }
       .slide:last-child {
         page-break-after: avoid !important;
@@ -140,10 +144,18 @@
         background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%) !important;
       }
       .nav-controls, #print-modal { display: none !important; }
-      h1 { font-size: 56px !important; }
-      h2 { font-size: 36px !important; }
-      h3 { font-size: 24px !important; }
+      h1 { font-size: 48px !important; }
+      h2 { font-size: 32px !important; }
+      h3 { font-size: 20px !important; }
+      h4 { font-size: 16px !important; }
+      p, li, td, th { font-size: 14px !important; }
       .slide-number { display: none !important; }
+      .exec-grid, .problem-grid, .solution-grid, .product-grid, .traction-grid, .revenue-grid, .team-grid, .comp-grid {
+        gap: 12px !important;
+      }
+      .exec-card, .problem-card, .feature-card, .traction-card, .revenue-card, .team-card {
+        padding: 16px !important;
+      }
     }
 
     /* ===== TITLE SLIDE ===== */
@@ -1949,23 +1961,18 @@
   </div>
   
   <div id="print-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
-    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 520px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
+    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 480px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
       <h3 style="color: white; margin-bottom: 16px; font-size: 24px;">Export to PDF</h3>
       <p style="color: rgba(255,255,255,0.7); margin-bottom: 24px; line-height: 1.6;">
-        For a perfect 16:9 presentation PDF:
+        Use these settings for best results:
       </p>
       <ol style="text-align: left; color: rgba(255,255,255,0.8); margin-bottom: 24px; padding-left: 20px; line-height: 2;">
-        <li>Click <strong style="color: #d4a574;">Print</strong> below</li>
         <li>Set Destination to <strong style="color: #d4a574;">"Save as PDF"</strong></li>
-        <li>Click <strong style="color: #d4a574;">More settings</strong></li>
-        <li>Paper size: Select <strong style="color: #d4a574;">"16 x 9 in"</strong> or use <strong style="color: #d4a574;">"Custom"</strong> (16" × 9")</li>
-        <li>Margins: <strong style="color: #d4a574;">None</strong> or <strong style="color: #d4a574;">Minimum</strong></li>
+        <li>Paper size: <strong style="color: #d4a574;">A3</strong></li>
+        <li>Layout: <strong style="color: #d4a574;">Landscape</strong></li>
+        <li>Margins: <strong style="color: #d4a574;">None</strong></li>
         <li>Enable <strong style="color: #d4a574;">"Background graphics"</strong></li>
-        <li>Click <strong style="color: #d4a574;">Save</strong></li>
       </ol>
-      <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin-bottom: 20px;">
-        💡 Tip: If custom size isn't available, use Tabloid (11x17) landscape
-      </p>
       <div style="display: flex; gap: 12px; justify-content: center;">
         <button onclick="closePrintModal()" style="padding: 12px 24px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; cursor: pointer; font-size: 14px;">Cancel</button>
         <button onclick="closePrintModal(); window.print();" style="padding: 12px 24px; background: #e05841; border: none; color: white; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;">Print</button>
