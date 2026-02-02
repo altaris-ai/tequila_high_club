@@ -109,14 +109,14 @@
       justify-content: center;
       align-items: center;
       text-align: center;
-      background: radial-gradient(ellipse at center, var(--dark-2) 0%, var(--dark-1) 70%);
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%);
     }
     
     .title-logo {
       width: 140px;
       height: 140px;
       margin-bottom: 40px;
-      filter: drop-shadow(0 20px 40px rgba(224, 88, 65, 0.3));
+      filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.3));
     }
     
     .title-logo img {
@@ -127,7 +127,7 @@
     
     .title-tagline {
       font-size: 24px;
-      color: var(--text-secondary);
+      color: rgba(255, 255, 255, 0.9);
       margin-top: 16px;
       font-weight: 400;
     }
@@ -137,7 +137,8 @@
       gap: 40px;
       margin-top: 60px;
       padding: 24px 48px;
-      background: var(--dark-3);
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
       border-radius: 16px;
       border: 1px solid rgba(255,255,255,0.1);
     }
