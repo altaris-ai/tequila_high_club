@@ -89,6 +89,7 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
+      color: transparent;
     }
     
     .gold-gradient {
@@ -96,6 +97,7 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
+      color: transparent;
     }
     
     @page {
@@ -109,6 +111,7 @@
         print-color-adjust: exact !important;
         color-adjust: exact !important;
         box-shadow: none !important;
+        border-left: none !important;
       }
       html, body {
         margin: 0 !important;
@@ -123,7 +126,7 @@
         height: 9in !important;
         min-height: 9in !important;
         max-height: 9in !important;
-        padding: 0.5in 0.75in !important;
+        padding: 0.4in 0.6in !important;
         page-break-after: always !important;
         page-break-inside: avoid !important;
         break-after: page !important;
@@ -140,12 +143,20 @@
         background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%) !important;
       }
       .nav-controls, #print-modal { display: none !important; }
-      h1 { font-size: 56px !important; }
-      h2 { font-size: 36px !important; }
-      h3 { font-size: 24px !important; }
+      h1 { font-size: 48px !important; }
+      h2 { font-size: 32px !important; }
+      h3 { font-size: 20px !important; }
       .slide-number { display: none !important; }
-      .exec-grid { margin-top: 40px !important; }
+      .exec-grid { margin-top: 30px !important; }
       .phone-frame { box-shadow: none !important; }
+      .phone-screen { text-align: center !important; }
+      .financial-chart { transform: scale(0.9) !important; transform-origin: top left !important; }
+      .financial-table { font-size: 13px !important; }
+      .metric-row { border-left: none !important; }
+      .problem-point { border-left: none !important; }
+      .market-label-item { border-left: none !important; }
+      .advantage-card { border-left: none !important; }
+      .validation-box { border: none !important; }
     }
 
     /* ===== TITLE SLIDE ===== */
@@ -253,7 +264,6 @@
       padding: 24px;
       background: var(--dark-3);
       border-radius: 12px;
-      border-left: 4px solid var(--brand);
     }
     
     .problem-point .icon {
@@ -376,6 +386,7 @@
       align-items: center;
       justify-content: center;
       padding: 24px;
+      text-align: center;
     }
     
     .phone-screen .logo-small {
@@ -583,7 +594,6 @@
       padding: 24px;
       background: var(--dark-3);
       border-radius: 16px;
-      border-left: 4px solid var(--gold);
     }
     
     .market-label-item .tier {
@@ -870,7 +880,6 @@
       background: var(--dark-3);
       border-radius: 16px;
       padding: 24px;
-      border-left: 4px solid var(--success);
     }
     
     .advantage-card h4 {
