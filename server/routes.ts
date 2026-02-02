@@ -4815,10 +4815,12 @@ Respond ONLY with valid JSON in this exact format:
       
       await browser.close();
       
-      // Send the PDF
+      // Convert Uint8Array to Buffer and send
+      const buffer = Buffer.from(pdfBuffer);
       res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', buffer.length);
       res.setHeader('Content-Disposition', 'attachment; filename="Tequila-High-Club-Pitch-Deck.pdf"');
-      res.send(pdfBuffer);
+      res.end(buffer);
     } catch (error) {
       console.error("Error generating PDF:", error);
       res.status(500).json({ error: "Failed to generate PDF" });
