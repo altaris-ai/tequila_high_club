@@ -100,9 +100,41 @@
     }
     
     @media print {
-      .slide { min-height: 100vh; page-break-after: always; border: none; }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+      body {
+        background: var(--dark-1) !important;
+      }
+      .slide { 
+        min-height: 100vh; 
+        page-break-after: always; 
+        page-break-inside: avoid;
+        border: none; 
+        background: var(--dark-1) !important;
+      }
+      .title-slide {
+        background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%) !important;
+      }
       .nav-controls, .print-btn { display: none !important; }
     }
+    
+    /* Print helper notice */
+    .print-notice {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: var(--dark-3);
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      border: 1px solid rgba(255,255,255,0.1);
+      z-index: 1000;
+    }
+    .print-notice strong { color: var(--gold); }
 
     /* ===== TITLE SLIDE ===== */
     .title-slide {
@@ -1902,8 +1934,37 @@
   </div>
   
   <div class="nav-controls">
-    <button class="nav-btn secondary" onclick="window.print()">Export PDF</button>
+    <button class="nav-btn secondary" onclick="showPrintInstructions()">Export PDF</button>
     <button class="nav-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">Back to Top</button>
   </div>
+  
+  <div id="print-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 500px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
+      <h3 style="color: white; margin-bottom: 16px; font-size: 24px;">Export to PDF</h3>
+      <p style="color: rgba(255,255,255,0.7); margin-bottom: 24px; line-height: 1.6;">
+        To preserve colors and backgrounds in your PDF:
+      </p>
+      <ol style="text-align: left; color: rgba(255,255,255,0.8); margin-bottom: 24px; padding-left: 20px; line-height: 1.8;">
+        <li>Click <strong style="color: #d4a574;">Print</strong> below</li>
+        <li>In the print dialog, click <strong style="color: #d4a574;">More settings</strong></li>
+        <li>Enable <strong style="color: #d4a574;">"Background graphics"</strong></li>
+        <li>Set Destination to <strong style="color: #d4a574;">"Save as PDF"</strong></li>
+        <li>Click Save</li>
+      </ol>
+      <div style="display: flex; gap: 12px; justify-content: center;">
+        <button onclick="closePrintModal()" style="padding: 12px 24px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; cursor: pointer; font-size: 14px;">Cancel</button>
+        <button onclick="closePrintModal(); window.print();" style="padding: 12px 24px; background: #e05841; border: none; color: white; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;">Print</button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    function showPrintInstructions() {
+      document.getElementById('print-modal').style.display = 'flex';
+    }
+    function closePrintModal() {
+      document.getElementById('print-modal').style.display = 'none';
+    }
+  </script>
 </body>
 </html>
