@@ -39,12 +39,17 @@
     }
     
     .slide {
-      min-height: 100vh;
-      padding: 80px 60px;
+      width: 100%;
+      height: 100vh;
+      min-height: 800px;
+      max-height: 100vh;
+      padding: 50px 60px;
       display: flex;
       flex-direction: column;
       position: relative;
       border-bottom: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden;
+      box-sizing: border-box;
     }
     
     .slide-number {
@@ -61,7 +66,8 @@
       display: flex;
       align-items: center;
       gap: 16px;
-      margin-bottom: 48px;
+      margin-bottom: 32px;
+      flex-shrink: 0;
     }
     
     .slide-icon {
@@ -80,10 +86,10 @@
       color: white;
     }
     
-    h1 { font-size: 72px; font-weight: 800; letter-spacing: -2px; line-height: 1.1; }
-    h2 { font-size: 42px; font-weight: 700; letter-spacing: -1px; }
-    h3 { font-size: 28px; font-weight: 600; color: var(--text-primary); }
-    h4 { font-size: 18px; font-weight: 600; }
+    h1 { font-size: 56px; font-weight: 800; letter-spacing: -2px; line-height: 1.1; }
+    h2 { font-size: 36px; font-weight: 700; letter-spacing: -1px; }
+    h3 { font-size: 24px; font-weight: 600; color: var(--text-primary); }
+    h4 { font-size: 16px; font-weight: 600; }
     
     .brand-gradient { 
       background: linear-gradient(135deg, var(--brand), #ff7b5c);
@@ -114,18 +120,16 @@
         margin: 0 !important;
         padding: 0 !important;
         background: var(--dark-1) !important;
-        width: 420mm !important;
       }
       .deck-container {
         max-width: none !important;
-        width: 420mm !important;
       }
       .slide { 
-        width: 420mm !important;
-        height: 297mm !important;
-        min-height: 297mm !important;
-        max-height: 297mm !important;
-        padding: 15mm 20mm !important;
+        width: 100% !important;
+        height: 100vh !important;
+        min-height: 100vh !important;
+        max-height: 100vh !important;
+        padding: 40px 50px !important;
         page-break-after: always !important;
         page-break-inside: avoid !important;
         break-after: page !important;
@@ -134,8 +138,6 @@
         border: none !important;
         background: var(--dark-1) !important;
         box-sizing: border-box !important;
-        display: flex !important;
-        flex-direction: column !important;
       }
       .slide:last-child {
         page-break-after: avoid !important;
@@ -144,18 +146,71 @@
         background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%) !important;
       }
       .nav-controls, #print-modal { display: none !important; }
-      h1 { font-size: 48px !important; }
-      h2 { font-size: 32px !important; }
-      h3 { font-size: 20px !important; }
-      h4 { font-size: 16px !important; }
-      p, li, td, th { font-size: 14px !important; }
+      
+      /* Reduce all typography for print */
+      h1 { font-size: 42px !important; }
+      h2 { font-size: 28px !important; }
+      h3 { font-size: 18px !important; }
+      h4 { font-size: 14px !important; }
+      p, li, span { font-size: 12px !important; line-height: 1.4 !important; }
+      td, th { font-size: 11px !important; padding: 6px 8px !important; }
+      
       .slide-number { display: none !important; }
+      .slide-header { margin-bottom: 24px !important; }
+      .slide-icon { width: 36px !important; height: 36px !important; }
+      .slide-icon svg { width: 18px !important; height: 18px !important; }
+      
+      /* Reduce grid gaps */
       .exec-grid, .problem-grid, .solution-grid, .product-grid, .traction-grid, .revenue-grid, .team-grid, .comp-grid {
         gap: 12px !important;
       }
-      .exec-card, .problem-card, .feature-card, .traction-card, .revenue-card, .team-card {
-        padding: 16px !important;
+      
+      /* Reduce card padding */
+      .exec-card, .problem-card, .feature-card, .traction-card, .revenue-card, .team-card, .product-card, .market-label-item, .validation-box, .metric-row, .problem-point {
+        padding: 14px !important;
       }
+      
+      /* Reduce big numbers */
+      .exec-card .number { font-size: 32px !important; }
+      .problem-stat .big-number { font-size: 64px !important; }
+      .metric-row .value { font-size: 28px !important; min-width: 100px !important; }
+      .ring-som .value { font-size: 24px !important; }
+      
+      /* Reduce chart sizes */
+      .chart-bar { font-size: 10px !important; }
+      .revenue-percent { font-size: 24px !important; }
+      
+      /* Reduce phone mockup */
+      .phone-frame { width: 200px !important; height: 400px !important; }
+      
+      /* Reduce market visual */
+      .market-visual { min-height: 280px !important; }
+      .ring-tam { width: 260px !important; height: 260px !important; }
+      .ring-sam { width: 180px !important; height: 180px !important; }
+      .ring-som { width: 100px !important; height: 100px !important; }
+      
+      /* Team cards */
+      .team-card .avatar { width: 50px !important; height: 50px !important; font-size: 18px !important; }
+      .advisor-card { padding: 10px 14px !important; }
+      
+      /* Financial table */
+      .financial-table { font-size: 11px !important; }
+      
+      /* Use of funds */
+      .fund-item { padding: 12px !important; }
+      .fund-header .percent { font-size: 20px !important; }
+      
+      /* Ask slide */
+      .ask-amount { font-size: 72px !important; }
+      .ask-term .value { font-size: 28px !important; }
+      .exit-projection .multiple { font-size: 48px !important; }
+      
+      /* Title slide */
+      .title-logo { width: 100px !important; height: 100px !important; margin-bottom: 24px !important; }
+      .title-tagline { font-size: 18px !important; }
+      .title-meta { padding: 16px 32px !important; gap: 24px !important; margin-top: 32px !important; }
+      .meta-item .value { font-size: 18px !important; }
+      .meta-item .label { font-size: 10px !important; }
     }
 
     /* ===== TITLE SLIDE ===== */
@@ -227,12 +282,12 @@
     .exec-card {
       background: var(--dark-3);
       border-radius: 16px;
-      padding: 32px;
+      padding: 24px;
       border: 1px solid rgba(255,255,255,0.08);
     }
     
     .exec-card .number {
-      font-size: 48px;
+      font-size: 40px;
       font-weight: 800;
       margin-bottom: 8px;
     }
@@ -289,21 +344,21 @@
     .problem-stat {
       background: linear-gradient(135deg, var(--dark-3), var(--dark-4));
       border-radius: 24px;
-      padding: 60px;
+      padding: 40px;
       text-align: center;
       border: 1px solid rgba(255,255,255,0.1);
     }
     
     .problem-stat .big-number {
-      font-size: 96px;
+      font-size: 72px;
       font-weight: 800;
       line-height: 1;
     }
     
     .problem-stat .stat-label {
-      font-size: 20px;
+      font-size: 18px;
       color: var(--text-secondary);
-      margin-top: 16px;
+      margin-top: 12px;
     }
     
     .problem-stat .growth {
@@ -368,13 +423,13 @@
     }
     
     .phone-frame {
-      width: 280px;
-      height: 560px;
+      width: 220px;
+      height: 440px;
       background: var(--dark-4);
-      border-radius: 40px;
+      border-radius: 32px;
       border: 3px solid rgba(255,255,255,0.2);
-      padding: 12px;
-      box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+      padding: 10px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.5);
     }
     
     .phone-screen {
@@ -416,8 +471,8 @@
     
     .product-card {
       background: var(--dark-3);
-      border-radius: 20px;
-      padding: 32px;
+      border-radius: 16px;
+      padding: 20px;
       border: 1px solid rgba(255,255,255,0.08);
       transition: transform 0.3s, border-color 0.3s;
     }
@@ -475,16 +530,16 @@
     .metric-row {
       display: flex;
       align-items: center;
-      gap: 24px;
-      padding: 24px;
+      gap: 20px;
+      padding: 18px;
       background: var(--dark-3);
-      border-radius: 16px;
+      border-radius: 12px;
     }
     
     .metric-row .value {
-      font-size: 42px;
+      font-size: 34px;
       font-weight: 800;
-      min-width: 140px;
+      min-width: 110px;
     }
     
     .metric-row .info h4 { margin-bottom: 4px; }
@@ -492,14 +547,14 @@
     
     .validation-box {
       background: linear-gradient(135deg, var(--dark-3), var(--dark-4));
-      border-radius: 20px;
-      padding: 40px;
+      border-radius: 16px;
+      padding: 28px;
       border: 1px solid rgba(212, 165, 116, 0.3);
     }
     
     .validation-box h3 {
       color: var(--gold);
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
     
     .validation-list {
@@ -540,7 +595,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 400px;
+      min-height: 320px;
     }
     
     .market-ring {
@@ -552,28 +607,28 @@
     }
     
     .ring-tam {
-      width: 380px;
-      height: 380px;
+      width: 300px;
+      height: 300px;
       background: rgba(212, 165, 116, 0.1);
       border: 2px solid rgba(212, 165, 116, 0.3);
     }
     
     .ring-sam {
-      width: 280px;
-      height: 280px;
+      width: 220px;
+      height: 220px;
       background: rgba(212, 165, 116, 0.15);
       border: 2px solid rgba(212, 165, 116, 0.4);
     }
     
     .ring-som {
-      width: 160px;
-      height: 160px;
+      width: 130px;
+      height: 130px;
       background: linear-gradient(135deg, var(--gold), var(--gold-light));
       text-align: center;
     }
     
     .ring-som .value {
-      font-size: 32px;
+      font-size: 28px;
       font-weight: 800;
       color: var(--dark-1);
     }
@@ -1961,18 +2016,18 @@
   </div>
   
   <div id="print-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
-    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 480px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
+    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 440px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
       <h3 style="color: white; margin-bottom: 16px; font-size: 24px;">Export to PDF</h3>
-      <p style="color: rgba(255,255,255,0.7); margin-bottom: 24px; line-height: 1.6;">
-        Use these settings for best results:
+      <p style="color: rgba(255,255,255,0.7); margin-bottom: 20px; line-height: 1.5;">
+        For best results, use these print settings:
       </p>
-      <ol style="text-align: left; color: rgba(255,255,255,0.8); margin-bottom: 24px; padding-left: 20px; line-height: 2;">
-        <li>Set Destination to <strong style="color: #d4a574;">"Save as PDF"</strong></li>
-        <li>Paper size: <strong style="color: #d4a574;">A3</strong></li>
-        <li>Layout: <strong style="color: #d4a574;">Landscape</strong></li>
-        <li>Margins: <strong style="color: #d4a574;">None</strong></li>
-        <li>Enable <strong style="color: #d4a574;">"Background graphics"</strong></li>
-      </ol>
+      <div style="text-align: left; color: rgba(255,255,255,0.9); margin-bottom: 24px; background: rgba(255,255,255,0.05); padding: 16px 20px; border-radius: 10px; font-size: 14px; line-height: 1.8;">
+        <div>• Destination: <strong style="color: #d4a574;">Save as PDF</strong></div>
+        <div>• Paper: <strong style="color: #d4a574;">A3</strong> or <strong style="color: #d4a574;">Tabloid</strong></div>
+        <div>• Layout: <strong style="color: #d4a574;">Landscape</strong></div>
+        <div>• Margins: <strong style="color: #d4a574;">None</strong></div>
+        <div>• Options: <strong style="color: #d4a574;">✓ Background graphics</strong></div>
+      </div>
       <div style="display: flex; gap: 12px; justify-content: center;">
         <button onclick="closePrintModal()" style="padding: 12px 24px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; cursor: pointer; font-size: 14px;">Cancel</button>
         <button onclick="closePrintModal(); window.print();" style="padding: 12px 24px; background: #e05841; border: none; color: white; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;">Print</button>
