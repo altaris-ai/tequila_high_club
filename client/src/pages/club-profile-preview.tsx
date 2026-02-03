@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Sparkles, Trophy, Star, Award, Flame, Zap, Users } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -94,10 +94,6 @@ export default function ClubProfilePreview() {
     },
   });
 
-  // Fetch user achievements
-  const { data: userAchievements = [] } = useQuery<{ achievementId: number; unlockedAt: string; achievement: { id: number; name: string; icon: string } }[]>({
-    queryKey: ['/api/gamification/achievements/user', userId],
-  });
 
   // Track profile view on mount
   const recordViewMutation = useMutation({
@@ -136,18 +132,6 @@ export default function ClubProfilePreview() {
     { id: 4, title: "Recipes", cover: "https://images.unsplash.com/photo-1560512823-829485b8bf24?w=100&h=100&fit=crop", count: 15 },
   ];
   
-  // Use backend achievements if available, otherwise fallback to demo
-  const achievements = userAchievements.length > 0 ? userAchievements.slice(0, 4).map(a => ({
-    id: a.achievementId,
-    icon: a.achievement?.icon || "🏆",
-    name: a.achievement?.name || "Achievement",
-    unlocked: true
-  })) : [
-    { id: 1, icon: "🏆", name: "Top Reviewer", unlocked: true },
-    { id: 2, icon: "⭐", name: "100 Bottles", unlocked: true },
-    { id: 3, icon: "🔥", name: "30 Day Streak", unlocked: true },
-    { id: 4, icon: "👑", name: "Ambassador", unlocked: false },
-  ];
   
   const mutualFollowers = [
     { id: 1, name: "mezcal_mike", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=mike" },
@@ -332,7 +316,7 @@ export default function ClubProfilePreview() {
           <div className="flex items-center gap-6 mb-6">
             <div className="relative">
               {hasActiveStory ? (
-                <div className="p-[3px] rounded-full bg-gradient-to-tr from-[#e05841] via-[#f59e0b] to-[#e05841]">
+                <div className="p-[3px] rounded-full bg-gradient-to-tr from-[#e05841] to-[#c04a35]">
                   <img
                     src={profileData.avatar}
                     alt={profileData.displayName}
@@ -347,7 +331,7 @@ export default function ClubProfilePreview() {
                 />
               )}
               {isPro && (
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gradient-to-r from-amber-400 to-amber-600 rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-[#e05841] rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
                   <Crown className="w-3 h-3 text-white" />
                 </div>
               )}
@@ -409,27 +393,24 @@ export default function ClubProfilePreview() {
             )}
           </div>
 
-          {/* Enhanced Gamification Stats */}
-          <div className="grid grid-cols-4 gap-2 mb-4">
-            <div className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20 rounded-xl p-2.5 text-center">
-              <Trophy className="w-5 h-5 text-amber-600 mx-auto mb-1" />
-              <p className="text-lg font-bold text-gray-900 dark:text-white">5</p>
-              <p className="text-[10px] text-gray-500">Level</p>
+          {/* Compact Gamification Stats - Brand Colors Only */}
+          <div className="flex items-center justify-center gap-4 text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <div className="flex items-center gap-1">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">5</span>
+              <span>Level</span>
             </div>
-            <div className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 rounded-xl p-2.5 text-center">
-              <Zap className="w-5 h-5 text-purple-600 mx-auto mb-1" />
-              <p className="text-lg font-bold text-gray-900 dark:text-white">2,450</p>
-              <p className="text-[10px] text-gray-500">XP</p>
+            <span className="text-gray-300">|</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">2,450</span>
+              <span>XP</span>
             </div>
-            <div className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-900/20 dark:to-orange-800/20 rounded-xl p-2.5 text-center">
-              <Flame className="w-5 h-5 text-orange-600 mx-auto mb-1" />
-              <p className="text-lg font-bold text-gray-900 dark:text-white">14</p>
-              <p className="text-[10px] text-gray-500">Streak</p>
-            </div>
-            <div className="bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-800/20 rounded-xl p-2.5 text-center">
-              <Wine className="w-5 h-5 text-[#e05841] mx-auto mb-1" />
-              <p className="text-lg font-bold text-gray-900 dark:text-white">{tequilaStats.bottlesScanned}</p>
-              <p className="text-[10px] text-gray-500">Bottles</p>
+            <span className="text-gray-300">|</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">14</span>
+              <span>Streak</span>
             </div>
           </div>
 
@@ -538,36 +519,6 @@ export default function ClubProfilePreview() {
           </div>
         </section>
 
-        {/* Achievements Showcase */}
-        <section className="px-4 pb-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              Achievements
-            </h3>
-            <Link href="/gamification">
-              <span className="text-xs text-[#e05841] font-medium">View All</span>
-            </Link>
-          </div>
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {achievements.map((achievement) => (
-              <motion.div
-                key={achievement.id}
-                className={`flex flex-col items-center min-w-[70px] ${!achievement.unlocked ? 'opacity-40' : ''}`}
-                whileTap={{ scale: 0.95 }}
-              >
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-1 ${
-                  achievement.unlocked 
-                    ? 'bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-900/30 dark:to-amber-800/30' 
-                    : 'bg-gray-100 dark:bg-gray-800'
-                }`}>
-                  <span className="text-xl">{achievement.icon}</span>
-                </div>
-                <span className="text-[10px] text-gray-600 dark:text-gray-400 text-center leading-tight">{achievement.name}</span>
-              </motion.div>
-            ))}
-          </div>
-        </section>
 
         <div className="border-t border-gray-100 dark:border-gray-800">
           <div className="flex">

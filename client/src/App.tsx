@@ -142,14 +142,14 @@ function AppContent() {
   });
 
   useEffect(() => {
-    // Web mode: Only show age gate if not verified
-    if (isWeb) {
-      const ageVerified = localStorage.getItem('ageVerified');
-      if (!ageVerified) {
-        setShowAgeGate(true);
-      }
-      return;
-    }
+    // Age gate disabled for development - re-enable before going live
+    // if (isWeb) {
+    //   const ageVerified = localStorage.getItem('ageVerified');
+    //   if (!ageVerified) {
+    //     setShowAgeGate(true);
+    //   }
+    //   return;
+    // }
     
     // App mode: Show onboarding for authenticated users who haven't seen it
     if (isApp && isAuthenticated && user) {
