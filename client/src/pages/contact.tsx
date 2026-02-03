@@ -173,7 +173,7 @@ function ContactContent() {
           <p className="text-white/90 text-lg mb-6 max-w-2xl mx-auto">
             Get exclusive access to tequila tastings, member events, and the latest from our community.
           </p>
-          <Link href="/subscription">
+          <Link href="/membership">
             <button className="bg-white text-brand-red font-semibold px-8 py-3 rounded-xl hover:bg-gray-100 transition-colors">
               Become a Member
             </button>

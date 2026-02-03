@@ -34,7 +34,7 @@ import Collection from "@/pages/collection";
 import Wishlist from "@/pages/wishlist";
 import MyMasterclasses from "@/pages/my-masterclasses";
 import MasterclassPlayer from "@/pages/masterclass-player";
-import Subscription from "@/pages/subscription";
+import Membership from "@/pages/membership";
 import Settings from "@/pages/settings";
 import Help from "@/pages/help";
 import BrandDetail from "@/pages/brand-detail";
@@ -84,7 +84,7 @@ function Router() {
       <Route path="/wishlist" component={Wishlist} />
       <Route path="/my-masterclasses" component={MyMasterclasses} />
       <Route path="/masterclass/:id" component={MasterclassPlayer} />
-      <Route path="/subscription" component={Subscription} />
+      <Route path="/membership" component={Membership} />
       <Route path="/settings" component={Settings} />
       <Route path="/help" component={Help} />
       <Route path="/brands" component={Brands} />

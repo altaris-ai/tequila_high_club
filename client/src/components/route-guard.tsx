@@ -22,7 +22,7 @@ export function RouteGuard({ children }: RouteGuardProps) {
         '/collection': 'My Collection',
         '/wishlist': 'Wishlist',
         '/my-masterclasses': 'My Masterclasses',
-        '/subscription': 'Subscription',
+        '/membership': 'Membership',
         '/settings': 'Settings',
         '/nom-lookup': 'NOM Lookup',
         '/send-shot': 'Send a Shot',

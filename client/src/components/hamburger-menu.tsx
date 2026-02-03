@@ -94,10 +94,10 @@ export default function HamburgerMenu({ isOpen, onClose }: HamburgerMenuProps) {
                     <span className="font-medium text-gray-900">Events</span>
                   </div>
                 </Link>
-                <Link href="/subscription">
+                <Link href="/membership">
                   <div className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50" onClick={onClose}>
                     <Crown className="brand-red w-5 h-5" />
-                    <span className="font-medium text-gray-900">Subscription</span>
+                    <span className="font-medium text-gray-900">Membership</span>
                   </div>
                 </Link>
                 <Link href="/settings">
@@ -143,7 +143,7 @@ export default function HamburgerMenu({ isOpen, onClose }: HamburgerMenuProps) {
               <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-4 text-white text-center">
                 <h3 className="font-bold mb-1">Upgrade to Premium</h3>
                 <p className="text-sm opacity-90 mb-3">Unlock exclusive features</p>
-                <Link href="/subscription">
+                <Link href="/membership">
                   <button 
                     className="bg-white text-orange-600 px-4 py-2 rounded-full font-semibold text-sm"
                     onClick={onClose}

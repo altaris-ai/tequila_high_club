@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Check, Star, Sparkles, Calendar, Zap, Wine, Gem } from "lucide-react";
+import { Crown, Check, Star, Sparkles, Calendar, Zap, Wine } from "lucide-react";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
@@ -60,6 +60,8 @@ export default function Subscription() {
         annual: "$249"
       },
       period: billingCycle === "monthly" ? "month" : "year",
+      limited: true,
+      spotsLeft: 147,
       features: [
         "Everything in Premium",
         "Verified partner discounts (15-30% off at 15+ brands)",
@@ -70,31 +72,8 @@ export default function Subscription() {
         "Priority support",
         "Early event access"
       ],
-      color: "amber",
+      color: "brand-red",
       icon: Wine
-    },
-    {
-      name: "Collector",
-      tagline: "For elite connoisseurs",
-      price: {
-        monthly: "$99",
-        annual: "$999"
-      },
-      period: billingCycle === "monthly" ? "month" : "year",
-      limited: true,
-      spotsLeft: 147,
-      features: [
-        "Everything in VIP",
-        "Concierge bottle sourcing service",
-        "Private Collector Discord & WhatsApp group",
-        "1-on-1 expert consultations (4x/year)",
-        "VIP distillery tour invites (expenses covered)",
-        "Exclusive THC x Brand collaborations",
-        "3x XP multiplier",
-        "Founding Collector status (locked forever)"
-      ],
-      color: "purple",
-      icon: Gem
     }
   ];
 
@@ -188,7 +167,7 @@ export default function Subscription() {
                   key={plan.name}
                   className={`bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm relative ${
                     plan.popular ? 'ring-2 ring-brand-red' : ''
-                  } ${'limited' in plan && plan.limited ? 'ring-2 ring-purple-500 bg-gradient-to-br from-white to-purple-50 dark:from-gray-800 dark:to-purple-900/20' : ''}`}
+                  } ${'limited' in plan && plan.limited ? 'ring-2 ring-brand-red/50 bg-gradient-to-br from-white to-red-50 dark:from-gray-800 dark:to-red-900/20' : ''}`}
                   whileTap={{ scale: 0.99 }}
                 >
                   {plan.popular && (
@@ -201,8 +180,8 @@ export default function Subscription() {
                   )}
                   {'limited' in plan && plan.limited && (
                     <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                      <span className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-1 rounded-full text-sm font-semibold flex items-center space-x-1 shadow-lg">
-                        <Gem className="w-3 h-3" />
+                      <span className="bg-gradient-to-r from-brand-red to-red-700 text-white px-4 py-1 rounded-full text-sm font-semibold flex items-center space-x-1 shadow-lg">
+                        <Wine className="w-3 h-3" />
                         <span>Only {('spotsLeft' in plan) ? plan.spotsLeft : 200} of 200 spots left</span>
                       </span>
                     </div>
@@ -212,14 +191,11 @@ export default function Subscription() {
                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                       plan.name === "Free" ? "bg-gray-100 dark:bg-gray-700" :
                       plan.name === "Premium" ? "bg-red-100 dark:bg-red-900/30" :
-                      plan.name === "VIP" ? "bg-amber-100 dark:bg-amber-900/30" :
-                      "bg-purple-100 dark:bg-purple-900/30"
+                      "bg-red-100 dark:bg-red-900/30"
                     }`}>
                       <IconComponent className={`w-6 h-6 ${
                         plan.name === "Free" ? "text-gray-600 dark:text-gray-400" :
-                        plan.name === "Premium" ? "text-brand-red" :
-                        plan.name === "VIP" ? "text-amber-600 dark:text-amber-400" :
-                        "text-purple-600 dark:text-purple-400"
+                        "text-brand-red"
                       }`} />
                     </div>
                     <div className="flex-1">
@@ -303,8 +279,8 @@ export default function Subscription() {
               </div>
               
               <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Star className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                <div className="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Star className="w-5 h-5 text-brand-red" />
                 </div>
                 <div>
                   <h4 className="font-semibold text-gray-900 dark:text-white">Exclusive Access</h4>

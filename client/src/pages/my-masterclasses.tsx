@@ -283,7 +283,7 @@ export default function MyMasterclasses() {
             <section className="bg-gradient-to-r from-purple-600 to-purple-700 px-4 py-6 text-white">
               <h2 className="text-lg font-bold mb-2">Unlock Premium Content</h2>
               <p className="text-sm opacity-90 mb-4">Access {allMasterclasses.filter(m => !canAccessTier(m.tier)).length} locked masterclasses with an upgrade</p>
-              <Link href="/subscription">
+              <Link href="/membership">
                 <button className="bg-white text-purple-700 px-4 py-2 rounded-lg font-medium text-sm">
                   View Plans
                 </button>
@@ -345,7 +345,7 @@ export default function MyMasterclasses() {
                         <button 
                           onClick={() => {
                             if (isLocked) {
-                              setLocation('/subscription');
+                              setLocation('/membership');
                             } else {
                               setLocation(`/masterclass/${masterclass.id}`);
                             }
@@ -412,7 +412,7 @@ export default function MyMasterclasses() {
                         <button 
                           onClick={() => {
                             if (isLocked) {
-                              setLocation('/subscription');
+                              setLocation('/membership');
                             } else {
                               setLocation(`/masterclass/${masterclass.id}`);
                             }

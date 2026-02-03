@@ -276,7 +276,7 @@ export default function Profile() {
         </section>
 
         <section className="px-4 mt-4 mb-6">
-          <Link href="/subscription">
+          <Link href="/membership">
             <motion.div 
               className="bg-gradient-to-r from-brand-red to-orange-500 rounded-xl p-4 text-white cursor-pointer"
               whileTap={{ scale: 0.98 }}
