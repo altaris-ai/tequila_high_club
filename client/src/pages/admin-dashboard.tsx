@@ -791,6 +791,7 @@ export default function AdminDashboard() {
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mb-2">Main</p>
           <NavItem id="overview" label="Overview" icon={LayoutDashboard} />
           <NavItem id="users" label="Users" icon={Users} />
+          <NavItem id="profiles" label="Profiles" icon={Eye} />
           <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
           <NavItem id="payments" label="Payments" icon={DollarSign} />
           
@@ -2399,6 +2400,280 @@ export default function AdminDashboard() {
                 </Card>
               </TabsContent>
             </Tabs>
+          </div>
+        )}
+
+        {activeTab === "profiles" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">User Profiles Analytics</h2>
+                <p className="text-gray-500">Profile engagement, customization, and feature usage</p>
+              </div>
+              <Select defaultValue="30">
+                <SelectTrigger className="w-40">
+                  <SelectValue placeholder="Time Range" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="7">Last 7 days</SelectItem>
+                  <SelectItem value="30">Last 30 days</SelectItem>
+                  <SelectItem value="90">Last 90 days</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-gray-500">Profile Views</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between">
+                    <p className="text-2xl font-bold">12,847</p>
+                    <div className="flex items-center text-green-500 text-sm">
+                      <ArrowUp className="w-4 h-4" />
+                      <span>23%</span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">vs previous period</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-gray-500">Profile Completions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between">
+                    <p className="text-2xl font-bold">78%</p>
+                    <div className="flex items-center text-green-500 text-sm">
+                      <ArrowUp className="w-4 h-4" />
+                      <span>5%</span>
+                    </div>
+                  </div>
+                  <Progress value={78} className="mt-2" />
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-gray-500">Profile Shares</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between">
+                    <p className="text-2xl font-bold">3,241</p>
+                    <div className="flex items-center text-green-500 text-sm">
+                      <ArrowUp className="w-4 h-4" />
+                      <span>18%</span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">QR scans + link shares</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-gray-500">Verified Profiles</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between">
+                    <p className="text-2xl font-bold">847</p>
+                    <Badge className="bg-blue-100 text-blue-700">+32 this week</Badge>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">Total verified users</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Profile Feature Usage</CardTitle>
+                  <CardDescription>How users interact with profile features</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+                          <Star className="w-5 h-5 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium">Story Highlights</p>
+                          <p className="text-sm text-gray-500">Users with highlights</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">2,341</p>
+                        <p className="text-xs text-green-500">+12%</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                          <Sparkles className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium">Achievements Displayed</p>
+                          <p className="text-sm text-gray-500">Profiles showing badges</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">5,892</p>
+                        <p className="text-xs text-green-500">+8%</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                          <Share2 className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium">QR Code Shares</p>
+                          <p className="text-sm text-gray-500">Profile QR scans</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">1,456</p>
+                        <p className="text-xs text-green-500">+45%</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
+                          <Wine className="w-5 h-5 text-red-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium">Collection Stats</p>
+                          <p className="text-sm text-gray-500">Users tracking bottles</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">4,127</p>
+                        <p className="text-xs text-green-500">+15%</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Profile Subscription Distribution</CardTitle>
+                  <CardDescription>Breakdown by subscription tier</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span>Free Users</span>
+                        <span className="font-medium">12,456 (65%)</span>
+                      </div>
+                      <Progress value={65} className="h-2" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="flex items-center gap-1">
+                          <span className="text-amber-500">★</span> Premium
+                        </span>
+                        <span className="font-medium">4,892 (25%)</span>
+                      </div>
+                      <Progress value={25} className="h-2 bg-amber-100 [&>div]:bg-amber-500" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="flex items-center gap-1">
+                          <span className="text-purple-500">♛</span> Pro
+                        </span>
+                        <span className="font-medium">1,892 (10%)</span>
+                      </div>
+                      <Progress value={10} className="h-2 bg-purple-100 [&>div]:bg-purple-500" />
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t">
+                    <h4 className="font-medium mb-3">Pro Conversion Rate</h4>
+                    <div className="flex items-center gap-4">
+                      <div className="flex-1">
+                        <p className="text-3xl font-bold text-purple-600">4.2%</p>
+                        <p className="text-sm text-gray-500">Free → Premium</p>
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-3xl font-bold text-amber-600">28%</p>
+                        <p className="text-sm text-gray-500">Premium → Pro</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Top Profiles This Week</CardTitle>
+                <CardDescription>Most viewed and engaged profiles</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Profile Views</TableHead>
+                      <TableHead>Followers Gained</TableHead>
+                      <TableHead>Engagement Rate</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-red-500 to-amber-500" />
+                          <div>
+                            <p className="font-medium">@tequila_master</p>
+                            <p className="text-xs text-gray-500">Pro Member</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">2,847</TableCell>
+                      <TableCell className="text-green-600">+234</TableCell>
+                      <TableCell>12.4%</TableCell>
+                      <TableCell><Badge className="bg-purple-100 text-purple-700">Verified</Badge></TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-500" />
+                          <div>
+                            <p className="font-medium">@agave_queen</p>
+                            <p className="text-xs text-gray-500">Premium Member</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">1,923</TableCell>
+                      <TableCell className="text-green-600">+187</TableCell>
+                      <TableCell>9.8%</TableCell>
+                      <TableCell><Badge className="bg-amber-100 text-amber-700">Premium</Badge></TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-green-500 to-teal-500" />
+                          <div>
+                            <p className="font-medium">@mezcal_mike</p>
+                            <p className="text-xs text-gray-500">Pro Member</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">1,456</TableCell>
+                      <TableCell className="text-green-600">+156</TableCell>
+                      <TableCell>8.2%</TableCell>
+                      <TableCell><Badge className="bg-purple-100 text-purple-700">Verified</Badge></TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 

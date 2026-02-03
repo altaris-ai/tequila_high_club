@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Sparkles, Trophy, Star, Award, Flame, Zap, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
@@ -13,6 +13,7 @@ import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { ProfileEditor } from "@/components/profile-editor";
 import CreatePostModal from "@/components/create-post-modal";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
+import QRCode from "react-qr-code";
 
 const DEFAULT_PROFILE = {
   displayName: 'Tequila Enthusiast',
@@ -49,7 +50,39 @@ export default function ClubProfilePreview() {
     media: Array<{ id: number; mediaUrl: string; mediaType: string; aspectRatio: string; orderIndex: number | null }>;
     initialIndex: number;
   } | null>(null);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const { toast } = useToast();
+  
+  const hasActiveStory = true;
+  const isVerified = true;
+  const isPro = true;
+  const userCategory = "Tequila Enthusiast";
+  
+  const highlights = [
+    { id: 1, title: "Collection", cover: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=100&h=100&fit=crop", count: 12 },
+    { id: 2, title: "Tastings", cover: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=100&h=100&fit=crop", count: 8 },
+    { id: 3, title: "Events", cover: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=100&h=100&fit=crop", count: 5 },
+    { id: 4, title: "Recipes", cover: "https://images.unsplash.com/photo-1560512823-829485b8bf24?w=100&h=100&fit=crop", count: 15 },
+  ];
+  
+  const achievements = [
+    { id: 1, icon: "🏆", name: "Top Reviewer", unlocked: true },
+    { id: 2, icon: "⭐", name: "100 Bottles", unlocked: true },
+    { id: 3, icon: "🔥", name: "30 Day Streak", unlocked: true },
+    { id: 4, icon: "👑", name: "Ambassador", unlocked: false },
+  ];
+  
+  const mutualFollowers = [
+    { id: 1, name: "mezcal_mike", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=mike" },
+    { id: 2, name: "tequila_queen", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=queen" },
+    { id: 3, name: "agave_lover", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=agave" },
+  ];
+  
+  const tequilaStats = {
+    bottlesScanned: 47,
+    reviewsWritten: 23,
+    favorites: 12,
+  };
 
   const getStoredProfile = () => {
     const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -64,6 +97,7 @@ export default function ClubProfilePreview() {
   };
 
   const profileData = getStoredProfile();
+  const profileUrl = `https://tequilahigh.club/@${profileData.username}`;
 
   const { data: userPosts = [], isLoading } = useQuery<Post[]>({
     queryKey: ['/api/community/posts/user', profileData.username],
@@ -219,11 +253,26 @@ export default function ClubProfilePreview() {
         <section className="px-4 py-6">
           <div className="flex items-center gap-6 mb-6">
             <div className="relative">
-              <img
-                src={profileData.avatar}
-                alt={profileData.displayName}
-                className="w-20 h-20 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700"
-              />
+              {hasActiveStory ? (
+                <div className="p-[3px] rounded-full bg-gradient-to-tr from-[#e05841] via-[#f59e0b] to-[#e05841]">
+                  <img
+                    src={profileData.avatar}
+                    alt={profileData.displayName}
+                    className="w-20 h-20 rounded-full object-cover border-2 border-white dark:border-gray-900"
+                  />
+                </div>
+              ) : (
+                <img
+                  src={profileData.avatar}
+                  alt={profileData.displayName}
+                  className="w-20 h-20 rounded-full object-cover border-2 border-gray-100 dark:border-gray-700"
+                />
+              )}
+              {isPro && (
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gradient-to-r from-amber-400 to-amber-600 rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
+                  <Crown className="w-3 h-3 text-white" />
+                </div>
+              )}
             </div>
             <div className="flex-1 flex justify-around">
               <div className="text-center">
@@ -241,9 +290,15 @@ export default function ClubProfilePreview() {
             </div>
           </div>
 
-          <div className="mb-4">
-            <h2 className="font-bold text-gray-900 dark:text-white">{profileData.displayName}</h2>
+          <div className="mb-2">
+            <div className="flex items-center gap-1.5">
+              <h2 className="font-bold text-gray-900 dark:text-white">{profileData.displayName}</h2>
+              {isVerified && (
+                <BadgeCheck className="w-5 h-5 text-[#e05841] fill-[#e05841]/20" />
+              )}
+            </div>
             <p className="text-sm text-gray-500">@{profileData.username}</p>
+            <p className="text-xs text-[#e05841] font-medium mt-0.5">{userCategory}</p>
           </div>
 
           {profileData.bio && (
@@ -276,26 +331,62 @@ export default function ClubProfilePreview() {
             )}
           </div>
 
-          {/* Gamification Stats */}
-          <div className="flex items-center gap-4 py-2 px-3 bg-gray-50 dark:bg-gray-800 rounded-xl mb-4 text-sm">
-            <div className="flex items-center gap-1.5">
-              <span>🏆</span>
-              <span className="text-gray-600 dark:text-gray-400">Level</span>
-              <span className="font-bold text-gray-900 dark:text-white">1</span>
+          {/* Enhanced Gamification Stats */}
+          <div className="grid grid-cols-4 gap-2 mb-4">
+            <div className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20 rounded-xl p-2.5 text-center">
+              <Trophy className="w-5 h-5 text-amber-600 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900 dark:text-white">5</p>
+              <p className="text-[10px] text-gray-500">Level</p>
             </div>
-            <div className="text-gray-300">|</div>
-            <div className="flex items-center gap-1.5">
-              <span>⚡</span>
-              <span className="text-gray-600 dark:text-gray-400">XP</span>
-              <span className="font-bold text-gray-900 dark:text-white">0</span>
+            <div className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 rounded-xl p-2.5 text-center">
+              <Zap className="w-5 h-5 text-purple-600 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900 dark:text-white">2,450</p>
+              <p className="text-[10px] text-gray-500">XP</p>
             </div>
-            <div className="text-gray-300">|</div>
-            <div className="flex items-center gap-1.5">
-              <span>🔥</span>
-              <span className="text-gray-600 dark:text-gray-400">Streak</span>
-              <span className="font-bold text-gray-900 dark:text-white">0 days</span>
+            <div className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-900/20 dark:to-orange-800/20 rounded-xl p-2.5 text-center">
+              <Flame className="w-5 h-5 text-orange-600 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900 dark:text-white">14</p>
+              <p className="text-[10px] text-gray-500">Streak</p>
+            </div>
+            <div className="bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-800/20 rounded-xl p-2.5 text-center">
+              <Wine className="w-5 h-5 text-[#e05841] mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900 dark:text-white">{tequilaStats.bottlesScanned}</p>
+              <p className="text-[10px] text-gray-500">Bottles</p>
             </div>
           </div>
+
+          {/* Tequila Collection Stats */}
+          <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800 rounded-xl p-3 mb-4">
+            <div className="flex items-center gap-2">
+              <Wine className="w-4 h-4 text-[#e05841]" />
+              <span className="text-sm text-gray-700 dark:text-gray-300">Collection</span>
+            </div>
+            <div className="flex items-center gap-4 text-sm">
+              <span><strong>{tequilaStats.bottlesScanned}</strong> scanned</span>
+              <span><strong>{tequilaStats.reviewsWritten}</strong> reviews</span>
+              <span><strong>{tequilaStats.favorites}</strong> favorites</span>
+            </div>
+          </div>
+
+          {/* Mutual Followers (for other profiles) */}
+          {!isOwnProfile && mutualFollowers.length > 0 && (
+            <div className="flex items-center gap-2 mb-4">
+              <div className="flex -space-x-2">
+                {mutualFollowers.slice(0, 3).map((follower) => (
+                  <img
+                    key={follower.id}
+                    src={follower.avatar}
+                    alt={follower.name}
+                    className="w-6 h-6 rounded-full border-2 border-white dark:border-gray-900"
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-gray-500">
+                Followed by <span className="font-medium text-gray-700 dark:text-gray-300">{mutualFollowers[0].name}</span>
+                {mutualFollowers.length > 1 && <span> + {mutualFollowers.length - 1} more you follow</span>}
+              </p>
+            </div>
+          )}
 
           {isOwnProfile ? (
             <div className="flex gap-2">
@@ -304,63 +395,136 @@ export default function ClubProfilePreview() {
                   hapticFeedback('light');
                   setIsProfileEditing(true);
                 }}
-                className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300"
+                className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
               >
+                <Edit2 className="w-4 h-4" />
                 Edit Profile
               </button>
               <button 
                 onClick={() => {
                   hapticFeedback('medium');
-                  setIsCreatePostOpen(true);
+                  setIsShareModalOpen(true);
                 }}
-                className="flex-1 py-2.5 bg-brand-red text-white rounded-lg font-medium"
+                className="py-2.5 px-4 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300"
               >
-                Create Post
+                <Share2 className="w-5 h-5" />
               </button>
             </div>
           ) : (
             <div className="flex gap-2">
-              <button className="flex-1 py-2.5 bg-brand-red text-white rounded-lg font-medium">
+              <button className="flex-1 py-2.5 bg-brand-red text-white rounded-lg font-medium flex items-center justify-center gap-2">
+                <UserPlus className="w-4 h-4" />
                 Follow
               </button>
-              <button className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300">
+              <button className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2">
+                <MessageCircle className="w-4 h-4" />
                 Message
               </button>
             </div>
           )}
         </section>
 
+        {/* Story Highlights */}
+        <section className="px-4 pb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-gray-900 dark:text-white">Story Highlights</h3>
+            {isOwnProfile && (
+              <button className="text-xs text-[#e05841] font-medium">Manage</button>
+            )}
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+            {isOwnProfile && (
+              <div className="flex flex-col items-center">
+                <div className="w-16 h-16 rounded-full border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center mb-1">
+                  <Plus className="w-6 h-6 text-gray-400" />
+                </div>
+                <span className="text-xs text-gray-500">New</span>
+              </div>
+            )}
+            {highlights.map((highlight) => (
+              <motion.div
+                key={highlight.id}
+                className="flex flex-col items-center cursor-pointer"
+                whileTap={{ scale: 0.95 }}
+              >
+                <div className="w-16 h-16 rounded-full p-[2px] bg-gradient-to-tr from-gray-200 to-gray-400 dark:from-gray-600 dark:to-gray-500 mb-1">
+                  <img
+                    src={highlight.cover}
+                    alt={highlight.title}
+                    className="w-full h-full rounded-full object-cover border-2 border-white dark:border-gray-900"
+                  />
+                </div>
+                <span className="text-xs text-gray-600 dark:text-gray-400 truncate w-16 text-center">{highlight.title}</span>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        {/* Achievements Showcase */}
+        <section className="px-4 pb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              Achievements
+            </h3>
+            <Link href="/gamification">
+              <span className="text-xs text-[#e05841] font-medium">View All</span>
+            </Link>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+            {achievements.map((achievement) => (
+              <motion.div
+                key={achievement.id}
+                className={`flex flex-col items-center min-w-[70px] ${!achievement.unlocked ? 'opacity-40' : ''}`}
+                whileTap={{ scale: 0.95 }}
+              >
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-1 ${
+                  achievement.unlocked 
+                    ? 'bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-900/30 dark:to-amber-800/30' 
+                    : 'bg-gray-100 dark:bg-gray-800'
+                }`}>
+                  <span className="text-xl">{achievement.icon}</span>
+                </div>
+                <span className="text-[10px] text-gray-600 dark:text-gray-400 text-center leading-tight">{achievement.name}</span>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
         <div className="border-t border-gray-100 dark:border-gray-800">
           <div className="flex">
             <button
               onClick={() => setActiveTab('posts')}
-              className={`flex-1 py-3 flex items-center justify-center gap-2 border-b-2 transition-colors ${
+              className={`flex-1 py-3 flex flex-col items-center justify-center gap-0.5 border-b-2 transition-colors ${
                 activeTab === 'posts'
                   ? 'border-brand-red text-brand-red'
                   : 'border-transparent text-gray-500'
               }`}
             >
               <Grid3X3 className="w-5 h-5" />
+              <span className="text-[10px] font-medium">Posts</span>
             </button>
             <button
               onClick={() => setActiveTab('saved')}
-              className={`flex-1 py-3 flex items-center justify-center gap-2 border-b-2 transition-colors ${
+              className={`flex-1 py-3 flex flex-col items-center justify-center gap-0.5 border-b-2 transition-colors ${
                 activeTab === 'saved'
                   ? 'border-brand-red text-brand-red'
                   : 'border-transparent text-gray-500'
               }`}
             >
               <Bookmark className="w-5 h-5" />
+              <span className="text-[10px] font-medium">Saved</span>
             </button>
             <button
               onClick={() => setActiveTab('liked')}
-              className={`flex-1 py-3 flex items-center justify-center gap-2 border-b-2 transition-colors ${
+              className={`flex-1 py-3 flex flex-col items-center justify-center gap-0.5 border-b-2 transition-colors ${
                 activeTab === 'liked'
                   ? 'border-brand-red text-brand-red'
                   : 'border-transparent text-gray-500'
               }`}
             >
               <Heart className="w-5 h-5" />
+              <span className="text-[10px] font-medium">Liked</span>
             </button>
           </div>
         </div>
@@ -524,6 +688,94 @@ export default function ClubProfilePreview() {
                 >
                   {deletePostMutation.isPending ? 'Deleting...' : 'Delete'}
                 </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>
+          <DialogContent className="max-w-sm mx-auto">
+            <DialogHeader>
+              <DialogTitle className="text-center flex items-center justify-center gap-2">
+                <Share2 className="w-5 h-5 text-[#e05841]" />
+                Share Profile
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-6 py-4">
+              <div className="flex flex-col items-center">
+                <div className="bg-white p-4 rounded-2xl shadow-lg border">
+                  <QRCode
+                    value={profileUrl}
+                    size={180}
+                    level="H"
+                    fgColor="#e05841"
+                  />
+                </div>
+                <p className="text-sm text-gray-500 mt-3">Scan to view profile</p>
+              </div>
+              
+              <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
+                <input
+                  type="text"
+                  value={profileUrl}
+                  readOnly
+                  className="flex-1 bg-transparent text-sm text-gray-600 dark:text-gray-300 outline-none"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard.writeText(profileUrl);
+                    hapticSuccess();
+                    toast({ title: 'Link copied!', description: 'Profile link copied to clipboard' });
+                  }}
+                  className="text-[#e05841] hover:text-[#e05841]/80"
+                >
+                  Copy
+                </Button>
+              </div>
+              
+              <div className="grid grid-cols-4 gap-3">
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    window.open(`https://wa.me/?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
+                  }}
+                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors"
+                >
+                  <span className="text-2xl">💬</span>
+                  <span className="text-[10px] text-gray-600 dark:text-gray-400">WhatsApp</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
+                  }}
+                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
+                >
+                  <span className="text-2xl">𝕏</span>
+                  <span className="text-[10px] text-gray-600 dark:text-gray-400">Twitter</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    window.open(`sms:?body=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
+                  }}
+                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                >
+                  <span className="text-2xl">📱</span>
+                  <span className="text-[10px] text-gray-600 dark:text-gray-400">SMS</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    window.open(`mailto:?subject=${encodeURIComponent('Check out my Tequila High Club profile!')}&body=${encodeURIComponent(profileUrl)}`, '_blank');
+                  }}
+                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/30 transition-colors"
+                >
+                  <span className="text-2xl">✉️</span>
+                  <span className="text-[10px] text-gray-600 dark:text-gray-400">Email</span>
+                </button>
               </div>
             </div>
           </DialogContent>
