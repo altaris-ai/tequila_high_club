@@ -3353,5 +3353,100 @@ export type InsertBannedKeyword = z.infer<typeof insertBannedKeywordSchema>;
 export type ModerationQueueItem = typeof moderationQueue.$inferSelect;
 export type InsertModerationQueueItem = z.infer<typeof insertModerationQueueSchema>;
 
+// ==========================================
+// PROFILE ANALYTICS TABLES
+// ==========================================
+
+// Profile views tracking
+export const profileViews = pgTable("profile_views", {
+  id: serial("id").primaryKey(),
+  viewedUserId: integer("viewed_user_id").notNull().references(() => users.id),
+  viewerUserId: integer("viewer_user_id").references(() => users.id), // null for anonymous views
+  viewerIp: text("viewer_ip"), // For anonymous view deduplication
+  source: text("source").notNull().default("direct"), // 'direct', 'search', 'feed', 'share', 'qr_scan'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Profile shares tracking
+export const profileShares = pgTable("profile_shares", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  shareType: text("share_type").notNull(), // 'qr_scan', 'link_copy', 'whatsapp', 'twitter', 'sms', 'email'
+  referralCode: text("referral_code"),
+  clickCount: integer("click_count").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User profile highlights (story highlights collections)
+export const profileHighlights = pgTable("profile_highlights", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  coverImageUrl: text("cover_image_url"),
+  storyIds: integer("story_ids").array().default([]),
+  orderIndex: integer("order_index").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User profile extended data (verification, category, badges)
+export const userProfiles = pgTable("user_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  isVerified: boolean("is_verified").notNull().default(false),
+  verifiedAt: timestamp("verified_at"),
+  category: text("category").default("Tequila Enthusiast"), // User's category/title
+  bio: text("bio"),
+  location: text("location"),
+  website: text("website"),
+  favoriteTequila: text("favorite_tequila"),
+  // Stats
+  bottlesScanned: integer("bottles_scanned").notNull().default(0),
+  reviewsWritten: integer("reviews_written").notNull().default(0),
+  favoritesCount: integer("favorites_count").notNull().default(0),
+  // Profile completion
+  completionPercentage: integer("completion_percentage").notNull().default(0),
+  hasActiveStory: boolean("has_active_story").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Daily profile analytics snapshots (for admin dashboard)
+export const profileAnalyticsDaily = pgTable("profile_analytics_daily", {
+  id: serial("id").primaryKey(),
+  date: date("date").notNull(),
+  totalProfileViews: integer("total_profile_views").notNull().default(0),
+  uniqueProfileViews: integer("unique_profile_views").notNull().default(0),
+  totalShares: integer("total_shares").notNull().default(0),
+  qrScans: integer("qr_scans").notNull().default(0),
+  linkCopies: integer("link_copies").notNull().default(0),
+  socialShares: integer("social_shares").notNull().default(0),
+  newVerifiedProfiles: integer("new_verified_profiles").notNull().default(0),
+  profileCompletionAvg: real("profile_completion_avg").default(0),
+  highlightsCreated: integer("highlights_created").notNull().default(0),
+  achievementsUnlocked: integer("achievements_unlocked").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for profile analytics
+export const insertProfileViewSchema = createInsertSchema(profileViews).omit({ id: true, createdAt: true });
+export const insertProfileShareSchema = createInsertSchema(profileShares).omit({ id: true, createdAt: true });
+export const insertProfileHighlightSchema = createInsertSchema(profileHighlights).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertProfileAnalyticsDailySchema = createInsertSchema(profileAnalyticsDaily).omit({ id: true, createdAt: true });
+
+// Types for profile analytics
+export type ProfileView = typeof profileViews.$inferSelect;
+export type InsertProfileView = z.infer<typeof insertProfileViewSchema>;
+export type ProfileShare = typeof profileShares.$inferSelect;
+export type InsertProfileShare = z.infer<typeof insertProfileShareSchema>;
+export type ProfileHighlight = typeof profileHighlights.$inferSelect;
+export type InsertProfileHighlight = z.infer<typeof insertProfileHighlightSchema>;
+export type UserProfile = typeof userProfiles.$inferSelect;
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type ProfileAnalyticsDaily = typeof profileAnalyticsDaily.$inferSelect;
+export type InsertProfileAnalyticsDaily = z.infer<typeof insertProfileAnalyticsDailySchema>;
+
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";
