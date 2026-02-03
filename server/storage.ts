@@ -3053,8 +3053,28 @@ export class DatabaseStorage implements IStorage {
         };
       }
 
-      // For You feed - get all posts sorted by engagement + recency
-      const posts = await db
+      // ========================================
+      // ALGORITHM 100/100 - FOR YOU FEED
+      // ========================================
+      
+      // Step 1: Get user's interest profile for personalization
+      const interests = await this.getUserInterestProfile(userId);
+      const interestMap = new Map(interests.map(i => [`${i.category}:${i.value}`, i.score || 0]));
+      
+      // Step 2: Get negative feedback to filter hidden content
+      const hiddenContent = await this.getNegativeFeedback(userId);
+      const hiddenPostIds = new Set(hiddenContent.filter(f => f.targetType === 'post').map(f => f.targetId));
+      const hiddenUserIds = new Set(hiddenContent.filter(f => f.targetType === 'user').map(f => f.targetId));
+      
+      // Step 3: Get following list for priority boost
+      const following = await this.getFollowing(userId);
+      const followingIds = new Set(following.map(f => f.id));
+      
+      // Step 4: Get seen posts for diversity injection
+      const seenPostIds = new Set(await this.getSeenPostIds(userId, 100));
+      
+      // Step 5: Fetch more posts than needed for scoring (3x for ranking pool)
+      const candidatePosts = await db
         .select({
           id: communityPosts.id,
           userId: communityPosts.userId,
@@ -3071,24 +3091,91 @@ export class DatabaseStorage implements IStorage {
         .from(communityPosts)
         .leftJoin(users, eq(communityPosts.userId, users.id))
         .orderBy(desc(communityPosts.createdAt))
-        .limit(limit + 1)
+        .limit(limit * 5)
         .offset(offset);
-
-      const hasMore = posts.length > limit;
-      const trimmedPosts = posts.slice(0, limit);
       
-      const postIds = trimmedPosts.map(p => p.id);
+      // Step 6: Filter out hidden content
+      let filteredPosts = candidatePosts.filter(p => 
+        !hiddenPostIds.has(p.id) && 
+        !hiddenUserIds.has(p.userId!)
+      );
+      
+      // Step 7: Calculate personalization score for each post
+      const now = Date.now();
+      const scoredPosts = filteredPosts.map(post => {
+        let score = 0;
+        const postTime = new Date(post.createdAt || 0).getTime();
+        const ageHours = (now - postTime) / (1000 * 60 * 60);
+        
+        // Engagement score with time decay (Instagram-style)
+        // Formula: (likes*1.5 + comments*2 + shares*3) / (age_hours + 2)^1.3
+        const engagementRaw = (post.likes || 0) * 1.5 + (post.comments || 0) * 2;
+        const engagementScore = engagementRaw / Math.pow(ageHours + 2, 1.3);
+        score += engagementScore * 0.35; // 35% weight
+        
+        // Following boost (20% for followed users)
+        if (followingIds.has(post.userId!)) {
+          score += 0.20;
+        }
+        
+        // Interest matching (up to 25% based on tracked interests)
+        const userInterestScore = interestMap.get(`user_id:${post.userId}`) || 0;
+        score += Math.max(-0.15, Math.min(0.25, userInterestScore * 0.25));
+        
+        // Recency boost (newer = higher)
+        if (ageHours < 1) score += 0.15;
+        else if (ageHours < 6) score += 0.12;
+        else if (ageHours < 24) score += 0.08;
+        else if (ageHours < 72) score += 0.04;
+        
+        // Diversity penalty for already-seen content
+        if (seenPostIds.has(post.id)) {
+          score -= 0.25;
+        }
+        
+        // Quality signals (has media, good length content)
+        if (post.imageUrl) score += 0.05;
+        if (post.content && post.content.length > 50) score += 0.03;
+        
+        return { ...post, personalScore: score };
+      });
+      
+      // Step 8: Sort by personal score (highest first)
+      scoredPosts.sort((a, b) => b.personalScore - a.personalScore);
+      
+      // Step 9: Diversity injection - every 5th post is from unseen/new users if available
+      const unseenPosts = scoredPosts.filter(p => !seenPostIds.has(p.id));
+      const seenFilteredPosts = scoredPosts.filter(p => seenPostIds.has(p.id));
+      const diverseFeed: typeof scoredPosts = [];
+      
+      let unseenIndex = 0;
+      let mainIndex = 0;
+      
+      for (let i = 0; i < limit && (mainIndex < scoredPosts.length || unseenIndex < unseenPosts.length); i++) {
+        // Every 5th post (20%) is discovery content
+        if (i % 5 === 4 && unseenIndex < unseenPosts.length) {
+          diverseFeed.push(unseenPosts[unseenIndex++]);
+        } else if (mainIndex < scoredPosts.length) {
+          diverseFeed.push(scoredPosts[mainIndex++]);
+        } else if (unseenIndex < unseenPosts.length) {
+          diverseFeed.push(unseenPosts[unseenIndex++]);
+        }
+      }
+      
+      // Step 10: Get media for final posts
+      const finalPosts = diverseFeed.slice(0, limit);
+      const postIds = finalPosts.map(p => p.id);
       const media = postIds.length > 0 ? await db
         .select()
         .from(communityPostMedia)
         .where(inArray(communityPostMedia.postId, postIds)) : [];
 
       return {
-        posts: trimmedPosts.map(post => ({
+        posts: finalPosts.map(post => ({
           ...post,
           media: media.filter(m => m.postId === post.id)
         })) as any,
-        hasMore
+        hasMore: scoredPosts.length > limit
       };
     } catch (error) {
       console.error('Error in getPersonalizedFeed:', error);
