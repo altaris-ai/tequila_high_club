@@ -116,6 +116,18 @@ export default function ClubProfilePreview() {
     recordViewMutation.mutate();
   }, []);
 
+  // Prevent body scroll when fullscreen post is open
+  useEffect(() => {
+    if (fullscreenPost) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [fullscreenPost]);
+
   const hasActiveStory = userProfileData?.hasActiveStory ?? true;
   const isVerified = userProfileData?.isVerified ?? true;
   const isPro = true; // From user subscription
@@ -793,6 +805,7 @@ export default function ClubProfilePreview() {
                   whileTap={{ scale: 0.9 }}
                   onClick={() => {
                     hapticFeedback('light');
+                    setIsPostActionSheetOpen(false);
                     setFullscreenPost(null);
                   }}
                   className="p-1"
@@ -807,9 +820,6 @@ export default function ClubProfilePreview() {
                   />
                   <div>
                     <p className="text-sm font-semibold text-gray-900 dark:text-white">{profileData.username}</p>
-                    {fullscreenPost.location && (
-                      <p className="text-xs text-gray-500">{fullscreenPost.location}</p>
-                    )}
                   </div>
                 </div>
               </div>
