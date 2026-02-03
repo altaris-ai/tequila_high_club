@@ -14,13 +14,65 @@ import ShareSheetModal from "@/components/share-sheet-modal";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Heart, MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
 import type { CommunityPost, CommunityPostMedia, PostComment } from "@shared/schema";
+
+// Custom hook for post impression tracking
+function useImpressionTracker(userId: number = 1) {
+  const trackedPosts = useRef<Set<number>>(new Set());
+  
+  const trackImpression = useCallback((postId: number) => {
+    if (trackedPosts.current.has(postId)) return;
+    trackedPosts.current.add(postId);
+    
+    // Fire and forget - don't await
+    fetch('/api/engagement/impression', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, postId }),
+    }).catch(() => {});
+  }, [userId]);
+  
+  return { trackImpression };
+}
+
+// Custom hook for video watch time tracking
+function useWatchTimeTracker(userId: number = 1) {
+  const watchSessions = useRef<Map<number, { startTime: number; lastUpdate: number }>>(new Map());
+  
+  const startWatching = useCallback((postId: number) => {
+    if (!watchSessions.current.has(postId)) {
+      watchSessions.current.set(postId, { startTime: Date.now(), lastUpdate: Date.now() });
+    }
+  }, []);
+  
+  const stopWatching = useCallback((postId: number) => {
+    const session = watchSessions.current.get(postId);
+    if (session) {
+      const watchTime = (Date.now() - session.startTime) / 1000; // in seconds
+      if (watchTime >= 1) { // Only track if watched for at least 1 second
+        fetch('/api/engagement/watch-time', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            userId, 
+            postId, 
+            watchTimeSeconds: Math.round(watchTime),
+            completionPercentage: Math.min(100, Math.round(watchTime * 10)), // Rough estimate
+          }),
+        }).catch(() => {});
+      }
+      watchSessions.current.delete(postId);
+    }
+  }, [userId]);
+  
+  return { startWatching, stopWatching };
+}
 
 type PostCommentWithUser = PostComment & { username: string; avatar?: string };
 
@@ -109,7 +161,46 @@ export default function Community() {
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const [likesModalPostId, setLikesModalPostId] = useState<number | null>(null);
   const videoRefs = useRef<Map<number, HTMLVideoElement>>(new Map());
+  const postRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const { toast } = useToast();
+  
+  // Algorithm tracking hooks
+  const { trackImpression } = useImpressionTracker(1); // userId=1 for now
+  const { startWatching, stopWatching } = useWatchTimeTracker(1);
+  
+  // Intersection Observer for impression tracking
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const postId = parseInt(entry.target.getAttribute('data-post-id') || '0');
+          if (entry.isIntersecting && postId) {
+            trackImpression(postId);
+            
+            // Check if this post has video and start watch time tracking
+            const videoEl = videoRefs.current.get(postId);
+            if (videoEl) {
+              videoEl.play().catch(() => {});
+              startWatching(postId);
+            }
+          } else if (!entry.isIntersecting && postId) {
+            // Stop video and end watch session when scrolled away
+            const videoEl = videoRefs.current.get(postId);
+            if (videoEl) {
+              videoEl.pause();
+              stopWatching(postId);
+            }
+          }
+        });
+      },
+      { threshold: 0.5 } // 50% of post visible triggers tracking
+    );
+    
+    // Observe all posts
+    postRefs.current.forEach((el) => observer.observe(el));
+    
+    return () => observer.disconnect();
+  }, [allPosts, trackImpression, startWatching, stopWatching]);
 
   // Mock users who liked posts - in production this would come from API
   const mockLikers = [
@@ -267,19 +358,6 @@ export default function Community() {
       console.error('Error fetching more posts:', error);
     } finally {
       setIsFetchingMore(false);
-    }
-  };
-
-  // Track impression when post comes into view
-  const trackImpression = async (postId: number) => {
-    try {
-      await fetch('/api/engagement/impression', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 1, postId, impressionType: 'feed', engaged: false })
-      });
-    } catch (error) {
-      // Silently fail - non-critical
     }
   };
 
@@ -500,7 +578,26 @@ export default function Community() {
     {
       label: 'Not interested',
       icon: <X className="w-5 h-5" />,
-      onClick: () => toast({ title: 'Got it', description: 'We\'ll show you less content like this.' }),
+      onClick: async () => {
+        // Record negative feedback for algorithm personalization
+        try {
+          await fetch('/api/feedback/negative', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              userId: 1, 
+              targetType: 'post', 
+              targetId: post.id, 
+              feedbackType: 'not_interested',
+            }),
+          });
+          // Hide the post from current view
+          setAllPosts(prev => prev.filter(p => p.id !== post.id));
+          toast({ title: 'Got it', description: 'We\'ll show you less content like this.' });
+        } catch {
+          toast({ title: 'Got it', description: 'We\'ll show you less content like this.' });
+        }
+      },
     },
     {
       label: 'Report Post',
@@ -713,6 +810,11 @@ export default function Community() {
                     items={getPostContextMenuItems(post)}
                   >
                     <motion.div 
+                      ref={(el) => {
+                        if (el) postRefs.current.set(post.id, el);
+                        else postRefs.current.delete(post.id);
+                      }}
+                      data-post-id={post.id}
                       className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 relative"
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
