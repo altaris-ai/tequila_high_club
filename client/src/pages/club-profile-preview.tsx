@@ -252,11 +252,89 @@ export default function ClubProfilePreview() {
       hapticSuccess();
       setIsDeleteModalOpen(false);
       setSelectedPost(null);
+      setFullscreenPost(null);
     },
     onError: () => {
       toast({ title: 'Delete failed', description: 'Could not delete your post.', variant: 'destructive' });
     },
   });
+
+  const pinPostMutation = useMutation({
+    mutationFn: async ({ id, isPinned }: { id: number; isPinned: boolean }) => {
+      return apiRequest('POST', `/api/community/posts/${id}/pin`, { isPinned });
+    },
+    onSuccess: (_, { isPinned }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts/user'] });
+      toast({ title: isPinned ? 'Pinned!' : 'Unpinned', description: isPinned ? 'Post pinned to your profile.' : 'Post unpinned from your profile.' });
+      hapticSuccess();
+    },
+    onError: () => {
+      toast({ title: 'Failed', description: 'Could not update pin status.', variant: 'destructive' });
+    },
+  });
+
+  const archivePostMutation = useMutation({
+    mutationFn: async ({ id, isArchived }: { id: number; isArchived: boolean }) => {
+      return apiRequest('POST', `/api/community/posts/${id}/archive`, { isArchived });
+    },
+    onSuccess: (_, { isArchived }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts/user'] });
+      toast({ title: isArchived ? 'Archived' : 'Unarchived', description: isArchived ? 'Post moved to archive.' : 'Post restored from archive.' });
+      hapticSuccess();
+      setFullscreenPost(null);
+    },
+    onError: () => {
+      toast({ title: 'Failed', description: 'Could not archive post.', variant: 'destructive' });
+    },
+  });
+
+  const hideLikesMutation = useMutation({
+    mutationFn: async ({ id, hideLikeCount }: { id: number; hideLikeCount: boolean }) => {
+      return apiRequest('POST', `/api/community/posts/${id}/hide-likes`, { hideLikeCount });
+    },
+    onSuccess: (_, { hideLikeCount }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts/user'] });
+      toast({ title: hideLikeCount ? 'Likes hidden' : 'Likes visible', description: hideLikeCount ? 'Like count is now hidden.' : 'Like count is now visible.' });
+      hapticSuccess();
+    },
+    onError: () => {
+      toast({ title: 'Failed', description: 'Could not update like visibility.', variant: 'destructive' });
+    },
+  });
+
+  const toggleCommentsMutation = useMutation({
+    mutationFn: async ({ id, commentsDisabled }: { id: number; commentsDisabled: boolean }) => {
+      return apiRequest('POST', `/api/community/posts/${id}/comments-toggle`, { commentsDisabled });
+    },
+    onSuccess: (_, { commentsDisabled }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/community/posts/user'] });
+      toast({ title: commentsDisabled ? 'Comments off' : 'Comments on', description: commentsDisabled ? 'Comments have been turned off.' : 'Comments have been turned on.' });
+      hapticSuccess();
+    },
+    onError: () => {
+      toast({ title: 'Failed', description: 'Could not toggle comments.', variant: 'destructive' });
+    },
+  });
+
+  const savePostMutation = useMutation({
+    mutationFn: async (postId: number) => {
+      return apiRequest('POST', `/api/community/posts/${postId}/save`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/community/saved/posts'] });
+      toast({ title: 'Saved!', description: 'Post saved to your collection.' });
+      hapticSuccess();
+    },
+    onError: () => {
+      toast({ title: 'Failed', description: 'Could not save post.', variant: 'destructive' });
+    },
+  });
+
+  const [isPostQRModalOpen, setIsPostQRModalOpen] = useState(false);
 
   const handleEditClick = (post: Post) => {
     setSelectedPost(post);
@@ -911,13 +989,28 @@ export default function ClubProfilePreview() {
 
               {/* Quick Actions */}
               <div className="flex justify-center gap-4 px-6 pb-4">
-                <button className="flex flex-col items-center gap-1.5">
+                <button 
+                  onClick={() => {
+                    hapticFeedback('light');
+                    savePostMutation.mutate(fullscreenPost.id);
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  disabled={savePostMutation.isPending}
+                  className="flex flex-col items-center gap-1.5"
+                >
                   <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
                     <Bookmark className="w-6 h-6 text-white" />
                   </div>
-                  <span className="text-xs text-white">Save</span>
+                  <span className="text-xs text-white">{savePostMutation.isPending ? 'Saving...' : 'Save'}</span>
                 </button>
-                <button className="flex flex-col items-center gap-1.5">
+                <button 
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostQRModalOpen(true);
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="flex flex-col items-center gap-1.5"
+                >
                   <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
                     <QrCode className="w-6 h-6 text-white" />
                   </div>
@@ -930,42 +1023,62 @@ export default function ClubProfilePreview() {
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    const currentPinned = (fullscreenPost as any).isPinned ?? false;
+                    pinPostMutation.mutate({ id: fullscreenPost.id, isPinned: !currentPinned });
                     setIsPostActionSheetOpen(false);
                   }}
-                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                  disabled={pinPostMutation.isPending}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors disabled:opacity-50"
                 >
                   <Pin className="w-5 h-5" />
-                  <span className="text-sm">Pin to your profile</span>
+                  <span className="text-sm">
+                    {pinPostMutation.isPending ? 'Updating...' : ((fullscreenPost as any).isPinned ? 'Unpin from profile' : 'Pin to your profile')}
+                  </span>
                 </button>
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    const currentArchived = (fullscreenPost as any).isArchived ?? false;
+                    archivePostMutation.mutate({ id: fullscreenPost.id, isArchived: !currentArchived });
                     setIsPostActionSheetOpen(false);
                   }}
-                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                  disabled={archivePostMutation.isPending}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors disabled:opacity-50"
                 >
                   <Archive className="w-5 h-5" />
-                  <span className="text-sm">Archive</span>
+                  <span className="text-sm">
+                    {archivePostMutation.isPending ? 'Updating...' : ((fullscreenPost as any).isArchived ? 'Unarchive' : 'Archive')}
+                  </span>
                 </button>
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    const currentHidden = (fullscreenPost as any).hideLikeCount ?? false;
+                    hideLikesMutation.mutate({ id: fullscreenPost.id, hideLikeCount: !currentHidden });
                     setIsPostActionSheetOpen(false);
                   }}
-                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                  disabled={hideLikesMutation.isPending}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors disabled:opacity-50"
                 >
                   <EyeOff className="w-5 h-5" />
-                  <span className="text-sm">Hide like count</span>
+                  <span className="text-sm">
+                    {hideLikesMutation.isPending ? 'Updating...' : ((fullscreenPost as any).hideLikeCount ? 'Show like count' : 'Hide like count')}
+                  </span>
                 </button>
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    const currentDisabled = (fullscreenPost as any).commentsDisabled ?? false;
+                    toggleCommentsMutation.mutate({ id: fullscreenPost.id, commentsDisabled: !currentDisabled });
                     setIsPostActionSheetOpen(false);
                   }}
-                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                  disabled={toggleCommentsMutation.isPending}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors disabled:opacity-50"
                 >
                   <MessageSquareOff className="w-5 h-5" />
-                  <span className="text-sm">Turn off commenting</span>
+                  <span className="text-sm">
+                    {toggleCommentsMutation.isPending ? 'Updating...' : ((fullscreenPost as any).commentsDisabled ? 'Turn on commenting' : 'Turn off commenting')}
+                  </span>
                 </button>
                 <button
                   onClick={() => {
@@ -1007,6 +1120,36 @@ export default function ClubProfilePreview() {
           </>
         )}
       </AnimatePresence>
+
+      {/* Post QR Code Modal */}
+      <Dialog open={isPostQRModalOpen} onOpenChange={setIsPostQRModalOpen}>
+        <DialogContent className="max-w-[300px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="bg-gradient-to-b from-[#e05841] to-[#c04a35] p-4 text-center">
+            <h3 className="text-white font-semibold text-lg">Share Post</h3>
+          </div>
+          <div className="p-6 flex flex-col items-center gap-4">
+            <div className="bg-white p-3 rounded-xl shadow-sm">
+              <QRCode
+                value={`https://tequilahigh.club/post/${fullscreenPost?.id || ''}`}
+                size={150}
+                level="H"
+                fgColor="#e05841"
+              />
+            </div>
+            <p className="text-xs text-gray-500 text-center">Scan to view this post</p>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`https://tequilahigh.club/post/${fullscreenPost?.id || ''}`);
+                hapticSuccess();
+                toast({ title: 'Copied!', description: 'Post link copied to clipboard' });
+              }}
+              className="w-full py-2.5 bg-[#e05841] text-white rounded-lg font-medium text-sm hover:bg-[#c04a35] transition-colors"
+            >
+              Copy Link
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <MediaFullscreenModal
         isOpen={!!fullscreenMedia}

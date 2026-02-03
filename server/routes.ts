@@ -685,6 +685,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Pin/unpin community post
+  app.post("/api/community/posts/:postId/pin", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) {
+        return res.status(400).json({ message: "Invalid post ID" });
+      }
+      const { isPinned } = req.body;
+      if (typeof isPinned !== 'boolean') {
+        return res.status(400).json({ message: "isPinned must be a boolean" });
+      }
+      const result = await storage.updateCommunityPost(postId, { isPinned });
+      if (!result) {
+        return res.status(404).json({ message: "Post not found" });
+      }
+      res.json({ success: true, isPinned: result.isPinned });
+    } catch (error) {
+      console.error('Post pin error:', error);
+      res.status(500).json({ message: "Failed to pin post" });
+    }
+  });
+
+  // Archive/unarchive community post
+  app.post("/api/community/posts/:postId/archive", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) {
+        return res.status(400).json({ message: "Invalid post ID" });
+      }
+      const { isArchived } = req.body;
+      if (typeof isArchived !== 'boolean') {
+        return res.status(400).json({ message: "isArchived must be a boolean" });
+      }
+      const result = await storage.updateCommunityPost(postId, { isArchived });
+      if (!result) {
+        return res.status(404).json({ message: "Post not found" });
+      }
+      res.json({ success: true, isArchived: result.isArchived });
+    } catch (error) {
+      console.error('Post archive error:', error);
+      res.status(500).json({ message: "Failed to archive post" });
+    }
+  });
+
+  // Toggle hide like count
+  app.post("/api/community/posts/:postId/hide-likes", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) {
+        return res.status(400).json({ message: "Invalid post ID" });
+      }
+      const { hideLikeCount } = req.body;
+      if (typeof hideLikeCount !== 'boolean') {
+        return res.status(400).json({ message: "hideLikeCount must be a boolean" });
+      }
+      const result = await storage.updateCommunityPost(postId, { hideLikeCount });
+      if (!result) {
+        return res.status(404).json({ message: "Post not found" });
+      }
+      res.json({ success: true, hideLikeCount: result.hideLikeCount });
+    } catch (error) {
+      console.error('Post hide likes error:', error);
+      res.status(500).json({ message: "Failed to update like visibility" });
+    }
+  });
+
+  // Toggle comments
+  app.post("/api/community/posts/:postId/comments-toggle", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) {
+        return res.status(400).json({ message: "Invalid post ID" });
+      }
+      const { commentsDisabled } = req.body;
+      if (typeof commentsDisabled !== 'boolean') {
+        return res.status(400).json({ message: "commentsDisabled must be a boolean" });
+      }
+      const result = await storage.updateCommunityPost(postId, { commentsDisabled });
+      if (!result) {
+        return res.status(404).json({ message: "Post not found" });
+      }
+      res.json({ success: true, commentsDisabled: result.commentsDisabled });
+    } catch (error) {
+      console.error('Post comments toggle error:', error);
+      res.status(500).json({ message: "Failed to toggle comments" });
+    }
+  });
+
   // Create tequila review/rating
   app.post("/api/tequilas/:id/reviews", async (req, res) => {
     try {

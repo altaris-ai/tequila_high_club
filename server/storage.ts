@@ -285,7 +285,7 @@ export interface IStorage {
   // Community Posts
   getCommunityPosts(options?: { limit?: number; offset?: number; sortBy?: 'latest' | 'popular' | 'reviews' | 'trending' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; topComments?: (PostComment & { username: string; avatar?: string | null })[] })[]; hasMore: boolean }>;
   createCommunityPost(post: InsertCommunityPost): Promise<CommunityPost>;
-  updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null>;
+  updateCommunityPost(postId: number, updates: { content?: string; isPinned?: boolean; isArchived?: boolean; hideLikeCount?: boolean; commentsDisabled?: boolean }): Promise<CommunityPost | null>;
   deleteCommunityPost(postId: number): Promise<void>;
   
   // Community Post Media
@@ -1064,10 +1064,14 @@ export class MemStorage implements IStorage {
     return post;
   }
 
-  async updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null> {
+  async updateCommunityPost(postId: number, updates: { content?: string; isPinned?: boolean; isArchived?: boolean; hideLikeCount?: boolean; commentsDisabled?: boolean }): Promise<CommunityPost | null> {
     const post = this.communityPosts.get(postId);
     if (!post) return null;
     if (updates.content !== undefined) post.content = updates.content;
+    if (updates.isPinned !== undefined) (post as any).isPinned = updates.isPinned;
+    if (updates.isArchived !== undefined) (post as any).isArchived = updates.isArchived;
+    if (updates.hideLikeCount !== undefined) (post as any).hideLikeCount = updates.hideLikeCount;
+    if (updates.commentsDisabled !== undefined) (post as any).commentsDisabled = updates.commentsDisabled;
     this.communityPosts.set(postId, post);
     return post;
   }
@@ -1456,7 +1460,7 @@ export class DatabaseStorage implements IStorage {
     return post;
   }
 
-  async updateCommunityPost(postId: number, updates: { content?: string }): Promise<CommunityPost | null> {
+  async updateCommunityPost(postId: number, updates: { content?: string; isPinned?: boolean; isArchived?: boolean; hideLikeCount?: boolean; commentsDisabled?: boolean }): Promise<CommunityPost | null> {
     const [post] = await db
       .update(communityPosts)
       .set(updates)

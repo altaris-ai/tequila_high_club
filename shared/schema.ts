@@ -291,6 +291,10 @@ export const communityPosts = pgTable("community_posts", {
   musicArtist: text("music_artist"),
   tags: text("tags").array(),
   tequilaId: integer("tequila_id").references(() => tequilas.id),
+  isPinned: boolean("is_pinned").default(false),
+  isArchived: boolean("is_archived").default(false),
+  hideLikeCount: boolean("hide_like_count").default(false),
+  commentsDisabled: boolean("comments_disabled").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
