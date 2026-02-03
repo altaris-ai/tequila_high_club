@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -446,9 +446,9 @@ export default function ClubProfilePreview() {
                   hapticFeedback('light');
                   setIsProfileEditing(true);
                 }}
-                className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-700 dark:text-gray-300 flex items-center justify-center gap-2"
+                className="px-4 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1.5 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               >
-                <Edit2 className="w-4 h-4" />
+                <Edit2 className="w-3.5 h-3.5" />
                 Edit Profile
               </button>
               <button 
@@ -456,9 +456,9 @@ export default function ClubProfilePreview() {
                   hapticFeedback('medium');
                   setIsShareModalOpen(true);
                 }}
-                className="py-2.5 px-4 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300"
+                className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               >
-                <Share2 className="w-5 h-5" />
+                <Share2 className="w-4 h-4" />
               </button>
             </div>
           ) : (
@@ -715,58 +715,51 @@ export default function ClubProfilePreview() {
         </Dialog>
 
         <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>
-          <DialogContent className="max-w-sm mx-auto">
-            <DialogHeader>
-              <DialogTitle className="text-center flex items-center justify-center gap-2">
-                <Share2 className="w-5 h-5 text-[#e05841]" />
-                Share Profile
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-6 py-4">
-              <div className="flex flex-col items-center">
-                <div className="bg-white p-4 rounded-2xl shadow-lg border">
+          <DialogContent className="max-w-[320px] mx-auto p-0 overflow-hidden rounded-2xl">
+            <div className="bg-gradient-to-b from-[#e05841] to-[#c04a35] p-4 text-center">
+              <h3 className="text-white font-semibold text-lg">Share Profile</h3>
+              <p className="text-white/80 text-xs mt-0.5">@{profileData.username}</p>
+            </div>
+            
+            <div className="p-4 space-y-4">
+              <div className="flex justify-center">
+                <div className="bg-white p-3 rounded-xl shadow-sm">
                   <QRCode
                     value={profileUrl}
-                    size={180}
+                    size={120}
                     level="H"
                     fgColor="#e05841"
                   />
                 </div>
-                <p className="text-sm text-gray-500 mt-3">Scan to view profile</p>
               </div>
               
-              <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
-                <input
-                  type="text"
-                  value={profileUrl}
-                  readOnly
-                  className="flex-1 bg-transparent text-sm text-gray-600 dark:text-gray-300 outline-none"
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    navigator.clipboard.writeText(profileUrl);
-                    hapticSuccess();
-                    recordShareMutation.mutate('link_copy');
-                    toast({ title: 'Link copied!', description: 'Profile link copied to clipboard' });
-                  }}
-                  className="text-[#e05841] hover:text-[#e05841]/80"
-                >
-                  Copy
-                </Button>
-              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(profileUrl);
+                  hapticSuccess();
+                  recordShareMutation.mutate('link_copy');
+                  toast({ title: 'Copied!', description: 'Link copied to clipboard' });
+                }}
+                className="w-full flex items-center justify-between bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2.5 group hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              >
+                <span className="text-xs text-gray-500 dark:text-gray-400 truncate flex-1 text-left">
+                  {profileUrl}
+                </span>
+                <span className="text-xs font-semibold text-[#e05841] ml-2 group-hover:underline">Copy</span>
+              </button>
               
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-4 gap-2">
                 <button
                   onClick={() => {
                     hapticFeedback('light');
                     recordShareMutation.mutate('whatsapp');
                     window.open(`https://wa.me/?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
-                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <span className="text-2xl">💬</span>
+                  <div className="w-10 h-10 bg-[#25D366] rounded-full flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5 text-white" />
+                  </div>
                   <span className="text-[10px] text-gray-600 dark:text-gray-400">WhatsApp</span>
                 </button>
                 <button
@@ -775,10 +768,12 @@ export default function ClubProfilePreview() {
                     recordShareMutation.mutate('twitter');
                     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
-                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <span className="text-2xl">𝕏</span>
-                  <span className="text-[10px] text-gray-600 dark:text-gray-400">Twitter</span>
+                  <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center">
+                    <span className="text-white font-bold text-sm">𝕏</span>
+                  </div>
+                  <span className="text-[10px] text-gray-600 dark:text-gray-400">X</span>
                 </button>
                 <button
                   onClick={() => {
@@ -786,9 +781,11 @@ export default function ClubProfilePreview() {
                     recordShareMutation.mutate('sms');
                     window.open(`sms:?body=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
-                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <span className="text-2xl">📱</span>
+                  <div className="w-10 h-10 bg-[#34C759] rounded-full flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5 text-white" />
+                  </div>
                   <span className="text-[10px] text-gray-600 dark:text-gray-400">SMS</span>
                 </button>
                 <button
@@ -797,9 +794,11 @@ export default function ClubProfilePreview() {
                     recordShareMutation.mutate('email');
                     window.open(`mailto:?subject=${encodeURIComponent('Check out my Tequila High Club profile!')}&body=${encodeURIComponent(profileUrl)}`, '_blank');
                   }}
-                  className="flex flex-col items-center gap-1 p-3 rounded-xl bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/30 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <span className="text-2xl">✉️</span>
+                  <div className="w-10 h-10 bg-[#e05841] rounded-full flex items-center justify-center">
+                    <Mail className="w-5 h-5 text-white" />
+                  </div>
                   <span className="text-[10px] text-gray-600 dark:text-gray-400">Email</span>
                 </button>
               </div>
