@@ -154,3 +154,19 @@ A self-sustaining creator economy where users become stakeholders in platform re
 - Monthly payout cycles
 - Multi-currency (USD, EUR, GBP, MXN)
 - Withholding for non-US creators per tax treaties
+
+### Build Strategy: Feature Flags (Dark Launch)
+**IMPORTANT**: When building this system, implement EVERYTHING behind feature flags:
+- Build complete system now, hide until launch ready
+- Feature flag table controls visibility globally
+- Admins can test full system while hidden from users
+- Beta creators can be enabled selectively
+- One-click launch when marketing is ready
+- Kill switch for instant disable if issues arise
+
+**Development Order**:
+1. Feature flag system first (foundation)
+2. All C2C/Creator features behind flags
+3. Admin toggle in dashboard
+4. "Coming Soon" placeholder pages for disabled state
+5. Full internal testing before public launch
