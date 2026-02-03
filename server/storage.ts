@@ -145,6 +145,11 @@ import {
   watchTimeEvents,
   postImpressions,
   onboardingPreferences,
+  shareAnalytics,
+  saveCollections,
+  collectionPosts,
+  reposts,
+  pinnedPosts,
   creatorProfiles,
   creatorSubscribers,
   creatorTips,
@@ -185,6 +190,16 @@ import {
   type InsertPostImpression,
   type OnboardingPreference,
   type InsertOnboardingPreference,
+  type ShareAnalytic,
+  type InsertShareAnalytic,
+  type SaveCollection,
+  type InsertSaveCollection,
+  type CollectionPost,
+  type InsertCollectionPost,
+  type Repost,
+  type InsertRepost,
+  type PinnedPost,
+  type InsertPinnedPost,
   type CreatorProfile,
   type InsertCreatorProfile,
   type CreatorSubscriber,
@@ -200,7 +215,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and, sql, like, or, ilike, isNull, lte, gte, inArray } from "drizzle-orm";
+import { eq, desc, asc, and, sql, like, or, ilike, isNull, lte, gte, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -3337,6 +3352,216 @@ export class DatabaseStorage implements IStorage {
       .values(tag)
       .returning();
     return created;
+  }
+
+  // ============================================
+  // FEED 100/100: SHARE ANALYTICS
+  // ============================================
+
+  async trackShare(shareData: InsertShareAnalytic): Promise<ShareAnalytic> {
+    const [tracked] = await db
+      .insert(shareAnalytics)
+      .values(shareData)
+      .returning();
+    
+    // Update share count on post
+    await db
+      .update(communityPosts)
+      .set({ shares: sql`COALESCE(${communityPosts.shares}, 0) + 1` })
+      .where(eq(communityPosts.id, shareData.postId));
+    
+    // Positive interest signal for sharing
+    await this.updateInterestScore(shareData.userId, 'user_id', String(shareData.postId), 0.2);
+    
+    return tracked;
+  }
+
+  async getShareAnalytics(postId: number): Promise<{ destination: string; count: number }[]> {
+    const shares = await db
+      .select({
+        destination: shareAnalytics.shareDestination,
+        count: sql<number>`count(*)::int`
+      })
+      .from(shareAnalytics)
+      .where(eq(shareAnalytics.postId, postId))
+      .groupBy(shareAnalytics.shareDestination);
+    return shares;
+  }
+
+  // ============================================
+  // FEED 100/100: SAVE COLLECTIONS
+  // ============================================
+
+  async createCollection(collection: InsertSaveCollection): Promise<SaveCollection> {
+    const [created] = await db
+      .insert(saveCollections)
+      .values(collection)
+      .returning();
+    return created;
+  }
+
+  async getUserCollections(userId: number): Promise<(SaveCollection & { postCount: number })[]> {
+    const collections = await db
+      .select({
+        id: saveCollections.id,
+        userId: saveCollections.userId,
+        name: saveCollections.name,
+        description: saveCollections.description,
+        coverImage: saveCollections.coverImage,
+        isPrivate: saveCollections.isPrivate,
+        createdAt: saveCollections.createdAt,
+        updatedAt: saveCollections.updatedAt,
+        postCount: sql<number>`count(${collectionPosts.postId})::int`
+      })
+      .from(saveCollections)
+      .leftJoin(collectionPosts, eq(collectionPosts.collectionId, saveCollections.id))
+      .where(eq(saveCollections.userId, userId))
+      .groupBy(saveCollections.id);
+    return collections;
+  }
+
+  async addToCollection(collectionId: number, postId: number): Promise<CollectionPost> {
+    const [added] = await db
+      .insert(collectionPosts)
+      .values({ collectionId, postId })
+      .onConflictDoNothing()
+      .returning();
+    return added;
+  }
+
+  async removeFromCollection(collectionId: number, postId: number): Promise<void> {
+    await db
+      .delete(collectionPosts)
+      .where(and(
+        eq(collectionPosts.collectionId, collectionId),
+        eq(collectionPosts.postId, postId)
+      ));
+  }
+
+  async getCollectionPosts(collectionId: number): Promise<CommunityPost[]> {
+    const posts = await db
+      .select()
+      .from(communityPosts)
+      .innerJoin(collectionPosts, eq(collectionPosts.postId, communityPosts.id))
+      .where(eq(collectionPosts.collectionId, collectionId))
+      .orderBy(desc(collectionPosts.addedAt));
+    return posts.map(r => r.community_posts);
+  }
+
+  async deleteCollection(collectionId: number, userId: number): Promise<void> {
+    await db
+      .delete(saveCollections)
+      .where(and(
+        eq(saveCollections.id, collectionId),
+        eq(saveCollections.userId, userId)
+      ));
+  }
+
+  // ============================================
+  // FEED 100/100: REPOSTS & QUOTE POSTS
+  // ============================================
+
+  async createRepost(repost: InsertRepost): Promise<Repost> {
+    const [created] = await db
+      .insert(reposts)
+      .values(repost)
+      .onConflictDoNothing()
+      .returning();
+    
+    // Update repost count on original post
+    await db
+      .update(communityPosts)
+      .set({ shares: sql`COALESCE(${communityPosts.shares}, 0) + 1` })
+      .where(eq(communityPosts.id, repost.originalPostId));
+    
+    return created;
+  }
+
+  async removeRepost(userId: number, originalPostId: number): Promise<void> {
+    await db
+      .delete(reposts)
+      .where(and(
+        eq(reposts.userId, userId),
+        eq(reposts.originalPostId, originalPostId)
+      ));
+  }
+
+  async getUserReposts(userId: number): Promise<(Repost & { originalPost: CommunityPost })[]> {
+    const userReposts = await db
+      .select()
+      .from(reposts)
+      .innerJoin(communityPosts, eq(communityPosts.id, reposts.originalPostId))
+      .where(eq(reposts.userId, userId))
+      .orderBy(desc(reposts.createdAt));
+    return userReposts.map(r => ({ ...r.reposts, originalPost: r.community_posts }));
+  }
+
+  async hasReposted(userId: number, postId: number): Promise<boolean> {
+    const [existing] = await db
+      .select()
+      .from(reposts)
+      .where(and(
+        eq(reposts.userId, userId),
+        eq(reposts.originalPostId, postId)
+      ))
+      .limit(1);
+    return !!existing;
+  }
+
+  // ============================================
+  // FEED 100/100: PINNED POSTS
+  // ============================================
+
+  async pinPost(userId: number, postId: number): Promise<PinnedPost> {
+    // Get current max position for user
+    const [maxPos] = await db
+      .select({ maxPosition: sql<number>`COALESCE(MAX(${pinnedPosts.position}), -1)` })
+      .from(pinnedPosts)
+      .where(eq(pinnedPosts.userId, userId));
+    
+    // Limit to 3 pinned posts
+    const pinCount = maxPos?.maxPosition !== undefined ? maxPos.maxPosition + 1 : 0;
+    if (pinCount >= 3) {
+      throw new Error('Maximum of 3 pinned posts allowed');
+    }
+    
+    const [pinned] = await db
+      .insert(pinnedPosts)
+      .values({ userId, postId, position: pinCount })
+      .onConflictDoNothing()
+      .returning();
+    return pinned;
+  }
+
+  async unpinPost(userId: number, postId: number): Promise<void> {
+    await db
+      .delete(pinnedPosts)
+      .where(and(
+        eq(pinnedPosts.userId, userId),
+        eq(pinnedPosts.postId, postId)
+      ));
+  }
+
+  async getUserPinnedPosts(userId: number): Promise<(PinnedPost & { post: CommunityPost })[]> {
+    const pins = await db
+      .select()
+      .from(pinnedPosts)
+      .innerJoin(communityPosts, eq(communityPosts.id, pinnedPosts.postId))
+      .where(eq(pinnedPosts.userId, userId))
+      .orderBy(asc(pinnedPosts.position));
+    return pins.map(r => ({ ...r.pinned_posts, post: r.community_posts }));
+  }
+
+  async isPinned(userId: number, postId: number): Promise<boolean> {
+    const [existing] = await db
+      .select()
+      .from(pinnedPosts)
+      .where(and(
+        eq(pinnedPosts.userId, userId),
+        eq(pinnedPosts.postId, postId)
+      ))
+      .limit(1);
+    return !!existing;
   }
 
   async getContentTags(postId: number): Promise<ContentTag[]> {

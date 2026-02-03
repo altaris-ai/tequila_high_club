@@ -505,18 +505,32 @@ export default function Community() {
       url: shareUrl,
     };
     
+    // Track share analytics
+    const trackShareAnalytics = async (destination: string) => {
+      try {
+        await fetch('/api/shares/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: 1, postId: post.id, shareDestination: destination }),
+        });
+      } catch {} // Silent fail for analytics
+    };
+    
     if (navigator.share && navigator.canShare?.(shareData)) {
       try {
         await navigator.share(shareData);
+        await trackShareAnalytics('native');
         toast({ title: "Shared! 🎉" });
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           await navigator.clipboard.writeText(shareUrl);
+          await trackShareAnalytics('clipboard');
           toast({ title: "Link copied! 📋" });
         }
       }
     } else {
       await navigator.clipboard.writeText(shareUrl);
+      await trackShareAnalytics('clipboard');
       toast({ title: "Link copied! 📋" });
     }
   };

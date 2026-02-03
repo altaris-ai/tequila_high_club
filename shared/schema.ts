@@ -1782,6 +1782,61 @@ export const postImpressions = pgTable("post_impressions", {
   userPostImpressionUnique: unique().on(table.userId, table.postId, table.impressionType),
 }));
 
+// Share analytics - track who shares and where
+export const shareAnalytics = pgTable("share_analytics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  shareDestination: text("share_destination").notNull(), // native, clipboard, story, dm, twitter, instagram, whatsapp
+  recipientId: integer("recipient_id").references(() => users.id), // For DM shares
+  metadata: jsonb("metadata"), // Additional share context
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Save collections/folders for bookmarks
+export const saveCollections = pgTable("save_collections", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  description: text("description"),
+  coverImage: text("cover_image"),
+  isPrivate: boolean("is_private").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Posts in collections (many-to-many)
+export const collectionPosts = pgTable("collection_posts", {
+  id: serial("id").primaryKey(),
+  collectionId: integer("collection_id").notNull().references(() => saveCollections.id, { onDelete: 'cascade' }),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  addedAt: timestamp("added_at").defaultNow(),
+}, (table) => ({
+  collectionPostUnique: unique().on(table.collectionId, table.postId),
+}));
+
+// Reposts/Quote posts
+export const reposts = pgTable("reposts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  originalPostId: integer("original_post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  quoteContent: text("quote_content"), // null = simple repost, text = quote post
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userRepostUnique: unique().on(table.userId, table.originalPostId),
+}));
+
+// Pinned posts on profile
+export const pinnedPosts = pgTable("pinned_posts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  position: integer("position").notNull().default(0), // Order of pins (max 3 typically)
+  pinnedAt: timestamp("pinned_at").defaultNow(),
+}, (table) => ({
+  userPostPinUnique: unique().on(table.userId, table.postId),
+}));
+
 // Cold start user onboarding preferences
 export const onboardingPreferences = pgTable("onboarding_preferences", {
   id: serial("id").primaryKey(),
@@ -2169,6 +2224,26 @@ export type InsertWatchTimeEvent = z.infer<typeof insertWatchTimeEventSchema>;
 
 export type PostImpression = typeof postImpressions.$inferSelect;
 export type InsertPostImpression = z.infer<typeof insertPostImpressionSchema>;
+
+export type ShareAnalytic = typeof shareAnalytics.$inferSelect;
+export const insertShareAnalyticSchema = createInsertSchema(shareAnalytics).omit({ id: true, createdAt: true });
+export type InsertShareAnalytic = z.infer<typeof insertShareAnalyticSchema>;
+
+export type SaveCollection = typeof saveCollections.$inferSelect;
+export const insertSaveCollectionSchema = createInsertSchema(saveCollections).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSaveCollection = z.infer<typeof insertSaveCollectionSchema>;
+
+export type CollectionPost = typeof collectionPosts.$inferSelect;
+export const insertCollectionPostSchema = createInsertSchema(collectionPosts).omit({ id: true, addedAt: true });
+export type InsertCollectionPost = z.infer<typeof insertCollectionPostSchema>;
+
+export type Repost = typeof reposts.$inferSelect;
+export const insertRepostSchema = createInsertSchema(reposts).omit({ id: true, createdAt: true });
+export type InsertRepost = z.infer<typeof insertRepostSchema>;
+
+export type PinnedPost = typeof pinnedPosts.$inferSelect;
+export const insertPinnedPostSchema = createInsertSchema(pinnedPosts).omit({ id: true, pinnedAt: true });
+export type InsertPinnedPost = z.infer<typeof insertPinnedPostSchema>;
 
 export type OnboardingPreference = typeof onboardingPreferences.$inferSelect;
 export type InsertOnboardingPreference = z.infer<typeof insertOnboardingPreferencesSchema>;

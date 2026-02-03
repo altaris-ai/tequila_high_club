@@ -2650,6 +2650,222 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // ============================================
+  // FEED 100/100: SHARE ANALYTICS
+  // ============================================
+  
+  app.post("/api/shares/track", async (req, res) => {
+    try {
+      const { userId, postId, shareDestination, recipientId, metadata } = req.body;
+      const share = await storage.trackShare({
+        userId,
+        postId,
+        shareDestination,
+        recipientId,
+        metadata
+      });
+      res.json(share);
+    } catch (error) {
+      console.error("Error tracking share:", error);
+      res.status(500).json({ error: "Failed to track share" });
+    }
+  });
+
+  app.get("/api/posts/:postId/share-analytics", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const analytics = await storage.getShareAnalytics(postId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching share analytics:", error);
+      res.status(500).json({ error: "Failed to fetch share analytics" });
+    }
+  });
+
+  // ============================================
+  // FEED 100/100: SAVE COLLECTIONS
+  // ============================================
+
+  app.post("/api/collections", async (req, res) => {
+    try {
+      const { userId, name, description, isPrivate } = req.body;
+      const collection = await storage.createCollection({
+        userId,
+        name,
+        description,
+        isPrivate
+      });
+      res.json(collection);
+    } catch (error) {
+      console.error("Error creating collection:", error);
+      res.status(500).json({ error: "Failed to create collection" });
+    }
+  });
+
+  app.get("/api/users/:userId/collections", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const collections = await storage.getUserCollections(userId);
+      res.json(collections);
+    } catch (error) {
+      console.error("Error fetching collections:", error);
+      res.status(500).json({ error: "Failed to fetch collections" });
+    }
+  });
+
+  app.post("/api/collections/:collectionId/posts", async (req, res) => {
+    try {
+      const collectionId = parseInt(req.params.collectionId);
+      const { postId } = req.body;
+      const added = await storage.addToCollection(collectionId, postId);
+      res.json(added);
+    } catch (error) {
+      console.error("Error adding to collection:", error);
+      res.status(500).json({ error: "Failed to add to collection" });
+    }
+  });
+
+  app.delete("/api/collections/:collectionId/posts/:postId", async (req, res) => {
+    try {
+      const collectionId = parseInt(req.params.collectionId);
+      const postId = parseInt(req.params.postId);
+      await storage.removeFromCollection(collectionId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from collection:", error);
+      res.status(500).json({ error: "Failed to remove from collection" });
+    }
+  });
+
+  app.get("/api/collections/:collectionId/posts", async (req, res) => {
+    try {
+      const collectionId = parseInt(req.params.collectionId);
+      const posts = await storage.getCollectionPosts(collectionId);
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching collection posts:", error);
+      res.status(500).json({ error: "Failed to fetch collection posts" });
+    }
+  });
+
+  app.delete("/api/collections/:collectionId", async (req, res) => {
+    try {
+      const collectionId = parseInt(req.params.collectionId);
+      const userId = parseInt(req.query.userId as string);
+      await storage.deleteCollection(collectionId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting collection:", error);
+      res.status(500).json({ error: "Failed to delete collection" });
+    }
+  });
+
+  // ============================================
+  // FEED 100/100: REPOSTS & QUOTE POSTS
+  // ============================================
+
+  app.post("/api/reposts", async (req, res) => {
+    try {
+      const { userId, originalPostId, quoteContent } = req.body;
+      const repost = await storage.createRepost({
+        userId,
+        originalPostId,
+        quoteContent
+      });
+      res.json(repost);
+    } catch (error) {
+      console.error("Error creating repost:", error);
+      res.status(500).json({ error: "Failed to create repost" });
+    }
+  });
+
+  app.delete("/api/reposts", async (req, res) => {
+    try {
+      const { userId, originalPostId } = req.body;
+      await storage.removeRepost(userId, originalPostId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing repost:", error);
+      res.status(500).json({ error: "Failed to remove repost" });
+    }
+  });
+
+  app.get("/api/users/:userId/reposts", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const reposts = await storage.getUserReposts(userId);
+      res.json(reposts);
+    } catch (error) {
+      console.error("Error fetching reposts:", error);
+      res.status(500).json({ error: "Failed to fetch reposts" });
+    }
+  });
+
+  app.get("/api/reposts/check", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string);
+      const postId = parseInt(req.query.postId as string);
+      const hasReposted = await storage.hasReposted(userId, postId);
+      res.json({ hasReposted });
+    } catch (error) {
+      console.error("Error checking repost:", error);
+      res.status(500).json({ error: "Failed to check repost" });
+    }
+  });
+
+  // ============================================
+  // FEED 100/100: PINNED POSTS
+  // ============================================
+
+  app.post("/api/pins", async (req, res) => {
+    try {
+      const { userId, postId } = req.body;
+      const pin = await storage.pinPost(userId, postId);
+      res.json(pin);
+    } catch (error: any) {
+      console.error("Error pinning post:", error);
+      if (error.message?.includes('Maximum')) {
+        res.status(400).json({ error: error.message });
+      } else {
+        res.status(500).json({ error: "Failed to pin post" });
+      }
+    }
+  });
+
+  app.delete("/api/pins", async (req, res) => {
+    try {
+      const { userId, postId } = req.body;
+      await storage.unpinPost(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unpinning post:", error);
+      res.status(500).json({ error: "Failed to unpin post" });
+    }
+  });
+
+  app.get("/api/users/:userId/pins", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const pins = await storage.getUserPinnedPosts(userId);
+      res.json(pins);
+    } catch (error) {
+      console.error("Error fetching pinned posts:", error);
+      res.status(500).json({ error: "Failed to fetch pinned posts" });
+    }
+  });
+
+  app.get("/api/pins/check", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string);
+      const postId = parseInt(req.query.postId as string);
+      const isPinned = await storage.isPinned(userId, postId);
+      res.json({ isPinned });
+    } catch (error) {
+      console.error("Error checking pin:", error);
+      res.status(500).json({ error: "Failed to check pin" });
+    }
+  });
+
+  // ============================================
   // STORIES ROUTES
   // ============================================
   app.get("/api/stories", async (req, res) => {
