@@ -907,7 +907,7 @@ export default function Community() {
             ) : posts && posts.length > 0 ? (
               <>
                 {posts.map((post, index) => (
-                  <React.Fragment key={post.id}>
+                  <div key={post.id}>
                     {/* Inject Suggested Posts after 3rd post (index 2) */}
                     {index === 3 && feedType === 'for_you' && !dismissedSuggestions && suggestedPosts && suggestedPosts.length > 0 && (
                       <SuggestedPostsSection 
@@ -1090,7 +1090,7 @@ export default function Community() {
                       </div>
                     </motion.div>
                   </ContextMenu>
-                  </React.Fragment>
+                  </div>
                 ))}
 
                 <div ref={loadMoreRef} className="py-4 flex justify-center">
