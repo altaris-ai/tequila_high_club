@@ -181,6 +181,12 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
     return next();
   }
 
+  // Skip CSRF for profile analytics tracking (view/share events - public metrics)
+  const profileTrackingPattern = /^\/?(api\/)?profile\/\d+\/(view|share)$/;
+  if (profileTrackingPattern.test(req.path)) {
+    return next();
+  }
+
   const csrfToken = req.headers['x-csrf-token'] || req.body?._csrf;
   const sessionCsrf = req.cookies?.csrfToken;
 
