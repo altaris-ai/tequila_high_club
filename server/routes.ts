@@ -2866,6 +2866,22 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // ============================================
+  // FEED 100/100: SUGGESTED POSTS (Discovery Break)
+  // ============================================
+
+  app.get("/api/feed/suggested", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 5;
+      const suggestedPosts = await storage.getSuggestedPosts(userId, limit);
+      res.json(suggestedPosts);
+    } catch (error) {
+      console.error("Error fetching suggested posts:", error);
+      res.status(500).json({ error: "Failed to fetch suggested posts" });
+    }
+  });
+
+  // ============================================
   // STORIES ROUTES
   // ============================================
   app.get("/api/stories", async (req, res) => {
@@ -3081,6 +3097,239 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error deleting story draft:", error);
       res.status(500).json({ error: "Failed to delete story draft" });
+    }
+  });
+
+  // ============================================
+  // CLOSE FRIENDS ROUTES
+  // ============================================
+  app.get("/api/users/:userId/close-friends", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const closeFriends = await storage.getCloseFriends(userId);
+      res.json(closeFriends);
+    } catch (error) {
+      console.error("Error fetching close friends:", error);
+      res.status(500).json({ error: "Failed to fetch close friends" });
+    }
+  });
+
+  app.post("/api/close-friends", async (req, res) => {
+    try {
+      const { userId, friendId } = req.body;
+      const result = await storage.addCloseFriend(userId, friendId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error adding close friend:", error);
+      res.status(500).json({ error: "Failed to add close friend" });
+    }
+  });
+
+  app.delete("/api/close-friends", async (req, res) => {
+    try {
+      const { userId, friendId } = req.body;
+      await storage.removeCloseFriend(userId, friendId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing close friend:", error);
+      res.status(500).json({ error: "Failed to remove close friend" });
+    }
+  });
+
+  app.get("/api/close-friends/check", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string);
+      const friendId = parseInt(req.query.friendId as string);
+      const isCloseFriend = await storage.isCloseFriend(userId, friendId);
+      res.json({ isCloseFriend });
+    } catch (error) {
+      console.error("Error checking close friend:", error);
+      res.status(500).json({ error: "Failed to check close friend" });
+    }
+  });
+
+  // ============================================
+  // INTERACTIVE STICKERS ROUTES
+  // ============================================
+  
+  // Polls
+  app.post("/api/story-polls", async (req, res) => {
+    try {
+      const { storyId, question, options } = req.body;
+      const poll = await storage.createStoryPoll(storyId, question, options);
+      res.json(poll);
+    } catch (error) {
+      console.error("Error creating poll:", error);
+      res.status(500).json({ error: "Failed to create poll" });
+    }
+  });
+
+  app.post("/api/story-polls/:pollId/vote", async (req, res) => {
+    try {
+      const pollId = parseInt(req.params.pollId);
+      const { userId, selectedOption } = req.body;
+      const vote = await storage.voteOnPoll(pollId, userId, selectedOption);
+      res.json(vote);
+    } catch (error) {
+      console.error("Error voting on poll:", error);
+      res.status(500).json({ error: "Failed to vote on poll" });
+    }
+  });
+
+  app.get("/api/story-polls/:pollId/results", async (req, res) => {
+    try {
+      const pollId = parseInt(req.params.pollId);
+      const results = await storage.getPollResults(pollId);
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching poll results:", error);
+      res.status(500).json({ error: "Failed to fetch poll results" });
+    }
+  });
+
+  // Quizzes
+  app.post("/api/story-quizzes", async (req, res) => {
+    try {
+      const { storyId, question, options, correctAnswer } = req.body;
+      const quiz = await storage.createStoryQuiz(storyId, question, options, correctAnswer);
+      res.json(quiz);
+    } catch (error) {
+      console.error("Error creating quiz:", error);
+      res.status(500).json({ error: "Failed to create quiz" });
+    }
+  });
+
+  app.post("/api/story-quizzes/:quizId/attempt", async (req, res) => {
+    try {
+      const quizId = parseInt(req.params.quizId);
+      const { userId, selectedOption } = req.body;
+      const result = await storage.attemptQuiz(quizId, userId, selectedOption);
+      res.json(result);
+    } catch (error) {
+      console.error("Error attempting quiz:", error);
+      res.status(500).json({ error: "Failed to attempt quiz" });
+    }
+  });
+
+  // Sliders
+  app.post("/api/story-sliders", async (req, res) => {
+    try {
+      const { storyId, question, emoji } = req.body;
+      const slider = await storage.createStorySlider(storyId, question, emoji);
+      res.json(slider);
+    } catch (error) {
+      console.error("Error creating slider:", error);
+      res.status(500).json({ error: "Failed to create slider" });
+    }
+  });
+
+  app.post("/api/story-sliders/:sliderId/respond", async (req, res) => {
+    try {
+      const sliderId = parseInt(req.params.sliderId);
+      const { userId, value } = req.body;
+      const response = await storage.respondToSlider(sliderId, userId, value);
+      res.json(response);
+    } catch (error) {
+      console.error("Error responding to slider:", error);
+      res.status(500).json({ error: "Failed to respond to slider" });
+    }
+  });
+
+  // Countdowns
+  app.post("/api/story-countdowns", async (req, res) => {
+    try {
+      const { storyId, title, endTime } = req.body;
+      const countdown = await storage.createStoryCountdown(storyId, title, new Date(endTime));
+      res.json(countdown);
+    } catch (error) {
+      console.error("Error creating countdown:", error);
+      res.status(500).json({ error: "Failed to create countdown" });
+    }
+  });
+
+  app.post("/api/story-countdowns/:countdownId/remind", async (req, res) => {
+    try {
+      const countdownId = parseInt(req.params.countdownId);
+      const { userId } = req.body;
+      const reminder = await storage.setCountdownReminder(countdownId, userId);
+      res.json(reminder);
+    } catch (error) {
+      console.error("Error setting reminder:", error);
+      res.status(500).json({ error: "Failed to set reminder" });
+    }
+  });
+
+  // ============================================
+  // ADD YOURS CHAINS ROUTES
+  // ============================================
+  app.post("/api/add-yours-chains", async (req, res) => {
+    try {
+      const { creatorId, prompt, emoji } = req.body;
+      const chain = await storage.createAddYoursChain(creatorId, prompt, emoji);
+      res.json(chain);
+    } catch (error) {
+      console.error("Error creating chain:", error);
+      res.status(500).json({ error: "Failed to create chain" });
+    }
+  });
+
+  app.get("/api/add-yours-chains/trending", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const chains = await storage.getTrendingChains(limit);
+      res.json(chains);
+    } catch (error) {
+      console.error("Error fetching trending chains:", error);
+      res.status(500).json({ error: "Failed to fetch trending chains" });
+    }
+  });
+
+  app.post("/api/add-yours-chains/:chainId/participate", async (req, res) => {
+    try {
+      const chainId = parseInt(req.params.chainId);
+      const { userId, storyId } = req.body;
+      const participation = await storage.participateInChain(chainId, userId, storyId);
+      res.json(participation);
+    } catch (error) {
+      console.error("Error participating in chain:", error);
+      res.status(500).json({ error: "Failed to participate in chain" });
+    }
+  });
+
+  app.get("/api/add-yours-chains/:chainId/participations", async (req, res) => {
+    try {
+      const chainId = parseInt(req.params.chainId);
+      const participations = await storage.getChainParticipations(chainId);
+      res.json(participations);
+    } catch (error) {
+      console.error("Error fetching participations:", error);
+      res.status(500).json({ error: "Failed to fetch participations" });
+    }
+  });
+
+  // ============================================
+  // STORY LINKS ROUTES
+  // ============================================
+  app.post("/api/story-links", async (req, res) => {
+    try {
+      const { storyId, url, title } = req.body;
+      const link = await storage.createStoryLink(storyId, url, title);
+      res.json(link);
+    } catch (error) {
+      console.error("Error creating story link:", error);
+      res.status(500).json({ error: "Failed to create story link" });
+    }
+  });
+
+  app.post("/api/story-links/:linkId/click", async (req, res) => {
+    try {
+      const linkId = parseInt(req.params.linkId);
+      const { userId } = req.body;
+      await storage.trackLinkClick(linkId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error tracking link click:", error);
+      res.status(500).json({ error: "Failed to track link click" });
     }
   });
 

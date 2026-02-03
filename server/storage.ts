@@ -133,6 +133,20 @@ import {
   storyReactions,
   storyHighlights,
   storyHighlightItems,
+  closeFriends,
+  storyPolls,
+  storyPollVotes,
+  storyQuizzes,
+  storyQuizAttempts,
+  storySliders,
+  storySliderResponses,
+  storyCountdowns,
+  storyCountdownReminders,
+  addYoursChains,
+  addYoursParticipations,
+  storyLinks,
+  storyLinkClicks,
+  scheduledStories,
   liveStreams,
   liveStreamViewers,
   liveStreamChat,
@@ -2745,6 +2759,339 @@ export class DatabaseStorage implements IStorage {
   }
 
   // ============================================
+  // CLOSE FRIENDS METHODS
+  // ============================================
+  async addCloseFriend(userId: number, friendId: number): Promise<any> {
+    const [friend] = await db
+      .insert(closeFriends)
+      .values({ userId, friendId })
+      .onConflictDoNothing()
+      .returning();
+    return friend;
+  }
+
+  async removeCloseFriend(userId: number, friendId: number): Promise<void> {
+    await db
+      .delete(closeFriends)
+      .where(and(
+        eq(closeFriends.userId, userId),
+        eq(closeFriends.friendId, friendId)
+      ));
+  }
+
+  async getCloseFriends(userId: number): Promise<User[]> {
+    const friends = await db
+      .select({ user: users })
+      .from(closeFriends)
+      .innerJoin(users, eq(closeFriends.friendId, users.id))
+      .where(eq(closeFriends.userId, userId));
+    return friends.map(f => f.user);
+  }
+
+  async isCloseFriend(userId: number, friendId: number): Promise<boolean> {
+    const [exists] = await db
+      .select()
+      .from(closeFriends)
+      .where(and(
+        eq(closeFriends.userId, userId),
+        eq(closeFriends.friendId, friendId)
+      ))
+      .limit(1);
+    return !!exists;
+  }
+
+  // ============================================
+  // STORY POLLS METHODS
+  // ============================================
+  async createStoryPoll(storyId: number, question: string, options: string[]): Promise<any> {
+    const [poll] = await db
+      .insert(storyPolls)
+      .values({ storyId, question, options })
+      .returning();
+    return poll;
+  }
+
+  async voteOnPoll(pollId: number, userId: number, selectedOption: string): Promise<any> {
+    const [vote] = await db
+      .insert(storyPollVotes)
+      .values({ pollId, userId, selectedOption })
+      .onConflictDoUpdate({
+        target: [storyPollVotes.pollId, storyPollVotes.userId],
+        set: { selectedOption }
+      })
+      .returning();
+    
+    // Update vote counts
+    const poll = await db.select().from(storyPolls).where(eq(storyPolls.id, pollId)).limit(1);
+    if (poll[0]) {
+      const votes = (poll[0].votes || {}) as Record<string, number>;
+      votes[selectedOption] = (votes[selectedOption] || 0) + 1;
+      await db.update(storyPolls).set({ votes }).where(eq(storyPolls.id, pollId));
+    }
+    
+    return vote;
+  }
+
+  async getPollResults(pollId: number): Promise<{ poll: any; votes: any[]; userVote?: string }> {
+    const [poll] = await db.select().from(storyPolls).where(eq(storyPolls.id, pollId)).limit(1);
+    const votes = await db.select().from(storyPollVotes).where(eq(storyPollVotes.pollId, pollId));
+    return { poll, votes };
+  }
+
+  // ============================================
+  // STORY QUIZZES METHODS
+  // ============================================
+  async createStoryQuiz(storyId: number, question: string, options: string[], correctAnswer: number): Promise<any> {
+    const [quiz] = await db
+      .insert(storyQuizzes)
+      .values({ storyId, question, options, correctAnswer })
+      .returning();
+    return quiz;
+  }
+
+  async attemptQuiz(quizId: number, userId: number, selectedOption: number): Promise<{ correct: boolean; attempt: any }> {
+    const [quiz] = await db.select().from(storyQuizzes).where(eq(storyQuizzes.id, quizId)).limit(1);
+    const isCorrect = quiz?.correctAnswer === selectedOption;
+    
+    const [attempt] = await db
+      .insert(storyQuizAttempts)
+      .values({ quizId, userId, selectedOption, isCorrect })
+      .onConflictDoNothing()
+      .returning();
+    
+    return { correct: isCorrect, attempt };
+  }
+
+  // ============================================
+  // STORY SLIDERS METHODS
+  // ============================================
+  async createStorySlider(storyId: number, question: string, emoji: string = "😍"): Promise<any> {
+    const [slider] = await db
+      .insert(storySliders)
+      .values({ storyId, question, emoji })
+      .returning();
+    return slider;
+  }
+
+  async respondToSlider(sliderId: number, userId: number, value: number): Promise<any> {
+    const [response] = await db
+      .insert(storySliderResponses)
+      .values({ sliderId, userId, value })
+      .onConflictDoUpdate({
+        target: [storySliderResponses.sliderId, storySliderResponses.userId],
+        set: { value }
+      })
+      .returning();
+    
+    // Update average
+    const allResponses = await db.select().from(storySliderResponses).where(eq(storySliderResponses.sliderId, sliderId));
+    const avg = allResponses.reduce((sum, r) => sum + (r.value || 0), 0) / allResponses.length;
+    await db.update(storySliders).set({ 
+      averageValue: avg,
+      responseCount: allResponses.length 
+    }).where(eq(storySliders.id, sliderId));
+    
+    return response;
+  }
+
+  // ============================================
+  // STORY COUNTDOWNS METHODS
+  // ============================================
+  async createStoryCountdown(storyId: number, title: string, endTime: Date): Promise<any> {
+    const [countdown] = await db
+      .insert(storyCountdowns)
+      .values({ storyId, title, endTime })
+      .returning();
+    return countdown;
+  }
+
+  async setCountdownReminder(countdownId: number, userId: number): Promise<any> {
+    const [reminder] = await db
+      .insert(storyCountdownReminders)
+      .values({ countdownId, userId })
+      .onConflictDoNothing()
+      .returning();
+    
+    // Increment reminder count
+    await db.update(storyCountdowns).set({ 
+      reminderCount: sql`${storyCountdowns.reminderCount} + 1` 
+    }).where(eq(storyCountdowns.id, countdownId));
+    
+    return reminder;
+  }
+
+  // ============================================
+  // ADD YOURS CHAINS METHODS
+  // ============================================
+  async createAddYoursChain(creatorId: number, prompt: string, emoji: string = "✨"): Promise<any> {
+    const [chain] = await db
+      .insert(addYoursChains)
+      .values({ creatorId, prompt, emoji })
+      .returning();
+    return chain;
+  }
+
+  async participateInChain(chainId: number, userId: number, storyId: number): Promise<any> {
+    const [participation] = await db
+      .insert(addYoursParticipations)
+      .values({ chainId, userId, storyId })
+      .onConflictDoNothing()
+      .returning();
+    
+    // Increment participant count
+    await db.update(addYoursChains).set({ 
+      participantCount: sql`${addYoursChains.participantCount} + 1` 
+    }).where(eq(addYoursChains.id, chainId));
+    
+    return participation;
+  }
+
+  async getChainParticipations(chainId: number): Promise<any[]> {
+    const participations = await db
+      .select({
+        participation: addYoursParticipations,
+        user: users,
+        story: stories
+      })
+      .from(addYoursParticipations)
+      .innerJoin(users, eq(addYoursParticipations.userId, users.id))
+      .innerJoin(stories, eq(addYoursParticipations.storyId, stories.id))
+      .where(eq(addYoursParticipations.chainId, chainId))
+      .orderBy(desc(addYoursParticipations.participatedAt));
+    
+    return participations.map(p => ({
+      ...p.participation,
+      user: p.user,
+      story: p.story
+    }));
+  }
+
+  async getTrendingChains(limit: number = 10): Promise<any[]> {
+    return await db
+      .select()
+      .from(addYoursChains)
+      .where(eq(addYoursChains.isActive, true))
+      .orderBy(desc(addYoursChains.participantCount))
+      .limit(limit);
+  }
+
+  // ============================================
+  // STORY LINKS METHODS
+  // ============================================
+  async createStoryLink(storyId: number, url: string, title?: string): Promise<any> {
+    const [link] = await db
+      .insert(storyLinks)
+      .values({ storyId, url, title })
+      .returning();
+    return link;
+  }
+
+  async trackLinkClick(linkId: number, userId?: number): Promise<void> {
+    await db.insert(storyLinkClicks).values({ linkId, userId });
+    await db.update(storyLinks).set({ 
+      clickCount: sql`${storyLinks.clickCount} + 1` 
+    }).where(eq(storyLinks.id, linkId));
+  }
+
+  // ============================================
+  // SCHEDULED STORIES METHODS
+  // ============================================
+  async scheduleStory(userId: number, data: {
+    mediaUrl: string;
+    mediaType: string;
+    caption?: string;
+    location?: string;
+    isCloseFriends?: boolean;
+    scheduledFor: Date;
+    elements?: any[];
+    drawPaths?: any[];
+    activeFilter?: string;
+  }): Promise<any> {
+    const [scheduled] = await db
+      .insert(scheduledStories)
+      .values({
+        userId,
+        mediaUrl: data.mediaUrl,
+        mediaType: data.mediaType,
+        caption: data.caption,
+        location: data.location,
+        isCloseFriends: data.isCloseFriends,
+        scheduledFor: data.scheduledFor,
+        elements: data.elements,
+        drawPaths: data.drawPaths,
+        activeFilter: data.activeFilter,
+        status: 'pending'
+      })
+      .returning();
+    return scheduled;
+  }
+
+  async getScheduledStories(userId: number): Promise<any[]> {
+    return await db
+      .select()
+      .from(scheduledStories)
+      .where(and(
+        eq(scheduledStories.userId, userId),
+        eq(scheduledStories.status, 'pending')
+      ))
+      .orderBy(scheduledStories.scheduledFor);
+  }
+
+  async cancelScheduledStory(id: number, userId: number): Promise<void> {
+    await db
+      .update(scheduledStories)
+      .set({ status: 'cancelled' })
+      .where(and(
+        eq(scheduledStories.id, id),
+        eq(scheduledStories.userId, userId)
+      ));
+  }
+
+  async publishScheduledStory(id: number): Promise<any> {
+    const [scheduled] = await db
+      .select()
+      .from(scheduledStories)
+      .where(eq(scheduledStories.id, id))
+      .limit(1);
+    
+    if (!scheduled || scheduled.status !== 'pending') return null;
+    
+    // Create the actual story
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const [story] = await db
+      .insert(stories)
+      .values({
+        userId: scheduled.userId,
+        mediaUrl: scheduled.mediaUrl,
+        mediaType: scheduled.mediaType,
+        caption: scheduled.caption,
+        location: scheduled.location,
+        isCloseFriends: scheduled.isCloseFriends,
+        expiresAt
+      })
+      .returning();
+    
+    // Update scheduled story status
+    await db
+      .update(scheduledStories)
+      .set({ status: 'published', publishedStoryId: story.id })
+      .where(eq(scheduledStories.id, id));
+    
+    return story;
+  }
+
+  async getDueScheduledStories(): Promise<any[]> {
+    const now = new Date();
+    return await db
+      .select()
+      .from(scheduledStories)
+      .where(and(
+        eq(scheduledStories.status, 'pending'),
+        sql`${scheduledStories.scheduledFor} <= ${now}`
+      ));
+  }
+
+  // ============================================
   // LIVE STREAMS METHODS
   // ============================================
   async createLiveStream(stream: InsertLiveStream): Promise<LiveStream> {
@@ -3228,6 +3575,86 @@ export class DatabaseStorage implements IStorage {
         })) as any,
         hasMore: fallbackPosts.length === limit
       };
+    }
+  }
+
+  // ============================================
+  // FEED 100/100: SUGGESTED POSTS (Discovery)
+  // ============================================
+  async getSuggestedPosts(userId: number, limit: number = 5): Promise<(CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; reason?: string })[]> {
+    try {
+      // Get users the current user follows
+      const following = await this.getFollowing(userId);
+      const followingIds = new Set(following.map(f => f.id));
+      followingIds.add(userId); // Exclude own posts
+      
+      // Get negative feedback to exclude hidden users
+      const hiddenContent = await this.getNegativeFeedback(userId);
+      const hiddenUserIds = new Set(hiddenContent.filter(f => f.targetType === 'user').map(f => f.targetId));
+      
+      // Get user interests for matching
+      const interests = await this.getUserInterestProfile(userId);
+      const topInterests = interests.slice(0, 5).map(i => `${i.category}:${i.value}`);
+      
+      // Fetch top engaging posts from users not followed
+      const allPosts = await db
+        .select({
+          id: communityPosts.id,
+          userId: communityPosts.userId,
+          content: communityPosts.content,
+          imageUrl: communityPosts.imageUrl,
+          tequilaId: communityPosts.tequilaId,
+          rating: communityPosts.rating,
+          likes: communityPosts.likes,
+          comments: communityPosts.comments,
+          createdAt: communityPosts.createdAt,
+          username: users.username,
+          avatar: users.avatar,
+        })
+        .from(communityPosts)
+        .leftJoin(users, eq(communityPosts.userId, users.id))
+        .where(sql`${communityPosts.createdAt} > NOW() - INTERVAL '7 days'`)
+        .orderBy(desc(communityPosts.likes))
+        .limit(50);
+      
+      // Filter out followed users and hidden users
+      const filteredPosts = allPosts.filter(p => 
+        !followingIds.has(p.userId) && !hiddenUserIds.has(p.userId)
+      );
+      
+      // Score by engagement + interest matching
+      const scoredPosts = filteredPosts.map(post => {
+        let score = (post.likes || 0) * 1.5 + (post.comments || 0) * 2;
+        
+        // Boost if content matches interests
+        const content = post.content.toLowerCase();
+        topInterests.forEach(interest => {
+          if (content.includes(interest.split(':')[1]?.toLowerCase() || '')) {
+            score *= 1.5;
+          }
+        });
+        
+        return { ...post, score, reason: 'Popular in your interests' };
+      });
+      
+      // Sort by score and return top suggestions
+      scoredPosts.sort((a, b) => (b.score || 0) - (a.score || 0));
+      const suggestedPosts = scoredPosts.slice(0, limit);
+      
+      // Get media for suggested posts
+      const postIds = suggestedPosts.map(p => p.id);
+      const media = postIds.length > 0 ? await db
+        .select()
+        .from(communityPostMedia)
+        .where(inArray(communityPostMedia.postId, postIds)) : [];
+      
+      return suggestedPosts.map(post => ({
+        ...post,
+        media: media.filter(m => m.postId === post.id)
+      })) as any;
+    } catch (error) {
+      console.error('Error getting suggested posts:', error);
+      return [];
     }
   }
 

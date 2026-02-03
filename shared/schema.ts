@@ -1489,6 +1489,7 @@ export const stories = pgTable("stories", {
   stickers: json("stickers").$type<Array<{type: string; x: number; y: number; data: any}>>(),
   filters: json("filters").$type<{name: string; intensity: number}[]>(),
   viewCount: integer("view_count").default(0),
+  isCloseFriends: boolean("is_close_friends").default(false), // Close friends only story
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -1636,6 +1637,131 @@ export const storyArEffects = pgTable("story_ar_effects", {
   usageCount: integer("usage_count").default(0),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
+// INTERACTIVE STORY STICKERS (Polls, Quizzes, Sliders, Countdowns)
+// ============================================
+export const storyPolls = pgTable("story_polls", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  question: text("question").notNull(),
+  options: json("options").$type<string[]>().notNull(),
+  votes: json("votes").$type<Record<string, number>>().default({}), // option -> count
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyPollVotes = pgTable("story_poll_votes", {
+  id: serial("id").primaryKey(),
+  pollId: integer("poll_id").notNull().references(() => storyPolls.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  selectedOption: text("selected_option").notNull(),
+  votedAt: timestamp("voted_at").defaultNow(),
+}, (table) => ({
+  uniqueVote: unique().on(table.pollId, table.userId),
+}));
+
+export const storyQuizzes = pgTable("story_quizzes", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  question: text("question").notNull(),
+  options: json("options").$type<string[]>().notNull(),
+  correctAnswer: integer("correct_answer").notNull(), // index of correct option
+  attempts: json("attempts").$type<Record<string, number>>().default({}), // option -> count
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyQuizAttempts = pgTable("story_quiz_attempts", {
+  id: serial("id").primaryKey(),
+  quizId: integer("quiz_id").notNull().references(() => storyQuizzes.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  selectedOption: integer("selected_option").notNull(),
+  isCorrect: boolean("is_correct").notNull(),
+  attemptedAt: timestamp("attempted_at").defaultNow(),
+}, (table) => ({
+  uniqueAttempt: unique().on(table.quizId, table.userId),
+}));
+
+export const storySliders = pgTable("story_sliders", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  question: text("question").notNull(),
+  emoji: text("emoji").default("😍"), // Slider emoji indicator
+  averageValue: real("average_value").default(0),
+  responseCount: integer("response_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storySliderResponses = pgTable("story_slider_responses", {
+  id: serial("id").primaryKey(),
+  sliderId: integer("slider_id").notNull().references(() => storySliders.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  value: real("value").notNull(), // 0.0 to 1.0
+  respondedAt: timestamp("responded_at").defaultNow(),
+}, (table) => ({
+  uniqueResponse: unique().on(table.sliderId, table.userId),
+}));
+
+export const storyCountdowns = pgTable("story_countdowns", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  title: text("title").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  reminderCount: integer("reminder_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyCountdownReminders = pgTable("story_countdown_reminders", {
+  id: serial("id").primaryKey(),
+  countdownId: integer("countdown_id").notNull().references(() => storyCountdowns.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  setAt: timestamp("set_at").defaultNow(),
+}, (table) => ({
+  uniqueReminder: unique().on(table.countdownId, table.userId),
+}));
+
+// ============================================
+// ADD YOURS CHAINS (Viral story stickers)
+// ============================================
+export const addYoursChains = pgTable("add_yours_chains", {
+  id: serial("id").primaryKey(),
+  creatorId: integer("creator_id").notNull().references(() => users.id),
+  prompt: text("prompt").notNull(),
+  emoji: text("emoji").default("✨"),
+  participantCount: integer("participant_count").default(0),
+  viewCount: integer("view_count").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const addYoursParticipations = pgTable("add_yours_participations", {
+  id: serial("id").primaryKey(),
+  chainId: integer("chain_id").notNull().references(() => addYoursChains.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  participatedAt: timestamp("participated_at").defaultNow(),
+}, (table) => ({
+  uniqueParticipation: unique().on(table.chainId, table.userId),
+}));
+
+// ============================================
+// STORY LINK STICKERS (Swipe up URLs)
+// ============================================
+export const storyLinks = pgTable("story_links", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull().references(() => stories.id),
+  url: text("url").notNull(),
+  title: text("title"),
+  thumbnailUrl: text("thumbnail_url"),
+  clickCount: integer("click_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const storyLinkClicks = pgTable("story_link_clicks", {
+  id: serial("id").primaryKey(),
+  linkId: integer("link_id").notNull().references(() => storyLinks.id),
+  userId: integer("user_id").references(() => users.id), // nullable for anonymous clicks
+  clickedAt: timestamp("clicked_at").defaultNow(),
 });
 
 // ============================================

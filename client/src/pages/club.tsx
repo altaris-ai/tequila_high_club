@@ -88,6 +88,82 @@ type PostsResponse = {
   hasMore: boolean;
 };
 
+// Instagram-style "Suggested Posts" horizontal scroll component
+const SuggestedPostsSection = ({ 
+  posts, 
+  onDismiss,
+  onFollowClick 
+}: { 
+  posts: CommunityPostWithUser[];
+  onDismiss: () => void;
+  onFollowClick: (userId: number, username: string) => void;
+}) => {
+  if (!posts || posts.length === 0) return null;
+  
+  return (
+    <motion.div 
+      className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 py-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 mb-3">
+        <span className="text-sm font-semibold text-gray-900 dark:text-white">Suggested for you</span>
+        <button 
+          onClick={onDismiss}
+          className="text-xs text-[#e05841] font-medium"
+        >
+          See All
+        </button>
+      </div>
+      
+      {/* Horizontal scroll */}
+      <div className="flex gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide snap-x snap-mandatory">
+        {posts.map((post) => (
+          <div 
+            key={post.id} 
+            className="flex-shrink-0 w-40 snap-start"
+          >
+            <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 flex flex-col items-center">
+              {/* User avatar */}
+              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] p-0.5 mb-2">
+                <div className="w-full h-full rounded-full bg-white dark:bg-gray-800 flex items-center justify-center">
+                  {post.avatar ? (
+                    <img src={post.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                  ) : (
+                    <span className="text-lg font-bold text-[#e05841]">
+                      {post.username?.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+              </div>
+              
+              {/* Username */}
+              <p className="font-semibold text-sm text-gray-900 dark:text-white truncate w-full text-center">
+                {post.username}
+              </p>
+              
+              {/* Reason */}
+              <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-2 truncate w-full">
+                Popular in community
+              </p>
+              
+              {/* Follow button */}
+              <motion.button
+                className="w-full py-1.5 bg-[#e05841] text-white text-sm font-semibold rounded-lg"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onFollowClick(post.userId, post.username)}
+              >
+                Follow
+              </motion.button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+};
+
 const parseContent = (content: string) => {
   const parts: (string | JSX.Element)[] = [];
   const regex = /(@\w+|#\w+)/g;
@@ -270,6 +346,18 @@ export default function Community() {
       }
       return response.json();
     },
+  });
+
+  // Fetch suggested posts for discovery break (Instagram-style)
+  const { data: suggestedPosts } = useQuery<CommunityPostWithUser[]>({
+    queryKey: ["/api/feed/suggested"],
+    queryFn: async () => {
+      const response = await fetch(`/api/feed/suggested?userId=1&limit=5`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+    enabled: feedType === 'for_you' && !dismissedSuggestions,
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
   // Reset posts when feed type changes
@@ -819,25 +907,39 @@ export default function Community() {
             ) : posts && posts.length > 0 ? (
               <>
                 {posts.map((post, index) => (
-                  <ContextMenu
-                    key={post.id}
-                    items={getPostContextMenuItems(post)}
-                  >
-                    <motion.div 
-                      ref={(el) => {
-                        if (el) postRefs.current.set(post.id, el);
-                        else postRefs.current.delete(post.id);
-                      }}
-                      data-post-id={post.id}
-                      className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 relative"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(index * 0.05, 0.5) }}
+                  <React.Fragment key={post.id}>
+                    {/* Inject Suggested Posts after 3rd post (index 2) */}
+                    {index === 3 && feedType === 'for_you' && !dismissedSuggestions && suggestedPosts && suggestedPosts.length > 0 && (
+                      <SuggestedPostsSection 
+                        posts={suggestedPosts}
+                        onDismiss={() => setDismissedSuggestions(true)}
+                        onFollowClick={(userId, username) => {
+                          hapticFeedback('light');
+                          toast({
+                            title: "Following!",
+                            description: `You are now following @${username}`,
+                          });
+                        }}
+                      />
+                    )}
+                    <ContextMenu
+                      items={getPostContextMenuItems(post)}
                     >
-                      <div 
-                        className="relative"
-                        onClick={() => handleDoubleTap(post.id)}
+                      <motion.div 
+                        ref={(el) => {
+                          if (el) postRefs.current.set(post.id, el);
+                          else postRefs.current.delete(post.id);
+                        }}
+                        data-post-id={post.id}
+                        className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 relative"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(index * 0.05, 0.5) }}
                       >
+                        <div 
+                          className="relative"
+                          onClick={() => handleDoubleTap(post.id)}
+                        >
                         {post.media && post.media.length > 0 ? (
                           <MediaCarousel 
                             media={post.media}
@@ -988,6 +1090,7 @@ export default function Community() {
                       </div>
                     </motion.div>
                   </ContextMenu>
+                  </React.Fragment>
                 ))}
 
                 <div ref={loadMoreRef} className="py-4 flex justify-center">
