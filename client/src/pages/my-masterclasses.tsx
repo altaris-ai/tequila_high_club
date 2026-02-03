@@ -128,7 +128,7 @@ export default function MyMasterclasses() {
     switch (tier) {
       case 'free': return 'bg-green-100 text-green-800';
       case 'premium': return 'bg-amber-100 text-amber-800';
-      case 'pro': return 'bg-purple-100 text-purple-800';
+      case 'pro': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -280,11 +280,11 @@ export default function MyMasterclasses() {
         ) : (
           <>
             {/* Library Header with Upgrade CTA */}
-            <section className="bg-gradient-to-r from-purple-600 to-purple-700 px-4 py-6 text-white">
+            <section className="bg-gradient-to-r from-brand-red to-red-600 px-4 py-6 text-white">
               <h2 className="text-lg font-bold mb-2">Unlock Premium Content</h2>
               <p className="text-sm opacity-90 mb-4">Access {allMasterclasses.filter(m => !canAccessTier(m.tier)).length} locked masterclasses with an upgrade</p>
               <Link href="/membership">
-                <button className="bg-white text-purple-700 px-4 py-2 rounded-lg font-medium text-sm">
+                <button className="bg-white text-brand-red px-4 py-2 rounded-lg font-medium text-sm">
                   View Plans
                 </button>
               </Link>
@@ -338,7 +338,7 @@ export default function MyMasterclasses() {
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-gray-500 text-sm">{masterclass.duration}</span>
                           {isLocked && (
-                            <span className="text-xs text-purple-600 font-medium">Locked</span>
+                            <span className="text-xs text-brand-red font-medium">Locked</span>
                           )}
                         </div>
                         
@@ -352,7 +352,7 @@ export default function MyMasterclasses() {
                           }}
                           className={`w-full rounded-lg py-2 font-medium transition-colors ${
                             isLocked 
-                              ? "bg-purple-100 text-purple-700" 
+                              ? "bg-red-100 text-brand-red" 
                               : "bg-brand-red hover:bg-brand-red-dark text-white"
                           }`}
                         >
@@ -405,7 +405,7 @@ export default function MyMasterclasses() {
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-gray-500 text-sm">{masterclass.duration}</span>
                           {isLocked && (
-                            <span className="text-xs text-purple-600 font-medium">Locked</span>
+                            <span className="text-xs text-brand-red font-medium">Locked</span>
                           )}
                         </div>
                         
@@ -419,7 +419,7 @@ export default function MyMasterclasses() {
                           }}
                           className={`w-full rounded-lg py-2 font-medium transition-colors ${
                             isLocked 
-                              ? "bg-purple-100 text-purple-700" 
+                              ? "bg-red-100 text-brand-red" 
                               : "bg-brand-red hover:bg-brand-red-dark text-white"
                           }`}
                         >
