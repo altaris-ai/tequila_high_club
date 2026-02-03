@@ -293,11 +293,29 @@ export default function ClubProfilePreview() {
             </Link>
             <h1 className="font-bold text-gray-900 dark:text-white">@{profileData.username}</h1>
             {isOwnProfile ? (
-              <Link href="/profile">
-                <motion.button whileTap={{ scale: 0.9 }} className="p-1">
-                  <Edit2 className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+              <div className="flex items-center gap-1.5">
+                <motion.button 
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsProfileEditing(true);
+                  }}
+                  className="px-2.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-md font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                >
+                  <Edit2 className="w-3 h-3" />
+                  Edit
                 </motion.button>
-              </Link>
+                <motion.button 
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    hapticFeedback('medium');
+                    setIsShareModalOpen(true);
+                  }}
+                  className="p-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                </motion.button>
+              </div>
             ) : (
               <div className="w-6" />
             )}
@@ -439,29 +457,7 @@ export default function ClubProfilePreview() {
             </div>
           )}
 
-          {isOwnProfile ? (
-            <div className="flex gap-2">
-              <button 
-                onClick={() => {
-                  hapticFeedback('light');
-                  setIsProfileEditing(true);
-                }}
-                className="px-4 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1.5 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-                Edit Profile
-              </button>
-              <button 
-                onClick={() => {
-                  hapticFeedback('medium');
-                  setIsShareModalOpen(true);
-                }}
-                className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-              >
-                <Share2 className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
+          {!isOwnProfile && (
             <div className="flex gap-2">
               <button className="flex-1 py-2.5 bg-brand-red text-white rounded-lg font-medium flex items-center justify-center gap-2">
                 <UserPlus className="w-4 h-4" />
