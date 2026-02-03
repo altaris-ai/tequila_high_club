@@ -1,10 +1,19 @@
 import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings, Calendar } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings, Calendar, Award, Star, Lock } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
 import { useQuery } from "@tanstack/react-query";
+
+const ACHIEVEMENTS = [
+  { id: 'top_reviewer', name: 'Top Reviewer', icon: Star, description: 'Write 50+ reviews', unlocked: true, progress: 100 },
+  { id: '100_bottles', name: '100 Bottles', icon: Wine, description: 'Scan 100 bottles', unlocked: false, progress: 45 },
+  { id: '30_day_streak', name: '30 Day Streak', icon: Flame, description: 'Login 30 days in a row', unlocked: false, progress: 10 },
+  { id: 'ambassador', name: 'Ambassador', icon: Award, description: 'Refer 10 friends', unlocked: false, progress: 30 },
+  { id: 'connoisseur', name: 'Connoisseur', icon: Trophy, description: 'Try 20 different brands', unlocked: true, progress: 100 },
+  { id: 'master_taster', name: 'Master Taster', icon: Target, description: 'Complete all masterclasses', unlocked: false, progress: 60 },
+];
 
 const DEFAULT_PROFILE = {
   displayName: 'Tequila Enthusiast',
@@ -92,6 +101,70 @@ export default function Profile() {
                 <p className="text-base font-bold text-gray-900 dark:text-white">{streak} days</p>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Achievements Section */}
+        <section className="px-4 py-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Achievements</h2>
+            <span className="text-sm text-gray-500 dark:text-gray-400">
+              {ACHIEVEMENTS.filter(a => a.unlocked).length}/{ACHIEVEMENTS.length} Unlocked
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {ACHIEVEMENTS.map((achievement) => {
+              const IconComponent = achievement.icon;
+              return (
+                <motion.div
+                  key={achievement.id}
+                  className={`relative p-3 rounded-xl text-center ${
+                    achievement.unlocked 
+                      ? 'bg-white dark:bg-gray-800 border-2 border-brand-red/20' 
+                      : 'bg-gray-100 dark:bg-gray-800/50'
+                  }`}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <div className={`w-12 h-12 mx-auto rounded-full flex items-center justify-center mb-2 ${
+                    achievement.unlocked 
+                      ? 'bg-brand-red/10' 
+                      : 'bg-gray-200 dark:bg-gray-700'
+                  }`}>
+                    {achievement.unlocked ? (
+                      <IconComponent className="w-6 h-6 text-brand-red" />
+                    ) : (
+                      <div className="relative">
+                        <IconComponent className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+                        <Lock className="w-3 h-3 text-gray-500 absolute -bottom-1 -right-1" />
+                      </div>
+                    )}
+                  </div>
+                  <p className={`text-xs font-medium ${
+                    achievement.unlocked 
+                      ? 'text-gray-900 dark:text-white' 
+                      : 'text-gray-500 dark:text-gray-400'
+                  }`}>
+                    {achievement.name}
+                  </p>
+                  {!achievement.unlocked && (
+                    <div className="mt-2">
+                      <div className="h-1 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-brand-red rounded-full" 
+                          style={{ width: `${achievement.progress}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-gray-400 mt-1">{achievement.progress}%</p>
+                    </div>
+                  )}
+                  {achievement.unlocked && (
+                    <div className="absolute -top-1 -right-1 w-5 h-5 bg-brand-red rounded-full flex items-center justify-center">
+                      <span className="text-white text-xs">✓</span>
+                    </div>
+                  )}
+                </motion.div>
+              );
+            })}
           </div>
         </section>
 
