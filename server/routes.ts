@@ -2497,6 +2497,159 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // ============================================
+  // ALGORITHM 100/100 - PERSONALIZATION ENGINE
+  // ============================================
+
+  // Get personalized feed (For You or Following)
+  app.get("/api/feed/personalized", async (req, res) => {
+    try {
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : 1;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      const feedType = (req.query.feedType as 'for_you' | 'following') || 'for_you';
+      
+      const result = await storage.getPersonalizedFeed(userId, { limit, offset, feedType });
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching personalized feed:", error);
+      res.status(500).json({ error: "Failed to fetch personalized feed" });
+    }
+  });
+
+  // Get user's interest profile
+  app.get("/api/users/:userId/interests", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const interests = await storage.getUserInterestProfile(userId);
+      res.json(interests);
+    } catch (error) {
+      console.error("Error fetching user interests:", error);
+      res.status(500).json({ error: "Failed to fetch interests" });
+    }
+  });
+
+  // Track engagement - update interest scores
+  app.post("/api/engagement/track", async (req, res) => {
+    try {
+      const { userId, action, targetType, targetId, metadata } = req.body;
+      
+      // Record the interaction
+      await storage.recordInteraction({
+        userId,
+        targetType,
+        targetId,
+        interactionType: action,
+        weight: metadata?.weight || 1,
+        metadata
+      });
+
+      // Update interest scores based on action
+      const scoreDeltas: Record<string, number> = {
+        like: 0.1,
+        save: 0.15,
+        share: 0.2,
+        comment: 0.12,
+        view: 0.02,
+        follow: 0.25
+      };
+
+      if (targetType === 'user' && scoreDeltas[action]) {
+        await storage.updateInterestScore(userId, 'user_id', String(targetId), scoreDeltas[action]);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error tracking engagement:", error);
+      res.status(500).json({ error: "Failed to track engagement" });
+    }
+  });
+
+  // Record negative feedback (not interested, hide, etc.)
+  app.post("/api/feedback/negative", async (req, res) => {
+    try {
+      const { userId, targetType, targetId, feedbackType, reason } = req.body;
+      const feedback = await storage.recordNegativeFeedback({
+        userId,
+        targetType,
+        targetId,
+        feedbackType,
+        reason
+      });
+      res.json(feedback);
+    } catch (error) {
+      console.error("Error recording negative feedback:", error);
+      res.status(500).json({ error: "Failed to record feedback" });
+    }
+  });
+
+  // Record watch time for videos
+  app.post("/api/engagement/watch-time", async (req, res) => {
+    try {
+      const { userId, postId, watchDuration, totalDuration, completionRate, loops } = req.body;
+      const event = await storage.recordWatchTime({
+        userId,
+        postId,
+        watchDuration,
+        totalDuration,
+        completionRate,
+        loops: loops || 0
+      });
+      res.json(event);
+    } catch (error) {
+      console.error("Error recording watch time:", error);
+      res.status(500).json({ error: "Failed to record watch time" });
+    }
+  });
+
+  // Record post impression
+  app.post("/api/engagement/impression", async (req, res) => {
+    try {
+      const { userId, postId, impressionType, dwellTime, engaged } = req.body;
+      const impression = await storage.recordImpression({
+        userId,
+        postId,
+        impressionType: impressionType || 'feed',
+        dwellTime,
+        engaged: engaged || false
+      });
+      res.json(impression);
+    } catch (error) {
+      console.error("Error recording impression:", error);
+      res.status(500).json({ error: "Failed to record impression" });
+    }
+  });
+
+  // Save onboarding preferences (for cold start)
+  app.post("/api/onboarding/preferences", async (req, res) => {
+    try {
+      const { userId, favoriteTypes, experienceLevel, interests, followedTopics } = req.body;
+      const prefs = await storage.saveOnboardingPreferences({
+        userId,
+        favoriteTypes,
+        experienceLevel,
+        interests,
+        followedTopics
+      });
+      res.json(prefs);
+    } catch (error) {
+      console.error("Error saving onboarding preferences:", error);
+      res.status(500).json({ error: "Failed to save preferences" });
+    }
+  });
+
+  // Get onboarding preferences
+  app.get("/api/users/:userId/onboarding", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const prefs = await storage.getOnboardingPreferences(userId);
+      res.json(prefs || null);
+    } catch (error) {
+      console.error("Error fetching onboarding preferences:", error);
+      res.status(500).json({ error: "Failed to fetch preferences" });
+    }
+  });
+
+  // ============================================
   // STORIES ROUTES
   // ============================================
   app.get("/api/stories", async (req, res) => {

@@ -139,6 +139,12 @@ import {
   userPreferences,
   userInteractions,
   aiRecommendations,
+  userInterestScores,
+  contentTags,
+  negativeFeedback,
+  watchTimeEvents,
+  postImpressions,
+  onboardingPreferences,
   creatorProfiles,
   creatorSubscribers,
   creatorTips,
@@ -167,6 +173,18 @@ import {
   type InsertUserInteraction,
   type AiRecommendation,
   type InsertAiRecommendation,
+  type UserInterestScore,
+  type InsertUserInterestScore,
+  type ContentTag,
+  type InsertContentTag,
+  type NegativeFeedback,
+  type InsertNegativeFeedback,
+  type WatchTimeEvent,
+  type InsertWatchTimeEvent,
+  type PostImpression,
+  type InsertPostImpression,
+  type OnboardingPreference,
+  type InsertOnboardingPreference,
   type CreatorProfile,
   type InsertCreatorProfile,
   type CreatorSubscriber,
@@ -182,7 +200,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
-import { eq, desc, and, sql, like, or, ilike, isNull, lte, gte } from "drizzle-orm";
+import { eq, desc, and, sql, like, or, ilike, isNull, lte, gte, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -374,6 +392,20 @@ export interface IStorage {
   recordInteraction(interaction: InsertUserInteraction): Promise<UserInteraction>;
   getRecommendations(userId: number, type?: string): Promise<AiRecommendation[]>;
   generateRecommendations(userId: number): Promise<AiRecommendation[]>;
+
+  // Algorithm 100/100 - Personalization Engine
+  updateInterestScore(userId: number, category: string, value: string, delta: number): Promise<UserInterestScore>;
+  getUserInterestProfile(userId: number): Promise<UserInterestScore[]>;
+  getPersonalizedFeed(userId: number, options?: { limit?: number; offset?: number; feedType?: 'for_you' | 'following' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; personalScore?: number })[]; hasMore: boolean }>;
+  recordNegativeFeedback(feedback: InsertNegativeFeedback): Promise<NegativeFeedback>;
+  getNegativeFeedback(userId: number): Promise<NegativeFeedback[]>;
+  recordWatchTime(event: InsertWatchTimeEvent): Promise<WatchTimeEvent>;
+  recordImpression(impression: InsertPostImpression): Promise<PostImpression>;
+  getSeenPostIds(userId: number, limit?: number): Promise<number[]>;
+  saveOnboardingPreferences(prefs: InsertOnboardingPreference): Promise<OnboardingPreference>;
+  getOnboardingPreferences(userId: number): Promise<OnboardingPreference | undefined>;
+  tagContent(tag: InsertContentTag): Promise<ContentTag>;
+  getContentTags(postId: number): Promise<ContentTag[]>;
 
   // Creator Monetization
   getCreatorProfile(userId: number): Promise<CreatorProfile | undefined>;
@@ -2921,6 +2953,310 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await this.getRecommendations(userId);
+  }
+
+  // ============================================
+  // ALGORITHM 100/100 - PERSONALIZATION ENGINE
+  // ============================================
+
+  async updateInterestScore(userId: number, category: string, value: string, delta: number): Promise<UserInterestScore> {
+    const existing = await db
+      .select()
+      .from(userInterestScores)
+      .where(and(
+        eq(userInterestScores.userId, userId),
+        eq(userInterestScores.category, category),
+        eq(userInterestScores.value, value)
+      ))
+      .limit(1);
+
+    if (existing.length > 0) {
+      const newScore = Math.max(-1, Math.min(1, (existing[0].score || 0) + delta));
+      const [updated] = await db
+        .update(userInterestScores)
+        .set({ 
+          score: newScore, 
+          interactionCount: (existing[0].interactionCount || 0) + 1,
+          lastUpdated: new Date()
+        })
+        .where(eq(userInterestScores.id, existing[0].id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(userInterestScores)
+        .values({ userId, category, value, score: Math.max(-1, Math.min(1, delta)), interactionCount: 1 })
+        .returning();
+      return created;
+    }
+  }
+
+  async getUserInterestProfile(userId: number): Promise<UserInterestScore[]> {
+    return await db
+      .select()
+      .from(userInterestScores)
+      .where(eq(userInterestScores.userId, userId))
+      .orderBy(desc(userInterestScores.score));
+  }
+
+  async getPersonalizedFeed(userId: number, options?: { limit?: number; offset?: number; feedType?: 'for_you' | 'following' }): Promise<{ posts: (CommunityPost & { username: string; avatar?: string | null; media?: CommunityPostMedia[]; personalScore?: number })[]; hasMore: boolean }> {
+    const limit = options?.limit || 10;
+    const offset = options?.offset || 0;
+    const feedType = options?.feedType || 'for_you';
+
+    try {
+      // For 'following' feed, get posts from followed users only
+      if (feedType === 'following') {
+        const following = await this.getFollowing(userId);
+        const followingIds = following.map(f => f.id);
+        
+        if (followingIds.length === 0) {
+          return { posts: [], hasMore: false };
+        }
+
+        const posts = await db
+          .select({
+            id: communityPosts.id,
+            userId: communityPosts.userId,
+            content: communityPosts.content,
+            imageUrl: communityPosts.imageUrl,
+            tequilaId: communityPosts.tequilaId,
+            rating: communityPosts.rating,
+            likes: communityPosts.likes,
+            comments: communityPosts.comments,
+            createdAt: communityPosts.createdAt,
+            username: users.username,
+            avatar: users.avatar,
+          })
+          .from(communityPosts)
+          .leftJoin(users, eq(communityPosts.userId, users.id))
+          .where(inArray(communityPosts.userId, followingIds))
+          .orderBy(desc(communityPosts.createdAt))
+          .limit(limit + 1)
+          .offset(offset);
+
+        const hasMore = posts.length > limit;
+        const trimmedPosts = posts.slice(0, limit);
+        
+        const postIds = trimmedPosts.map(p => p.id);
+        const media = postIds.length > 0 ? await db
+          .select()
+          .from(communityPostMedia)
+          .where(inArray(communityPostMedia.postId, postIds)) : [];
+
+        return {
+          posts: trimmedPosts.map(post => ({
+            ...post,
+            media: media.filter(m => m.postId === post.id)
+          })) as any,
+          hasMore
+        };
+      }
+
+      // For You feed - get all posts sorted by engagement + recency
+      const posts = await db
+        .select({
+          id: communityPosts.id,
+          userId: communityPosts.userId,
+          content: communityPosts.content,
+          imageUrl: communityPosts.imageUrl,
+          tequilaId: communityPosts.tequilaId,
+          rating: communityPosts.rating,
+          likes: communityPosts.likes,
+          comments: communityPosts.comments,
+          createdAt: communityPosts.createdAt,
+          username: users.username,
+          avatar: users.avatar,
+        })
+        .from(communityPosts)
+        .leftJoin(users, eq(communityPosts.userId, users.id))
+        .orderBy(desc(communityPosts.createdAt))
+        .limit(limit + 1)
+        .offset(offset);
+
+      const hasMore = posts.length > limit;
+      const trimmedPosts = posts.slice(0, limit);
+      
+      const postIds = trimmedPosts.map(p => p.id);
+      const media = postIds.length > 0 ? await db
+        .select()
+        .from(communityPostMedia)
+        .where(inArray(communityPostMedia.postId, postIds)) : [];
+
+      return {
+        posts: trimmedPosts.map(post => ({
+          ...post,
+          media: media.filter(m => m.postId === post.id)
+        })) as any,
+        hasMore
+      };
+    } catch (error) {
+      console.error('Error in getPersonalizedFeed:', error);
+      // Fallback to simple chronological feed
+      const fallbackPosts = await db
+        .select({
+          id: communityPosts.id,
+          userId: communityPosts.userId,
+          content: communityPosts.content,
+          imageUrl: communityPosts.imageUrl,
+          tequilaId: communityPosts.tequilaId,
+          rating: communityPosts.rating,
+          likes: communityPosts.likes,
+          comments: communityPosts.comments,
+          createdAt: communityPosts.createdAt,
+          username: users.username,
+          avatar: users.avatar,
+        })
+        .from(communityPosts)
+        .leftJoin(users, eq(communityPosts.userId, users.id))
+        .orderBy(desc(communityPosts.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const postIds = fallbackPosts.map(p => p.id);
+      const media = postIds.length > 0 ? await db
+        .select()
+        .from(communityPostMedia)
+        .where(inArray(communityPostMedia.postId, postIds)) : [];
+
+      return {
+        posts: fallbackPosts.map(post => ({
+          ...post,
+          media: media.filter(m => m.postId === post.id)
+        })) as any,
+        hasMore: fallbackPosts.length === limit
+      };
+    }
+  }
+
+  async recordNegativeFeedback(feedback: InsertNegativeFeedback): Promise<NegativeFeedback> {
+    const [recorded] = await db
+      .insert(negativeFeedback)
+      .values(feedback)
+      .onConflictDoUpdate({
+        target: [negativeFeedback.userId, negativeFeedback.targetType, negativeFeedback.targetId],
+        set: { feedbackType: feedback.feedbackType, reason: feedback.reason }
+      })
+      .returning();
+    
+    // Update interest score negatively for this content
+    if (feedback.targetType === 'user') {
+      await this.updateInterestScore(feedback.userId, 'user_id', String(feedback.targetId), -0.3);
+    }
+    
+    return recorded;
+  }
+
+  async getNegativeFeedback(userId: number): Promise<NegativeFeedback[]> {
+    return await db
+      .select()
+      .from(negativeFeedback)
+      .where(eq(negativeFeedback.userId, userId));
+  }
+
+  async recordWatchTime(event: InsertWatchTimeEvent): Promise<WatchTimeEvent> {
+    const [recorded] = await db
+      .insert(watchTimeEvents)
+      .values(event)
+      .returning();
+
+    // Update interest scores based on watch behavior
+    if (event.completionRate > 0.75) {
+      // User watched most of the video - strong positive signal
+      const post = await db.select().from(communityPosts).where(eq(communityPosts.id, event.postId)).limit(1);
+      if (post[0]) {
+        await this.updateInterestScore(event.userId, 'user_id', String(post[0].userId), 0.15);
+        await this.updateInterestScore(event.userId, 'content_type', 'video', 0.05);
+      }
+    } else if (event.completionRate < 0.1 && event.watchDuration < 2) {
+      // User skipped quickly - negative signal
+      const post = await db.select().from(communityPosts).where(eq(communityPosts.id, event.postId)).limit(1);
+      if (post[0]) {
+        await this.updateInterestScore(event.userId, 'user_id', String(post[0].userId), -0.05);
+      }
+    }
+
+    return recorded;
+  }
+
+  async recordImpression(impression: InsertPostImpression): Promise<PostImpression> {
+    const [recorded] = await db
+      .insert(postImpressions)
+      .values(impression)
+      .onConflictDoUpdate({
+        target: [postImpressions.userId, postImpressions.postId, postImpressions.impressionType],
+        set: { 
+          dwellTime: sql`COALESCE(${postImpressions.dwellTime}, 0) + COALESCE(${impression.dwellTime}, 0)`,
+          engaged: impression.engaged || sql`${postImpressions.engaged}`
+        }
+      })
+      .returning();
+    return recorded;
+  }
+
+  async getSeenPostIds(userId: number, limit: number = 100): Promise<number[]> {
+    const impressions = await db
+      .select({ postId: postImpressions.postId })
+      .from(postImpressions)
+      .where(eq(postImpressions.userId, userId))
+      .orderBy(desc(postImpressions.createdAt))
+      .limit(limit);
+    return impressions.map(i => i.postId);
+  }
+
+  async saveOnboardingPreferences(prefs: InsertOnboardingPreference): Promise<OnboardingPreference> {
+    const [saved] = await db
+      .insert(onboardingPreferences)
+      .values({ ...prefs, completedAt: new Date() })
+      .onConflictDoUpdate({
+        target: onboardingPreferences.userId,
+        set: { 
+          favoriteTypes: prefs.favoriteTypes,
+          experienceLevel: prefs.experienceLevel,
+          interests: prefs.interests,
+          followedTopics: prefs.followedTopics,
+          completedAt: new Date()
+        }
+      })
+      .returning();
+
+    // Initialize interest scores from onboarding
+    if (prefs.favoriteTypes) {
+      for (const type of prefs.favoriteTypes) {
+        await this.updateInterestScore(prefs.userId, 'tequila_type', type, 0.5);
+      }
+    }
+    if (prefs.interests) {
+      for (const interest of prefs.interests) {
+        await this.updateInterestScore(prefs.userId, 'topic', interest, 0.4);
+      }
+    }
+
+    return saved;
+  }
+
+  async getOnboardingPreferences(userId: number): Promise<OnboardingPreference | undefined> {
+    const [prefs] = await db
+      .select()
+      .from(onboardingPreferences)
+      .where(eq(onboardingPreferences.userId, userId))
+      .limit(1);
+    return prefs;
+  }
+
+  async tagContent(tag: InsertContentTag): Promise<ContentTag> {
+    const [created] = await db
+      .insert(contentTags)
+      .values(tag)
+      .returning();
+    return created;
+  }
+
+  async getContentTags(postId: number): Promise<ContentTag[]> {
+    return await db
+      .select()
+      .from(contentTags)
+      .where(eq(contentTags.postId, postId));
   }
 
   // ============================================

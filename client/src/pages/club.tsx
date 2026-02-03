@@ -97,6 +97,7 @@ export default function Community() {
   const [offset, setOffset] = useState(0);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [feedType, setFeedType] = useState<'for_you' | 'following'>('for_you');
   const [sharePost, setSharePost] = useState<CommunityPostWithUser | null>(null);
   const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
   const [shareSheetPost, setShareSheetPost] = useState<CommunityPostWithUser | null>(null);
@@ -166,14 +167,27 @@ export default function Community() {
   }, [savedData]);
   
   const { data, isLoading, refetch } = useQuery<PostsResponse>({
-    queryKey: ["/api/community/posts", 0, "smart"],
+    queryKey: ["/api/feed/personalized", feedType],
     queryFn: async () => {
-      // Smart algorithmic feed: prioritizes following + trending
-      const response = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=trending`);
-      if (!response.ok) throw new Error('Failed to fetch posts');
+      // Personalized algorithmic feed with For You or Following
+      const response = await fetch(`/api/feed/personalized?limit=10&offset=0&feedType=${feedType}&userId=1`);
+      if (!response.ok) {
+        // Fallback to regular posts if personalized feed fails
+        const fallback = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=trending`);
+        if (!fallback.ok) throw new Error('Failed to fetch posts');
+        return fallback.json();
+      }
       return response.json();
     },
   });
+
+  // Reset posts when feed type changes
+  useEffect(() => {
+    setAllPosts([]);
+    setOffset(0);
+    setHasMore(true);
+    refetch();
+  }, [feedType]);
 
   // Pull-to-refresh handler
   const handleRefresh = async () => {
@@ -226,8 +240,21 @@ export default function Community() {
     if (isFetchingMore || !hasMore) return;
     setIsFetchingMore(true);
     try {
-      const response = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=trending`);
-      if (!response.ok) throw new Error('Failed to fetch posts');
+      const response = await fetch(`/api/feed/personalized?limit=10&offset=${offset}&feedType=${feedType}&userId=1`);
+      if (!response.ok) {
+        // Fallback to regular posts
+        const fallback = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=trending`);
+        if (!fallback.ok) throw new Error('Failed to fetch posts');
+        const result: PostsResponse = await fallback.json();
+        if (result.posts && result.posts.length > 0) {
+          setAllPosts(prev => [...prev, ...result.posts]);
+          setOffset(prev => prev + result.posts.length);
+          setHasMore(result.hasMore);
+        } else {
+          setHasMore(false);
+        }
+        return;
+      }
       const result: PostsResponse = await response.json();
       if (result.posts && result.posts.length > 0) {
         setAllPosts(prev => [...prev, ...result.posts]);
@@ -240,6 +267,52 @@ export default function Community() {
       console.error('Error fetching more posts:', error);
     } finally {
       setIsFetchingMore(false);
+    }
+  };
+
+  // Track impression when post comes into view
+  const trackImpression = async (postId: number) => {
+    try {
+      await fetch('/api/engagement/impression', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: 1, postId, impressionType: 'feed', engaged: false })
+      });
+    } catch (error) {
+      // Silently fail - non-critical
+    }
+  };
+
+  // Track engagement with interest updates
+  const trackEngagement = async (action: string, targetType: string, targetId: number) => {
+    try {
+      await fetch('/api/engagement/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: 1, action, targetType, targetId })
+      });
+    } catch (error) {
+      // Silently fail - non-critical
+    }
+  };
+
+  // Not interested handler
+  const handleNotInterested = async (postId: number, authorId: number) => {
+    try {
+      await fetch('/api/feedback/negative', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: 1, targetType: 'post', targetId: postId, feedbackType: 'not_interested' })
+      });
+      // Remove from current feed
+      setAllPosts(prev => prev.filter(p => p.id !== postId));
+      hapticFeedback('light');
+      toast({
+        title: "Got it",
+        description: "You'll see less content like this",
+      });
+    } catch (error) {
+      console.error('Error recording feedback:', error);
     }
   };
 
@@ -577,6 +650,50 @@ export default function Community() {
               />
             )}
           </motion.div>
+
+          {/* For You / Following Tabs - Instagram Style */}
+          <div className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex">
+              <button
+                onClick={() => {
+                  setFeedType('for_you');
+                  hapticFeedback('light');
+                }}
+                className={`flex-1 py-3 text-center font-semibold text-sm transition-all relative ${
+                  feedType === 'for_you' 
+                    ? 'text-gray-900 dark:text-white' 
+                    : 'text-gray-400 dark:text-gray-500'
+                }`}
+              >
+                For You
+                {feedType === 'for_you' && (
+                  <motion.div 
+                    layoutId="feedTab"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#e05841]"
+                  />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setFeedType('following');
+                  hapticFeedback('light');
+                }}
+                className={`flex-1 py-3 text-center font-semibold text-sm transition-all relative ${
+                  feedType === 'following' 
+                    ? 'text-gray-900 dark:text-white' 
+                    : 'text-gray-400 dark:text-gray-500'
+                }`}
+              >
+                Following
+                {feedType === 'following' && (
+                  <motion.div 
+                    layoutId="feedTab"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#e05841]"
+                  />
+                )}
+              </button>
+            </div>
+          </div>
 
           <section 
             className="space-y-0"

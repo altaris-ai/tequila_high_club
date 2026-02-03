@@ -1718,6 +1718,83 @@ export const aiRecommendations = pgTable("ai_recommendations", {
 });
 
 // ============================================
+// ALGORITHM 100/100 - PERSONALIZATION ENGINE
+// ============================================
+
+// User interest scores by category (the "interest graph")
+export const userInterestScores = pgTable("user_interest_scores", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  category: text("category").notNull(), // tequila_type, brand, region, content_type, user_id
+  value: text("value").notNull(), // e.g., "reposado", "Clase Azul", "jalisco", "video"
+  score: real("score").notNull().default(0), // -1 to 1 (negative = disinterest)
+  interactionCount: integer("interaction_count").notNull().default(0),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+}, (table) => ({
+  userCategoryValueUnique: unique().on(table.userId, table.category, table.value),
+}));
+
+// Content tags for posts (for matching with interests)
+export const contentTags = pgTable("content_tags", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  tagCategory: text("tag_category").notNull(), // tequila_type, brand, topic, mood
+  tagValue: text("tag_value").notNull(),
+  confidence: real("confidence").default(1), // AI-assigned confidence 0-1
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Negative feedback - "not interested" tracking
+export const negativeFeedback = pgTable("negative_feedback", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  targetType: text("target_type").notNull(), // post, user, topic
+  targetId: integer("target_id").notNull(),
+  feedbackType: text("feedback_type").notNull(), // not_interested, hide, report, mute
+  reason: text("reason"), // optional reason
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userFeedbackUnique: unique().on(table.userId, table.targetType, table.targetId),
+}));
+
+// Watch time events for video ranking
+export const watchTimeEvents = pgTable("watch_time_events", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  watchDuration: integer("watch_duration").notNull(), // seconds watched
+  totalDuration: integer("total_duration").notNull(), // total video length
+  completionRate: real("completion_rate").notNull(), // 0-1
+  loops: integer("loops").default(0), // how many times rewatched
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Post impressions - track what users have seen (for diversity)
+export const postImpressions = pgTable("post_impressions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  impressionType: text("impression_type").notNull(), // feed, discover, profile
+  dwellTime: integer("dwell_time"), // milliseconds on screen
+  engaged: boolean("engaged").default(false), // did they like/comment/save?
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userPostImpressionUnique: unique().on(table.userId, table.postId, table.impressionType),
+}));
+
+// Cold start user onboarding preferences
+export const onboardingPreferences = pgTable("onboarding_preferences", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  favoriteTypes: text("favorite_types").array(), // blanco, reposado, anejo, etc.
+  experienceLevel: text("experience_level"), // beginner, intermediate, expert
+  interests: text("interests").array(), // cocktails, sipping, collecting, education
+  followedTopics: text("followed_topics").array(), // brands, regions, etc.
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============================================
 // CREATOR MONETIZATION
 // ============================================
 export const creatorProfiles = pgTable("creator_profiles", {
@@ -1922,6 +1999,55 @@ export const insertAiRecommendationSchema = createInsertSchema(aiRecommendations
   expiresAt: true,
 });
 
+// Algorithm 100/100 Insert Schemas
+export const insertUserInterestScoreSchema = createInsertSchema(userInterestScores).pick({
+  userId: true,
+  category: true,
+  value: true,
+  score: true,
+  interactionCount: true,
+});
+
+export const insertContentTagSchema = createInsertSchema(contentTags).pick({
+  postId: true,
+  tagCategory: true,
+  tagValue: true,
+  confidence: true,
+});
+
+export const insertNegativeFeedbackSchema = createInsertSchema(negativeFeedback).pick({
+  userId: true,
+  targetType: true,
+  targetId: true,
+  feedbackType: true,
+  reason: true,
+});
+
+export const insertWatchTimeEventSchema = createInsertSchema(watchTimeEvents).pick({
+  userId: true,
+  postId: true,
+  watchDuration: true,
+  totalDuration: true,
+  completionRate: true,
+  loops: true,
+});
+
+export const insertPostImpressionSchema = createInsertSchema(postImpressions).pick({
+  userId: true,
+  postId: true,
+  impressionType: true,
+  dwellTime: true,
+  engaged: true,
+});
+
+export const insertOnboardingPreferencesSchema = createInsertSchema(onboardingPreferences).pick({
+  userId: true,
+  favoriteTypes: true,
+  experienceLevel: true,
+  interests: true,
+  followedTopics: true,
+});
+
 export const insertCreatorProfileSchema = createInsertSchema(creatorProfiles).pick({
   userId: true,
   displayName: true,
@@ -2027,6 +2153,25 @@ export type InsertUserInteraction = z.infer<typeof insertUserInteractionSchema>;
 
 export type AiRecommendation = typeof aiRecommendations.$inferSelect;
 export type InsertAiRecommendation = z.infer<typeof insertAiRecommendationSchema>;
+
+// Algorithm 100/100 Types
+export type UserInterestScore = typeof userInterestScores.$inferSelect;
+export type InsertUserInterestScore = z.infer<typeof insertUserInterestScoreSchema>;
+
+export type ContentTag = typeof contentTags.$inferSelect;
+export type InsertContentTag = z.infer<typeof insertContentTagSchema>;
+
+export type NegativeFeedback = typeof negativeFeedback.$inferSelect;
+export type InsertNegativeFeedback = z.infer<typeof insertNegativeFeedbackSchema>;
+
+export type WatchTimeEvent = typeof watchTimeEvents.$inferSelect;
+export type InsertWatchTimeEvent = z.infer<typeof insertWatchTimeEventSchema>;
+
+export type PostImpression = typeof postImpressions.$inferSelect;
+export type InsertPostImpression = z.infer<typeof insertPostImpressionSchema>;
+
+export type OnboardingPreference = typeof onboardingPreferences.$inferSelect;
+export type InsertOnboardingPreference = z.infer<typeof insertOnboardingPreferencesSchema>;
 
 export type CreatorProfile = typeof creatorProfiles.$inferSelect;
 export type InsertCreatorProfile = z.infer<typeof insertCreatorProfileSchema>;

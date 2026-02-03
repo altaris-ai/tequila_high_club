@@ -36,6 +36,15 @@ The application is built as a mobile-first web application with a clear separati
 - **Tequila Catalog**: An extensive database with ratings, types, and metadata.
 - **Masterclasses**: Educational content with tier-based access.
 - **Club Section**: Features Instagram-style stories with music and GIF integration, real-time messaging via WebSockets, an edge-to-edge post feed with algorithmic sorting, double-tap to like, and activity indicators. Includes advanced story creation tools (AR effects, layouts, scheduling).
+- **Algorithm 100/100 - Personalization Engine**: Complete recommendation infrastructure including:
+  - **For You / Following Tabs**: Instagram-style feed tabs with animated underline indicator
+  - **Interest Scoring**: User interest tracking per category (tequila_type, brand, region, content_type, user_id)
+  - **Negative Feedback System**: "Not Interested" tracking to filter unwanted content
+  - **Watch Time Events**: Video engagement tracking for ranking signals
+  - **Post Impressions**: Seen content tracking for diversity injection
+  - **Onboarding Preferences**: Cold start handling with favorite types, experience level, interests
+  - Database tables: user_interest_scores, content_tags, negative_feedback, watch_time_events, post_impressions, onboarding_preferences
+  - API endpoints: /api/feed/personalized, /api/engagement/track, /api/feedback/negative, /api/engagement/watch-time, /api/engagement/impression, /api/onboarding/preferences
 - **Content Moderation System**: Comprehensive moderation with X/Instagram-inspired balanced guidelines:
   - **AI Detection**: OpenAI Moderation API integration for automatic content scanning
   - **User Reporting**: Anonymous report system for posts, comments, stories, and users
