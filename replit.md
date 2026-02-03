@@ -4,7 +4,14 @@
 Tequila High Club is a mobile-first web application for tequila enthusiasts, offering a comprehensive database, educational masterclasses, and a community platform. It aims to be the leading resource for discovering, tracking, and learning about tequila, featuring capabilities like bottle scanning, personalized collections, and gamified user engagement. The project seeks to capture a significant market share in the spirits appreciation app category by providing a rich, authentic, and interactive experience for tequila lovers.
 
 ## User Preferences
-Preferred communication style: Simple, everyday language.
+- **Communication style**: Simple, everyday language
+- **Quality Standard**: ELON MUSK LEVEL - Every feature must achieve 100/100 in coding, architecture, strategy, and vision. No compromises. First principles thinking. Brutal self-assessment. Ship only when perfect.
+- **Design Philosophy**: Build like you're creating a $100B company. Every system must be:
+  - Fraud-resistant from day one
+  - Legally compliant globally
+  - Scalable to 100M users
+  - Revenue-generating with clear unit economics
+  - Self-reinforcing network effects
 
 ## System Architecture
 The application is built as a mobile-first web application with a clear separation between frontend and backend.
@@ -92,3 +99,28 @@ The application is built as a mobile-first web application with a clear separati
 - **GIF Search**: GIPHY API (proxied)
 - **Authentication**: Replit Auth (OIDC for Google, Apple, GitHub)
 - **Geolocation/Places**: Google Places
+
+## Future Roadmap (12-Month Post-100K Users)
+
+### Advertising & Creator Economy Platform
+A self-sustaining creator economy where users become stakeholders in platform revenue.
+
+**Core Systems:**
+1. **Boost (Budget-Based Promotion)**: Users promote content with $5-$5000 budgets, auction-based CPM pricing
+2. **Revenue Distribution**: 50% Company / 30% Creator Pool / 20% XP Pool
+3. **Creator Earnings**: Proportional to engagement share (engagement/total × pool)
+4. **XP Contributor Earnings**: Proportional to XP contribution (monthly XP/total × pool)
+
+**Required Infrastructure (100/100 Standard):**
+- Fraud Prevention: Device fingerprinting, behavioral ML, velocity limits, payout holds
+- Tax Compliance: W-9/1099 collection, KYC for thresholds, international treaties
+- Creator Tiers: Verified Ambassadors (40%), Top Creators (35%), Rising Stars (30%), Standard (25%)
+- Smart Targeting: Geographic, interest-based, demographic, retargeting
+- Ad Review Queue: Pre-flight moderation, refund policies, strike integration
+- Real-time Analytics: Attribution, conversion tracking, ROI dashboards
+
+**Payout System:**
+- Stripe Connect for transfers
+- Minimum $50 threshold
+- Monthly payout cycles
+- Multi-currency (USD, EUR, GBP, MXN)
