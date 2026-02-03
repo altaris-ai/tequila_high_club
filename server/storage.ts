@@ -128,6 +128,21 @@ import {
   type InsertAdSlotBooking,
   type AppMetric,
   type InsertAppMetric,
+  profileViews,
+  profileShares,
+  profileHighlights,
+  userProfiles,
+  profileAnalyticsDaily,
+  type ProfileView,
+  type InsertProfileView,
+  type ProfileShare,
+  type InsertProfileShare,
+  type ProfileHighlight,
+  type InsertProfileHighlight,
+  type UserProfile,
+  type InsertUserProfile,
+  type ProfileAnalyticsDaily,
+  type InsertProfileAnalyticsDaily,
   stories,
   storyViews,
   storyReactions,
@@ -586,6 +601,38 @@ export interface IStorage {
   // Story Replies Inbox
   getStoryRepliesInbox(userId: number): Promise<any[]>;
   markStoryReplyRead(replyId: number): Promise<void>;
+
+  // Profile Analytics
+  recordProfileView(data: InsertProfileView): Promise<ProfileView>;
+  getProfileViews(userId: number, days?: number): Promise<ProfileView[]>;
+  getProfileViewCount(userId: number, days?: number): Promise<number>;
+  
+  recordProfileShare(data: InsertProfileShare): Promise<ProfileShare>;
+  getProfileShares(userId: number): Promise<ProfileShare[]>;
+  incrementShareClickCount(shareId: number): Promise<void>;
+  
+  createProfileHighlight(data: InsertProfileHighlight): Promise<ProfileHighlight>;
+  getProfileHighlights(userId: number): Promise<ProfileHighlight[]>;
+  updateProfileHighlight(id: number, data: Partial<InsertProfileHighlight>): Promise<ProfileHighlight>;
+  deleteProfileHighlight(id: number): Promise<void>;
+  
+  getUserProfileData(userId: number): Promise<UserProfile | undefined>;
+  upsertUserProfile(data: InsertUserProfile): Promise<UserProfile>;
+  updateUserProfile(userId: number, data: Partial<InsertUserProfile>): Promise<UserProfile>;
+  
+  getProfileAnalytics(startDate?: Date, endDate?: Date): Promise<ProfileAnalyticsDaily[]>;
+  updateDailyProfileAnalytics(date: Date, metrics: Partial<InsertProfileAnalyticsDaily>): Promise<ProfileAnalyticsDaily>;
+  
+  getProfileDashboardStats(): Promise<{
+    totalViews: number;
+    totalShares: number;
+    completedProfiles: number;
+    verifiedProfiles: number;
+    avgCompletionRate: number;
+    topProfiles: { userId: number; username: string; views: number; shares: number }[];
+    featureUsage: { feature: string; count: number }[];
+    subscriptionDistribution: { tier: string; count: number }[];
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -5382,6 +5429,243 @@ export class DatabaseStorage implements IStorage {
     if (reply) {
       reply.isRead = true;
     }
+  }
+
+  // Profile Analytics Implementation
+  async recordProfileView(data: InsertProfileView): Promise<ProfileView> {
+    const [view] = await db.insert(profileViews).values(data).returning();
+    return view;
+  }
+
+  async getProfileViews(userId: number, days: number = 30): Promise<ProfileView[]> {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    
+    return await db.select().from(profileViews)
+      .where(and(
+        eq(profileViews.viewedUserId, userId),
+        gte(profileViews.createdAt, startDate)
+      ))
+      .orderBy(desc(profileViews.createdAt));
+  }
+
+  async getProfileViewCount(userId: number, days: number = 30): Promise<number> {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(profileViews)
+      .where(and(
+        eq(profileViews.viewedUserId, userId),
+        gte(profileViews.createdAt, startDate)
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async recordProfileShare(data: InsertProfileShare): Promise<ProfileShare> {
+    const [share] = await db.insert(profileShares).values(data).returning();
+    return share;
+  }
+
+  async getProfileShares(userId: number): Promise<ProfileShare[]> {
+    return await db.select().from(profileShares)
+      .where(eq(profileShares.userId, userId))
+      .orderBy(desc(profileShares.createdAt));
+  }
+
+  async incrementShareClickCount(shareId: number): Promise<void> {
+    await db.update(profileShares)
+      .set({ clickCount: sql`${profileShares.clickCount} + 1` })
+      .where(eq(profileShares.id, shareId));
+  }
+
+  async createProfileHighlight(data: InsertProfileHighlight): Promise<ProfileHighlight> {
+    const [highlight] = await db.insert(profileHighlights).values(data).returning();
+    return highlight;
+  }
+
+  async getProfileHighlights(userId: number): Promise<ProfileHighlight[]> {
+    return await db.select().from(profileHighlights)
+      .where(and(
+        eq(profileHighlights.userId, userId),
+        eq(profileHighlights.isActive, true)
+      ))
+      .orderBy(profileHighlights.orderIndex);
+  }
+
+  async updateProfileHighlight(id: number, data: Partial<InsertProfileHighlight>): Promise<ProfileHighlight> {
+    const [updated] = await db.update(profileHighlights)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(profileHighlights.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteProfileHighlight(id: number): Promise<void> {
+    await db.update(profileHighlights)
+      .set({ isActive: false })
+      .where(eq(profileHighlights.id, id));
+  }
+
+  async getUserProfileData(userId: number): Promise<UserProfile | undefined> {
+    const [profile] = await db.select().from(userProfiles)
+      .where(eq(userProfiles.userId, userId));
+    return profile;
+  }
+
+  async upsertUserProfile(data: InsertUserProfile): Promise<UserProfile> {
+    const existing = await this.getUserProfileData(data.userId);
+    if (existing) {
+      return await this.updateUserProfile(data.userId, data);
+    }
+    const [profile] = await db.insert(userProfiles).values(data).returning();
+    return profile;
+  }
+
+  async updateUserProfile(userId: number, data: Partial<InsertUserProfile>): Promise<UserProfile> {
+    const [updated] = await db.update(userProfiles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+    return updated;
+  }
+
+  async getProfileAnalytics(startDate?: Date, endDate?: Date): Promise<ProfileAnalyticsDaily[]> {
+    let query = db.select().from(profileAnalyticsDaily);
+    
+    if (startDate && endDate) {
+      query = query.where(and(
+        gte(profileAnalyticsDaily.date, startDate.toISOString().split('T')[0]),
+        lte(profileAnalyticsDaily.date, endDate.toISOString().split('T')[0])
+      )) as any;
+    }
+    
+    return await query.orderBy(desc(profileAnalyticsDaily.date));
+  }
+
+  async updateDailyProfileAnalytics(date: Date, metrics: Partial<InsertProfileAnalyticsDaily>): Promise<ProfileAnalyticsDaily> {
+    const dateStr = date.toISOString().split('T')[0];
+    
+    const existing = await db.select().from(profileAnalyticsDaily)
+      .where(eq(profileAnalyticsDaily.date, dateStr));
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(profileAnalyticsDaily)
+        .set(metrics)
+        .where(eq(profileAnalyticsDaily.date, dateStr))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(profileAnalyticsDaily)
+      .values({ date: dateStr, ...metrics } as any)
+      .returning();
+    return created;
+  }
+
+  async getProfileDashboardStats(): Promise<{
+    totalViews: number;
+    totalShares: number;
+    completedProfiles: number;
+    verifiedProfiles: number;
+    avgCompletionRate: number;
+    topProfiles: { userId: number; username: string; views: number; shares: number }[];
+    featureUsage: { feature: string; count: number }[];
+    subscriptionDistribution: { tier: string; count: number }[];
+  }> {
+    // Total views (last 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    const viewsResult = await db.select({ count: sql<number>`count(*)` })
+      .from(profileViews)
+      .where(gte(profileViews.createdAt, thirtyDaysAgo));
+    const totalViews = Number(viewsResult[0]?.count || 0);
+    
+    // Total shares
+    const sharesResult = await db.select({ count: sql<number>`count(*)` })
+      .from(profileShares)
+      .where(gte(profileShares.createdAt, thirtyDaysAgo));
+    const totalShares = Number(sharesResult[0]?.count || 0);
+    
+    // Profile stats
+    const profileStats = await db.select({
+      completedCount: sql<number>`count(*) filter (where completion_percentage >= 80)`,
+      verifiedCount: sql<number>`count(*) filter (where is_verified = true)`,
+      avgCompletion: sql<number>`avg(completion_percentage)`
+    }).from(userProfiles);
+    
+    const completedProfiles = Number(profileStats[0]?.completedCount || 0);
+    const verifiedProfiles = Number(profileStats[0]?.verifiedCount || 0);
+    const avgCompletionRate = Number(profileStats[0]?.avgCompletion || 0);
+    
+    // Top profiles by views
+    const topProfilesData = await db.select({
+      userId: profileViews.viewedUserId,
+      views: sql<number>`count(*)`
+    })
+    .from(profileViews)
+    .where(gte(profileViews.createdAt, thirtyDaysAgo))
+    .groupBy(profileViews.viewedUserId)
+    .orderBy(sql`count(*) desc`)
+    .limit(10);
+    
+    // Get usernames for top profiles
+    const topProfiles = await Promise.all(
+      topProfilesData.map(async (p) => {
+        const [user] = await db.select({ username: users.username })
+          .from(users)
+          .where(eq(users.id, p.userId));
+        
+        const shareCount = await db.select({ count: sql<number>`count(*)` })
+          .from(profileShares)
+          .where(eq(profileShares.userId, p.userId));
+        
+        return {
+          userId: p.userId,
+          username: user?.username || 'Unknown',
+          views: Number(p.views),
+          shares: Number(shareCount[0]?.count || 0)
+        };
+      })
+    );
+    
+    // Feature usage (share types)
+    const shareTypesData = await db.select({
+      shareType: profileShares.shareType,
+      count: sql<number>`count(*)`
+    })
+    .from(profileShares)
+    .groupBy(profileShares.shareType);
+    
+    const featureUsage = shareTypesData.map(s => ({
+      feature: s.shareType,
+      count: Number(s.count)
+    }));
+    
+    // Subscription distribution
+    const subscriptionData = await db.select({
+      tier: users.subscriptionTier,
+      count: sql<number>`count(*)`
+    })
+    .from(users)
+    .groupBy(users.subscriptionTier);
+    
+    const subscriptionDistribution = subscriptionData.map(s => ({
+      tier: s.tier,
+      count: Number(s.count)
+    }));
+    
+    return {
+      totalViews,
+      totalShares,
+      completedProfiles,
+      verifiedProfiles,
+      avgCompletionRate,
+      topProfiles,
+      featureUsage,
+      subscriptionDistribution
+    };
   }
 }
 

@@ -3983,6 +3983,194 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // ==========================================
+  // PROFILE ANALYTICS API ENDPOINTS
+  // ==========================================
+
+  // Record a profile view
+  app.post("/api/profile/:userId/view", async (req, res) => {
+    try {
+      const viewedUserId = parseInt(req.params.userId);
+      const viewerUserId = req.body.viewerUserId || null;
+      const source = req.body.source || 'direct';
+      const viewerIp = req.ip;
+      
+      const view = await storage.recordProfileView({
+        viewedUserId,
+        viewerUserId,
+        viewerIp,
+        source
+      });
+      res.json(view);
+    } catch (error) {
+      console.error("Error recording profile view:", error);
+      res.status(500).json({ error: "Failed to record profile view" });
+    }
+  });
+
+  // Get profile view count
+  app.get("/api/profile/:userId/views", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const days = parseInt(req.query.days as string) || 30;
+      const count = await storage.getProfileViewCount(userId, days);
+      res.json({ count, userId, days });
+    } catch (error) {
+      console.error("Error getting profile views:", error);
+      res.status(500).json({ error: "Failed to get profile views" });
+    }
+  });
+
+  // Record a profile share
+  app.post("/api/profile/:userId/share", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { shareType, referralCode } = req.body;
+      
+      const share = await storage.recordProfileShare({
+        userId,
+        shareType,
+        referralCode
+      });
+      res.json(share);
+    } catch (error) {
+      console.error("Error recording profile share:", error);
+      res.status(500).json({ error: "Failed to record profile share" });
+    }
+  });
+
+  // Get profile shares
+  app.get("/api/profile/:userId/shares", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const shares = await storage.getProfileShares(userId);
+      res.json(shares);
+    } catch (error) {
+      console.error("Error getting profile shares:", error);
+      res.status(500).json({ error: "Failed to get profile shares" });
+    }
+  });
+
+  // Track share click
+  app.post("/api/profile/share/:shareId/click", async (req, res) => {
+    try {
+      const shareId = parseInt(req.params.shareId);
+      await storage.incrementShareClickCount(shareId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error tracking share click:", error);
+      res.status(500).json({ error: "Failed to track share click" });
+    }
+  });
+
+  // Get profile highlights
+  app.get("/api/profile/:userId/highlights", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const highlights = await storage.getProfileHighlights(userId);
+      res.json(highlights);
+    } catch (error) {
+      console.error("Error getting profile highlights:", error);
+      res.status(500).json({ error: "Failed to get profile highlights" });
+    }
+  });
+
+  // Create profile highlight
+  app.post("/api/profile/:userId/highlights", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { title, coverImageUrl, storyIds, orderIndex } = req.body;
+      
+      const highlight = await storage.createProfileHighlight({
+        userId,
+        title,
+        coverImageUrl,
+        storyIds,
+        orderIndex: orderIndex || 0
+      });
+      res.json(highlight);
+    } catch (error) {
+      console.error("Error creating profile highlight:", error);
+      res.status(500).json({ error: "Failed to create profile highlight" });
+    }
+  });
+
+  // Update profile highlight
+  app.patch("/api/profile/highlights/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateProfileHighlight(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating profile highlight:", error);
+      res.status(500).json({ error: "Failed to update profile highlight" });
+    }
+  });
+
+  // Delete profile highlight
+  app.delete("/api/profile/highlights/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteProfileHighlight(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting profile highlight:", error);
+      res.status(500).json({ error: "Failed to delete profile highlight" });
+    }
+  });
+
+  // Get user profile extended data
+  app.get("/api/profile/:userId/data", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const profile = await storage.getUserProfileData(userId);
+      res.json(profile || null);
+    } catch (error) {
+      console.error("Error getting user profile data:", error);
+      res.status(500).json({ error: "Failed to get user profile data" });
+    }
+  });
+
+  // Update/create user profile data
+  app.put("/api/profile/:userId/data", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const profile = await storage.upsertUserProfile({ userId, ...req.body });
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating user profile data:", error);
+      res.status(500).json({ error: "Failed to update user profile data" });
+    }
+  });
+
+  // Admin - Get profile dashboard stats
+  app.get("/api/admin/profiles/stats", async (req, res) => {
+    try {
+      const stats = await storage.getProfileDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error getting profile dashboard stats:", error);
+      res.status(500).json({ error: "Failed to get profile dashboard stats" });
+    }
+  });
+
+  // Admin - Get profile analytics by date range
+  app.get("/api/admin/profiles/analytics", async (req, res) => {
+    try {
+      const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+      const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+      const analytics = await storage.getProfileAnalytics(startDate, endDate);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error getting profile analytics:", error);
+      res.status(500).json({ error: "Failed to get profile analytics" });
+    }
+  });
+
+  // ==========================================
+  // END PROFILE ANALYTICS API ENDPOINTS
+  // ==========================================
+
   // Admin - All Users with pagination and filters
   app.get("/api/admin/users", async (req, res) => {
     try {
