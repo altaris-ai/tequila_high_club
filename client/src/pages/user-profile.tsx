@@ -2,14 +2,16 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
+import QRCode from "react-qr-code";
 import type { CommunityPost, CommunityPostMedia, User } from "@shared/schema";
 
 type UserProfileData = User & {
@@ -21,6 +23,13 @@ type UserProfileData = User & {
   website?: string;
   location?: string;
   displayName?: string;
+  firstName?: string;
+  isVerified?: boolean;
+  favoriteTequila?: string;
+  categoryLabel?: string;
+  scannedCount?: number;
+  reviewCount?: number;
+  favoriteCount?: number;
 };
 
 type UserPostWithMedia = CommunityPost & {
@@ -29,32 +38,36 @@ type UserPostWithMedia = CommunityPost & {
   media?: CommunityPostMedia[];
 };
 
+type StoryHighlight = {
+  id: number;
+  name: string;
+  coverImage: string;
+};
+
 export default function UserProfile() {
   const { username } = useParams<{ username: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<'posts' | 'saved' | 'liked'>('posts');
-  const [selectedPost, setSelectedPost] = useState<UserPostWithMedia | null>(null);
+  const [fullscreenPost, setFullscreenPost] = useState<UserPostWithMedia | null>(null);
   const [showOptions, setShowOptions] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [fullscreenMedia, setFullscreenMedia] = useState<{ media: CommunityPostMedia[]; initialIndex: number } | null>(null);
 
-  const getTierBadge = (tier: string) => {
+  const getTierInfo = (tier: string) => {
     switch (tier) {
+      case 'extra_anejo':
+        return { name: 'Extra Añejo', color: 'from-amber-600 to-amber-800', icon: Crown };
+      case 'anejo':
+        return { name: 'Añejo', color: 'from-amber-500 to-amber-700', icon: Crown };
+      case 'reposado':
+        return { name: 'Reposado', color: 'from-amber-400 to-amber-600', icon: Sparkles };
       case 'pro':
-        return (
-          <div className="flex items-center gap-1 text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full">
-            <Crown className="w-3 h-3" />
-            <span className="font-medium">Pro</span>
-          </div>
-        );
+        return { name: 'Pro', color: 'from-purple-500 to-pink-500', icon: Crown };
       case 'premium':
-        return (
-          <div className="flex items-center gap-1 text-xs bg-gradient-to-r from-blue-500 to-purple-500 text-white px-2 py-0.5 rounded-full">
-            <Sparkles className="w-3 h-3" />
-            <span className="font-medium">Premium</span>
-          </div>
-        );
+        return { name: 'Premium', color: 'from-blue-500 to-purple-500', icon: Sparkles };
       default:
-        return null;
+        return { name: 'Blanco', color: 'from-gray-400 to-gray-500', icon: null };
     }
   };
 
@@ -90,6 +103,14 @@ export default function UserProfile() {
     return count.toString();
   };
 
+  // Demo story highlights for this user
+  const storyHighlights: StoryHighlight[] = [
+    { id: 1, name: 'Collection', coverImage: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=150&h=150&fit=crop' },
+    { id: 2, name: 'Tastings', coverImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=150&h=150&fit=crop' },
+    { id: 3, name: 'Events', coverImage: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=150&h=150&fit=crop' },
+    { id: 4, name: 'Recipes', coverImage: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=150&h=150&fit=crop' },
+  ];
+
   if (profileLoading) {
     return (
       <MobileLayout>
@@ -107,9 +128,9 @@ export default function UserProfile() {
           <div className="text-center px-4">
             <h2 className="text-xl font-bold text-gray-900 mb-2">User not found</h2>
             <p className="text-gray-600 mb-4">@{username} doesn't exist</p>
-            <Link href="/profile">
+            <Link href="/club">
               <button className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium">
-                Back to Profile
+                Back to Club
               </button>
             </Link>
           </div>
@@ -117,6 +138,8 @@ export default function UserProfile() {
       </MobileLayout>
     );
   }
+
+  const tierInfo = getTierInfo(profile.subscriptionTier);
 
   const getTabPosts = () => {
     switch (activeTab) {
@@ -133,9 +156,14 @@ export default function UserProfile() {
 
   const tabPosts = getTabPosts();
 
+  const openPostFullscreen = (post: UserPostWithMedia) => {
+    setFullscreenPost(post);
+  };
+
   return (
     <MobileLayout>
-      <main className="pb-20 bg-white min-h-screen">
+      <main className="pb-20 bg-white dark:bg-gray-900 min-h-screen">
+        {/* Header - Instagram Style */}
         <header className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
             <button 
@@ -155,8 +183,7 @@ export default function UserProfile() {
                 <div className="space-y-1 py-2">
                   <button 
                     onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}/user/${username}`);
-                      toast({ title: "Profile link copied!" });
+                      setIsShareModalOpen(true);
                       setShowOptions(false);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
@@ -190,70 +217,153 @@ export default function UserProfile() {
           </div>
         </header>
 
-        <section className="bg-white dark:bg-gray-800 px-4 pt-6 pb-4">
-          {/* Centered Profile Picture */}
-          <div className="flex flex-col items-center mb-4">
-            <img 
-              src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=96`}
-              alt={`@${username}`}
-              className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20 mb-3"
-            />
-            
-            {/* Name, Username and Tier Badge - Centered */}
-            <div className="flex items-center gap-2 mb-1">
-              <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profile.displayName || username}</h1>
-              {getTierBadge(profile.subscriptionTier)}
+        {/* Profile Section - Instagram Style */}
+        <section className="px-4 pt-4 pb-2">
+          {/* Avatar + Stats Row */}
+          <div className="flex items-center gap-6 mb-4">
+            {/* Avatar with Story Ring */}
+            <div className="relative">
+              <div className={`w-20 h-20 rounded-full p-[2px] bg-gradient-to-tr ${tierInfo.color}`}>
+                <div className="w-full h-full rounded-full bg-white p-[2px]">
+                  <img 
+                    src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=80`}
+                    alt={`@${username}`}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                </div>
+              </div>
+              {/* Tier Badge */}
+              {tierInfo.icon && (
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-[#e05841] rounded-full flex items-center justify-center border-2 border-white">
+                  <tierInfo.icon className="w-3 h-3 text-white" />
+                </div>
+              )}
             </div>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">@{username}</p>
-          </div>
 
-          {/* Compact Gamification Stats */}
-          <div className="flex items-center justify-center gap-6 py-3 mb-4">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🏆</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{profile.level || 1}</p>
+            {/* Stats */}
+            <div className="flex-1 flex justify-around">
+              <div className="text-center">
+                <div className="text-lg font-bold text-gray-900 dark:text-white">{profile.postCount || posts.length}</div>
+                <div className="text-xs text-gray-500">Posts</div>
               </div>
-            </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-2">
-              <span className="text-lg">⚡</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{(profile.xp || 0).toLocaleString()}</p>
+              <div className="text-center">
+                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(profile.followerCount || 0)}</div>
+                <div className="text-xs text-gray-500">Followers</div>
               </div>
-            </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🔥</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{profile.streakDays || 0} days</p>
+              <div className="text-center">
+                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(profile.followingCount || 0)}</div>
+                <div className="text-xs text-gray-500">Following</div>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex gap-2 mb-4 items-stretch">
+          {/* Name, Username, Tier Badge */}
+          <div className="mb-2">
+            <div className="flex items-center gap-2 mb-0.5">
+              <h1 className="text-lg font-bold text-gray-900 dark:text-white">
+                {profile.displayName || profile.firstName || username}
+              </h1>
+              {profile.isVerified && (
+                <div className="w-4 h-4 bg-[#e05841] rounded-full flex items-center justify-center">
+                  <Check className="w-2.5 h-2.5 text-white" />
+                </div>
+              )}
+              {tierInfo.icon && (
+                <div className={`flex items-center gap-1 text-xs bg-gradient-to-r ${tierInfo.color} text-white px-2 py-0.5 rounded-full`}>
+                  <tierInfo.icon className="w-3 h-3" />
+                  <span className="font-medium">{tierInfo.name}</span>
+                </div>
+              )}
+            </div>
+            <p className="text-sm text-gray-500">@{username}</p>
+            {profile.categoryLabel && (
+              <p className="text-sm text-[#e05841] font-medium">{profile.categoryLabel}</p>
+            )}
+          </div>
+
+          {/* Bio */}
+          {profile.bio && (
+            <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{profile.bio}</p>
+          )}
+
+          {/* Location, Website, Favorite Tequila */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 mb-3">
+            {profile.favoriteTequila && (
+              <span className="flex items-center gap-1">
+                <span className="text-[#e05841]">🍾</span> {profile.favoriteTequila}
+              </span>
+            )}
+            {profile.location && (
+              <span className="flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" /> {profile.location}
+              </span>
+            )}
+            {profile.website && (
+              <a 
+                href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[#e05841]"
+              >
+                <LinkIcon className="w-3.5 h-3.5" /> {profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+              </a>
+            )}
+          </div>
+
+          {/* Gamification Stats Row */}
+          <div className="flex items-center gap-4 py-2 mb-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{profile.level || 1}</span>
+              <span className="text-xs text-gray-500">Level</span>
+            </div>
+            <div className="text-gray-300">|</div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{(profile.xp || 0).toLocaleString()}</span>
+              <span className="text-xs text-gray-500">XP</span>
+            </div>
+            <div className="text-gray-300">|</div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{profile.streakDays || 0}</span>
+              <span className="text-xs text-gray-500">Streak</span>
+            </div>
+          </div>
+
+          {/* Collection Stats */}
+          <div className="flex items-center gap-2 py-2 px-3 bg-gray-50 dark:bg-gray-800 rounded-lg mb-4">
+            <div className="flex items-center gap-1">
+              <span className="text-[#e05841]">🍾</span>
+              <span className="text-xs text-gray-500">Collection</span>
+            </div>
+            <div className="flex-1 flex items-center justify-around text-sm">
+              <span><strong>{profile.scannedCount || 0}</strong> scanned</span>
+              <span><strong>{profile.reviewCount || 0}</strong> reviews</span>
+              <span><strong>{profile.favoriteCount || 0}</strong> favorites</span>
+            </div>
+          </div>
+
+          {/* Action Buttons - Follow / Message / Send Shot */}
+          <div className="flex gap-2 mb-2">
             <motion.button
               onClick={() => {
                 hapticFeedback('medium');
                 followMutation.mutate();
               }}
               disabled={followMutation.isPending}
-              className={`flex-1 h-11 rounded-full font-semibold text-sm transition-colors flex items-center justify-center ${
+              className={`flex-1 h-9 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center ${
                 profile.isFollowing
-                  ? 'bg-gray-100 text-gray-900'
+                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
                   : 'bg-[#e05841] text-white'
               }`}
               whileTap={{ scale: 0.97 }}
             >
-              {profile.isFollowing ? 'Following' : 'Follow'}
+              {followMutation.isPending ? '...' : profile.isFollowing ? 'Following' : 'Follow'}
             </motion.button>
             <Link href={`/messages/new?to=${username}`} className="flex-1">
               <motion.button
-                className="w-full h-11 bg-gray-100 text-gray-900 rounded-full font-semibold text-sm flex items-center justify-center"
+                className="w-full h-9 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold text-sm flex items-center justify-center"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
@@ -262,74 +372,72 @@ export default function UserProfile() {
             </Link>
             <Link href={`/send-shot?to=${username}`}>
               <motion.button
-                className="h-11 w-11 bg-[#e05841] rounded-full flex items-center justify-center"
+                className="h-9 w-9 bg-[#e05841] rounded-lg flex items-center justify-center"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => hapticFeedback('light')}
               >
-                <span className="text-white text-lg">🥃</span>
+                <span className="text-white text-base">🥃</span>
               </motion.button>
             </Link>
           </div>
+        </section>
 
-          {/* Bio and Info */}
-          {profile.bio && (
-            <p className="text-sm text-gray-700 dark:text-gray-300 text-center mb-3">{profile.bio}</p>
-          )}
-          
-          <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-gray-500 dark:text-gray-400">
-            {profile.location && (
-              <span className="flex items-center gap-1">
-                📍 {profile.location}
-              </span>
-            )}
-            {profile.website && (
-              <a 
-                href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-[#e05841] hover:underline"
-              >
-                🔗 {profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-              </a>
-            )}
+        {/* Story Highlights */}
+        <section className="px-4 py-3 border-t border-gray-100 dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Story Highlights</h3>
+          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+            {storyHighlights.map((highlight) => (
+              <div key={highlight.id} className="flex flex-col items-center gap-1.5 flex-shrink-0">
+                <div className="w-16 h-16 rounded-full border-2 border-gray-200 dark:border-gray-700 overflow-hidden">
+                  <img 
+                    src={highlight.coverImage}
+                    alt={highlight.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[64px]">{highlight.name}</span>
+              </div>
+            ))}
           </div>
         </section>
 
-        <section className="mt-4 border-t border-gray-100">
+        {/* Content Tabs */}
+        <section className="border-t border-gray-100 dark:border-gray-800">
           <div className="flex">
             <button
               onClick={() => setActiveTab('posts')}
               className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
                 activeTab === 'posts'
-                  ? 'border-gray-900'
-                  : 'border-transparent'
+                  ? 'border-[#e05841] text-[#e05841]'
+                  : 'border-transparent text-gray-400'
               }`}
             >
-              <Grid3X3 className={`w-6 h-6 ${activeTab === 'posts' ? 'text-gray-900' : 'text-gray-400'}`} />
+              <Grid3X3 className="w-6 h-6" />
             </button>
             <button
               onClick={() => setActiveTab('saved')}
               className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
                 activeTab === 'saved'
-                  ? 'border-gray-900'
-                  : 'border-transparent'
+                  ? 'border-[#e05841] text-[#e05841]'
+                  : 'border-transparent text-gray-400'
               }`}
             >
-              <Bookmark className={`w-6 h-6 ${activeTab === 'saved' ? 'text-gray-900' : 'text-gray-400'}`} />
+              <Bookmark className="w-6 h-6" />
             </button>
             <button
               onClick={() => setActiveTab('liked')}
               className={`flex-1 py-3 flex justify-center border-b-2 transition-colors ${
                 activeTab === 'liked'
-                  ? 'border-gray-900'
-                  : 'border-transparent'
+                  ? 'border-[#e05841] text-[#e05841]'
+                  : 'border-transparent text-gray-400'
               }`}
             >
-              <Heart className={`w-6 h-6 ${activeTab === 'liked' ? 'text-gray-900' : 'text-gray-400'}`} />
+              <Heart className="w-6 h-6" />
             </button>
           </div>
         </section>
 
+        {/* Posts Grid - 4:5 Aspect Ratio */}
         <section>
           {postsLoading ? (
             <div className="grid grid-cols-3 gap-0.5">
@@ -349,7 +457,7 @@ export default function UserProfile() {
                     key={post.id}
                     className="aspect-[4/5] relative cursor-pointer group"
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => setSelectedPost(post)}
+                    onClick={() => openPostFullscreen(post)}
                   >
                     <img 
                       src={thumbnail}
@@ -376,17 +484,6 @@ export default function UserProfile() {
                         </div>
                       </div>
                     )}
-
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                      <div className="flex items-center gap-1 text-white font-semibold">
-                        <Heart className="w-5 h-5" fill="white" />
-                        <span className="text-sm">{formatCount(post.likes || 0)}</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-white font-semibold">
-                        <MessageCircle className="w-5 h-5" fill="white" />
-                        <span className="text-sm">{formatCount(post.comments || 0)}</span>
-                      </div>
-                    </div>
                   </motion.div>
                 );
               })}
@@ -396,22 +493,22 @@ export default function UserProfile() {
               {activeTab === 'posts' && (
                 <>
                   <Grid3X3 className="w-16 h-16 mx-auto text-gray-200 mb-4" />
-                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Posts Yet</h3>
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">No Posts Yet</h3>
                   <p className="text-gray-500 text-sm">When {username} shares photos, you'll see them here.</p>
                 </>
               )}
               {activeTab === 'saved' && (
                 <>
                   <Bookmark className="w-16 h-16 mx-auto text-gray-200 mb-4" />
-                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Saved Posts</h3>
-                  <p className="text-gray-500 text-sm">Posts you save will appear here.</p>
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">No Saved Posts</h3>
+                  <p className="text-gray-500 text-sm">Saved posts are private.</p>
                 </>
               )}
               {activeTab === 'liked' && (
                 <>
                   <Heart className="w-16 h-16 mx-auto text-gray-200 mb-4" />
-                  <h3 className="text-xl font-semibold text-gray-900 mb-1">No Liked Posts</h3>
-                  <p className="text-gray-500 text-sm">Posts you like will appear here.</p>
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">No Liked Posts</h3>
+                  <p className="text-gray-500 text-sm">Posts they like will appear here.</p>
                 </>
               )}
             </div>
@@ -419,57 +516,118 @@ export default function UserProfile() {
         </section>
       </main>
 
-      {selectedPost && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col"
-          onClick={() => setSelectedPost(null)}
-        >
-          <header className="flex items-center justify-between px-4 py-3 text-white">
-            <button onClick={() => setSelectedPost(null)}>
-              <ArrowLeft className="w-6 h-6" />
-            </button>
-            <span className="font-semibold">Post</span>
-            <div className="w-6" />
-          </header>
-          
-          <div className="flex-1 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="bg-white rounded-xl overflow-hidden max-w-md w-full">
-              <div className="flex items-center gap-3 p-3 border-b">
-                <img 
-                  src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=40`}
-                  alt=""
-                  className="w-8 h-8 rounded-full"
-                />
-                <span className="font-semibold text-sm">{username}</span>
-              </div>
-              
+      {/* Share Profile Modal */}
+      <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>
+        <DialogContent className="max-w-[320px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="bg-gradient-to-b from-[#e05841] to-[#c04a35] p-4 text-center">
+            <div className="flex items-center justify-center gap-3">
               <img 
-                src={selectedPost.media?.[0]?.mediaUrl || selectedPost.imageUrl || ''}
+                src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=48`}
                 alt=""
-                className="w-full aspect-square object-cover"
+                className="w-12 h-12 rounded-full border-2 border-white/30"
               />
-              
-              <div className="p-3">
-                <div className="flex items-center gap-4 mb-3">
-                  <Heart className="w-6 h-6 text-gray-900" />
-                  <MessageCircle className="w-6 h-6 text-gray-900" />
-                  <Send className="w-6 h-6 text-gray-900" />
-                  <div className="flex-1" />
-                  <Bookmark className="w-6 h-6 text-gray-900" />
-                </div>
-                <div className="font-semibold text-sm mb-1">{formatCount(selectedPost.likes || 0)} likes</div>
-                <p className="text-sm">
-                  <span className="font-semibold">{username}</span>{' '}
-                  {selectedPost.content}
-                </p>
+              <div className="text-left">
+                <h3 className="text-white font-semibold">{profile.displayName || username}</h3>
+                <p className="text-white/70 text-sm">@{username}</p>
               </div>
             </div>
           </div>
-        </motion.div>
-      )}
+          <div className="p-6 flex flex-col items-center gap-4">
+            <div className="bg-white p-3 rounded-xl shadow-sm">
+              <QRCode
+                value={`https://tequilahigh.club/user/${username}`}
+                size={120}
+                level="H"
+                fgColor="#e05841"
+              />
+            </div>
+            <div className="flex gap-3 w-full">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(`https://tequilahigh.club/user/${username}`);
+                  hapticSuccess();
+                  toast({ title: 'Copied!', description: 'Profile link copied to clipboard' });
+                }}
+                className="flex-1 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-white rounded-lg font-medium text-sm"
+              >
+                Copy Link
+              </button>
+              <button
+                onClick={() => {
+                  if (navigator.share) {
+                    navigator.share({
+                      title: `${username} on Tequila High Club`,
+                      url: `https://tequilahigh.club/user/${username}`
+                    });
+                  }
+                }}
+                className="flex-1 py-2.5 bg-[#e05841] text-white rounded-lg font-medium text-sm"
+              >
+                Share
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Fullscreen Post Viewer */}
+      <AnimatePresence>
+        {fullscreenPost && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black flex flex-col"
+          >
+            {/* Header */}
+            <header className="flex items-center gap-3 px-4 py-3 bg-black/80">
+              <button onClick={() => setFullscreenPost(null)}>
+                <ArrowLeft className="w-6 h-6 text-white" />
+              </button>
+              <img 
+                src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=32`}
+                alt=""
+                className="w-8 h-8 rounded-full"
+              />
+              <span className="text-white font-semibold text-sm flex-1">{username}</span>
+            </header>
+
+            {/* Post Content */}
+            <div className="flex-1 flex items-center justify-center">
+              <img 
+                src={fullscreenPost.media?.[0]?.mediaUrl || fullscreenPost.imageUrl || ''}
+                alt=""
+                className="w-full max-h-[70vh] object-contain"
+              />
+            </div>
+
+            {/* Action Bar */}
+            <div className="bg-black px-4 py-3">
+              <div className="flex items-center gap-4 mb-3">
+                <Heart className="w-7 h-7 text-white" />
+                <MessageCircle className="w-7 h-7 text-white" />
+                <Send className="w-7 h-7 text-white" />
+                <div className="flex-1" />
+                <Bookmark className="w-7 h-7 text-white" />
+              </div>
+              <div className="text-white font-semibold text-sm mb-1">{formatCount(fullscreenPost.likes || 0)} likes</div>
+              {fullscreenPost.content && (
+                <p className="text-white text-sm">
+                  <span className="font-semibold">{username}</span>{' '}
+                  {fullscreenPost.content}
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <MediaFullscreenModal
+        isOpen={!!fullscreenMedia}
+        onClose={() => setFullscreenMedia(null)}
+        media={fullscreenMedia?.media || []}
+        initialIndex={fullscreenMedia?.initialIndex || 0}
+      />
     </MobileLayout>
   );
 }
