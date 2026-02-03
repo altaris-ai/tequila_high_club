@@ -13,6 +13,21 @@ Tequila High Club is a mobile-first web application for tequila enthusiasts, off
   - Revenue-generating with clear unit economics
   - Self-reinforcing network effects
 
+## CRITICAL BUILD RULES (NON-NEGOTIABLE)
+1. **Admin Dashboard Integration**: Every new feature or upgrade MUST be connected to the admin dashboard. This includes:
+   - Analytics dashboards for tracking feature performance
+   - Settings panels for configuring feature behavior
+   - Management interfaces for team operations
+   - Moderation tools when user content is involved
+   - Metrics and KPIs for business intelligence
+   
+2. **100/100 Execution Standard**: Every build must achieve perfect execution:
+   - Backend: Complete API + Database + Storage implementation
+   - Frontend: Full UI/UX with all user interactions
+   - Admin: Dashboard section with controls, analytics, and management
+   - Testing: Verified working before delivery
+   - Documentation: Updated replit.md with new features
+
 ## System Architecture
 The application is built as a mobile-first web application with a clear separation between frontend and backend.
 
