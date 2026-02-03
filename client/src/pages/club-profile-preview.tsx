@@ -2,7 +2,7 @@ import MobileLayout from "@/components/mobile-layout";
 import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Sparkles, Trophy, Star, Award, Flame, Zap, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,27 @@ import { ProfileEditor } from "@/components/profile-editor";
 import CreatePostModal from "@/components/create-post-modal";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import QRCode from "react-qr-code";
+
+type ProfileHighlight = {
+  id: number;
+  title: string;
+  coverImageUrl: string | null;
+  storyIds: number[];
+  orderIndex: number;
+};
+
+type UserProfileData = {
+  id: number;
+  userId: number;
+  isVerified: boolean;
+  category: string | null;
+  bio: string | null;
+  bottlesScanned: number;
+  reviewsWritten: number;
+  favoritesCount: number;
+  completionPercentage: number;
+  hasActiveStory: boolean;
+};
 
 const DEFAULT_PROFILE = {
   displayName: 'Tequila Enthusiast',
@@ -53,19 +74,75 @@ export default function ClubProfilePreview() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const { toast } = useToast();
   
-  const hasActiveStory = true;
-  const isVerified = true;
-  const isPro = true;
-  const userCategory = "Tequila Enthusiast";
+  const userId = 1; // TODO: Get from auth context
   
-  const highlights = [
+  // Fetch user profile extended data from backend
+  const { data: userProfileData } = useQuery<UserProfileData | null>({
+    queryKey: ['/api/profile', userId, 'data'],
+    queryFn: async () => {
+      const res = await fetch(`/api/profile/${userId}/data`);
+      return res.json();
+    },
+  });
+
+  // Fetch profile highlights from backend
+  const { data: backendHighlights = [] } = useQuery<ProfileHighlight[]>({
+    queryKey: ['/api/profile', userId, 'highlights'],
+    queryFn: async () => {
+      const res = await fetch(`/api/profile/${userId}/highlights`);
+      return res.json();
+    },
+  });
+
+  // Fetch user achievements
+  const { data: userAchievements = [] } = useQuery<{ achievementId: number; unlockedAt: string; achievement: { id: number; name: string; icon: string } }[]>({
+    queryKey: ['/api/gamification/achievements/user', userId],
+  });
+
+  // Track profile view on mount
+  const recordViewMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('POST', `/api/profile/${userId}/view`, { source: 'direct' });
+    },
+  });
+
+  // Record share
+  const recordShareMutation = useMutation({
+    mutationFn: async (shareType: string) => {
+      return apiRequest('POST', `/api/profile/${userId}/share`, { shareType });
+    },
+  });
+
+  useEffect(() => {
+    // Track profile view when component mounts
+    recordViewMutation.mutate();
+  }, []);
+
+  const hasActiveStory = userProfileData?.hasActiveStory ?? true;
+  const isVerified = userProfileData?.isVerified ?? true;
+  const isPro = true; // From user subscription
+  const userCategory = userProfileData?.category ?? "Tequila Enthusiast";
+  
+  // Use backend highlights if available, otherwise fallback to demo
+  const highlights = backendHighlights.length > 0 ? backendHighlights.map(h => ({
+    id: h.id,
+    title: h.title,
+    cover: h.coverImageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=100&h=100&fit=crop",
+    count: h.storyIds?.length || 0
+  })) : [
     { id: 1, title: "Collection", cover: "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=100&h=100&fit=crop", count: 12 },
     { id: 2, title: "Tastings", cover: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=100&h=100&fit=crop", count: 8 },
     { id: 3, title: "Events", cover: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=100&h=100&fit=crop", count: 5 },
     { id: 4, title: "Recipes", cover: "https://images.unsplash.com/photo-1560512823-829485b8bf24?w=100&h=100&fit=crop", count: 15 },
   ];
   
-  const achievements = [
+  // Use backend achievements if available, otherwise fallback to demo
+  const achievements = userAchievements.length > 0 ? userAchievements.slice(0, 4).map(a => ({
+    id: a.achievementId,
+    icon: a.achievement?.icon || "🏆",
+    name: a.achievement?.name || "Achievement",
+    unlocked: true
+  })) : [
     { id: 1, icon: "🏆", name: "Top Reviewer", unlocked: true },
     { id: 2, icon: "⭐", name: "100 Bottles", unlocked: true },
     { id: 3, icon: "🔥", name: "30 Day Streak", unlocked: true },
@@ -78,10 +155,11 @@ export default function ClubProfilePreview() {
     { id: 3, name: "agave_lover", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=agave" },
   ];
   
+  // Use backend stats if available, otherwise fallback to demo
   const tequilaStats = {
-    bottlesScanned: 47,
-    reviewsWritten: 23,
-    favorites: 12,
+    bottlesScanned: userProfileData?.bottlesScanned ?? 47,
+    reviewsWritten: userProfileData?.reviewsWritten ?? 23,
+    favorites: userProfileData?.favoritesCount ?? 12,
   };
 
   const getStoredProfile = () => {
@@ -727,6 +805,7 @@ export default function ClubProfilePreview() {
                   onClick={() => {
                     navigator.clipboard.writeText(profileUrl);
                     hapticSuccess();
+                    recordShareMutation.mutate('link_copy');
                     toast({ title: 'Link copied!', description: 'Profile link copied to clipboard' });
                   }}
                   className="text-[#e05841] hover:text-[#e05841]/80"
@@ -739,6 +818,7 @@ export default function ClubProfilePreview() {
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    recordShareMutation.mutate('whatsapp');
                     window.open(`https://wa.me/?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
                   className="flex flex-col items-center gap-1 p-3 rounded-xl bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors"
@@ -749,6 +829,7 @@ export default function ClubProfilePreview() {
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    recordShareMutation.mutate('twitter');
                     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
                   className="flex flex-col items-center gap-1 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
@@ -759,6 +840,7 @@ export default function ClubProfilePreview() {
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    recordShareMutation.mutate('sms');
                     window.open(`sms:?body=${encodeURIComponent(`Check out my Tequila High Club profile! ${profileUrl}`)}`, '_blank');
                   }}
                   className="flex flex-col items-center gap-1 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
@@ -769,6 +851,7 @@ export default function ClubProfilePreview() {
                 <button
                   onClick={() => {
                     hapticFeedback('light');
+                    recordShareMutation.mutate('email');
                     window.open(`mailto:?subject=${encodeURIComponent('Check out my Tequila High Club profile!')}&body=${encodeURIComponent(profileUrl)}`, '_blank');
                   }}
                   className="flex flex-col items-center gap-1 p-3 rounded-xl bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/30 transition-colors"
