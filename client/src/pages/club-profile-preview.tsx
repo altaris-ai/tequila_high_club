@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail, Pin, Archive, EyeOff, MessageSquareOff, Pencil, Move, Users, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -72,6 +72,8 @@ export default function ClubProfilePreview() {
     initialIndex: number;
   } | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [fullscreenPost, setFullscreenPost] = useState<Post | null>(null);
+  const [isPostActionSheetOpen, setIsPostActionSheetOpen] = useState(false);
   const { toast } = useToast();
   
   const userId = 1; // TODO: Get from auth context
@@ -207,17 +209,7 @@ export default function ClubProfilePreview() {
   
   const openPostFullscreen = (post: Post) => {
     hapticFeedback('light');
-    const isVideo = post.imageUrl?.match(/\.(mp4|mov|webm)$/i);
-    setFullscreenMedia({
-      media: [{
-        id: post.id,
-        mediaUrl: post.imageUrl || '',
-        mediaType: isVideo ? 'video' : 'image',
-        aspectRatio: '4:5',
-        orderIndex: 0
-      }],
-      initialIndex: 0
-    });
+    setFullscreenPost(post);
   };
 
   const updatePostMutation = useMutation({
@@ -561,82 +553,48 @@ export default function ClubProfilePreview() {
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-0.5">
-            {displayPosts.map((post) => (
-              <motion.div 
-                key={post.id} 
-                className="aspect-square relative group cursor-pointer"
-                onClick={() => openPostFullscreen(post)}
-                whileTap={{ scale: 0.98 }}
-              >
-                {post.imageUrl?.match(/\.(mp4|mov|webm)$/i) ? (
-                  <>
+            {displayPosts.map((post) => {
+              const isVideo = post.imageUrl?.match(/\.(mp4|mov|webm)$/i);
+              return (
+                <motion.div 
+                  key={post.id} 
+                  className="aspect-square relative group cursor-pointer"
+                  onClick={() => openPostFullscreen(post)}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  {isVideo ? (
                     <video
                       src={post.imageUrl}
                       className="w-full h-full object-cover"
                       muted
                     />
-                    <div className="absolute top-2 right-2">
-                      <Play className="w-5 h-5 text-white drop-shadow-lg fill-white" />
+                  ) : (
+                    <img
+                      src={post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop'}
+                      alt="Post"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  
+                  {/* Type indicator in top-right corner */}
+                  <div className="absolute top-2 right-2">
+                    {isVideo ? (
+                      <Play className="w-4 h-4 text-white drop-shadow-lg" />
+                    ) : (
+                      <ImageIcon className="w-4 h-4 text-white drop-shadow-lg" />
+                    )}
+                  </div>
+                  
+                  {/* Hover overlay with stats */}
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                    <div className="flex items-center gap-1 text-white">
+                      <Heart className="w-5 h-5 fill-white" />
+                      <span className="font-semibold">{post.likes}</span>
                     </div>
-                  </>
-                ) : (
-                  <img
-                    src={post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=400&fit=crop'}
-                    alt="Post"
-                    className="w-full h-full object-cover"
-                  />
-                )}
-                
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                  <div className="flex items-center gap-1 text-white">
-                    <Heart className="w-5 h-5 fill-white" />
-                    <span className="font-semibold">{post.likes}</span>
                   </div>
-                </div>
-
-                {isOwnProfile && activeTab === 'posts' && (
-                  <div className="absolute top-2 right-2 z-10">
-                    <motion.button
-                      whileTap={{ scale: 0.9 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        hapticFeedback('light');
-                        setPostMenuOpen(postMenuOpen === post.id ? null : post.id);
-                      }}
-                      className="w-8 h-8 bg-black/50 backdrop-blur-sm rounded-full flex items-center justify-center"
-                    >
-                      <MoreHorizontal className="w-4 h-4 text-white" />
-                    </motion.button>
-
-                    <AnimatePresence>
-                      {postMenuOpen === post.id && (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.9, y: -10 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.9, y: -10 }}
-                          className="absolute top-10 right-0 bg-white dark:bg-gray-800 rounded-xl shadow-xl overflow-hidden min-w-[140px] z-20"
-                        >
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleEditClick(post); }}
-                            className="w-full px-4 py-3 flex items-center gap-3 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                            <span className="text-sm font-medium">Edit Caption</span>
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDeleteClick(post); }}
-                            className="w-full px-4 py-3 flex items-center gap-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                            <span className="text-sm font-medium">Delete Post</span>
-                          </button>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )}
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </div>
         )}
 
@@ -819,6 +777,227 @@ export default function ClubProfilePreview() {
         onClose={() => setIsCreatePostOpen(false)}
       />
       
+      {/* Instagram-style Fullscreen Post Viewer */}
+      <AnimatePresence>
+        {fullscreenPost && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-white dark:bg-black z-50 flex flex-col"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex items-center gap-3">
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setFullscreenPost(null);
+                  }}
+                  className="p-1"
+                >
+                  <ArrowLeft className="w-6 h-6 text-gray-900 dark:text-white" />
+                </motion.button>
+                <div className="flex items-center gap-2">
+                  <img
+                    src={profileData.avatar}
+                    alt={profileData.displayName}
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{profileData.username}</p>
+                    {fullscreenPost.location && (
+                      <p className="text-xs text-gray-500">{fullscreenPost.location}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {isOwnProfile && (
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostActionSheetOpen(true);
+                  }}
+                  className="p-2"
+                >
+                  <MoreHorizontal className="w-6 h-6 text-gray-900 dark:text-white" />
+                </motion.button>
+              )}
+            </div>
+
+            {/* Post Media */}
+            <div className="flex-1 bg-black flex items-center justify-center overflow-hidden">
+              {fullscreenPost.imageUrl?.match(/\.(mp4|mov|webm)$/i) ? (
+                <video
+                  src={fullscreenPost.imageUrl}
+                  className="w-full max-h-full object-contain"
+                  controls
+                  autoPlay
+                  loop
+                  playsInline
+                />
+              ) : (
+                <img
+                  src={fullscreenPost.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&fit=crop'}
+                  alt="Post"
+                  className="w-full max-h-full object-contain"
+                />
+              )}
+            </div>
+
+            {/* Post Actions & Info */}
+            <div className="bg-white dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-4">
+                  <Heart className="w-6 h-6 text-gray-900 dark:text-white" />
+                  <MessageCircle className="w-6 h-6 text-gray-900 dark:text-white" />
+                  <Share2 className="w-6 h-6 text-gray-900 dark:text-white" />
+                </div>
+                <Bookmark className="w-6 h-6 text-gray-900 dark:text-white" />
+              </div>
+              <div className="px-4 pb-3">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {fullscreenPost.likes?.toLocaleString() || 0} likes
+                </p>
+                {fullscreenPost.content && (
+                  <p className="text-sm text-gray-900 dark:text-white mt-1">
+                    <span className="font-semibold">{profileData.username}</span>{' '}
+                    {fullscreenPost.content}
+                  </p>
+                )}
+                <p className="text-xs text-gray-500 mt-1">
+                  {fullscreenPost.createdAt ? new Date(fullscreenPost.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Recently'}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Instagram-style Action Sheet */}
+      <AnimatePresence>
+        {isPostActionSheetOpen && fullscreenPost && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-[60]"
+              onClick={() => setIsPostActionSheetOpen(false)}
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="fixed bottom-0 left-0 right-0 bg-gray-900 rounded-t-2xl z-[60] max-h-[80vh] overflow-hidden"
+            >
+              {/* Handle */}
+              <div className="flex justify-center py-3">
+                <div className="w-10 h-1 bg-gray-600 rounded-full" />
+              </div>
+
+              {/* Quick Actions */}
+              <div className="flex justify-center gap-4 px-6 pb-4">
+                <button className="flex flex-col items-center gap-1.5">
+                  <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
+                    <Bookmark className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs text-white">Save</span>
+                </button>
+                <button className="flex flex-col items-center gap-1.5">
+                  <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
+                    <QrCode className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs text-white">QR code</span>
+                </button>
+              </div>
+
+              {/* Menu Options */}
+              <div className="border-t border-gray-800">
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <Pin className="w-5 h-5" />
+                  <span className="text-sm">Pin to your profile</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <Archive className="w-5 h-5" />
+                  <span className="text-sm">Archive</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <EyeOff className="w-5 h-5" />
+                  <span className="text-sm">Hide like count</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <MessageSquareOff className="w-5 h-5" />
+                  <span className="text-sm">Turn off commenting</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setEditCaption(fullscreenPost.content || '');
+                    setSelectedPost(fullscreenPost);
+                    setIsPostActionSheetOpen(false);
+                    setIsEditModalOpen(true);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <Pencil className="w-5 h-5" />
+                  <span className="text-sm">Edit</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setSelectedPost(fullscreenPost);
+                    setIsPostActionSheetOpen(false);
+                    setIsDeleteModalOpen(true);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-red-500 hover:bg-gray-800 transition-colors"
+                >
+                  <Trash2 className="w-5 h-5" />
+                  <span className="text-sm">Delete</span>
+                </button>
+              </div>
+
+              {/* Cancel Button */}
+              <div className="p-4 pt-2">
+                <button
+                  onClick={() => setIsPostActionSheetOpen(false)}
+                  className="w-full py-3 bg-gray-800 rounded-xl text-white font-medium hover:bg-gray-700 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       <MediaFullscreenModal
         isOpen={!!fullscreenMedia}
         onClose={() => setFullscreenMedia(null)}
