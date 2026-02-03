@@ -631,7 +631,7 @@ export default function ClubProfilePreview() {
         {isTabLoading ? (
           <div className="grid grid-cols-3 gap-0.5">
             {[1,2,3,4,5,6].map((i) => (
-              <div key={i} className="aspect-square bg-gray-100 dark:bg-gray-800 animate-pulse" />
+              <div key={i} className="aspect-[4/5] bg-gray-100 dark:bg-gray-800 animate-pulse" />
             ))}
           </div>
         ) : displayPosts.length === 0 ? (
@@ -648,7 +648,7 @@ export default function ClubProfilePreview() {
               return (
                 <motion.div 
                   key={post.id} 
-                  className="aspect-square relative group cursor-pointer"
+                  className="aspect-[4/5] relative group cursor-pointer"
                   onClick={() => openPostFullscreen(post)}
                   whileTap={{ scale: 0.98 }}
                 >
