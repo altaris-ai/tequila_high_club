@@ -7,7 +7,8 @@ import {
   BarChart3, PieChart, Activity, Calendar, MapPin, Star,
   ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
   Image, Clock, Ticket, Globe, Smartphone, Bell, Shield, FileText,
-  Target, Moon, Sun, Command, Keyboard
+  Target, Moon, Sun, Command, Keyboard, Sparkles, Film, Play,
+  ThumbsUp, MessageCircle, Share2, Timer, Zap
 } from "lucide-react";
 import { ActivityFeed } from "@/components/admin/activity-feed";
 import { AnalyticsCharts } from "@/components/admin/analytics-charts";
@@ -792,6 +793,11 @@ export default function AdminDashboard() {
           <NavItem id="users" label="Users" icon={Users} />
           <NavItem id="analytics" label="Analytics" icon={TrendingUp} />
           <NavItem id="payments" label="Payments" icon={DollarSign} />
+          
+          <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Algorithm & Feed</p>
+          <NavItem id="algorithm" label="Algorithm" icon={Sparkles} />
+          <NavItem id="feed-analytics" label="Feed Analytics" icon={BarChart3} />
+          <NavItem id="stories" label="Stories" icon={Film} />
           
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Content</p>
           <NavItem id="moderation" label="Moderation" icon={Shield} />
@@ -2492,6 +2498,499 @@ export default function AdminDashboard() {
               <p className="text-gray-500">Manage affiliate accounts, payouts, and performance</p>
             </div>
             <AffiliateManagement />
+          </div>
+        )}
+
+        {/* Algorithm Management Section */}
+        {activeTab === "algorithm" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Algorithm Settings</h2>
+                <p className="text-gray-500">Configure personalization and recommendation weights</p>
+              </div>
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+                <RefreshCw className="w-4 h-4" /> Recalculate Scores
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm opacity-80">Interest Scores</p>
+                      <p className="text-3xl font-bold">Active</p>
+                    </div>
+                    <Sparkles className="w-8 h-8 opacity-80" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm opacity-80">Time Decay</p>
+                      <p className="text-3xl font-bold">24h</p>
+                    </div>
+                    <Timer className="w-8 h-8 opacity-80" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-green-500 to-green-600 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm opacity-80">Following Boost</p>
+                      <p className="text-3xl font-bold">20%</p>
+                    </div>
+                    <Zap className="w-8 h-8 opacity-80" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Personalization Weights</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium">Engagement Score Weight</p>
+                    <p className="text-sm text-gray-500">How much likes/comments affect ranking</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input type="number" className="w-20 text-center" defaultValue="40" min="0" max="100" />
+                    <span className="text-gray-500">%</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium">Interest Match Weight</p>
+                    <p className="text-sm text-gray-500">Weight for user interest category matching</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input type="number" className="w-20 text-center" defaultValue="30" min="0" max="100" />
+                    <span className="text-gray-500">%</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium">Recency Weight</p>
+                    <p className="text-sm text-gray-500">How much post age affects ranking</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input type="number" className="w-20 text-center" defaultValue="20" min="0" max="100" />
+                    <span className="text-gray-500">%</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium">Diversity Injection</p>
+                    <p className="text-sm text-gray-500">Insert random content every N posts</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input type="number" className="w-20 text-center" defaultValue="5" min="1" max="20" />
+                    <span className="text-gray-500">posts</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium">Following Boost Multiplier</p>
+                    <p className="text-sm text-gray-500">Score boost for followed accounts</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input type="number" className="w-20 text-center" defaultValue="1.2" min="1" max="3" step="0.1" />
+                    <span className="text-gray-500">x</span>
+                  </div>
+                </div>
+                <div className="pt-4 border-t">
+                  <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => toast({ title: "Algorithm settings saved!" })}>
+                    Save Algorithm Settings
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Feed Analytics Section */}
+        {activeTab === "feed-analytics" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Feed Analytics</h2>
+                <p className="text-gray-500">Engagement metrics, watch time, and content performance</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="gap-2">
+                  <Download className="w-4 h-4" /> Export Report
+                </Button>
+                <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+                  <RefreshCw className="w-4 h-4" /> Refresh
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Total Watch Time</p>
+                      <p className="text-2xl font-bold">1,234h</p>
+                      <p className="text-xs text-green-600">+12% vs last week</p>
+                    </div>
+                    <Play className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Avg Session Duration</p>
+                      <p className="text-2xl font-bold">8.5 min</p>
+                      <p className="text-xs text-green-600">+5% vs last week</p>
+                    </div>
+                    <Timer className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Engagement Rate</p>
+                      <p className="text-2xl font-bold">4.8%</p>
+                      <p className="text-xs text-red-600">-2% vs last week</p>
+                    </div>
+                    <ThumbsUp className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Share Rate</p>
+                      <p className="text-2xl font-bold">1.2%</p>
+                      <p className="text-xs text-green-600">+8% vs last week</p>
+                    </div>
+                    <Share2 className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Watch Time by Content Type</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Video Posts</span>
+                      <div className="flex items-center gap-2">
+                        <div className="w-48 bg-gray-200 rounded-full h-2">
+                          <div className="bg-[#e05841] h-2 rounded-full" style={{width: '65%'}}></div>
+                        </div>
+                        <span className="text-sm font-medium">65%</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Image Posts</span>
+                      <div className="flex items-center gap-2">
+                        <div className="w-48 bg-gray-200 rounded-full h-2">
+                          <div className="bg-blue-500 h-2 rounded-full" style={{width: '25%'}}></div>
+                        </div>
+                        <span className="text-sm font-medium">25%</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Text Posts</span>
+                      <div className="flex items-center gap-2">
+                        <div className="w-48 bg-gray-200 rounded-full h-2">
+                          <div className="bg-green-500 h-2 rounded-full" style={{width: '10%'}}></div>
+                        </div>
+                        <span className="text-sm font-medium">10%</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Engagement Distribution</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm flex items-center gap-2"><ThumbsUp className="w-4 h-4" /> Likes</span>
+                      <span className="font-medium">12,456</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm flex items-center gap-2"><MessageCircle className="w-4 h-4" /> Comments</span>
+                      <span className="font-medium">3,891</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm flex items-center gap-2"><Share2 className="w-4 h-4" /> Shares</span>
+                      <span className="font-medium">1,234</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm flex items-center gap-2"><Star className="w-4 h-4" /> Saves</span>
+                      <span className="font-medium">2,567</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Top Interest Categories</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Users Interested</TableHead>
+                      <TableHead>Avg Score</TableHead>
+                      <TableHead>Posts Tagged</TableHead>
+                      <TableHead>Trend</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell className="font-medium">Añejo Tequila</TableCell>
+                      <TableCell>2,456</TableCell>
+                      <TableCell>8.5</TableCell>
+                      <TableCell>1,234</TableCell>
+                      <TableCell><span className="text-green-600 flex items-center gap-1"><ArrowUp className="w-3 h-3" /> 15%</span></TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Cocktail Recipes</TableCell>
+                      <TableCell>1,892</TableCell>
+                      <TableCell>7.8</TableCell>
+                      <TableCell>856</TableCell>
+                      <TableCell><span className="text-green-600 flex items-center gap-1"><ArrowUp className="w-3 h-3" /> 8%</span></TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Distillery Tours</TableCell>
+                      <TableCell>1,234</TableCell>
+                      <TableCell>9.2</TableCell>
+                      <TableCell>423</TableCell>
+                      <TableCell><span className="text-red-600 flex items-center gap-1"><ArrowDown className="w-3 h-3" /> 3%</span></TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Stories Management Section */}
+        {activeTab === "stories" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Stories Management</h2>
+                <p className="text-gray-500">Scheduled stories, interactive stickers, and Add Yours chains</p>
+              </div>
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+                <RefreshCw className="w-4 h-4" /> Refresh
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Active Stories</p>
+                      <p className="text-2xl font-bold">156</p>
+                    </div>
+                    <Film className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Scheduled</p>
+                      <p className="text-2xl font-bold">23</p>
+                    </div>
+                    <Clock className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Poll Responses</p>
+                      <p className="text-2xl font-bold">1.2K</p>
+                    </div>
+                    <BarChart3 className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Add Yours Chains</p>
+                      <p className="text-2xl font-bold">45</p>
+                    </div>
+                    <Sparkles className="w-8 h-8 text-gray-300" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Tabs defaultValue="scheduled" className="w-full">
+              <TabsList className="w-full justify-start">
+                <TabsTrigger value="scheduled">Scheduled Stories</TabsTrigger>
+                <TabsTrigger value="stickers">Interactive Stickers</TabsTrigger>
+                <TabsTrigger value="chains">Add Yours Chains</TabsTrigger>
+                <TabsTrigger value="links">Link Stickers</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="scheduled" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Scheduled Story Queue</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>User</TableHead>
+                          <TableHead>Scheduled For</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Close Friends</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">@tequila_lover</TableCell>
+                          <TableCell>Feb 3, 2026 8:00 PM</TableCell>
+                          <TableCell><Badge variant="outline">Video</Badge></TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-800">Yes</Badge></TableCell>
+                          <TableCell><Badge>Pending</Badge></TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="sm"><Eye className="w-4 h-4" /></Button>
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="stickers" className="mt-4">
+                <div className="grid grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Poll Analytics</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        <div className="p-4 bg-gray-50 rounded-lg">
+                          <p className="font-medium">Total Polls Created</p>
+                          <p className="text-2xl font-bold">234</p>
+                        </div>
+                        <div className="p-4 bg-gray-50 rounded-lg">
+                          <p className="font-medium">Total Votes Cast</p>
+                          <p className="text-2xl font-bold">5,678</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Quiz & Slider Stats</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        <div className="p-4 bg-gray-50 rounded-lg">
+                          <p className="font-medium">Quizzes Attempted</p>
+                          <p className="text-2xl font-bold">1,456</p>
+                        </div>
+                        <div className="p-4 bg-gray-50 rounded-lg">
+                          <p className="font-medium">Slider Responses</p>
+                          <p className="text-2xl font-bold">3,234</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="chains" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Trending Add Yours Chains</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Prompt</TableHead>
+                          <TableHead>Creator</TableHead>
+                          <TableHead>Participants</TableHead>
+                          <TableHead>Views</TableHead>
+                          <TableHead>Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">✨ Show your tequila collection</TableCell>
+                          <TableCell>@collector_pro</TableCell>
+                          <TableCell>456</TableCell>
+                          <TableCell>12.3K</TableCell>
+                          <TableCell><Badge className="bg-green-100 text-green-800">Active</Badge></TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="links" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Link Sticker Performance</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>URL</TableHead>
+                          <TableHead>Story Owner</TableHead>
+                          <TableHead>Clicks</TableHead>
+                          <TableHead>CTR</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium truncate max-w-xs">tequilahigh.club/event/launch</TableCell>
+                          <TableCell>@thc_official</TableCell>
+                          <TableCell>1,234</TableCell>
+                          <TableCell>8.5%</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </div>
         )}
 
