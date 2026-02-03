@@ -100,27 +100,57 @@ The application is built as a mobile-first web application with a clear separati
 - **Authentication**: Replit Auth (OIDC for Google, Apple, GitHub)
 - **Geolocation/Places**: Google Places
 
-## Future Roadmap (12-Month Post-100K Users)
+## Current B2B Advertising (ALREADY BUILT)
+The following B2B revenue features are already implemented:
+- **Sponsored Tequilas**: Brands pay to feature in "Top 10 Weekly" and homepage placements
+- **Sponsored Posts**: Brands pay for promoted posts in the Club feed
+- **Ad Campaigns**: Full campaign management with metrics tracking
+- **Ad Slot Bookings**: Venues/brands book specific ad placements
+- **B2B Payments**: Payment processing for advertisers
+- **Campaign Analytics**: Impressions, clicks, engagement tracking
 
-### Advertising & Creator Economy Platform
-A self-sustaining creator economy where users become stakeholders in platform revenue.
+## Future Roadmap: Creator Economy Platform (Aggressive Timeline)
 
-**Core Systems:**
-1. **Boost (Budget-Based Promotion)**: Users promote content with $5-$5000 budgets, auction-based CPM pricing
-2. **Revenue Distribution**: 50% Company / 30% Creator Pool / 20% XP Pool
-3. **Creator Earnings**: Proportional to engagement share (engagement/total × pool)
-4. **XP Contributor Earnings**: Proportional to XP contribution (monthly XP/total × pool)
+### Overview
+A self-sustaining creator economy where users become stakeholders in platform revenue. This builds ON TOP of existing B2B advertising - adding user-to-user promotion and revenue sharing.
 
-**Required Infrastructure (100/100 Standard):**
+### Aggressive Rollout Phases
+
+**Phase 1 (50K users): User Boost + Fraud Protection**
+- Users pay $5-$5000 to promote their own posts (C2C advertising)
+- Auction-based CPM pricing
+- Fraud detection + device fingerprinting ships WITH launch (non-negotiable)
+- Ad review queue for content moderation
+
+**Phase 2 (100K users): Creator + XP Payouts + Tax Compliance**
+- Revenue Distribution: 50% Company / 30% Creator Pool / 20% XP Pool
+- Creator Earnings: Proportional to engagement share
+- XP Contributor Earnings: Proportional to XP contribution
+- Global tax compliance (W-9 for US, W-8BEN for international)
+- Stripe Connect payouts, minimum $50 threshold
+
+**Phase 3 (150K users): Creator Tiers + Analytics**
+- Verified Ambassadors: 40% rev share
+- Top Creators (10K+ followers): 35%
+- Rising Stars (1K+): 30%
+- Standard: 25%
+- Real-time analytics dashboard
+
+**Phase 4 (200K users): Brand Marketplace**
+- Brands discover and pay creators directly
+- Sponsored content marketplace
+- Creator API for power users
+
+### Required Infrastructure (100/100 Standard)
 - Fraud Prevention: Device fingerprinting, behavioral ML, velocity limits, payout holds
-- Tax Compliance: W-9/1099 collection, KYC for thresholds, international treaties
-- Creator Tiers: Verified Ambassadors (40%), Top Creators (35%), Rising Stars (30%), Standard (25%)
+- Tax Compliance: W-9/1099 (US), W-8BEN/1042-S (international), treaty rate handling
 - Smart Targeting: Geographic, interest-based, demographic, retargeting
 - Ad Review Queue: Pre-flight moderation, refund policies, strike integration
 - Real-time Analytics: Attribution, conversion tracking, ROI dashboards
 
-**Payout System:**
+### Payout System
 - Stripe Connect for transfers
 - Minimum $50 threshold
 - Monthly payout cycles
 - Multi-currency (USD, EUR, GBP, MXN)
+- Withholding for non-US creators per tax treaties
