@@ -304,15 +304,7 @@ export default function ClubProfilePreview() {
           </div>
         </div>
 
-        {isOwnProfile && (
-          <div className="bg-gradient-to-b from-red-50 to-white dark:from-gray-800 dark:to-gray-900 px-4 py-2">
-            <p className="text-center text-xs text-brand-red font-medium">
-              Your Profile - Tap posts to edit or delete
-            </p>
-          </div>
-        )}
-
-        <section className="px-4 py-6">
+        <section className="px-4 py-4">
           <div className="flex items-center gap-6 mb-6">
             <div className="relative">
               {hasActiveStory ? (
