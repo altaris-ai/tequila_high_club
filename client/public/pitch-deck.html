@@ -2026,6 +2026,12 @@
     function closePrintModal() {
       document.getElementById('print-modal').style.display = 'none';
     }
+    // Auto-show print dialog when ?print=true
+    if (window.location.search.includes('print=true')) {
+      setTimeout(function() {
+        showPrintInstructions();
+      }, 500);
+    }
   </script>
 </body>
 </html>

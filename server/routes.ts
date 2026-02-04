@@ -5720,50 +5720,10 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  // PDF generation endpoint for pitch deck
+  // PDF download - redirect to pitch deck with print parameter
   app.get("/api/pitch-deck/download", async (req, res) => {
-    try {
-      const puppeteer = await import("puppeteer");
-      const browser = await puppeteer.default.launch({
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-      });
-      
-      const page = await browser.newPage();
-      
-      // Set viewport to 16:9 aspect ratio
-      await page.setViewport({ width: 1920, height: 1080 });
-      
-      // Navigate to the pitch deck
-      const baseUrl = `http://localhost:5000`;
-      await page.goto(`${baseUrl}/pitch-deck.html`, { 
-        waitUntil: 'networkidle0',
-        timeout: 60000 
-      });
-      
-      // Wait for content to fully render
-      await page.waitForSelector('.slide', { timeout: 10000 });
-      
-      // Generate PDF with 16:9 dimensions
-      const pdfBuffer = await page.pdf({
-        width: '16in',
-        height: '9in',
-        printBackground: true,
-        margin: { top: 0, right: 0, bottom: 0, left: 0 }
-      });
-      
-      await browser.close();
-      
-      // Convert Uint8Array to Buffer and send
-      const buffer = Buffer.from(pdfBuffer);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Length', buffer.length);
-      res.setHeader('Content-Disposition', 'attachment; filename="Tequila-High-Club-Pitch-Deck.pdf"');
-      res.end(buffer);
-    } catch (error) {
-      console.error("Error generating PDF:", error);
-      res.status(500).json({ error: "Failed to generate PDF" });
-    }
+    // Redirect to pitch deck page with print parameter - user can use browser's Print to PDF
+    res.redirect('/pitch-deck.html?print=true');
   });
 
   const httpServer = createServer(app);
