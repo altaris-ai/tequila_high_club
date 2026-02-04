@@ -77,19 +77,19 @@ const XP_ACTIONS = [
 ];
 
 const XP_REWARDS = [
-  { xpRequired: 50, type: "access", name: "Unlock Basic Masterclasses", description: "Access beginner-level education content", icon: "📚", unlocked: false },
-  { xpRequired: 100, type: "badge", name: "Tequila Novice Badge", description: "Display on your profile", icon: "🏅", unlocked: false },
-  { xpRequired: 250, type: "access", name: "Join Club Chat", description: "Access exclusive member discussions", icon: "💬", unlocked: false },
-  { xpRequired: 500, type: "discount", name: "10% Shot Gift Discount", description: "Save on sending shots to friends", icon: "🎫", unlocked: false },
-  { xpRequired: 1000, type: "event", name: "Local Tastings Access", description: "Attend local tequila tasting events", icon: "🥃", unlocked: false },
-  { xpRequired: 2500, type: "physical", name: "THC Branded Glass", description: "Premium tasting glass shipped to you", icon: "🥂", unlocked: false },
-  { xpRequired: 5000, type: "access", name: "Premium Masterclasses", description: "Unlock all advanced education content", icon: "🎓", unlocked: false },
-  { xpRequired: 7500, type: "event", name: "Private Event Access", description: "Invites to exclusive THC events", icon: "🎭", unlocked: false },
-  { xpRequired: 10000, type: "physical", name: "Free Tequila Bottle", description: "Premium bottle of the month shipped free", icon: "🍾", unlocked: false },
-  { xpRequired: 15000, type: "badge", name: "Aficionado Status", description: "Verified aficionado badge + perks", icon: "👑", unlocked: false },
-  { xpRequired: 25000, type: "event", name: "Distillery Tour", description: "Complimentary Mexico distillery tour spot", icon: "🏭", unlocked: false },
-  { xpRequired: 50000, type: "physical", name: "Ultra-Premium Bottle", description: "Limited edition Extra Añejo ($500+ value)", icon: "💎", unlocked: false },
-  { xpRequired: 100000, type: "lifetime", name: "Lifetime VIP", description: "Permanent VIP status + annual bottle gifts", icon: "⭐", unlocked: false },
+  { xpRequired: 50, type: "access", name: "Unlock Basic Masterclasses", description: "Access beginner-level education content", icon: BookOpen, unlocked: false },
+  { xpRequired: 100, type: "badge", name: "Tequila Novice Badge", description: "Display on your profile", icon: Award, unlocked: false },
+  { xpRequired: 250, type: "access", name: "Join Club Chat", description: "Access exclusive member discussions", icon: MessageCircle, unlocked: false },
+  { xpRequired: 500, type: "discount", name: "10% Shot Gift Discount", description: "Save on sending shots to friends", icon: Ticket, unlocked: false },
+  { xpRequired: 1000, type: "event", name: "Local Tastings Access", description: "Attend local tequila tasting events", icon: Wine, unlocked: false },
+  { xpRequired: 2500, type: "physical", name: "THC Branded Glass", description: "Premium tasting glass shipped to you", icon: Wine, unlocked: false },
+  { xpRequired: 5000, type: "access", name: "Premium Masterclasses", description: "Unlock all advanced education content", icon: GraduationCap, unlocked: false },
+  { xpRequired: 7500, type: "event", name: "Private Event Access", description: "Invites to exclusive THC events", icon: Calendar, unlocked: false },
+  { xpRequired: 10000, type: "physical", name: "Free Tequila Bottle", description: "Premium bottle of the month shipped free", icon: Wine, unlocked: false },
+  { xpRequired: 15000, type: "badge", name: "Aficionado Status", description: "Verified aficionado badge + perks", icon: Crown, unlocked: false },
+  { xpRequired: 25000, type: "event", name: "Distillery Tour", description: "Complimentary Mexico distillery tour spot", icon: Map, unlocked: false },
+  { xpRequired: 50000, type: "physical", name: "Ultra-Premium Bottle", description: "Limited edition Extra Añejo ($500+ value)", icon: Gift, unlocked: false },
+  { xpRequired: 100000, type: "lifetime", name: "Lifetime VIP", description: "Permanent VIP status + annual bottle gifts", icon: Star, unlocked: false },
 ];
 
 interface Challenge {
@@ -301,8 +301,8 @@ export default function Gamification() {
                 <section className="p-5">
                   <div className="bg-gradient-to-r from-brand-red to-orange-500 rounded-2xl p-4 text-white">
                     <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                        {nextReward.icon}
+                      <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center">
+                        <nextReward.icon className="w-7 h-7 text-white" />
                       </div>
                       <div className="flex-1">
                         <p className="text-xs text-white/80 mb-0.5">Next Reward</p>
@@ -346,10 +346,10 @@ export default function Gamification() {
                         }`}
                       >
                         <div className="flex items-start gap-3">
-                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl ${
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                             isUnlocked ? 'bg-green-100' : 'bg-gray-100'
                           }`}>
-                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : reward.icon}
+                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : <reward.icon className="w-6 h-6 text-[#e05841]" />}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">
@@ -364,12 +364,12 @@ export default function Gamification() {
                                 reward.type === 'lifetime' ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' :
                                 'bg-gray-100 text-gray-700'
                               }`}>
-                                {reward.type === 'physical' ? '🎁 Physical' :
-                                 reward.type === 'event' ? '🎭 Event' :
-                                 reward.type === 'access' ? '🔓 Access' :
-                                 reward.type === 'discount' ? '💰 Discount' :
-                                 reward.type === 'lifetime' ? '⭐ VIP' :
-                                 '🏅 Badge'}
+                                {reward.type === 'physical' ? 'Physical' :
+                                 reward.type === 'event' ? 'Event' :
+                                 reward.type === 'access' ? 'Access' :
+                                 reward.type === 'discount' ? 'Discount' :
+                                 reward.type === 'lifetime' ? 'VIP' :
+                                 'Badge'}
                               </span>
                             </div>
                             <p className="text-xs text-gray-500 mb-2">{reward.description}</p>
