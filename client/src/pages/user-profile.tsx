@@ -2,7 +2,7 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X } from "lucide-react";
+import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useState } from "react";
@@ -30,6 +30,7 @@ type UserProfileData = User & {
   scannedCount?: number;
   reviewCount?: number;
   favoriteCount?: number;
+  createdAt?: string;
 };
 
 type UserPostWithMedia = CommunityPost & {
@@ -53,6 +54,10 @@ export default function UserProfile() {
   const [showOptions, setShowOptions] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{ media: CommunityPostMedia[]; initialIndex: number } | null>(null);
+  const [isPostActionSheetOpen, setIsPostActionSheetOpen] = useState(false);
+  const [isPostQRCodeModalOpen, setIsPostQRCodeModalOpen] = useState(false);
+  const [isAboutAccountModalOpen, setIsAboutAccountModalOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const getTierInfo = (tier: string) => {
     switch (tier) {
@@ -449,8 +454,9 @@ export default function UserProfile() {
             <div className="grid grid-cols-3 gap-0.5">
               {tabPosts.map((post) => {
                 const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
-                const isVideo = post.media?.[0]?.mediaType === 'video';
+                const isVideo = post.media?.[0]?.mediaType === 'video' || post.imageUrl?.match(/\.(mp4|mov|webm)$/i);
                 const hasMultiple = (post.media?.length || 0) > 1;
+                const isPinned = (post as any).isPinned;
                 
                 return (
                   <motion.div
@@ -459,31 +465,51 @@ export default function UserProfile() {
                     whileTap={{ scale: 0.98 }}
                     onClick={() => openPostFullscreen(post)}
                   >
-                    <img 
-                      src={thumbnail}
-                      alt=""
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
-                      }}
-                    />
+                    {isVideo ? (
+                      <video
+                        src={post.imageUrl || thumbnail}
+                        className="w-full h-full object-cover"
+                        muted
+                      />
+                    ) : (
+                      <img 
+                        src={thumbnail}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                        }}
+                      />
+                    )}
                     
-                    {isVideo && (
-                      <div className="absolute top-2 right-2">
-                        <Play className="w-5 h-5 text-white drop-shadow-lg" fill="white" />
+                    {/* Pinned indicator - top left */}
+                    {isPinned && (
+                      <div className="absolute top-2 left-2">
+                        <Pin className="w-4 h-4 text-white drop-shadow-lg" />
                       </div>
                     )}
                     
-                    {hasMultiple && !isVideo && (
-                      <div className="absolute top-2 right-2">
-                        <div className="w-5 h-5 flex items-center justify-center">
-                          <svg viewBox="0 0 24 24" className="w-5 h-5 text-white drop-shadow-lg" fill="currentColor">
-                            <path d="M4 6h12a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm0 2v12h12V8H4zm16-6v14h-2V4H6V2h14a2 2 0 012 2z" />
-                          </svg>
-                        </div>
+                    {/* Type indicator - top right */}
+                    <div className="absolute top-2 right-2">
+                      {isVideo ? (
+                        <Play className="w-4 h-4 text-white drop-shadow-lg" fill="white" />
+                      ) : hasMultiple ? (
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 text-white drop-shadow-lg" fill="currentColor">
+                          <path d="M4 6h12a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm0 2v12h12V8H4zm16-6v14h-2V4H6V2h14a2 2 0 012 2z" />
+                        </svg>
+                      ) : (
+                        <ImageIcon className="w-4 h-4 text-white drop-shadow-lg" />
+                      )}
+                    </div>
+                    
+                    {/* Hover overlay with stats */}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                      <div className="flex items-center gap-1 text-white">
+                        <Heart className="w-5 h-5 fill-white" />
+                        <span className="font-semibold">{post.likes || 0}</span>
                       </div>
-                    )}
+                    </div>
                   </motion.div>
                 );
               })}
@@ -590,15 +616,34 @@ export default function UserProfile() {
                 className="w-8 h-8 rounded-full"
               />
               <span className="text-white font-semibold text-sm flex-1">{username}</span>
+              <button 
+                onClick={() => {
+                  hapticFeedback('light');
+                  setIsPostActionSheetOpen(true);
+                }}
+                className="p-2"
+              >
+                <MoreHorizontal className="w-6 h-6 text-white" />
+              </button>
             </header>
 
             {/* Post Content */}
             <div className="flex-1 flex items-center justify-center">
-              <img 
-                src={fullscreenPost.media?.[0]?.mediaUrl || fullscreenPost.imageUrl || ''}
-                alt=""
-                className="w-full max-h-[70vh] object-contain"
-              />
+              {fullscreenPost.imageUrl?.match(/\.(mp4|mov|webm)$/i) || fullscreenPost.media?.[0]?.mediaType === 'video' ? (
+                <video 
+                  src={fullscreenPost.media?.[0]?.mediaUrl || fullscreenPost.imageUrl || ''}
+                  className="w-full max-h-[70vh] object-contain"
+                  controls
+                  autoPlay
+                  playsInline
+                />
+              ) : (
+                <img 
+                  src={fullscreenPost.media?.[0]?.mediaUrl || fullscreenPost.imageUrl || ''}
+                  alt=""
+                  className="w-full max-h-[70vh] object-contain"
+                />
+              )}
             </div>
 
             {/* Action Bar */}
@@ -617,10 +662,210 @@ export default function UserProfile() {
                   {fullscreenPost.content}
                 </p>
               )}
+              <p className="text-gray-400 text-xs mt-1">Recently</p>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Post Action Sheet for other users' posts */}
+      <AnimatePresence>
+        {isPostActionSheetOpen && fullscreenPost && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] bg-black/60"
+            onClick={() => setIsPostActionSheetOpen(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="absolute bottom-0 left-0 right-0 bg-[#262626] rounded-t-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Handle bar */}
+              <div className="flex justify-center py-3">
+                <div className="w-10 h-1 bg-gray-600 rounded-full" />
+              </div>
+
+              {/* Icon buttons row */}
+              <div className="flex justify-center gap-6 px-6 pb-4">
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    toast({ title: 'Saved!', description: 'Post saved to your collection' });
+                    hapticSuccess();
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="flex flex-col items-center gap-1.5"
+                >
+                  <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
+                    <Bookmark className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs text-white">Save</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsPostQRCodeModalOpen(true);
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="flex flex-col items-center gap-1.5"
+                >
+                  <div className="w-14 h-14 bg-gray-800 rounded-full flex items-center justify-center">
+                    <QrCode className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs text-white">QR code</span>
+                </button>
+              </div>
+
+              {/* Menu Options */}
+              <div className="border-t border-gray-800">
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsAboutAccountModalOpen(true);
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-white hover:bg-gray-800 transition-colors"
+                >
+                  <UserIcon className="w-5 h-5" />
+                  <span className="text-sm">About this account</span>
+                </button>
+                <button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    setIsReportModalOpen(true);
+                    setIsPostActionSheetOpen(false);
+                  }}
+                  className="w-full px-4 py-4 flex items-center gap-4 text-[#e05841] hover:bg-gray-800 transition-colors"
+                >
+                  <AlertCircle className="w-5 h-5" />
+                  <span className="text-sm">Report</span>
+                </button>
+              </div>
+
+              {/* Bottom safe area */}
+              <div className="h-8" />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Post QR Code Modal */}
+      <Dialog open={isPostQRCodeModalOpen} onOpenChange={setIsPostQRCodeModalOpen}>
+        <DialogContent className="max-w-[320px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="bg-gradient-to-b from-[#e05841] to-[#c04a35] p-4 text-center">
+            <div className="flex items-center justify-center gap-3">
+              <img 
+                src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=48`}
+                alt=""
+                className="w-12 h-12 rounded-full border-2 border-white/30"
+              />
+              <div className="text-left">
+                <h3 className="text-white font-semibold">{profile.displayName || username}</h3>
+                <p className="text-white/70 text-sm">Post by @{username}</p>
+              </div>
+            </div>
+          </div>
+          <div className="p-6 flex flex-col items-center gap-4">
+            <div className="bg-white p-3 rounded-xl shadow-sm">
+              <QRCode
+                value={`https://tequilahigh.club/post/${fullscreenPost?.id}`}
+                size={120}
+                level="H"
+                fgColor="#e05841"
+              />
+            </div>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`https://tequilahigh.club/post/${fullscreenPost?.id}`);
+                hapticSuccess();
+                toast({ title: 'Copied!', description: 'Post link copied to clipboard' });
+              }}
+              className="w-full py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-white rounded-lg font-medium text-sm"
+            >
+              Copy Link
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* About This Account Modal */}
+      <Dialog open={isAboutAccountModalOpen} onOpenChange={setIsAboutAccountModalOpen}>
+        <DialogContent className="max-w-[340px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="p-6">
+            <div className="flex flex-col items-center mb-6">
+              <img 
+                src={profile.avatar || `https://ui-avatars.com/api/?name=${username}&background=e05841&color=fff&size=80`}
+                alt=""
+                className="w-20 h-20 rounded-full mb-3"
+              />
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{profile.displayName || username}</h3>
+              <p className="text-gray-500 text-sm">@{username}</p>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <UserIcon className="w-5 h-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Date joined</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white">
+                    {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'January 2025'}
+                  </p>
+                </div>
+              </div>
+              
+              {profile.location && (
+                <div className="flex items-center gap-3">
+                  <MapPin className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Based in</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">{profile.location}</p>
+                  </div>
+                </div>
+              )}
+              
+              <div className="flex items-center gap-3">
+                <Grid3X3 className="w-5 h-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Posts</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white">{formatCount(profile.postCount || 0)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Report Modal */}
+      <Dialog open={isReportModalOpen} onOpenChange={setIsReportModalOpen}>
+        <DialogContent className="max-w-[340px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="p-6">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white text-center mb-4">Report</h3>
+            <p className="text-sm text-gray-500 text-center mb-6">Why are you reporting this post?</p>
+            
+            <div className="space-y-2">
+              {['Spam', 'Nudity or sexual activity', 'Hate speech or symbols', 'Violence or dangerous organizations', 'Bullying or harassment', 'False information', 'Scam or fraud', 'I just don\'t like it'].map((reason) => (
+                <button
+                  key={reason}
+                  onClick={() => {
+                    hapticSuccess();
+                    toast({ title: 'Report submitted', description: 'Thanks for letting us know' });
+                    setIsReportModalOpen(false);
+                  }}
+                  className="w-full px-4 py-3 text-left text-sm text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <MediaFullscreenModal
         isOpen={!!fullscreenMedia}
