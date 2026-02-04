@@ -77,29 +77,23 @@ export default function Profile() {
             </div>
 
           {/* Compact Gamification Stats */}
-          <div className="flex items-center justify-center gap-6 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🏆</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Level</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{level}</p>
-              </div>
+          <div className="flex items-center justify-center gap-3 text-sm text-gray-500 dark:text-gray-400 py-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">{level}</span>
+              <span>Level</span>
             </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-2">
-              <span className="text-lg">⚡</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">XP</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{xp.toLocaleString()}</p>
-              </div>
+            <span className="text-gray-300">|</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">{xp.toLocaleString()}</span>
+              <span>XP</span>
             </div>
-            <div className="w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🔥</span>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Streak</p>
-                <p className="text-base font-bold text-gray-900 dark:text-white">{streak} days</p>
-              </div>
+            <span className="text-gray-300">|</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#e05841]">●</span>
+              <span className="font-semibold text-gray-900 dark:text-white">{streak}</span>
+              <span>Streak</span>
             </div>
           </div>
         </section>
