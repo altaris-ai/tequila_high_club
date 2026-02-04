@@ -694,10 +694,15 @@ export default function UserProfile() {
               {/* Icon buttons row */}
               <div className="flex justify-center gap-6 px-6 pb-4">
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     hapticFeedback('light');
-                    toast({ title: 'Saved!', description: 'Post saved to your collection' });
-                    hapticSuccess();
+                    try {
+                      await apiRequest('POST', `/api/community/posts/${fullscreenPost?.id}/save`);
+                      hapticSuccess();
+                      toast({ title: 'Saved!', description: 'Post saved to your collection' });
+                    } catch (error) {
+                      toast({ title: 'Failed to save', variant: 'destructive' });
+                    }
                     setIsPostActionSheetOpen(false);
                   }}
                   className="flex flex-col items-center gap-1.5"
@@ -852,9 +857,28 @@ export default function UserProfile() {
               {['Spam', 'Nudity or sexual activity', 'Hate speech or symbols', 'Violence or dangerous organizations', 'Bullying or harassment', 'False information', 'Scam or fraud', 'I just don\'t like it'].map((reason) => (
                 <button
                   key={reason}
-                  onClick={() => {
-                    hapticSuccess();
-                    toast({ title: 'Report submitted', description: 'Thanks for letting us know' });
+                  onClick={async () => {
+                    try {
+                      // Map display text to backend reason codes
+                      const reasonMap: Record<string, string> = {
+                        'Spam': 'spam',
+                        'Nudity or sexual activity': 'nudity',
+                        'Hate speech or symbols': 'hate_speech',
+                        'Violence or dangerous organizations': 'violence',
+                        'Bullying or harassment': 'harassment',
+                        'False information': 'misinformation',
+                        'Scam or fraud': 'spam',
+                        'I just don\'t like it': 'other',
+                      };
+                      await apiRequest('POST', `/api/community/posts/${fullscreenPost?.id}/report`, {
+                        reason: reasonMap[reason] || 'other',
+                        description: reason,
+                      });
+                      hapticSuccess();
+                      toast({ title: 'Report submitted', description: 'Thanks for letting us know' });
+                    } catch (error) {
+                      toast({ title: 'Failed to submit report', variant: 'destructive' });
+                    }
                     setIsReportModalOpen(false);
                   }}
                   className="w-full px-4 py-3 text-left text-sm text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"

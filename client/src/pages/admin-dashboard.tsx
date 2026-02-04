@@ -8,7 +8,7 @@ import {
   ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
   Image, Clock, Ticket, Globe, Smartphone, Bell, Shield, FileText,
   Target, Moon, Sun, Command, Keyboard, Sparkles, Film, Play,
-  ThumbsUp, MessageCircle, Share2, Timer, Zap
+  ThumbsUp, MessageCircle, Share2, Timer, Zap, Heart, Bookmark, Flag
 } from "lucide-react";
 import { ActivityFeed } from "@/components/admin/activity-feed";
 import { AnalyticsCharts } from "@/components/admin/analytics-charts";
@@ -827,6 +827,7 @@ export default function AdminDashboard() {
           <NavItem id="affiliates" label="Affiliates" icon={Target} />
           
           <p className="text-xs text-gray-400 uppercase tracking-wider px-4 mt-4 mb-2">Enterprise</p>
+          <NavItem id="behavioral-data" label="Behavioral Data" icon={Activity} />
           <NavItem id="team" label="Team & Roles" icon={Shield} />
           <NavItem id="intelligence" label="Intelligence" icon={Target} />
           <NavItem id="compliance" label="Compliance" icon={FileText} />
@@ -3335,6 +3336,264 @@ export default function AdminDashboard() {
         )}
 
         {/* Team & Roles Section */}
+        {activeTab === "behavioral-data" && (
+          <div className="p-8 space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Behavioral Data Analytics</h2>
+                <p className={`${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>User engagement data for B2B monetization</p>
+              </div>
+              <Button className="bg-[#e05841] hover:bg-[#c04a35]">
+                <Download className="w-4 h-4 mr-2" />
+                Export Data Package
+              </Button>
+            </div>
+            
+            {/* Data Categories Overview */}
+            <div className="grid grid-cols-4 gap-4">
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
+                      <Heart className="w-5 h-5 text-blue-500" />
+                    </div>
+                    <div>
+                      <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>148.2K</p>
+                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Likes</p>
+                    </div>
+                  </div>
+                  <div className="text-xs text-green-500">+23% this month</div>
+                </CardContent>
+              </Card>
+              
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                      <Bookmark className="w-5 h-5 text-purple-500" />
+                    </div>
+                    <div>
+                      <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>42.8K</p>
+                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Saved Posts</p>
+                    </div>
+                  </div>
+                  <div className="text-xs text-green-500">+18% this month</div>
+                </CardContent>
+              </Card>
+              
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+                      <Eye className="w-5 h-5 text-orange-500" />
+                    </div>
+                    <div>
+                      <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>2.4M</p>
+                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Post Impressions</p>
+                    </div>
+                  </div>
+                  <div className="text-xs text-green-500">+34% this month</div>
+                </CardContent>
+              </Card>
+              
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-red-500/20 flex items-center justify-center">
+                      <Flag className="w-5 h-5 text-red-500" />
+                    </div>
+                    <div>
+                      <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>847</p>
+                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Reports Filed</p>
+                    </div>
+                  </div>
+                  <div className="text-xs text-gray-400">Content quality signal</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Data Package Cards */}
+            <div className="grid grid-cols-3 gap-6">
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Wine className="w-5 h-5 text-[#e05841]" />
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Tequila Preferences</CardTitle>
+                  </div>
+                  <CardDescription>User taste profiles & brand affinities</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Users with taste profiles</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>12,847</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Tequila reviews</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>8,234</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Collection items</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>34,521</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Wishlist items</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>21,893</span>
+                  </div>
+                  <Button variant="outline" className="w-full mt-4">
+                    <Download className="w-4 h-4 mr-2" />
+                    Export Dataset
+                  </Button>
+                </CardContent>
+              </Card>
+              
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-5 h-5 text-blue-500" />
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Engagement Metrics</CardTitle>
+                  </div>
+                  <CardDescription>User interaction patterns & behavior</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Avg. session time</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>12m 34s</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Daily active users</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>4,821</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Watch time (videos)</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>1,234hrs</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Scan events</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>15,892</span>
+                  </div>
+                  <Button variant="outline" className="w-full mt-4">
+                    <Download className="w-4 h-4 mr-2" />
+                    Export Dataset
+                  </Button>
+                </CardContent>
+              </Card>
+              
+              <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-green-500" />
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Interest Signals</CardTitle>
+                  </div>
+                  <CardDescription>Negative feedback & dislikes data</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Not interested signals</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>3,421</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Hidden content</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>1,892</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Content reports</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>847</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Unfollows</span>
+                    <span className={`font-medium ${darkMode ? 'text-white' : ''}`}>2,156</span>
+                  </div>
+                  <Button variant="outline" className="w-full mt-4">
+                    <Download className="w-4 h-4 mr-2" />
+                    Export Dataset
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Brand Affinity Table */}
+            <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Brand Affinity Rankings</CardTitle>
+                    <CardDescription>Most engaged tequila brands by user behavior</CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm">
+                    <Download className="w-4 h-4 mr-2" />
+                    Export CSV
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Brand</TableHead>
+                      <TableHead className="text-right">Likes</TableHead>
+                      <TableHead className="text-right">Saves</TableHead>
+                      <TableHead className="text-right">Collections</TableHead>
+                      <TableHead className="text-right">Reviews</TableHead>
+                      <TableHead className="text-right">Scans</TableHead>
+                      <TableHead className="text-right">Affinity Score</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {[
+                      { brand: 'Clase Azul', likes: 4821, saves: 1234, collections: 892, reviews: 234, scans: 1567, score: 98 },
+                      { brand: 'Don Julio', likes: 4234, saves: 1102, collections: 823, reviews: 312, scans: 2134, score: 95 },
+                      { brand: 'Patrón', likes: 3892, saves: 987, collections: 756, reviews: 287, scans: 1823, score: 92 },
+                      { brand: 'Casamigos', likes: 3567, saves: 876, collections: 654, reviews: 198, scans: 1456, score: 88 },
+                      { brand: 'Casa Noble', likes: 2987, saves: 743, collections: 543, reviews: 156, scans: 1234, score: 84 },
+                    ].map((item, i) => (
+                      <TableRow key={i}>
+                        <TableCell className={`font-medium ${darkMode ? 'text-white' : ''}`}>{item.brand}</TableCell>
+                        <TableCell className="text-right">{item.likes.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{item.saves.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{item.collections.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{item.reviews.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{item.scans.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">
+                          <Badge className="bg-green-500/20 text-green-500">{item.score}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* User Segments */}
+            <Card className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+              <CardHeader>
+                <CardTitle className={darkMode ? 'text-white' : ''}>User Segments for B2B Sales</CardTitle>
+                <CardDescription>Pre-built audience segments for tequila brand partnerships</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-4 gap-4">
+                  {[
+                    { name: 'Premium Collectors', count: 2847, description: 'Users with 10+ bottles in collection, prefer Extra Añejo', value: '$15K/mo' },
+                    { name: 'Social Influencers', count: 892, description: 'High engagement, 500+ followers, frequent posters', value: '$8K/mo' },
+                    { name: 'Cocktail Enthusiasts', count: 4521, description: 'Active in recipes, prefer mixing-friendly tequilas', value: '$12K/mo' },
+                    { name: 'Brand Explorers', count: 6234, description: 'High scan rate, try 3+ new brands monthly', value: '$20K/mo' },
+                  ].map((segment, i) => (
+                    <Card key={i} className={`${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                      <CardContent className="p-4">
+                        <h4 className={`font-semibold mb-1 ${darkMode ? 'text-white' : ''}`}>{segment.name}</h4>
+                        <p className={`text-xs mb-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{segment.description}</p>
+                        <div className="flex justify-between items-center">
+                          <span className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>{segment.count.toLocaleString()} users</span>
+                          <Badge className="bg-[#e05841]/20 text-[#e05841]">{segment.value}</Badge>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
         {activeTab === "team" && (
           <TeamManagement />
         )}

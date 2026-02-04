@@ -10,7 +10,7 @@ import { runFullScraper } from "./scripts/scrape-all-brands";
 import { runComprehensiveScraper, scrapeMissingBrands } from "./scripts/comprehensive-scraper";
 import { runDistilleryScraper, updateExistingDistilleries } from "./scripts/distillery-scraper";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
@@ -770,6 +770,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Post comments toggle error:', error);
       res.status(500).json({ message: "Failed to toggle comments" });
+    }
+  });
+
+  // Report a post - tracks behavioral data for analytics
+  app.post("/api/community/posts/:postId/report", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) {
+        return res.status(400).json({ message: "Invalid post ID" });
+      }
+      const { reason, description } = req.body;
+      if (!reason) {
+        return res.status(400).json({ message: "Report reason is required" });
+      }
+      const currentUserId = 1; // Would come from authentication
+      
+      // Get post to find the author
+      const post = await storage.getCommunityPost(postId);
+      if (!post) {
+        return res.status(404).json({ message: "Post not found" });
+      }
+      
+      // Create content report for tracking
+      await db.insert(contentReports).values({
+        reporterId: currentUserId,
+        contentType: 'post',
+        contentId: postId,
+        reportedUserId: post.userId,
+        reason: reason,
+        description: description || null,
+        status: 'pending',
+        priority: 'normal',
+      });
+      
+      // Also log as analytics event for behavioral tracking
+      await db.insert(analyticsEvents).values({
+        userId: currentUserId,
+        eventType: 'report',
+        eventData: { postId, reason, contentType: 'post' },
+      });
+      
+      res.json({ success: true, message: 'Report submitted' });
+    } catch (error) {
+      console.error('Post report error:', error);
+      res.status(500).json({ message: "Failed to submit report" });
     }
   });
 
