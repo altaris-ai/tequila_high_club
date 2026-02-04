@@ -92,7 +92,7 @@ The application is a mobile-first web application with a distinct frontend and b
 - **Discover**: `discover.tsx` - Tequila discovery and search
 - **Scan**: `scan.tsx` - AI bottle scanning with Google Vision
 - **Masterclasses**: `masterclasses.tsx`, `masterclass-player.tsx` - Video education content
-- **Membership**: `membership.tsx` - 4-tier subscription page (Blanco/Reposado/Añejo/Extra Añejo)
+- **Membership**: `membership.tsx` - 4-tier subscription page (Free $0/Premium $9/Pro $29/VIP $99 monthly)
 - **Messages**: `messages.tsx` - Real-time messaging with WebSockets
 - **Admin Dashboard**: `admin-dashboard.tsx` - Full admin panel (3800+ lines)
 - **Events**: `events.tsx`, `event-details.tsx` - Partiful-style event platform

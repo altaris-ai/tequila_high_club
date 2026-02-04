@@ -22,8 +22,8 @@ export default function Membership() {
 
   const plans = [
     {
-      id: "blanco",
-      name: "Blanco",
+      id: "free",
+      name: "Free",
       subtitle: "The Explorer",
       tagline: "Start your tequila journey",
       description: "Perfect for curious beginners discovering the world of tequila",
@@ -47,8 +47,8 @@ export default function Membership() {
       xpMultiplier: "1x"
     },
     {
-      id: "reposado",
-      name: "Reposado",
+      id: "premium",
+      name: "Premium",
       subtitle: "The Enthusiast",
       tagline: "Unlock the full experience",
       description: "For those developing their palate and building their collection",
@@ -59,14 +59,14 @@ export default function Membership() {
       period: billingCycle === "monthly" ? "month" : "year",
       popular: true,
       features: [
-        { text: "Everything in Blanco, plus:", value: null },
+        { text: "Everything in Free, plus:", value: null },
         { text: "Unlimited AI bottle scanning", value: "$300/yr value" },
         { text: "Full masterclass library (47 courses)", value: "$470 value" },
         { text: "Personalized taste profile & recommendations", value: "$120/yr value" },
         { text: "Price drop & restock alerts", value: "$60/yr value" },
         { text: "Advanced collection analytics", value: "$100/yr value" },
         { text: "1.5x XP multiplier", value: null },
-        { text: "Reposado badge", value: null },
+        { text: "Premium badge", value: null },
         { text: "Ad-free experience", value: "$48/yr value" }
       ],
       totalValue: "$1,098",
@@ -76,8 +76,8 @@ export default function Membership() {
       savings: 18
     },
     {
-      id: "anejo",
-      name: "Añejo",
+      id: "pro",
+      name: "Pro",
       subtitle: "The Connoisseur",
       tagline: "For serious enthusiasts",
       description: "Refined palate, exclusive access, real-world perks",
@@ -90,13 +90,13 @@ export default function Membership() {
       spotsLeft: 147,
       totalSpots: 500,
       features: [
-        { text: "Everything in Reposado, plus:", value: null },
+        { text: "Everything in Premium, plus:", value: null },
         { text: "Partner discounts (15-30% off at 20+ brands)", value: "$500+/yr value" },
         { text: "First access to limited releases (24hr head start)", value: "Priceless" },
         { text: "Monthly live virtual tastings with experts", value: "$240/yr value" },
-        { text: "Exclusive Añejo-only community", value: null },
+        { text: "Exclusive Pro-only community", value: null },
         { text: "2x XP multiplier", value: null },
-        { text: "Gold Añejo badge & profile ring", value: null },
+        { text: "Gold Pro badge & profile ring", value: null },
         { text: "Priority support (< 2hr response)", value: null },
         { text: "Early event access + VIP seating", value: "$200/yr value" }
       ],
@@ -107,8 +107,8 @@ export default function Membership() {
       savings: 28
     },
     {
-      id: "extra-anejo",
-      name: "Extra Añejo",
+      id: "vip",
+      name: "VIP",
       subtitle: "The Collector",
       tagline: "The ultimate tequila experience",
       description: "For collectors and industry insiders who want it all",
@@ -121,7 +121,7 @@ export default function Membership() {
       spotsLeft: 23,
       totalSpots: 100,
       features: [
-        { text: "Everything in Añejo, plus:", value: null },
+        { text: "Everything in Pro, plus:", value: null },
         { text: "Personal tequila concierge service", value: "$1,200/yr value" },
         { text: "Private collector groups & networking", value: null },
         { text: "1-on-1 virtual consultations (quarterly)", value: "$400/yr value" },
@@ -144,19 +144,19 @@ export default function Membership() {
   const testimonials = [
     {
       name: "Carlos M.",
-      tier: "Añejo",
+      tier: "Pro",
       quote: "The partner discounts alone paid for my membership in the first month. Saved $180 on a case of Don Julio 1942.",
       avatar: "🇲🇽"
     },
     {
       name: "Sarah K.",
-      tier: "Reposado", 
+      tier: "Premium", 
       quote: "The masterclasses completely changed how I taste tequila. Worth every penny.",
       avatar: "🥃"
     },
     {
       name: "James T.",
-      tier: "Extra Añejo",
+      tier: "VIP",
       quote: "Got invited to a private distillery tour in Jalisco. Experience of a lifetime.",
       avatar: "✈️"
     }
@@ -501,7 +501,7 @@ export default function Membership() {
             </div>
             <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
               <h4 className="font-semibold text-gray-900 dark:text-white text-sm mb-1">Do partner discounts stack?</h4>
-              <p className="text-gray-600 dark:text-gray-400 text-sm">Yes! Añejo and Extra Añejo members can combine brand discounts with sales.</p>
+              <p className="text-gray-600 dark:text-gray-400 text-sm">Yes! Pro and VIP members can combine brand discounts with sales.</p>
             </div>
           </div>
         </section>
