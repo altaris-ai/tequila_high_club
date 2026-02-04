@@ -81,3 +81,46 @@ The application is a mobile-first web application with a distinct frontend and b
 - **GIF Search**: GIPHY API (proxied)
 - **Authentication**: Replit Auth (OIDC for Google, Apple, GitHub)
 - **Geolocation/Places**: Google Places
+
+## Key File Locations
+
+### Frontend Pages (client/src/pages/)
+- **Home**: `home.tsx` - Main app home with featured tequilas, masterclasses, gamification
+- **Club Feed**: `club.tsx` - Instagram-style social feed with For You/Following tabs
+- **Club Profile (Own)**: `club-profile-preview.tsx` - User's own profile with edit capabilities, post actions
+- **User Profile (Others)**: `user-profile.tsx` - Viewing other users' profiles with follow/message/report
+- **Discover**: `discover.tsx` - Tequila discovery and search
+- **Scan**: `scan.tsx` - AI bottle scanning with Google Vision
+- **Masterclasses**: `masterclasses.tsx`, `masterclass-player.tsx` - Video education content
+- **Membership**: `membership.tsx` - 4-tier subscription page (Blanco/Reposado/Añejo/Extra Añejo)
+- **Messages**: `messages.tsx` - Real-time messaging with WebSockets
+- **Admin Dashboard**: `admin-dashboard.tsx` - Full admin panel (3800+ lines)
+- **Events**: `events.tsx`, `event-details.tsx` - Partiful-style event platform
+- **Pitch Deck**: `client/public/pitch-deck.html` - Investor presentation
+
+### Backend (server/)
+- **Main Routes**: `routes.ts` - All API endpoints (5800+ lines)
+- **Storage**: `storage.ts` - Database operations interface
+- **Affiliate System**: `affiliate-routes.ts` - Enterprise affiliate program
+- **Moderation**: `moderation-routes.ts` - Content moderation with OpenAI
+- **Payments**: `stripeService.ts`, `iapService.ts` - Payment processing
+- **WebSocket**: `websocket.ts` - Real-time messaging
+
+### Database Schema (shared/schema.ts)
+- Contains 100+ tables including: users, tequilas, brands, communityPosts, memberships, analyticsEvents, userInteractions, contentReports, etc.
+
+### Admin Dashboard Sections
+Located in `client/src/pages/admin-dashboard.tsx`:
+- Overview, Users, Profiles, Analytics, Payments
+- Algorithm, Feed Analytics, Stories
+- Moderation, Brands, Distilleries, Venues, Events
+- Transactions, Advertising, Affiliates
+- **Behavioral Data** - B2B data monetization dashboard
+- Team & Roles, Intelligence, Compliance, Settings
+
+## Recent Development (Feb 2026)
+- **Pitch Deck**: Updated slogan to "Not For Everyone", larger logos
+- **User Profiles**: Added post type indicators (pin/video/photo), 3-dots menu with Save/QR/Report actions
+- **Behavioral Data Tracking**: Backend endpoints for saves/reports, admin dashboard section for B2B data sales
+- **Brand Colors**: ONLY #e05841 (red), white, black - no yellow/amber/purple
+- **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
