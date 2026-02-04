@@ -900,77 +900,84 @@
     .team-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 32px;
-      flex: 1;
-      max-width: 800px;
+      gap: 20px;
+      flex: 0;
+      max-width: 100%;
       margin: 0 auto;
     }
     
     .team-card {
       background: var(--dark-3);
-      border-radius: 20px;
-      padding: 40px 32px;
-      text-align: center;
+      border-radius: 16px;
+      padding: 20px 24px;
+      text-align: left;
       border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
     }
     
     .team-avatar {
-      width: 100px;
-      height: 100px;
+      width: 70px;
+      height: 70px;
+      min-width: 70px;
       background: linear-gradient(135deg, var(--brand), var(--brand-dark));
       border-radius: 50%;
-      margin: 0 auto 20px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 36px;
+      font-size: 28px;
       font-weight: 700;
     }
     
-    .team-card h4 { font-size: 20px; margin-bottom: 4px; }
+    .team-info {
+      flex: 1;
+    }
+    
+    .team-card h4 { font-size: 18px; margin-bottom: 2px; }
     
     .team-card .role {
       color: var(--gold);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
     }
     
     .team-card .bio {
-      font-size: 14px;
+      font-size: 12px;
       color: var(--text-secondary);
-      line-height: 1.6;
+      line-height: 1.5;
     }
     
     .team-card .prev {
-      margin-top: 16px;
-      padding-top: 16px;
+      margin-top: 10px;
+      padding-top: 10px;
       border-top: 1px solid rgba(255,255,255,0.1);
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
     }
     
     .team-card .prev span { color: var(--text-primary); font-weight: 500; }
     
     .advisors-section {
-      margin-top: 48px;
+      margin-top: 24px;
     }
     
     .advisors-section h3 {
-      margin-bottom: 24px;
-      font-size: 20px;
+      margin-bottom: 16px;
+      font-size: 18px;
     }
     
     .advisors-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      gap: 12px;
     }
     
     .advisor-card {
       background: var(--dark-3);
-      border-radius: 12px;
-      padding: 20px;
+      border-radius: 10px;
+      padding: 14px;
       text-align: center;
     }
     
@@ -1872,19 +1879,23 @@
       <div class="team-grid">
         <div class="team-card">
           <div class="team-avatar">BC</div>
-          <h4>Blake Colman</h4>
-          <div class="role">Founder & CEO</div>
-          <p class="bio">15+ years building and scaling businesses across tequila, hospitality, marketing, tech, real estate and AI.<br><br>Launched and scaled Ignite Tequila (Indonesia) with on-premise distribution across top hospitality venues through direct partnerships.</p>
-          <div class="prev">Previously: <span>Ignite Tequila, Juggernaut Ventures AI & Ours Group</span></div>
+          <div class="team-info">
+            <h4>Blake Colman</h4>
+            <div class="role">Founder & CEO</div>
+            <p class="bio">15+ years building and scaling businesses across tequila, hospitality, marketing, tech, real estate and AI. Launched and scaled Ignite Tequila (Indonesia) with on-premise distribution across top hospitality venues.</p>
+            <div class="prev">Previously: <span>Ignite Tequila, Juggernaut Ventures AI & Ours Group</span></div>
+          </div>
         </div>
         <div class="team-card">
           <div class="team-avatar">VM</div>
-          <h4>Vish Muthuraman</h4>
-          <div class="role">CTO</div>
-          <p class="bio">Almost a decade as a full-stack AI & data engineering leader. Built scalable analytics, automation, and ML systems for modern products focused on reliability, cost-optimization, and growth instrumentation at startup speed. Specialize in neural-network anomaly detection for real-time monitoring.<br><br>Graduated top of his class at University of Illinois Urbana-Champaign.</p>
-          <div class="prev">Previously: <span>Cengage Group</span></div>
+          <div class="team-info">
+            <h4>Vish Muthuraman</h4>
+            <div class="role">CTO</div>
+            <p class="bio">Almost a decade as a full-stack AI & data engineering leader. Built scalable analytics, automation, and ML systems for modern products. Specialize in neural-network anomaly detection. Graduated top of his class at UIUC.</p>
+            <div class="prev">Previously: <span>Cengage Group</span></div>
+          </div>
         </div>
-        </div>
+      </div>
       <div class="advisors-section">
         <h3>Advisory Board</h3>
         <div class="advisors-grid">
