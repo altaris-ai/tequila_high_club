@@ -124,3 +124,4 @@ Located in `client/src/pages/admin-dashboard.tsx`:
 - **Behavioral Data Tracking**: Backend endpoints for saves/reports, admin dashboard section for B2B data sales
 - **Brand Colors**: ONLY #e05841 (red), white, black - no yellow/amber/purple
 - **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
+- **Login Requirement**: DISABLED for demo (lines 237-241) - re-enable before production

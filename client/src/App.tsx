@@ -231,12 +231,13 @@ function AppContent() {
     );
   }
 
+  // TEMPORARILY DISABLED FOR DEMO - Re-enable before going live
   // App mode: Show landing page for non-authenticated users
-  if (!isAuthenticated) {
-    return <LandingPage />;
-  }
+  // if (!isAuthenticated) {
+  //   return <LandingPage />;
+  // }
 
-  // App mode: Show onboarding for new authenticated users
+  // App mode: Show app directly (demo mode - no login required)
   return (
     <>
       <Toaster />
