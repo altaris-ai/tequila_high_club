@@ -7,7 +7,7 @@ export function PlatformDevToggle() {
   if (!isDevMode) return null;
   
   return (
-    <div className="hidden md:flex fixed bottom-4 right-2 z-[100] bg-white/90 backdrop-blur-sm rounded-full shadow-lg border border-gray-200 p-0.5 gap-0.5">
+    <div className="flex fixed bottom-20 right-2 md:bottom-4 z-[100] bg-white/90 backdrop-blur-sm rounded-full shadow-lg border border-gray-200 p-0.5 gap-0.5">
       <button
         onClick={() => setPlatform('web')}
         className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all ${
