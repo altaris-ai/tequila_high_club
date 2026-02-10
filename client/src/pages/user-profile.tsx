@@ -2,7 +2,8 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Heart, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle } from "lucide-react";
+import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle } from "lucide-react";
+import AgaveIcon from "@/components/agave-icon";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useState } from "react";
@@ -437,7 +438,7 @@ export default function UserProfile() {
                   : 'border-transparent text-gray-400'
               }`}
             >
-              <Heart className="w-6 h-6" />
+              <AgaveIcon className="w-6 h-6" />
             </button>
           </div>
         </section>
@@ -506,7 +507,7 @@ export default function UserProfile() {
                     {/* Hover overlay with stats */}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
                       <div className="flex items-center gap-1 text-white">
-                        <Heart className="w-5 h-5 fill-white" />
+                        <AgaveIcon filled className="w-5 h-5" />
                         <span className="font-semibold">{post.likes || 0}</span>
                       </div>
                     </div>
@@ -532,7 +533,7 @@ export default function UserProfile() {
               )}
               {activeTab === 'liked' && (
                 <>
-                  <Heart className="w-16 h-16 mx-auto text-gray-200 mb-4" />
+                  <AgaveIcon className="w-16 h-16 mx-auto text-gray-200 mb-4" />
                   <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">No Liked Posts</h3>
                   <p className="text-gray-500 text-sm">Posts they like will appear here.</p>
                 </>
@@ -649,7 +650,7 @@ export default function UserProfile() {
             {/* Action Bar */}
             <div className="bg-black px-4 py-3">
               <div className="flex items-center gap-4 mb-3">
-                <Heart className="w-7 h-7 text-white" />
+                <AgaveIcon className="w-7 h-7 text-white" />
                 <MessageCircle className="w-7 h-7 text-white" />
                 <Send className="w-7 h-7 text-white" />
                 <div className="flex-1" />

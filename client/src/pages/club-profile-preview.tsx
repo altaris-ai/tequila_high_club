@@ -1,5 +1,6 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Heart, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail, Pin, Archive, EyeOff, MessageSquareOff, Pencil, Move, Users, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail, Pin, Archive, EyeOff, MessageSquareOff, Pencil, Move, Users, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import AgaveIcon from "@/components/agave-icon";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -622,7 +623,7 @@ export default function ClubProfilePreview() {
                   : 'border-transparent text-gray-500'
               }`}
             >
-              <Heart className="w-5 h-5" />
+              <AgaveIcon className="w-5 h-5" />
               <span className="text-[10px] font-medium">Liked</span>
             </button>
           </div>
@@ -678,7 +679,7 @@ export default function ClubProfilePreview() {
                   {/* Hover overlay with stats */}
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
                     <div className="flex items-center gap-1 text-white">
-                      <Heart className="w-5 h-5 fill-white" />
+                      <AgaveIcon filled className="w-5 h-5" />
                       <span className="font-semibold">{post.likes}</span>
                     </div>
                   </div>
@@ -939,7 +940,7 @@ export default function ClubProfilePreview() {
             <div className="bg-white dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800">
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-4">
-                  <Heart className="w-6 h-6 text-gray-900 dark:text-white" />
+                  <AgaveIcon className="w-6 h-6 text-gray-900 dark:text-white" />
                   <MessageCircle className="w-6 h-6 text-gray-900 dark:text-white" />
                   <Share2 className="w-6 h-6 text-gray-900 dark:text-white" />
                 </div>

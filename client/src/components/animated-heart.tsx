@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Heart } from "lucide-react";
+import AgaveIcon from "./agave-icon";
 
 interface AnimatedHeartProps {
   show: boolean;
@@ -23,9 +23,9 @@ export default function AnimatedHeart({ show, onComplete }: AnimatedHeartProps) 
           }}
           onAnimationComplete={onComplete}
         >
-          <Heart 
-            className="w-20 h-20 text-brand-red fill-brand-red drop-shadow-lg" 
-            strokeWidth={1.5}
+          <AgaveIcon 
+            filled
+            className="w-20 h-20 text-brand-red drop-shadow-lg" 
           />
         </motion.div>
       )}

@@ -13,7 +13,8 @@ import { CommentsModal } from "@/components/comments-modal";
 import ShareSheetModal from "@/components/share-sheet-modal";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Heart, MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
+import { MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
+import AgaveIcon from "@/components/agave-icon";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -1014,7 +1015,7 @@ export default function Community() {
                                 animate={likedPosts.has(post.id) ? { scale: [1, 1.3, 1] } : {}}
                                 transition={{ duration: 0.3 }}
                               >
-                                <Heart className={`w-6 h-6 ${likedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                                <AgaveIcon filled={likedPosts.has(post.id)} className="w-6 h-6" />
                               </motion.div>
                             </motion.button>
                             <motion.button 
