@@ -127,6 +127,10 @@ Located in `client/src/pages/admin-dashboard.tsx`:
 - **User Profiles**: Added post type indicators (pin/video/photo), 3-dots menu with Save/QR/Report actions
 - **Behavioral Data Tracking**: Backend endpoints for saves/reports, admin dashboard section for B2B data sales
 - **Brand Colors**: ONLY #e05841 (red), white, black - no yellow/amber/purple
+- **Scraper Cleanup COMPLETE**: Removed 115+ one-time scraper/import/fix scripts
+  - Removed entire `scripts/` directory (65 files: brand importers, image fixers, scrapers)
+  - Removed 43 unused scripts from `server/scripts/` (kept only 6 actively used)
+  - Removed 10 unused utility files from `server/` root (old scanners, matchers, importers)
+  - Remaining in `server/scripts/`: scrape-tequilas.ts, scrape-all-brands.ts, comprehensive-scraper.ts, distillery-scraper.ts (all imported by routes.ts), rewrite-descriptions.ts, seed-stripe-products.ts
 - **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
 - **Login Requirement**: DISABLED for demo (lines 237-241) - re-enable before production
-- **Pending**: Remove/archive 50+ scraper scripts before investor code review
