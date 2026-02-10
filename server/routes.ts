@@ -45,7 +45,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
-  
+
+  // Serve migrated images from object storage
+  app.get("/api/storage/:type/:path(*)", async (req, res) => {
+    try {
+      const { ObjectStorageService } = await import("./replit_integrations/object_storage/objectStorage");
+      const storageService = new ObjectStorageService();
+      const filePath = `${req.params.type}/${req.params.path}`;
+      const file = await storageService.searchPublicObject(filePath);
+      if (!file) {
+        return res.status(404).json({ error: "Image not found" });
+      }
+      await storageService.downloadObject(file, res, 86400);
+    } catch (error) {
+      console.error("Error serving stored image:", error);
+      res.status(500).json({ error: "Failed to serve image" });
+    }
+  });
+
   // Register affiliate program routes
   app.use("/api/affiliate", affiliateRoutes);
   
