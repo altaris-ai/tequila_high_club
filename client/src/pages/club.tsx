@@ -88,7 +88,7 @@ type PostsResponse = {
   hasMore: boolean;
 };
 
-// Instagram-style "Suggested Posts" horizontal scroll component
+// Suggested Posts horizontal scroll component
 const SuggestedPostsSection = ({ 
   posts, 
   onDismiss,
@@ -348,7 +348,7 @@ export default function Community() {
     },
   });
 
-  // Fetch suggested posts for discovery break (Instagram-style)
+  // Fetch suggested posts for discovery break
   const { data: suggestedPosts } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/feed/suggested"],
     queryFn: async () => {
@@ -850,7 +850,7 @@ export default function Community() {
             )}
           </motion.div>
 
-          {/* For You / Following Tabs - Instagram Style */}
+          {/* For You / Following Tabs */}
           <div className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
             <div className="flex">
               <button
@@ -1053,7 +1053,7 @@ export default function Community() {
                           </motion.button>
                         </div>
                         
-                        {/* Instagram-style "Liked by X and Y others" */}
+                        {/* "Liked by X and Y others" */}
                         {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 0 && (
                           <div className="flex items-center gap-2 mb-1">
                             <div className="flex -space-x-2">

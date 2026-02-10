@@ -3520,7 +3520,7 @@ export class DatabaseStorage implements IStorage {
         const postTime = new Date(post.createdAt || 0).getTime();
         const ageHours = (now - postTime) / (1000 * 60 * 60);
         
-        // Engagement score with time decay (Instagram-style)
+        // Engagement score with time decay
         // Formula: (likes*1.5 + comments*2 + shares*3) / (age_hours + 2)^1.3
         const engagementRaw = (post.likes || 0) * 1.5 + (post.comments || 0) * 2;
         const engagementScore = engagementRaw / Math.pow(ageHours + 2, 1.3);

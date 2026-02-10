@@ -21,7 +21,7 @@
 Tequila High Club is a comprehensive mobile-first platform that combines:
 - **Discovery Engine** - Database of 2,500+ brands and 9,000+ tequila products
 - **AI Scanner** - Point camera at any bottle for instant identification
-- **Social Platform** - Instagram-style feed, stories, and messaging
+- **Social Platform** - Community feed, stories, and messaging
 - **Education Hub** - Expert masterclasses and tasting guides
 - **Gamification** - XP rewards, achievements, and leaderboards
 - **Commerce** - Subscription tiers, shot gifting, and venue partnerships

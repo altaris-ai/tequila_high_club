@@ -867,7 +867,7 @@ export default function ClubProfilePreview() {
         onClose={() => setIsCreatePostOpen(false)}
       />
       
-      {/* Instagram-style Fullscreen Post Viewer */}
+      {/* Fullscreen Post Viewer */}
       <AnimatePresence>
         {fullscreenPost && (
           <motion.div
@@ -964,7 +964,7 @@ export default function ClubProfilePreview() {
         )}
       </AnimatePresence>
 
-      {/* Instagram-style Action Sheet */}
+      {/* Action Sheet */}
       <AnimatePresence>
         {isPostActionSheetOpen && fullscreenPost && (
           <>

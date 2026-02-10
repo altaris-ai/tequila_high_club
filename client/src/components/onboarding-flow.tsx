@@ -139,7 +139,7 @@ const slides = [
     gradient: "from-indigo-500 to-violet-500",
     bgEmoji: "👥",
     features: [
-      "Instagram-style stories",
+      "24-hour stories",
       "Post photos & reviews",
       "Direct messaging"
     ]

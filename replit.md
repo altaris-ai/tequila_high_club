@@ -36,8 +36,8 @@ The application is a mobile-first web application with a distinct frontend and b
 - **User Accounts**: Integrates with the membership tier system.
 - **Tequila Catalog**: Extensive database with ratings and metadata.
 - **Masterclasses**: Tier-based educational content.
-- **Club Section**: Instagram-style social features including stories (with music/GIFs), real-time messaging (WebSockets), edge-to-edge post feed with algorithmic sorting, double-tap likes, and activity indicators.
-- **Club Profile**: Instagram-style user profiles with features like story rings, crown badges for Pro users, verified badges, category labels, enhanced gamification stats, collection stats, mutual follower indicators, share functionality, story highlights, achievements showcase, and tabbed content (Posts/Saved/Liked).
+- **Club Section**: Social features including stories (with music/GIFs), real-time messaging (WebSockets), edge-to-edge post feed with algorithmic sorting, double-tap likes, and activity indicators.
+- **Club Profile**: User profiles with story rings, crown badges for Pro users, verified badges, category labels, enhanced gamification stats, collection stats, mutual follower indicators, share functionality, story highlights, achievements showcase, and tabbed content (Posts/Saved/Liked).
 - **Personalization Engine**: An algorithm for content recommendations using "For You" and "Following" tabs, interest scoring, negative feedback, watch time events, post impressions, and onboarding preferences to personalize user feeds.
 - **Content Moderation System**: Comprehensive moderation with AI detection (OpenAI Moderation API), user reporting, banned keyword filters, a 4-level strike system, zero-tolerance policies, an appeals process, and an admin review queue.
 - **Bottle Scanning System**: Uses Google Vision API for OCR and label detection to identify tequila bottles, supported by an advanced matching algorithm and iconic bottle pattern recognition.
@@ -86,7 +86,7 @@ The application is a mobile-first web application with a distinct frontend and b
 
 ### Frontend Pages (client/src/pages/)
 - **Home**: `home.tsx` - Main app home with featured tequilas, masterclasses, gamification
-- **Club Feed**: `club.tsx` - Instagram-style social feed with For You/Following tabs
+- **Club Feed**: `club.tsx` - Social feed with For You/Following tabs
 - **Club Profile (Own)**: `club-profile-preview.tsx` - User's own profile with edit capabilities, post actions
 - **User Profile (Others)**: `user-profile.tsx` - Viewing other users' profiles with follow/message/report
 - **Discover**: `discover.tsx` - Tequila discovery and search
@@ -127,10 +127,14 @@ Located in `client/src/pages/admin-dashboard.tsx`:
 - **User Profiles**: Added post type indicators (pin/video/photo), 3-dots menu with Save/QR/Report actions
 - **Behavioral Data Tracking**: Backend endpoints for saves/reports, admin dashboard section for B2B data sales
 - **Brand Colors**: ONLY #e05841 (red), white, black - no yellow/amber/purple
-- **Scraper Cleanup COMPLETE**: Removed 115+ one-time scraper/import/fix scripts
+- **Scraper Cleanup COMPLETE**: Removed 115+ one-time scraper/import/fix scripts + all AgaveMatchmaker scrapers
   - Removed entire `scripts/` directory (65 files: brand importers, image fixers, scrapers)
   - Removed 43 unused scripts from `server/scripts/` (kept only 6 actively used)
   - Removed 10 unused utility files from `server/` root (old scanners, matchers, importers)
-  - Remaining in `server/scripts/`: scrape-tequilas.ts, scrape-all-brands.ts, comprehensive-scraper.ts, distillery-scraper.ts (all imported by routes.ts), rewrite-descriptions.ts, seed-stripe-products.ts
+  - Removed all 4 AgaveMatchmaker scraper scripts and 9 admin scraper endpoints from routes.ts
+  - Deleted bottle-raiders-sample.html and tequilamatchmaker CSV/XLSX asset files
+  - Removed all "Instagram-style" comments from code, rebranded to original terminology
+  - Zero references to agavematchmaker.com or tequilamatchmaker.com remain in codebase
+  - Remaining in `server/scripts/`: rewrite-descriptions.ts, seed-stripe-products.ts
 - **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
 - **Login Requirement**: DISABLED for demo (lines 237-241) - re-enable before production

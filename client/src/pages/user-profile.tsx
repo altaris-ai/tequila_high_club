@@ -168,7 +168,7 @@ export default function UserProfile() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white dark:bg-gray-900 min-h-screen">
-        {/* Header - Instagram Style */}
+        {/* Profile Header */}
         <header className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-3">
             <button 
@@ -222,7 +222,7 @@ export default function UserProfile() {
           </div>
         </header>
 
-        {/* Profile Section - Instagram Style */}
+        {/* Profile Section */}
         <section className="px-4 pt-4 pb-2">
           {/* Avatar + Stats Row */}
           <div className="flex items-center gap-6 mb-4">

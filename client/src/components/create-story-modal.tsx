@@ -1532,7 +1532,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
 
       {step === 'camera' ? (
         <div className="flex flex-col h-full bg-black">
-          {/* Full-frame camera view - Instagram style */}
+          {/* Full-frame camera view */}
           <div className="flex-1 relative overflow-hidden">
             {/* Live camera feed */}
             <video 
@@ -1581,7 +1581,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
             </div>
 
-            {/* Right side effect buttons - Instagram style */}
+            {/* Right side effect buttons */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col items-end gap-4">
               <button 
                 onClick={() => { setStep('gallery'); hapticFeedback('light'); }}
@@ -1625,7 +1625,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
               </button>
             </div>
 
-            {/* Bottom controls - Instagram style */}
+            {/* Bottom controls */}
             <div className="absolute bottom-0 left-0 right-0 z-10 safe-area-inset-bottom">
               {/* Capture button row */}
               <div className="flex items-center justify-center px-6 pb-10 relative">
@@ -1640,7 +1640,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                   </div>
                 </button>
 
-                {/* Capture button - Instagram style: tap for photo, hold for video */}
+                {/* Capture button: tap for photo, hold for video */}
                 <div className="relative flex items-center justify-center">
                   {/* Progress ring with gradient - only visible when recording */}
                   <svg className="absolute w-[88px] h-[88px] -rotate-90 pointer-events-none" viewBox="0 0 88 88">
@@ -1816,7 +1816,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         </div>
       ) : (
         <div className="flex flex-col h-full relative bg-black">
-          {/* Top left X close button - Instagram style */}
+          {/* Top left X close button */}
           <div className="absolute top-4 left-4 z-30 safe-area-inset-top">
             <button 
               onClick={handleBack}
@@ -1827,7 +1827,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             </button>
           </div>
 
-          {/* Right side vertical toolbar - Instagram style */}
+          {/* Right side vertical toolbar */}
           <div className="absolute top-4 right-4 z-30 safe-area-inset-top">
             <AnimatePresence>
               <motion.div 
@@ -2020,7 +2020,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
             )}
           </div>
 
-          {/* Bottom bar - Instagram style */}
+          {/* Bottom bar */}
           <div className="absolute bottom-0 left-0 right-0 z-20 safe-area-inset-bottom bg-zinc-900">
             {/* Caption input */}
             <div className="px-4 py-3 border-b border-white/10">
