@@ -3,6 +3,11 @@
 ## Overview
 Tequila High Club is a mobile-first web application designed for tequila enthusiasts. It provides a comprehensive database, educational masterclasses, and a community platform to discover, track, and learn about tequila. Key capabilities include bottle scanning, personalized collections, and gamified user engagement. The project aims to become the leading resource in the spirits appreciation app market by offering a rich, authentic, and interactive experience, with a business vision to build a $100B company through fraud-resistant, globally compliant, scalable, and revenue-generating systems with strong network effects.
 
+## Competitive Landscape
+- **Primary Competitor**: AgaveMatchmaker - the current leading platform in the tequila industry, operating for 15+ years with hundreds of thousands of users.
+- **Strategy**: Launch with ALL features fully built and running to be 10x better than AgaveMatchmaker from day one. This is not an MVP approach — it's a full-featured platform launch designed to leapfrog the incumbent. Features are continuously upgraded as user base grows.
+- **Differentiation**: AI bottle scanning, social platform (The Club), shot gifting commerce, gamification, masterclasses, venue partnerships, and affiliate program — none of which AgaveMatchmaker offers at scale.
+
 ## User Preferences
 - **Communication style**: Simple, everyday language
 - **Quality Standard**: ELON MUSK LEVEL - Every feature must achieve 100/100 in coding, architecture, strategy, and vision. No compromises. First principles thinking. Brutal self-assessment. Ship only when perfect.
