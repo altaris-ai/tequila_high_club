@@ -1344,7 +1344,7 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 32px;
       flex: 1;
-      align-items: start;
+      align-items: stretch;
     }
     
     .proceeds-card {
@@ -1354,6 +1354,8 @@
       border: 1px solid rgba(255,255,255,0.08);
       text-align: center;
       position: relative;
+      display: flex;
+      flex-direction: column;
     }
     
     .proceeds-card .proceeds-number {
@@ -1375,6 +1377,10 @@
       line-height: 1.6;
     }
     
+    .proceeds-card p {
+      flex: 1;
+    }
+
     .proceeds-card .proceeds-amount {
       margin-top: 20px;
       font-size: 28px;
