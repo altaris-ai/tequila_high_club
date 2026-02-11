@@ -5557,8 +5557,11 @@ Respond ONLY with valid JSON in this exact format:
       
       const page = await browser.newPage();
       
-      // Set viewport to 16:9 aspect ratio
-      await page.setViewport({ width: 1920, height: 1080 });
+      // Set viewport to match PDF dimensions at 96 DPI (16in x 9in)
+      await page.setViewport({ width: 1536, height: 864 });
+      
+      // Force screen media so we render the on-screen version (not @media print)
+      await page.emulateMediaType('screen');
       
       // Navigate to the pitch deck
       const baseUrl = `http://localhost:5000`;
@@ -5569,6 +5572,43 @@ Respond ONLY with valid JSON in this exact format:
       
       // Wait for content to fully render
       await page.waitForSelector('.slide', { timeout: 10000 });
+      
+      // Show all slides and set them to exact PDF page dimensions
+      await page.addStyleTag({
+        content: `
+          .nav-controls, #print-modal, .slide-number { display: none !important; }
+          .deck-container { max-width: none !important; }
+          .slide {
+            width: 16in !important;
+            height: 9in !important;
+            min-height: 9in !important;
+            max-height: 9in !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+            padding: 0.5in 0.7in !important;
+            display: flex !important;
+            flex-direction: column !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .slide:last-child {
+            page-break-after: avoid !important;
+          }
+          .title-slide {
+            justify-content: center !important;
+          }
+          .ask-slide, .vision-slide {
+            justify-content: center !important;
+          }
+        `
+      });
+      
+      // Make all slides visible (the deck JS only shows one at a time)
+      await page.evaluate(() => {
+        document.querySelectorAll('.slide').forEach((s) => {
+          (s as HTMLElement).style.display = 'flex';
+        });
+      });
       
       // Generate PDF with 16:9 dimensions
       const pdfBuffer = await page.pdf({
