@@ -1238,6 +1238,170 @@
       text-decoration: none;
     }
     
+    /* ===== BEFORE/AFTER SLIDE ===== */
+    .before-after-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 40px;
+      flex: 1;
+      align-items: center;
+    }
+    
+    .before-column, .after-column {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 36px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    .before-column { border-top: 3px solid rgba(255,255,255,0.2); }
+    .after-column { border-top: 3px solid var(--brand); }
+    
+    .before-column h3, .after-column h3 {
+      font-size: 22px;
+      margin-bottom: 24px;
+    }
+    
+    .before-column h3 { color: var(--text-muted); }
+    .after-column h3 { color: var(--brand); }
+    
+    .pain-item, .gain-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 15px;
+    }
+    
+    .pain-item:last-child, .gain-item:last-child { border-bottom: none; }
+    
+    .pain-item .pain-icon {
+      width: 32px;
+      height: 32px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+    
+    .gain-item .gain-icon {
+      width: 32px;
+      height: 32px;
+      background: rgba(224, 88, 65, 0.15);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    
+    .gain-item .gain-icon svg {
+      width: 16px;
+      height: 16px;
+      color: var(--brand);
+    }
+    
+    .pain-item .detail {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    
+    .gain-item .detail {
+      color: var(--text-secondary);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    
+    .arrow-divider {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .arrow-divider svg {
+      width: 48px;
+      height: 48px;
+      color: var(--brand);
+    }
+    
+    .arrow-divider span {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--brand);
+    }
+
+    /* ===== USE OF PROCEEDS SLIDE ===== */
+    .proceeds-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 32px;
+      flex: 1;
+      align-items: start;
+    }
+    
+    .proceeds-card {
+      background: var(--dark-3);
+      border-radius: 20px;
+      padding: 40px 32px;
+      border: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+      position: relative;
+    }
+    
+    .proceeds-card .proceeds-number {
+      font-size: 64px;
+      font-weight: 800;
+      color: var(--brand);
+      line-height: 1;
+      margin-bottom: 16px;
+    }
+    
+    .proceeds-card h4 {
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+    
+    .proceeds-card p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    
+    .proceeds-card .proceeds-amount {
+      margin-top: 20px;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+    
+    .proceeds-card .proceeds-percent {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    @media print {
+      .before-after-grid { grid-template-columns: 1fr auto 1fr !important; gap: 20px !important; }
+      .before-column, .after-column { padding: 20px !important; }
+      .proceeds-grid { gap: 16px !important; }
+      .proceeds-card { padding: 24px 20px !important; }
+    }
+
+    @media (max-width: 1024px) {
+      .before-after-grid { grid-template-columns: 1fr; gap: 24px; }
+      .arrow-divider { flex-direction: row; }
+      .arrow-divider svg { transform: rotate(90deg); }
+      .proceeds-grid { grid-template-columns: 1fr; }
+    }
+
     /* ===== CONTROLS ===== */
     .nav-controls {
       position: fixed;
@@ -1322,7 +1486,7 @@
     
     <!-- SLIDE 2: Executive Summary -->
     <div class="slide">
-      <span class="slide-number">02 / 12</span>
+      <span class="slide-number">02 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -1354,7 +1518,7 @@
     
     <!-- SLIDE 3: Problem -->
     <div class="slide">
-      <span class="slide-number">03 / 12</span>
+      <span class="slide-number">03 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
@@ -1411,9 +1575,88 @@
       </div>
     </div>
     
-    <!-- SLIDE 4: Solution -->
+    <!-- SLIDE 4: Before / After (Stan-inspired) -->
     <div class="slide">
-      <span class="slide-number">04 / 12</span>
+      <span class="slide-number">04 / 15</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+        </div>
+        <h2>The Tequila Experience Today</h2>
+      </div>
+      <div class="before-after-grid">
+        <div class="before-column">
+          <h3>Before Tequila High Club</h3>
+          <div class="pain-item">
+            <div class="pain-icon">?</div>
+            <div>
+              <div>Search Google, Reddit, scattered blogs</div>
+              <div class="detail">No single source of truth for tequila knowledge</div>
+            </div>
+          </div>
+          <div class="pain-item">
+            <div class="pain-icon">$</div>
+            <div>
+              <div>No way to verify quality before buying</div>
+              <div class="detail">$50-$300 bottles purchased blind</div>
+            </div>
+          </div>
+          <div class="pain-item">
+            <div class="pain-icon">0</div>
+            <div>
+              <div>Zero dedicated community</div>
+              <div class="detail">Enthusiasts isolated across generic social media</div>
+            </div>
+          </div>
+          <div class="pain-item">
+            <div class="pain-icon">X</div>
+            <div>
+              <div>Brands can't reach consumers directly</div>
+              <div class="detail">2,500+ brands with no D2C engagement channel</div>
+            </div>
+          </div>
+        </div>
+        <div class="arrow-divider">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          <span>THC</span>
+        </div>
+        <div class="after-column">
+          <h3>With Tequila High Club</h3>
+          <div class="gain-item">
+            <div class="gain-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+            <div>
+              <div>9,000+ tequilas in one searchable database</div>
+              <div class="detail">Ratings, NOM data, production methods, pricing</div>
+            </div>
+          </div>
+          <div class="gain-item">
+            <div class="gain-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+            <div>
+              <div>AI scan any bottle, get instant details</div>
+              <div class="detail">Google Vision-powered with 94% accuracy</div>
+            </div>
+          </div>
+          <div class="gain-item">
+            <div class="gain-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+            <div>
+              <div>Dedicated social community ("The Club")</div>
+              <div class="detail">Stories, posts, messaging, events — all tequila</div>
+            </div>
+          </div>
+          <div class="gain-item">
+            <div class="gain-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+            <div>
+              <div>Brands connect directly with enthusiasts</div>
+              <div class="detail">Advertising, analytics, and consumer insights</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 5: Solution -->
+    <div class="slide">
+      <span class="slide-number">05 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
@@ -1430,7 +1673,7 @@
             </div>
             <div class="solution-feature">
               <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
-              <span>Instagram-style social platform built for spirits enthusiasts</span>
+              <span>Built-in social platform with stories, posts, and real-time messaging</span>
             </div>
             <div class="solution-feature">
               <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
@@ -1467,9 +1710,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 5: Product -->
+    <!-- SLIDE 6: Product -->
     <div class="slide">
-      <span class="slide-number">05 / 12</span>
+      <span class="slide-number">06 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
@@ -1498,7 +1741,7 @@
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           </div>
           <h4>The Club</h4>
-          <p>Instagram-style social platform with stories, posts, real-time messaging, and activity feeds.</p>
+          <p>Full social platform with 24-hour stories, posts, real-time messaging, and activity feeds.</p>
           <span class="badge">Social</span>
         </div>
         <div class="product-card">
@@ -1528,9 +1771,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 6: Traction -->
+    <!-- SLIDE 7: Traction -->
     <div class="slide">
-      <span class="slide-number">06 / 12</span>
+      <span class="slide-number">07 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -1596,9 +1839,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 7: Market -->
+    <!-- SLIDE 8: Market -->
     <div class="slide">
-      <span class="slide-number">07 / 12</span>
+      <span class="slide-number">08 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1641,9 +1884,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 8: Business Model -->
+    <!-- SLIDE 9: Business Model -->
     <div class="slide">
-      <span class="slide-number">08 / 12</span>
+      <span class="slide-number">09 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1709,9 +1952,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 9: Financials -->
+    <!-- SLIDE 10: Financials -->
     <div class="slide">
-      <span class="slide-number">09 / 12</span>
+      <span class="slide-number">10 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
@@ -1796,9 +2039,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 10: Competition -->
+    <!-- SLIDE 11: Competition -->
     <div class="slide">
-      <span class="slide-number">10 / 12</span>
+      <span class="slide-number">11 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -1877,9 +2120,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 11: Team -->
+    <!-- SLIDE 12: Team & Founder-Market Fit -->
     <div class="slide">
-      <span class="slide-number">11 / 12</span>
+      <span class="slide-number">12 / 15</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -1892,8 +2135,8 @@
           <div class="team-info">
             <h4>Blake Colman</h4>
             <div class="role">Founder & CEO</div>
-            <p class="bio">15+ years building and scaling businesses across tequila, hospitality, marketing, tech, real estate and AI. Launched and scaled Ignite Tequila (Indonesia) with on-premise distribution across top hospitality venues.</p>
-            <div class="prev">Previously: <span>Ignite Tequila, Juggernaut Ventures AI & Ours Group</span></div>
+            <p class="bio">15+ years building and scaling businesses across tequila, hospitality, marketing, tech, real estate and AI. Launched and scaled Ignite Tequila (Indonesia) with on-premise distribution across top hospitality venues. <strong style="color: var(--brand);">I am my own customer</strong> — built this because no platform served the tequila community I'm part of.</p>
+            <div class="prev">Previously: <span>Ignite Tequila, Savaya Group, Juggernaut Ventures AI & Ours Group</span></div>
           </div>
         </div>
         <div class="team-card">
@@ -1915,9 +2158,9 @@
             <div class="credential">#1 Tequila Bar in Australia</div>
           </div>
           <div class="advisor-card">
-            <div class="name">Richard Colins</div>
-            <div class="title">CEO, DSP Indonesia</div>
-            <div class="credential">2nd Largest Global Seller of Clase Azul</div>
+            <div class="name">TBD</div>
+            <div class="title">Industry Expert</div>
+            <div class="credential">To Be Announced</div>
           </div>
           <div class="advisor-card">
             <div class="name">Jayden Healey</div>
@@ -1943,9 +2186,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 12: The Ask -->
+    <!-- SLIDE 13: The Ask -->
     <div class="slide ask-slide">
-      <span class="slide-number">12 / 12</span>
+      <span class="slide-number">13 / 15</span>
       <div class="ask-headline">Seed Round</div>
       <div class="ask-amount brand-gradient">$2M</div>
       <div class="ask-terms">
@@ -1968,15 +2211,51 @@
       </div>
     </div>
     
-    <!-- SLIDE 13: Vision -->
+    <!-- SLIDE 14: Use of Proceeds (Stan-inspired) -->
+    <div class="slide">
+      <span class="slide-number">14 / 15</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        </div>
+        <h2>Use of Proceeds</h2>
+      </div>
+      <div class="proceeds-grid">
+        <div class="proceeds-card">
+          <div class="proceeds-number">01</div>
+          <h4>Build a World-Class Team</h4>
+          <p>Hire key engineering, design, and growth talent. Build the founding team that scales to 100M users.</p>
+          <div class="proceeds-amount">$900K</div>
+          <div class="proceeds-percent">45% of funds</div>
+        </div>
+        <div class="proceeds-card">
+          <div class="proceeds-number">02</div>
+          <h4>Establish the Brand</h4>
+          <p>Launch marketing, influencer partnerships, and community-driven distribution. Own "the tequila app" category.</p>
+          <div class="proceeds-amount">$700K</div>
+          <div class="proceeds-percent">35% of funds</div>
+        </div>
+        <div class="proceeds-card">
+          <div class="proceeds-number">03</div>
+          <h4>Scale Infrastructure</h4>
+          <p>App Store launch, venue network expansion, brand partnerships, and API infrastructure for B2B data products.</p>
+          <div class="proceeds-amount">$400K</div>
+          <div class="proceeds-percent">20% of funds</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 15: Vision & Mission -->
     <div class="slide vision-slide">
       <div class="vision-logo">
         <img src="/thc-logo.png" alt="Tequila High Club">
       </div>
       <h2>Our Vision</h2>
-      <p class="vision-statement">
+      <p style="font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: var(--brand); font-weight: 700; margin-bottom: 16px;">Our Mission</p>
+      <p class="vision-statement" style="margin-bottom: 32px;">
         To become the <em>definitive global platform</em> for tequila culture — where every enthusiast discovers, learns, and connects over the world's most exciting spirit.
       </p>
+      <p style="font-size: 18px; color: var(--text-muted); max-width: 700px; line-height: 1.6; margin-bottom: 48px;">Empower the tequila community to discover, collect, and share the spirit they love — while giving brands the tools to reach their most passionate consumers directly.</p>
       <div class="roadmap">
         <div class="roadmap-item">
           <div class="year">2026</div>
