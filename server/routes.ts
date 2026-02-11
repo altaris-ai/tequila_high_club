@@ -5570,37 +5570,6 @@ Respond ONLY with valid JSON in this exact format:
       // Wait for content to fully render
       await page.waitForSelector('.slide', { timeout: 10000 });
       
-      // Use JavaScript to auto-scale any slide whose content overflows
-      await page.evaluate(() => {
-        const slides = document.querySelectorAll('.slide');
-        slides.forEach((slide) => {
-          const el = slide as HTMLElement;
-          const slideHeight = 9 * 96; // 9 inches * 96 DPI = 864px
-          const paddingV = 0.4 * 96 * 2; // top + bottom padding
-          const availableHeight = slideHeight - paddingV;
-          
-          // Create a wrapper div around all children
-          const wrapper = document.createElement('div');
-          wrapper.style.width = '100%';
-          wrapper.style.transformOrigin = 'top left';
-          
-          // Move all children into wrapper
-          while (el.firstChild) {
-            wrapper.appendChild(el.firstChild);
-          }
-          el.appendChild(wrapper);
-          
-          // Measure content height
-          const contentHeight = wrapper.scrollHeight;
-          
-          if (contentHeight > availableHeight) {
-            const scale = availableHeight / contentHeight;
-            wrapper.style.transform = `scale(${scale})`;
-            wrapper.style.width = `${100 / scale}%`;
-          }
-        });
-      });
-      
       // Generate PDF with 16:9 dimensions
       const pdfBuffer = await page.pdf({
         width: '16in',
