@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Grid3X3, Bookmark, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail, Pin, Archive, EyeOff, MessageSquareOff, Pencil, Move, Users, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Grid3X3, Bookmark, Wine, MapPin, MoreHorizontal, Edit2, Trash2, X, Check, Plus, Play, Image as ImageIcon, Link as LinkIcon, BadgeCheck, Crown, Share2, QrCode, MessageCircle, UserPlus, Mail, Pin, Archive, EyeOff, MessageSquareOff, Pencil, Move, Users, Volume2, VolumeX, ChevronLeft, ChevronRight, Gift } from "lucide-react";
 import AgaveIcon from "@/components/agave-icon";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -519,6 +519,22 @@ export default function ClubProfilePreview() {
               <span><strong>{tequilaStats.favorites}</strong> favorites</span>
             </div>
           </div>
+
+          {/* My Shots - Shot Gifting Dashboard */}
+          {isOwnProfile && (
+            <Link href="/my-shots">
+              <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800 rounded-xl p-3 mb-4 cursor-pointer active:bg-gray-100 dark:active:bg-gray-700 transition-colors">
+                <div className="flex items-center gap-2">
+                  <Gift className="w-4 h-4 text-[#e05841]" />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">My Shots</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-500">Send & receive shots</span>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </div>
+              </div>
+            </Link>
+          )}
 
           {/* Mutual Followers (for other profiles) */}
           {!isOwnProfile && mutualFollowers.length > 0 && (

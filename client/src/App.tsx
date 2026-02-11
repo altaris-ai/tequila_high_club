@@ -62,6 +62,7 @@ import Contact from "@/pages/contact";
 import Podcast from "@/pages/podcast";
 import AdminDashboard from "@/pages/admin-dashboard";
 import ShotVoucher from "@/pages/shot-voucher";
+import MyShots from "@/pages/my-shots";
 import ClubProfilePreview from "@/pages/club-profile-preview";
 import Explore from "@/pages/explore";
 import Notifications from "@/pages/notifications";
@@ -101,6 +102,7 @@ function Router() {
       <Route path="/advertiser/new-campaign" component={NewCampaign} />
       <Route path="/advertiser/campaigns/:id" component={CampaignDetail} />
       <Route path="/send-shot" component={SendShot} />
+      <Route path="/my-shots" component={MyShots} />
       <Route path="/venue-dashboard" component={VenueDashboard} />
       <Route path="/get-the-app" component={WhyGetApp} />
       <Route path="/why-get-app" component={WhyGetApp} />

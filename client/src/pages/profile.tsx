@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings, Calendar, Award, Star, Lock } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings, Calendar, Award, Star, Lock, Gift } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
@@ -209,6 +209,18 @@ export default function Profile() {
                   <Target className="w-5 h-5 text-brand-red" />
                 </div>
                 <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">XP Rewards</span>
+                <ChevronRight className="w-5 h-5 text-gray-400" />
+              </motion.button>
+            </Link>
+            <Link href="/my-shots">
+              <motion.button 
+                className="w-full flex items-center space-x-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
+                whileTap={{ scale: 0.98 }}
+              >
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+                  <Gift className="w-5 h-5 text-brand-red" />
+                </div>
+                <span className="flex-1 text-left font-medium text-gray-900 dark:text-white">My Shots</span>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
               </motion.button>
             </Link>

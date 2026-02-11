@@ -13,7 +13,7 @@ interface PlatformContextType {
 const PlatformContext = createContext<PlatformContextType | null>(null);
 
 const WEB_ONLY_ROUTES = ['/', '/discover', '/masterclasses', '/club-news', '/about', '/contact', '/podcast'];
-const APP_ONLY_ROUTES = ['/scan', '/club', '/messages', '/send-shot', '/collections', '/profile', '/settings', '/achievements', '/nom'];
+const APP_ONLY_ROUTES = ['/scan', '/club', '/messages', '/send-shot', '/my-shots', '/collections', '/profile', '/settings', '/achievements', '/nom'];
 
 export function getWebAllowedRoutes() {
   return WEB_ONLY_ROUTES;
@@ -31,6 +31,8 @@ export function isRouteAllowedOnWeb(path: string): boolean {
   if (path.startsWith('/brand/')) return true;
   if (path.startsWith('/club-news/')) return true;
   if (path.startsWith('/shot-voucher/')) return true;
+  if (path === '/my-shots') return true;
+  if (path === '/profile') return true;
   return false;
 }
 
