@@ -36,7 +36,7 @@ export default function ShotVoucher() {
   const [redeemed, setRedeemed] = useState(false);
 
   const { data: shot, isLoading, error } = useQuery<ShotGift>({
-    queryKey: ["/api/shots/redeem", code],
+    queryKey: [`/api/shots/redeem/${code}`],
     enabled: !!code,
   });
 

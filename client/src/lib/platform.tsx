@@ -30,6 +30,7 @@ export function isRouteAllowedOnWeb(path: string): boolean {
   if (path.startsWith('/tequila/')) return true;
   if (path.startsWith('/brand/')) return true;
   if (path.startsWith('/club-news/')) return true;
+  if (path.startsWith('/shot-voucher/')) return true;
   return false;
 }
 
