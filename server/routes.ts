@@ -5664,7 +5664,7 @@ Respond ONLY with valid JSON in this exact format:
             max-height: 9in !important;
             overflow: hidden !important;
             box-sizing: border-box !important;
-            padding: 0.5in 0.7in !important;
+            padding: 0.4in 0.6in !important;
             display: flex !important;
             flex-direction: column !important;
             page-break-after: always !important;
@@ -5675,6 +5675,53 @@ Respond ONLY with valid JSON in this exact format:
           }
           .cover-slide {
             justify-content: center !important;
+          }
+          .cta-slide {
+            justify-content: center !important;
+            align-items: center !important;
+          }
+          .phone-mockups {
+            gap: 20px !important;
+            margin: 16px 0 !important;
+            flex-wrap: nowrap !important;
+          }
+          .phone-frame {
+            width: 160px !important;
+            height: 320px !important;
+          }
+          .flow-steps {
+            gap: 12px !important;
+          }
+          .flow-step p {
+            font-size: 11px !important;
+          }
+          .flow-step h4 {
+            font-size: 13px !important;
+          }
+          .slide-h2 {
+            font-size: 28px !important;
+          }
+          .slide-sub {
+            font-size: 14px !important;
+            margin-bottom: 16px !important;
+          }
+          .benefits-grid {
+            gap: 16px !important;
+          }
+          .benefit-card {
+            padding: 16px !important;
+          }
+          .benefit-card h3 {
+            font-size: 16px !important;
+          }
+          .benefit-card p, .benefit-card li {
+            font-size: 12px !important;
+          }
+          .revenue-split {
+            gap: 12px !important;
+          }
+          .tiers-row {
+            gap: 12px !important;
           }
         `
       });
