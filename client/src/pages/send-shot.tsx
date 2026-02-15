@@ -227,11 +227,16 @@ export default function SendShot() {
     if (selectedCity && selectedCity !== "all" && cityCoordinates[selectedCity]) {
       return cityCoordinates[selectedCity];
     }
+    if (venuesWithCoords.length > 0) {
+      const avgLat = venuesWithCoords.reduce((sum, v) => sum + v.coords.lat, 0) / venuesWithCoords.length;
+      const avgLng = venuesWithCoords.reduce((sum, v) => sum + v.coords.lng, 0) / venuesWithCoords.length;
+      return { lat: avgLat, lng: avgLng };
+    }
     if (userLocation) {
       return userLocation;
     }
     return { lat: 40.7128, lng: -74.0060 };
-  }, [selectedCity, userLocation]);
+  }, [selectedCity, venuesWithCoords, userLocation]);
 
   const mapZoom = useMemo(() => {
     if (selectedCity && selectedCity !== "all") return 13;
