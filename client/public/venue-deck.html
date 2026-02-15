@@ -597,43 +597,12 @@
       margin-top: 12px;
     }
 
-    /* ── DOWNLOAD BUTTON ── */
-    .download-btn {
-      position: fixed;
-      top: 32px;
-      right: 32px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 24px;
-      background: var(--brand);
-      color: white;
-      border: none;
-      border-radius: 100px;
-      font-family: 'Inter', sans-serif;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      z-index: 100;
-      transition: all 0.2s;
-      box-shadow: 0 4px 16px rgba(224,88,65,0.4);
-    }
-
-    .download-btn:hover {
-      background: var(--brand-dark);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(224,88,65,0.5);
-    }
-
-    .download-btn svg {
-      width: 18px;
-      height: 18px;
-    }
+    
 
     @media (max-width: 768px) {
       .phone-mockups { flex-direction: column; align-items: center; gap: 20px; }
       .phone-frame { width: 180px; height: 360px; }
-      .download-btn { top: 16px; right: 16px; padding: 10px 18px; font-size: 13px; }
+      .nav-controls { bottom: 16px; right: 16px; flex-wrap: wrap; justify-content: flex-end; }
     }
 
     /* ── NAVIGATION ── */
@@ -647,27 +616,44 @@
     }
 
     .nav-btn {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: var(--dark-3);
-      border: 1px solid rgba(255,255,255,0.1);
+      height: 44px;
+      border-radius: 24px;
+      background: var(--brand);
+      border: none;
       color: white;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       transition: all 0.2s;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0 20px;
+      box-shadow: 0 4px 16px rgba(224,88,65,0.4);
     }
 
     .nav-btn:hover {
-      background: var(--brand);
-      border-color: var(--brand);
+      background: var(--brand-dark);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(224,88,65,0.5);
+    }
+
+    .nav-btn.secondary {
+      background: var(--dark-3);
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: none;
+    }
+
+    .nav-btn.secondary:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.3);
+      box-shadow: none;
     }
 
     .nav-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 16px;
+      height: 16px;
     }
 
     /* ── PRINT/PDF ── */
@@ -741,10 +727,7 @@
   </style>
 </head>
 <body>
-  <button class="download-btn" onclick="window.print()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-    Download PDF
-  </button>
+  
 
   <div class="deck-container">
 
@@ -1042,17 +1025,44 @@
 
   </div>
 
-  <!-- Navigation -->
   <div class="nav-controls">
-    <button class="nav-btn" onclick="scrollPrev()" title="Previous">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <button class="nav-btn" onclick="scrollNext()" title="Next">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-    </button>
+    <a href="/api/venue-deck/download" class="nav-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; width: auto; border-radius: 24px; padding: 0 20px; font-size: 14px; font-weight: 600;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+      Download PDF
+    </a>
+    <button class="nav-btn secondary" onclick="showPrintInstructions()" style="width: auto; border-radius: 24px; padding: 0 20px; font-size: 14px; font-weight: 600;">Print Options</button>
+    <button class="nav-btn secondary" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" style="width: auto; border-radius: 24px; padding: 0 20px; font-size: 14px; font-weight: 600;">Back to Top</button>
+  </div>
+
+  <div id="print-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 520px; text-align: center; border: 1px solid rgba(255,255,255,0.1);">
+      <h3 style="color: white; margin-bottom: 16px; font-size: 24px;">Export to PDF</h3>
+      <p style="color: rgba(255,255,255,0.7); margin-bottom: 24px; line-height: 1.6;">
+        For a perfect presentation PDF:
+      </p>
+      <ol style="text-align: left; color: rgba(255,255,255,0.8); margin-bottom: 24px; padding-left: 20px; line-height: 2;">
+        <li>Click <strong style="color: #e05841;">Print</strong> below</li>
+        <li>Set Destination to <strong style="color: #e05841;">"Save as PDF"</strong></li>
+        <li>Click <strong style="color: #e05841;">More settings</strong></li>
+        <li>Margins: <strong style="color: #e05841;">None</strong> or <strong style="color: #e05841;">Minimum</strong></li>
+        <li>Enable <strong style="color: #e05841;">"Background graphics"</strong></li>
+        <li>Click <strong style="color: #e05841;">Save</strong></li>
+      </ol>
+      <div style="display: flex; gap: 12px; justify-content: center;">
+        <button onclick="closePrintModal()" style="padding: 12px 24px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; cursor: pointer; font-size: 14px;">Cancel</button>
+        <button onclick="closePrintModal(); window.print();" style="padding: 12px 24px; background: #e05841; border: none; color: white; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;">Print</button>
+      </div>
+    </div>
   </div>
 
   <script>
+    function showPrintInstructions() {
+      document.getElementById('print-modal').style.display = 'flex';
+    }
+    function closePrintModal() {
+      document.getElementById('print-modal').style.display = 'none';
+    }
+
     const slides = document.querySelectorAll('.slide');
     let currentSlide = 0;
 

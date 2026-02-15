@@ -5632,6 +5632,79 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  app.get("/api/venue-deck/download", async (req, res) => {
+    try {
+      const puppeteer = await import("puppeteer");
+      const browser = await puppeteer.default.launch({
+        headless: true,
+        executablePath: '/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium',
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+      });
+      
+      const page = await browser.newPage();
+      await page.setViewport({ width: 1536, height: 864 });
+      await page.emulateMediaType('screen');
+      
+      const baseUrl = `http://localhost:5000`;
+      await page.goto(`${baseUrl}/venue-deck.html`, { 
+        waitUntil: 'networkidle0',
+        timeout: 60000 
+      });
+      
+      await page.waitForSelector('.slide', { timeout: 10000 });
+      
+      await page.addStyleTag({
+        content: `
+          .nav-controls, #print-modal, .download-btn { display: none !important; }
+          .deck-container { max-width: none !important; }
+          .slide {
+            width: 16in !important;
+            height: 9in !important;
+            min-height: 9in !important;
+            max-height: 9in !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+            padding: 0.5in 0.7in !important;
+            display: flex !important;
+            flex-direction: column !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .slide:last-child {
+            page-break-after: avoid !important;
+          }
+          .cover-slide {
+            justify-content: center !important;
+          }
+        `
+      });
+      
+      await page.evaluate(() => {
+        document.querySelectorAll('.slide').forEach((s) => {
+          (s as HTMLElement).style.display = 'flex';
+        });
+      });
+      
+      const pdfBuffer = await page.pdf({
+        width: '16in',
+        height: '9in',
+        printBackground: true,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 }
+      });
+      
+      await browser.close();
+      
+      const buffer = Buffer.from(pdfBuffer);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', buffer.length);
+      res.setHeader('Content-Disposition', 'attachment; filename="Tequila-High-Club-Venue-Partnership-Deck.pdf"');
+      res.end(buffer);
+    } catch (error) {
+      console.error("Error generating venue deck PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
   app.get("/api/execution-blueprint/download", async (req, res) => {
     try {
       const puppeteer = await import("puppeteer");
