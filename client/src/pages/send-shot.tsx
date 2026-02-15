@@ -492,7 +492,7 @@ export default function SendShot() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#e05841]" />
-              {hasLocationFilter ? "Partner Venues" : hasCountryFilter ? "Partner Venues" : "Featured Venues"}
+              Partner Venues
             </h2>
             <Badge variant="secondary" className="bg-[#e05841]/10 text-[#e05841]">
               {hasCountryFilter ? `${filteredVenues.length} available` : "Global"}
@@ -511,7 +511,12 @@ export default function SendShot() {
             </div>
           ) : (
             <div className="space-y-2">
-              {(hasCountryFilter ? filteredVenues : filteredVenues.filter(v => v.isFeatured)).map((venue) => (
+              {(hasCountryFilter ? filteredVenues : (() => {
+                const globalFeaturedOrder = ["Finns Beach Club", "Tabu", "Ulu Cliffhouse", "Agave", "El Burro"];
+                return globalFeaturedOrder
+                  .map(name => filteredVenues.find(v => v.name === name))
+                  .filter(Boolean) as typeof filteredVenues;
+              })()).map((venue) => (
                 <motion.div
                   key={venue.id}
                   whileTap={{ scale: 0.98 }}
