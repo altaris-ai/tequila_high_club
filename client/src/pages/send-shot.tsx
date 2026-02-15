@@ -166,7 +166,17 @@ export default function SendShot() {
   const [showSendPanel, setShowSendPanel] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [geoLoading, setGeoLoading] = useState(true);
+  const [carouselIndex, setCarouselIndex] = useState(0);
+  const touchStartX = useRef(0);
   const { toast } = useToast();
+
+  const featuredCarousel = [
+    { name: "Finns Beach Club", city: "Bali, Indonesia", image: "/featured-venue-1.png" },
+    { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
+    { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: "/featured-venue-3.png" },
+    { name: "Agave", city: "Tokyo, Japan", image: "/featured-venue-4.png" },
+    { name: "La Cantina Premium", city: "Los Angeles, USA", image: "/featured-venue-5.png" },
+  ];
 
   useEffect(() => {
     if (navigator.geolocation) {
@@ -209,11 +219,20 @@ export default function SendShot() {
     return Array.from(citySet).sort();
   }, [activeVenues, selectedCountry]);
 
+  const hasCountryFilter = selectedCountry && selectedCountry !== "all";
+  const hasCityFilter = selectedCity && selectedCity !== "all";
+  const hasLocationFilter = hasCountryFilter && hasCityFilter;
+
   const filteredVenues = useMemo(() => {
-    return activeVenues.filter(v => {
+    const filtered = activeVenues.filter(v => {
       if (selectedCountry && selectedCountry !== "all" && v.country !== selectedCountry) return false;
       if (selectedCity && selectedCity !== "all" && v.city !== selectedCity) return false;
       return true;
+    });
+    return filtered.sort((a, b) => {
+      if (a.isFeatured && !b.isFeatured) return -1;
+      if (!a.isFeatured && b.isFeatured) return 1;
+      return a.name.localeCompare(b.name);
     });
   }, [activeVenues, selectedCountry, selectedCity]);
 
@@ -359,68 +378,124 @@ export default function SendShot() {
           </div>
         </div>
 
-        <div className="h-48 relative z-10">
-          {isLoading ? (
-            <div className="w-full h-full flex items-center justify-center bg-gray-100">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
-          ) : (
-            <MapContainer
-              center={[mapCenter.lat, mapCenter.lng]}
-              zoom={mapZoom}
-              className="w-full h-full"
-              zoomControl={true}
-              scrollWheelZoom={true}
-              dragging={true}
-            >
-              <MapUpdater center={mapCenter} zoom={mapZoom} />
-              <TileLayer
-                attribution='&copy; OpenStreetMap'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              {venuesWithCoords.map((venue) => (
-                <Marker
-                  key={venue.id}
-                  position={[venue.coords.lat, venue.coords.lng]}
-                  icon={venueIcon}
-                >
-                  <Popup>
-                    <div className="min-w-[180px] p-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        {venue.isFeatured ? (
-                          <Star className="w-4 h-4 text-yellow-500 flex-shrink-0" />
-                        ) : (
-                          <Wine className="w-4 h-4 text-[#e05841] flex-shrink-0" />
-                        )}
-                        <h3 className="font-bold text-sm text-gray-900">{venue.name}</h3>
+        {hasLocationFilter ? (
+          <div className="h-48 relative z-10">
+            {isLoading ? (
+              <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+              </div>
+            ) : (
+              <MapContainer
+                center={[mapCenter.lat, mapCenter.lng]}
+                zoom={mapZoom}
+                className="w-full h-full"
+                zoomControl={true}
+                scrollWheelZoom={true}
+                dragging={true}
+              >
+                <MapUpdater center={mapCenter} zoom={mapZoom} />
+                <TileLayer
+                  attribution='&copy; OpenStreetMap'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                {venuesWithCoords.map((venue) => (
+                  <Marker
+                    key={venue.id}
+                    position={[venue.coords.lat, venue.coords.lng]}
+                    icon={venueIcon}
+                  >
+                    <Popup>
+                      <div className="min-w-[180px] p-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          {venue.isFeatured ? (
+                            <Star className="w-4 h-4 text-yellow-500 flex-shrink-0" />
+                          ) : (
+                            <Wine className="w-4 h-4 text-[#e05841] flex-shrink-0" />
+                          )}
+                          <h3 className="font-bold text-sm text-gray-900">{venue.name}</h3>
+                        </div>
+                        <p className="text-xs text-gray-600 mb-1">{venue.address}</p>
+                        <p className="text-xs text-gray-400 mb-3">{venue.city}, {venue.country}</p>
+                        <button
+                          onClick={() => handleSelectVenue(venue)}
+                          className="w-full py-2 bg-[#e05841] text-white text-xs font-semibold rounded-lg hover:bg-red-600 transition-colors"
+                        >
+                          Send Shot Here
+                        </button>
                       </div>
-                      <p className="text-xs text-gray-600 mb-1">{venue.address}</p>
-                      <p className="text-xs text-gray-400 mb-3">{venue.city}, {venue.country}</p>
-                      <button
-                        onClick={() => handleSelectVenue(venue)}
-                        className="w-full py-2 bg-[#e05841] text-white text-xs font-semibold rounded-lg hover:bg-red-600 transition-colors"
-                      >
-                        Send Shot Here
-                      </button>
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
-          )}
-          <div className="absolute bottom-2 right-2 bg-white/90 px-2 py-1 rounded text-xs text-gray-600 z-[400]">
-            {venuesWithCoords.length} locations
+                    </Popup>
+                  </Marker>
+                ))}
+              </MapContainer>
+            )}
+            <div className="absolute bottom-2 right-2 bg-white/90 px-2 py-1 rounded text-xs text-gray-600 z-[400]">
+              {venuesWithCoords.length} locations
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className="relative overflow-hidden"
+            onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => {
+              const diff = touchStartX.current - e.changedTouches[0].clientX;
+              if (diff > 50 && carouselIndex < featuredCarousel.length - 1) setCarouselIndex(carouselIndex + 1);
+              if (diff < -50 && carouselIndex > 0) setCarouselIndex(carouselIndex - 1);
+            }}
+          >
+            <div className="flex transition-transform duration-300 ease-out" style={{ transform: `translateX(-${carouselIndex * 100}%)` }}>
+              {featuredCarousel.map((item, i) => (
+                <div key={i} className="w-full flex-shrink-0 relative h-48">
+                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-0 left-0 right-0 p-4">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge className="bg-[#e05841] text-white text-[10px] px-2 py-0.5">Featured</Badge>
+                    </div>
+                    <h3 className="text-white font-bold text-lg">{item.name}</h3>
+                    <p className="text-white/80 text-xs flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {item.city}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="absolute bottom-2 right-3 flex gap-1.5 z-10">
+              {featuredCarousel.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setCarouselIndex(i)}
+                  className={`w-2 h-2 rounded-full transition-all ${i === carouselIndex ? 'bg-white w-4' : 'bg-white/50'}`}
+                />
+              ))}
+            </div>
+            {carouselIndex > 0 && (
+              <button
+                onClick={() => setCarouselIndex(carouselIndex - 1)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white z-10"
+              >
+                <ChevronRight className="w-4 h-4 rotate-180" />
+              </button>
+            )}
+            {carouselIndex < featuredCarousel.length - 1 && (
+              <button
+                onClick={() => setCarouselIndex(carouselIndex + 1)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white z-10"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#e05841]" />
-              Partner Venues
+              {hasLocationFilter ? "Partner Venues" : hasCountryFilter ? "Partner Venues" : "Featured Venues"}
             </h2>
             <Badge variant="secondary" className="bg-[#e05841]/10 text-[#e05841]">
-              {filteredVenues.length} available
+              {hasCountryFilter ? `${filteredVenues.length} available` : "Global"}
             </Badge>
           </div>
 
@@ -436,7 +511,7 @@ export default function SendShot() {
             </div>
           ) : (
             <div className="space-y-2">
-              {filteredVenues.map((venue) => (
+              {(hasCountryFilter ? filteredVenues : filteredVenues.filter(v => v.isFeatured)).map((venue) => (
                 <motion.div
                   key={venue.id}
                   whileTap={{ scale: 0.98 }}
