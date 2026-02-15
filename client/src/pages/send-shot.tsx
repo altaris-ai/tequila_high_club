@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import finnsBeachClubImg from "@assets/finns-or-atlas-2_1771151622769.webp";
+import uluCliffhouseImg from "@assets/ULU-CLIFFHOUSE-Pool-Area-4-of-43-IMG_1380-1500x630-1-1_1771151998703.jpg";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
@@ -174,7 +175,7 @@ export default function SendShot() {
   const featuredCarousel = [
     { name: "Finns Beach Club", city: "Bali, Indonesia", image: finnsBeachClubImg },
     { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
-    { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: "/featured-venue-3.png" },
+    { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: uluCliffhouseImg },
     { name: "Agave", city: "Tokyo, Japan", image: "/featured-venue-4.png" },
     { name: "La Cantina Premium", city: "Los Angeles, USA", image: "/featured-venue-5.png" },
   ];
