@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import finnsBeachClubImg from "@assets/finns-or-atlas-2_1771151622769.webp";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
@@ -171,7 +172,7 @@ export default function SendShot() {
   const { toast } = useToast();
 
   const featuredCarousel = [
-    { name: "Finns Beach Club", city: "Bali, Indonesia", image: "/featured-venue-1.png" },
+    { name: "Finns Beach Club", city: "Bali, Indonesia", image: finnsBeachClubImg },
     { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
     { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: "/featured-venue-3.png" },
     { name: "Agave", city: "Tokyo, Japan", image: "/featured-venue-4.png" },
