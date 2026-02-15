@@ -59,12 +59,28 @@ interface ShotOption {
   price: number;
   tier: 'house' | 'premium' | 'top-shelf';
   emoji: string;
+  category: 'shots' | 'cocktails' | 'bottles';
 }
 
-const shotOptions: ShotOption[] = [
-  { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', emoji: '🥃' },
-  { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', emoji: '✨' },
-  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', emoji: '👑' }
+type DrinkCategory = 'shots' | 'cocktails' | 'bottles';
+
+const drinkCategories: { key: DrinkCategory; label: string }[] = [
+  { key: 'shots', label: 'SHOTS' },
+  { key: 'cocktails', label: 'COCKTAILS' },
+  { key: 'bottles', label: 'BOTTLES' },
+];
+
+const allDrinkOptions: ShotOption[] = [
+  { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', emoji: '🥃', category: 'shots' },
+  { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', emoji: '✨', category: 'shots' },
+  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', emoji: '👑', category: 'shots' },
+  { id: 'margarita', name: 'Classic Margarita', description: 'Lime, triple sec, blanco', price: 14, tier: 'house', emoji: '🍋', category: 'cocktails' },
+  { id: 'paloma', name: 'Paloma', description: 'Grapefruit soda, blanco, lime', price: 14, tier: 'house', emoji: '🍊', category: 'cocktails' },
+  { id: 'sunrise', name: 'Tequila Sunrise', description: 'Orange juice, grenadine, reposado', price: 16, tier: 'premium', emoji: '🌅', category: 'cocktails' },
+  { id: 'oaxacan', name: 'Oaxacan Old Fashioned', description: 'Mezcal, añejo, agave, bitters', price: 22, tier: 'top-shelf', emoji: '🥂', category: 'cocktails' },
+  { id: 'bottle-blanco', name: 'Patrón Silver', description: '750ml Blanco', price: 85, tier: 'house', emoji: '🍾', category: 'bottles' },
+  { id: 'bottle-repo', name: 'Don Julio 1942', description: '750ml Añejo', price: 180, tier: 'premium', emoji: '🏆', category: 'bottles' },
+  { id: 'bottle-premium', name: 'Clase Azul Reposado', description: '750ml Reposado', price: 250, tier: 'top-shelf', emoji: '💎', category: 'bottles' },
 ];
 
 const cityCoordinates: Record<string, { lat: number; lng: number }> = {
@@ -163,6 +179,7 @@ export default function SendShot() {
   const [selectedCity, setSelectedCity] = useState<string>("");
   const [selectedVenue, setSelectedVenue] = useState<Venue | null>(null);
   const [selectedShot, setSelectedShot] = useState<ShotOption | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<DrinkCategory>('shots');
   const [recipientName, setRecipientName] = useState("");
   const [message, setMessage] = useState("");
   const [showSendPanel, setShowSendPanel] = useState(false);
@@ -298,6 +315,8 @@ export default function SendShot() {
   const handleSelectVenue = (venue: Venue) => {
     setSelectedVenue(venue);
     setShowSendPanel(true);
+    setSelectedCategory('shots');
+    setSelectedShot(null);
   };
 
   const handleSendShot = () => {
@@ -606,12 +625,30 @@ export default function SendShot() {
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-3">
                         <Sparkles className="w-4 h-4 inline mr-1" />
                         Choose your gift
                       </label>
+                      <div className="flex border-b border-gray-200 mb-3">
+                        {drinkCategories.map((cat) => (
+                          <button
+                            key={cat.key}
+                            onClick={() => {
+                              setSelectedCategory(cat.key);
+                              setSelectedShot(null);
+                            }}
+                            className={`flex-1 py-2.5 text-sm font-bold tracking-wide transition-all ${
+                              selectedCategory === cat.key
+                                ? 'text-[#e05841] border-b-2 border-[#e05841]'
+                                : 'text-gray-400 hover:text-gray-600'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        ))}
+                      </div>
                       <div className="space-y-2">
-                        {shotOptions.map((shot) => (
+                        {allDrinkOptions.filter(d => d.category === selectedCategory).map((shot) => (
                           <motion.div
                             key={shot.id}
                             whileTap={{ scale: 0.98 }}
@@ -661,7 +698,7 @@ export default function SendShot() {
                       ) : (
                         <Gift className="w-5 h-5 mr-2" />
                       )}
-                      Send Shot {selectedShot ? `($${selectedShot.price})` : ''}
+                      Send {selectedCategory === 'bottles' ? 'Bottle' : selectedCategory === 'cocktails' ? 'Cocktail' : 'Shot'} {selectedShot ? `($${selectedShot.price})` : ''}
                     </Button>
                   </div>
                 </div>
