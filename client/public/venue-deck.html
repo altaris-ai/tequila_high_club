@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tequila High Club - Venue Partnership Deck</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand: #e05841;
+      --brand-dark: #c94a35;
+      --dark-1: #0a0a0f;
+      --dark-2: #111118;
+      --dark-3: #1a1a24;
+      --dark-4: #252532;
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255,255,255,0.7);
+      --text-muted: rgba(255,255,255,0.5);
+      --success: #22c55e;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--dark-1);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck-container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .slide {
+      min-height: 100vh;
+      padding: 80px 60px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .slide-number {
+      position: absolute;
+      top: 40px;
+      right: 60px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .brand-gradient {
+      background: linear-gradient(135deg, var(--brand), #ff7b5c);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── SLIDE 1: COVER ── */
+    .cover-slide {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%);
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .cover-logo {
+      width: 120px;
+      height: 120px;
+      margin-bottom: 40px;
+    }
+
+    .cover-logo svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .cover-title {
+      font-size: 64px;
+      font-weight: 900;
+      letter-spacing: -2px;
+      line-height: 1.1;
+      margin-bottom: 20px;
+    }
+
+    .cover-subtitle {
+      font-size: 26px;
+      font-weight: 400;
+      opacity: 0.9;
+      margin-bottom: 48px;
+      max-width: 600px;
+    }
+
+    .cover-tagline {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      opacity: 0.7;
+      border-top: 1px solid rgba(255,255,255,0.3);
+      padding-top: 24px;
+    }
+
+    /* ── SLIDE 2: THE OPPORTUNITY ── */
+    .opp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-top: 40px;
+      flex: 1;
+    }
+
+    .opp-left {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .opp-stat-card {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 28px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .opp-stat-number {
+      font-size: 48px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      color: var(--brand);
+    }
+
+    .opp-stat-label {
+      font-size: 16px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .opp-right {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .opp-feature {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .opp-feature-icon {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .opp-feature-icon svg {
+      width: 22px;
+      height: 22px;
+      color: white;
+    }
+
+    .opp-feature h4 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .opp-feature p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .slide-header-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+
+    .slide-header-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slide-header-icon svg {
+      width: 24px;
+      height: 24px;
+      color: white;
+    }
+
+    .slide-h2 {
+      font-size: 42px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .slide-sub {
+      font-size: 18px;
+      color: var(--text-secondary);
+      max-width: 700px;
+      margin-bottom: 12px;
+    }
+
+    /* ── SLIDE 3: HOW SEND A SHOT WORKS ── */
+    .flow-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      margin-top: 36px;
+    }
+
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .flow-step {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.06);
+      position: relative;
+    }
+
+    .flow-step-num {
+      width: 36px;
+      height: 36px;
+      background: var(--brand);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 auto 16px;
+    }
+
+    .flow-step-icon {
+      width: 56px;
+      height: 56px;
+      background: var(--dark-4);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+
+    .flow-step-icon svg {
+      width: 28px;
+      height: 28px;
+      color: var(--brand);
+    }
+
+    .flow-step h4 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .flow-step p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .flow-arrow {
+      position: absolute;
+      right: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--brand);
+      font-size: 20px;
+      z-index: 2;
+    }
+
+    .revenue-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+    }
+
+    .revenue-card {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .revenue-card.venue-card {
+      border-color: var(--brand);
+      background: linear-gradient(135deg, rgba(224,88,65,0.1), rgba(224,88,65,0.05));
+    }
+
+    .revenue-pct {
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .revenue-pct.venue-pct {
+      color: var(--brand);
+    }
+
+    .revenue-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .revenue-detail {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* ── SLIDE 4: VENUE BENEFITS ── */
+    .benefits-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 36px;
+      flex: 1;
+    }
+
+    .benefit-card {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .benefit-card.featured {
+      border-color: var(--brand);
+      background: linear-gradient(135deg, rgba(224,88,65,0.08), transparent);
+    }
+
+    .benefit-icon {
+      width: 52px;
+      height: 52px;
+      background: var(--dark-4);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .benefit-card.featured .benefit-icon {
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+    }
+
+    .benefit-icon svg {
+      width: 26px;
+      height: 26px;
+      color: var(--brand);
+    }
+
+    .benefit-card.featured .benefit-icon svg {
+      color: white;
+    }
+
+    .benefit-card h4 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .benefit-card p {
+      font-size: 15px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .benefit-bullets {
+      list-style: none;
+      margin-top: 12px;
+    }
+
+    .benefit-bullets li {
+      font-size: 14px;
+      color: var(--text-secondary);
+      padding: 6px 0;
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .benefit-bullets li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 13px;
+      width: 8px;
+      height: 8px;
+      background: var(--brand);
+      border-radius: 50%;
+    }
+
+    /* ── SLIDE 5: CTA ── */
+    .cta-slide {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: linear-gradient(180deg, var(--dark-1) 0%, var(--dark-2) 100%);
+    }
+
+    .cta-title {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -2px;
+      margin-bottom: 20px;
+      line-height: 1.1;
+    }
+
+    .cta-sub {
+      font-size: 20px;
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin-bottom: 48px;
+    }
+
+    .cta-steps {
+      display: flex;
+      gap: 32px;
+      margin-bottom: 48px;
+    }
+
+    .cta-step {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 32px 28px;
+      width: 220px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .cta-step-num {
+      width: 40px;
+      height: 40px;
+      background: var(--brand);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0 auto 16px;
+    }
+
+    .cta-step h4 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .cta-step p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .cta-contact {
+      display: flex;
+      gap: 40px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 16px;
+      padding-top: 32px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .cta-contact-item {
+      font-size: 16px;
+      color: var(--text-secondary);
+    }
+
+    .cta-contact-item strong {
+      color: var(--text-primary);
+    }
+
+    .cta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(224,88,65,0.15);
+      border: 1px solid rgba(224,88,65,0.3);
+      padding: 10px 24px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--brand);
+      margin-bottom: 32px;
+      letter-spacing: 0.5px;
+    }
+
+    .tiers-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .tier-card {
+      background: var(--dark-4);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .tier-card.tier-highlight {
+      border: 1px solid var(--brand);
+      background: linear-gradient(135deg, rgba(224,88,65,0.1), transparent);
+    }
+
+    .tier-name {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .tier-price {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--brand);
+    }
+
+    .tier-price span {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .tier-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ── NAVIGATION ── */
+    .nav-controls {
+      position: fixed;
+      bottom: 32px;
+      right: 32px;
+      display: flex;
+      gap: 8px;
+      z-index: 100;
+    }
+
+    .nav-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--dark-3);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .nav-btn:hover {
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* ── PRINT/PDF ── */
+    @page {
+      size: 16in 9in;
+      margin: 0;
+    }
+
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+        box-shadow: none !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: var(--dark-1) !important;
+      }
+      .deck-container { max-width: none !important; }
+      .slide {
+        width: 16in !important;
+        height: 9in !important;
+        min-height: 9in !important;
+        max-height: 9in !important;
+        padding: 0.5in 0.6in !important;
+        page-break-after: always !important;
+        page-break-inside: avoid !important;
+        break-after: page !important;
+        break-inside: avoid !important;
+        overflow: hidden !important;
+        border: none !important;
+        background: var(--dark-1) !important;
+      }
+      .slide > * {
+        max-width: 100% !important;
+        flex-shrink: 0 !important;
+      }
+      .slide:last-child { page-break-after: avoid !important; }
+      .cover-slide {
+        background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 50%, #a03525 100%) !important;
+        justify-content: center !important;
+      }
+      .cta-slide { justify-content: center !important; }
+      .nav-controls { display: none !important; }
+      h1, .cover-title { font-size: 52px !important; }
+      .slide-h2 { font-size: 34px !important; }
+      .slide-number { display: none !important; }
+      .opp-stat-number { font-size: 40px !important; }
+      .revenue-pct { font-size: 36px !important; }
+      .cta-title { font-size: 44px !important; }
+    }
+
+    @media (max-width: 768px) {
+      .slide { padding: 40px 24px; }
+      .cover-title { font-size: 36px; }
+      .slide-h2 { font-size: 28px; }
+      .opp-grid { grid-template-columns: 1fr; }
+      .flow-steps { grid-template-columns: 1fr 1fr; }
+      .flow-arrow { display: none; }
+      .revenue-split { grid-template-columns: 1fr; }
+      .benefits-grid { grid-template-columns: 1fr; }
+      .cta-steps { flex-direction: column; align-items: center; }
+      .cta-title { font-size: 32px; }
+      .cta-contact { flex-direction: column; gap: 12px; }
+      .tiers-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-container">
+
+    <!-- ═══════════════════ SLIDE 1: COVER ═══════════════════ -->
+    <div class="slide cover-slide">
+      <div class="cover-logo">
+        <svg viewBox="0 0 120 120" fill="none">
+          <circle cx="60" cy="60" r="56" fill="rgba(255,255,255,0.15)" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+          <path d="M60 20 C60 20, 52 35, 52 55 C52 70, 55 80, 60 95 C65 80, 68 70, 68 55 C68 35, 60 20, 60 20Z" fill="white" opacity="0.9"/>
+          <path d="M45 45 C45 45, 40 55, 42 65 C44 72, 50 75, 55 72" stroke="white" stroke-width="2" fill="none" opacity="0.6"/>
+          <path d="M75 45 C75 45, 80 55, 78 65 C76 72, 70 75, 65 72" stroke="white" stroke-width="2" fill="none" opacity="0.6"/>
+        </svg>
+      </div>
+      <h1 class="cover-title">Venue Partnership<br>Program</h1>
+      <p class="cover-subtitle">Put your venue in front of thousands of tequila enthusiasts. Earn revenue from every shot gifted at your bar.</p>
+      <div class="cover-tagline">TEQUILA HIGH CLUB</div>
+    </div>
+
+    <!-- ═══════════════════ SLIDE 2: THE OPPORTUNITY ═══════════════════ -->
+    <div class="slide">
+      <span class="slide-number">02</span>
+      <div class="slide-header-row">
+        <div class="slide-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <h2 class="slide-h2">The Opportunity</h2>
+      </div>
+      <p class="slide-sub">Tequila High Club is the most comprehensive tequila platform ever built. Here's why your venue should be part of it.</p>
+
+      <div class="opp-grid">
+        <div class="opp-left">
+          <div class="opp-stat-card">
+            <div class="opp-stat-number">9,200+</div>
+            <div class="opp-stat-label">Tequila bottles in our database with ratings, tasting notes, and NOM data</div>
+          </div>
+          <div class="opp-stat-card">
+            <div class="opp-stat-number">$3.8B</div>
+            <div class="opp-stat-label">Serviceable addressable market across North America and Southeast Asia</div>
+          </div>
+          <div class="opp-stat-card">
+            <div class="opp-stat-number">9.5%</div>
+            <div class="opp-stat-label">Annual growth rate of the tequila spirits market worldwide</div>
+          </div>
+        </div>
+        <div class="opp-right">
+          <div class="opp-feature">
+            <div class="opp-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+            </div>
+            <div>
+              <h4>AI Bottle Scanner</h4>
+              <p>Users scan any tequila bottle with their camera to get instant details, ratings, and where to buy. Your venue shows up as a place to try it.</p>
+            </div>
+          </div>
+          <div class="opp-feature">
+            <div class="opp-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div>
+              <h4>The Club (Social Platform)</h4>
+              <p>A thriving community of tequila lovers sharing posts, stories, and reviews. Your venue can be tagged, shared, and discovered organically.</p>
+            </div>
+          </div>
+          <div class="opp-feature">
+            <div class="opp-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            </div>
+            <div>
+              <h4>Masterclasses & Events</h4>
+              <p>Educational video content and a full events platform. Host tasting events at your venue and reach the entire user base.</p>
+            </div>
+          </div>
+          <div class="opp-feature">
+            <div class="opp-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </div>
+            <div>
+              <h4>XP & Gamification</h4>
+              <p>Users earn XP for scanning bottles, writing reviews, and visiting venues. Drive repeat visits through rewards tied to your location.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════ SLIDE 3: HOW SEND A SHOT WORKS ═══════════════════ -->
+    <div class="slide">
+      <span class="slide-number">03</span>
+      <div class="slide-header-row">
+        <div class="slide-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        </div>
+        <h2 class="slide-h2">How "Send a Shot" Works</h2>
+      </div>
+      <p class="slide-sub">A new revenue channel for your venue. Users purchase shots through the app for friends to redeem at your bar.</p>
+
+      <div class="flow-container">
+        <div class="flow-steps">
+          <div class="flow-step">
+            <div class="flow-step-num">1</div>
+            <div class="flow-step-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+            </div>
+            <h4>User Buys a Shot</h4>
+            <p>A user selects your venue, picks a shot tier, adds a personal message, and pays through the app via Stripe.</p>
+            <span class="flow-arrow">&rarr;</span>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">2</div>
+            <div class="flow-step-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </div>
+            <h4>Recipient Gets Notified</h4>
+            <p>The recipient gets a notification with the personal message and a digital voucher containing a unique QR code.</p>
+            <span class="flow-arrow">&rarr;</span>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">3</div>
+            <div class="flow-step-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3v3H7z"/><path d="M14 7h3v3h-3z"/><path d="M7 14h3v3H7z"/><path d="M14 14h3v3h-3z"/></svg>
+            </div>
+            <h4>Show QR at Your Venue</h4>
+            <p>The recipient walks into your bar and shows the QR code or redemption code to the bartender on their phone screen.</p>
+            <span class="flow-arrow">&rarr;</span>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">4</div>
+            <div class="flow-step-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <h4>Bartender Confirms</h4>
+            <p>One tap to confirm redemption. The shot is served, the voucher is marked as redeemed, and your venue gets paid.</p>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">Revenue Split Per Shot</h3>
+          <div class="revenue-split">
+            <div class="revenue-card venue-card">
+              <div class="revenue-pct venue-pct">80%</div>
+              <div class="revenue-label">Goes to Your Venue</div>
+              <div class="revenue-detail">Paid out weekly via direct deposit</div>
+            </div>
+            <div class="revenue-card">
+              <div class="revenue-pct">20%</div>
+              <div class="revenue-label">Platform Fee</div>
+              <div class="revenue-detail">Covers payment processing, infrastructure, and marketing</div>
+            </div>
+            <div class="revenue-card">
+              <div class="revenue-pct" style="color: var(--success);">$0</div>
+              <div class="revenue-label">Setup Cost</div>
+              <div class="revenue-detail">No monthly fees, no hardware needed, no contracts</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tiers-row">
+          <div class="tier-card">
+            <div class="tier-name">House Blanco</div>
+            <div class="tier-price">$5 <span>/shot</span></div>
+            <div class="tier-desc">Your venue earns $4.00</div>
+          </div>
+          <div class="tier-card tier-highlight">
+            <div class="tier-name">Premium Reposado</div>
+            <div class="tier-price">$15 <span>/shot</span></div>
+            <div class="tier-desc">Your venue earns $12.00</div>
+          </div>
+          <div class="tier-card">
+            <div class="tier-name">Extra Anejo Reserve</div>
+            <div class="tier-price">$50 <span>/shot</span></div>
+            <div class="tier-desc">Your venue earns $40.00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════ SLIDE 4: VENUE BENEFITS ═══════════════════ -->
+    <div class="slide">
+      <span class="slide-number">04</span>
+      <div class="slide-header-row">
+        <div class="slide-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <h2 class="slide-h2">Why Venues Join</h2>
+      </div>
+      <p class="slide-sub">Zero cost to join, zero risk. Everything is designed to bring more customers through your door and increase revenue.</p>
+
+      <div class="benefits-grid">
+        <div class="benefit-card featured">
+          <div class="benefit-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+          <h4>Featured Venue Placement</h4>
+          <p>Get prominently displayed in the app's venue discovery section. Featured venues appear first when users browse nearby locations to send shots or visit.</p>
+          <ul class="benefit-bullets">
+            <li>Local featured placement in your city</li>
+            <li>Global featured for brand-level partnerships</li>
+            <li>Priority in "Send a Shot" venue selection</li>
+            <li>Highlighted in event and masterclass recommendations</li>
+          </ul>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h4>New Customer Acquisition</h4>
+          <p>Every shot gifted to your venue brings a person through your door who may have never visited before. They come for the free shot, stay for the experience, and become a regular.</p>
+          <ul class="benefit-bullets">
+            <li>Pre-paid customers guaranteed to visit</li>
+            <li>Average check increases from add-on orders</li>
+            <li>Social sharing drives organic word-of-mouth</li>
+          </ul>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+          </div>
+          <h4>Venue Dashboard</h4>
+          <p>A dedicated management portal for your team to track incoming shots, manage redemptions, view revenue analytics, and optimize your tequila menu for the platform.</p>
+          <ul class="benefit-bullets">
+            <li>Real-time shot redemption tracking</li>
+            <li>Weekly payout reports and revenue history</li>
+            <li>Menu management for your tequila offerings</li>
+          </ul>
+        </div>
+        <div class="benefit-card featured">
+          <div class="benefit-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <h4>Host Exclusive Events</h4>
+          <p>Use our built-in events platform to create and promote tequila tastings, brand launches, and exclusive experiences directly to our engaged user base.</p>
+          <ul class="benefit-bullets">
+            <li>RSVP and ticketing built in</li>
+            <li>Push notifications to local tequila enthusiasts</li>
+            <li>Post-event social engagement and reviews</li>
+            <li>Co-branded marketing with Tequila High Club</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════ SLIDE 5: LET'S GET STARTED ═══════════════════ -->
+    <div class="slide cta-slide">
+      <span class="slide-number">05</span>
+      <div class="cta-badge">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        NO SETUP FEES &middot; NO CONTRACTS &middot; NO HARDWARE
+      </div>
+      <h2 class="cta-title">Get Your Venue<br><span class="brand-gradient">On The Platform</span></h2>
+      <p class="cta-sub">Three simple steps to start receiving pre-paid customers and earning revenue from shot gifting.</p>
+
+      <div class="cta-steps">
+        <div class="cta-step">
+          <div class="cta-step-num">1</div>
+          <h4>Submit Your Venue</h4>
+          <p>Share your venue details, menu, and preferred payout method. Takes 5 minutes.</p>
+        </div>
+        <div class="cta-step">
+          <div class="cta-step-num">2</div>
+          <h4>We Set You Up</h4>
+          <p>Your venue goes live in the app within 48 hours with your logo, menu, and location.</p>
+        </div>
+        <div class="cta-step">
+          <div class="cta-step-num">3</div>
+          <h4>Start Earning</h4>
+          <p>Receive shot redemptions, track revenue, and grow your tequila-loving customer base.</p>
+        </div>
+      </div>
+
+      <div class="cta-contact">
+        <div class="cta-contact-item"><strong>Email:</strong> venues@tequilahighclub.com</div>
+        <div class="cta-contact-item"><strong>Web:</strong> tequilahighclub.com/venues</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Navigation -->
+  <div class="nav-controls">
+    <button class="nav-btn" onclick="scrollPrev()" title="Previous">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <button class="nav-btn" onclick="scrollNext()" title="Next">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    let currentSlide = 0;
+
+    function scrollToSlide(index) {
+      if (index >= 0 && index < slides.length) {
+        currentSlide = index;
+        slides[index].scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    function scrollNext() { scrollToSlide(currentSlide + 1); }
+    function scrollPrev() { scrollToSlide(currentSlide - 1); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        scrollNext();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        scrollPrev();
+      }
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          currentSlide = Array.from(slides).indexOf(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+
+    slides.forEach(slide => observer.observe(slide));
+  </script>
+</body>
+</html>
