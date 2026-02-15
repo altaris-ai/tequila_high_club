@@ -100,6 +100,24 @@ const cityCoordinates: Record<string, { lat: number; lng: number }> = {
   'Havana': { lat: 23.1136, lng: -82.3666 },
   'Rio de Janeiro': { lat: -22.9068, lng: -43.1729 },
   'Sao Paulo': { lat: -23.5505, lng: -46.6333 },
+  'Bali': { lat: -8.4095, lng: 115.1889 },
+  'Jakarta': { lat: -6.2088, lng: 106.8456 },
+  'Phuket': { lat: 7.8804, lng: 98.3923 },
+  'Bangkok': { lat: 13.7563, lng: 100.5018 },
+  'Singapore': { lat: 1.3521, lng: 103.8198 },
+  'Seoul': { lat: 37.5665, lng: 126.9780 },
+  'Tequila': { lat: 20.8822, lng: -103.8369 },
+  'Oaxaca': { lat: 17.0732, lng: -96.7266 },
+  'Cape Town': { lat: -33.9249, lng: 18.4241 },
+  'Johannesburg': { lat: -26.2041, lng: 28.0473 },
+  'Abu Dhabi': { lat: 24.4539, lng: 54.3773 },
+  'Brisbane': { lat: -27.4698, lng: 153.0251 },
+  'Auckland': { lat: -36.8485, lng: 174.7633 },
+  'Wellington': { lat: -41.2865, lng: 174.7762 },
+  'Manchester': { lat: 53.4808, lng: -2.2426 },
+  'Milan': { lat: 45.4642, lng: 9.1900 },
+  'Punta Cana': { lat: 18.5601, lng: -68.3725 },
+  'Maldives': { lat: 3.2028, lng: 73.2207 },
 };
 
 function MapUpdater({ center, zoom }: { center: { lat: number; lng: number }; zoom: number }) {
@@ -394,7 +412,7 @@ export default function SendShot() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#e05841]" />
-              Partner Bars
+              Partner Venues
             </h2>
             <Badge variant="secondary" className="bg-[#e05841]/10 text-[#e05841]">
               {filteredVenues.length} available
@@ -408,7 +426,7 @@ export default function SendShot() {
           ) : filteredVenues.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <Wine className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p>No partner bars found</p>
+              <p>No partner venues found</p>
               <p className="text-sm">Try selecting a different location</p>
             </div>
           ) : (
