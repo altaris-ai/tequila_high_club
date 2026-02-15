@@ -564,8 +564,9 @@
     .phone-mockups {
       display: flex;
       justify-content: center;
-      gap: 32px;
+      gap: 24px;
       margin: 32px 0;
+      flex-wrap: wrap;
     }
 
     .phone-mock {
@@ -573,19 +574,20 @@
     }
 
     .phone-frame {
-      width: 200px;
-      height: 400px;
-      border-radius: 24px;
+      width: 220px;
+      height: 440px;
+      border-radius: 28px;
       overflow: hidden;
       border: 3px solid rgba(255,255,255,0.15);
       box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-      background: var(--dark-3);
+      background: #f5f5f5;
     }
 
     .phone-frame img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
+      object-position: top;
     }
 
     .phone-label {
@@ -630,7 +632,7 @@
 
     @media (max-width: 768px) {
       .phone-mockups { flex-direction: column; align-items: center; gap: 20px; }
-      .phone-frame { width: 160px; height: 320px; }
+      .phone-frame { width: 180px; height: 360px; }
       .download-btn { top: 16px; right: 16px; padding: 10px 18px; font-size: 13px; }
     }
 
@@ -712,7 +714,7 @@
       }
       .cta-slide { justify-content: center !important; }
       .nav-controls, .download-btn { display: none !important; }
-      .phone-frame { width: 160px !important; height: 320px !important; box-shadow: none !important; }
+      .phone-frame { width: 180px !important; height: 360px !important; box-shadow: none !important; }
       .phone-mockups { gap: 24px !important; margin: 20px 0 !important; }
       h1, .cover-title { font-size: 52px !important; }
       .slide-h2 { font-size: 34px !important; }
