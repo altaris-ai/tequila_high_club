@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
-import { ArrowLeft, Gift, Wine, MapPin, Clock, CheckCircle2, XCircle, ChevronRight, Send, Inbox, Loader2 } from "lucide-react";
+import { ArrowLeft, Gift, Wine, GlassWater, Beer, MapPin, Clock, CheckCircle2, XCircle, ChevronRight, ChevronDown, ChevronUp, Send, Inbox, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
@@ -21,6 +21,16 @@ type ShotGift = {
   redeemedAt: string | null;
   expiresAt: string;
   createdAt: string;
+};
+
+type ShotItem = {
+  id: number;
+  shotGiftId: number;
+  itemName: string;
+  itemCategory: string;
+  quantity: number;
+  unitPrice: string;
+  totalPrice: string;
 };
 
 const TIER_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -65,12 +75,28 @@ function getStatusConfig(status: string, expiresAt: string) {
   }
 }
 
+function getCategoryIcon(category: string) {
+  const lower = category.toLowerCase();
+  if (lower.includes("cocktail")) return GlassWater;
+  if (lower.includes("bottle")) return Beer;
+  return Wine;
+}
+
 function ShotCard({ shot, type }: { shot: ShotGift; type: "received" | "sent" }) {
   const [, navigate] = useLocation();
+  const [expanded, setExpanded] = useState(false);
   const tier = getTier(shot.amount);
   const statusConfig = getStatusConfig(shot.status, shot.expiresAt);
   const StatusIcon = statusConfig.icon;
   const canRedeem = (shot.status === "pending" || shot.status === "paid") && new Date(shot.expiresAt) > new Date();
+
+  const { data: items, isLoading: itemsLoading } = useQuery<ShotItem[]>({
+    queryKey: ["/api/shots", shot.id, "items"],
+    queryFn: () => fetch(`/api/shots/${shot.id}/items`).then(r => r.json()),
+    enabled: expanded,
+  });
+
+  const itemCount = items?.length;
 
   return (
     <motion.div
@@ -78,22 +104,37 @@ function ShotCard({ shot, type }: { shot: ShotGift; type: "received" | "sent" })
       animate={{ opacity: 1, y: 0 }}
       className={`rounded-xl border border-gray-100 dark:border-gray-800 overflow-hidden ${canRedeem && type === "received" ? "ring-1 ring-[#e05841]/20" : ""}`}
     >
-      <div className="p-4">
+      <div
+        className="p-4 cursor-pointer"
+        onClick={() => setExpanded(!expanded)}
+      >
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-3">
             <div className={`w-10 h-10 rounded-full flex items-center justify-center ${canRedeem ? "bg-[#e05841]" : "bg-gray-200 dark:bg-gray-700"}`}>
               <Wine className={`w-5 h-5 ${canRedeem ? "text-white" : "text-gray-500"}`} />
             </div>
             <div>
-              <p className="font-semibold text-gray-900 dark:text-white text-sm">{tier.label}</p>
+              <div className="flex items-center gap-2">
+                <p className="font-semibold text-gray-900 dark:text-white text-sm">{tier.label}</p>
+                {itemCount !== undefined && itemCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-medium text-gray-600 dark:text-gray-400">
+                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-gray-500">{formatDate(shot.createdAt)}</p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="font-bold text-gray-900 dark:text-white">${shot.amount}</p>
-            <div className={`flex items-center gap-1 mt-0.5 ${statusConfig.color}`}>
-              <StatusIcon className="w-3 h-3" />
-              <span className="text-xs font-medium">{statusConfig.label}</span>
+          <div className="flex items-center gap-2">
+            <div className="text-right">
+              <p className="font-bold text-gray-900 dark:text-white">${shot.amount}</p>
+              <div className={`flex items-center gap-1 mt-0.5 ${statusConfig.color}`}>
+                <StatusIcon className="w-3 h-3" />
+                <span className="text-xs font-medium">{statusConfig.label}</span>
+              </div>
+            </div>
+            <div className="text-gray-400">
+              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </div>
           </div>
         </div>
@@ -109,7 +150,10 @@ function ShotCard({ shot, type }: { shot: ShotGift; type: "received" | "sent" })
           </div>
           {canRedeem && type === "received" && shot.redemptionCode && (
             <button
-              onClick={() => navigate(`/shot-voucher/${shot.redemptionCode}`)}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/shot-voucher/${shot.redemptionCode}`);
+              }}
               className="flex items-center gap-1 px-3 py-1.5 bg-[#e05841] text-white text-xs font-semibold rounded-full"
             >
               Redeem
@@ -118,6 +162,49 @@ function ShotCard({ shot, type }: { shot: ShotGift; type: "received" | "sent" })
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 pt-1 border-t border-gray-100 dark:border-gray-800">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Order Items</p>
+              {itemsLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="w-4 h-4 text-[#e05841] animate-spin" />
+                </div>
+              ) : items && items.length > 0 ? (
+                <div className="space-y-2">
+                  {items.map((item) => {
+                    const CategoryIcon = getCategoryIcon(item.itemCategory);
+                    return (
+                      <div key={item.id} className="flex items-center justify-between py-1.5">
+                        <div className="flex items-center gap-2">
+                          <CategoryIcon className="w-4 h-4 text-gray-400" />
+                          <div>
+                            <p className="text-sm text-gray-900 dark:text-white">{item.itemName}</p>
+                            <p className="text-xs text-gray-500">
+                              {item.quantity > 1 ? `Qty: ${item.quantity}` : ""}{item.quantity > 1 ? " · " : ""}${item.unitPrice} each
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">${item.totalPrice}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-400 py-2">No item details available</p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -125,6 +212,7 @@ function ShotCard({ shot, type }: { shot: ShotGift; type: "received" | "sent" })
 export default function MyShots() {
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState<"received" | "sent">("received");
+  // TODO: Replace with actual auth user ID when auth is re-enabled
   const userId = 1;
 
   const { data: receivedShots, isLoading: loadingReceived } = useQuery<ShotGift[]>({
@@ -216,14 +304,12 @@ export default function MyShots() {
                   ? "When someone sends you a shot, it will appear here for you to redeem."
                   : "Send a friend a shot at a partner venue - they'll love it."}
               </p>
-              {activeTab === "sent" && (
-                <Link href="/send-shot">
-                  <button className="px-5 py-2.5 bg-[#e05841] text-white text-sm font-semibold rounded-full flex items-center gap-2">
-                    <Gift className="w-4 h-4" />
-                    Send a Shot
-                  </button>
-                </Link>
-              )}
+              <Link href="/send-shot">
+                <button className="px-5 py-2.5 bg-[#e05841] text-white text-sm font-semibold rounded-full flex items-center gap-2">
+                  <Gift className="w-4 h-4" />
+                  Send Your First Shot
+                </button>
+              </Link>
             </div>
           )}
         </div>

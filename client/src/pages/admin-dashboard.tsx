@@ -440,6 +440,34 @@ export default function AdminDashboard() {
     enabled: activeTab === "transactions",
   });
 
+  const { data: shotAnalytics } = useQuery<{
+    totalOrders: number;
+    totalRevenue: number;
+    totalPlatformFees: number;
+    totalVenuePayouts: number;
+    pendingOrders: number;
+    redeemedOrders: number;
+    expiredOrders: number;
+    refundedOrders: number;
+    avgOrderValue: number;
+    topVenues: { venueId: number; venueName: string; orderCount: number; revenue: number }[];
+  }>({
+    queryKey: ["/api/admin/shot-analytics"],
+    enabled: activeTab === "transactions",
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: (shotId: number) => apiRequest("POST", `/api/admin/shots/${shotId}/refund`),
+    onSuccess: () => {
+      toast({ title: "Refunded", description: "Shot gift has been refunded successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/shot-analytics"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to process refund.", variant: "destructive" });
+    }
+  });
+
   const { data: placements, isLoading: placementsLoading } = useQuery<AdPlacement[]>({
     queryKey: ["/api/admin/ad-placements"],
     enabled: activeTab === "advertising",
@@ -2080,6 +2108,66 @@ export default function AdminDashboard() {
               </Button>
             </div>
 
+            {shotAnalytics && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-xs text-gray-500">Total Revenue</p>
+                    <p className="text-2xl font-bold text-gray-900">{formatCurrency(shotAnalytics.totalRevenue)}</p>
+                    <p className="text-xs text-gray-400 mt-1">{shotAnalytics.totalOrders} orders</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-xs text-gray-500">Platform Fees (30%)</p>
+                    <p className="text-2xl font-bold text-[#e05841]">{formatCurrency(shotAnalytics.totalPlatformFees)}</p>
+                    <p className="text-xs text-gray-400 mt-1">Avg {formatCurrency(shotAnalytics.avgOrderValue)}/order</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-xs text-gray-500">Venue Payouts (70%)</p>
+                    <p className="text-2xl font-bold text-green-600">{formatCurrency(shotAnalytics.totalVenuePayouts)}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-xs text-gray-500">Status Breakdown</p>
+                    <div className="space-y-1 mt-1">
+                      <div className="flex justify-between text-xs"><span className="text-blue-600">Pending</span><span className="font-medium">{shotAnalytics.pendingOrders}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-green-600">Redeemed</span><span className="font-medium">{shotAnalytics.redeemedOrders}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-gray-500">Expired</span><span className="font-medium">{shotAnalytics.expiredOrders}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-red-500">Refunded</span><span className="font-medium">{shotAnalytics.refundedOrders}</span></div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {shotAnalytics?.topVenues && shotAnalytics.topVenues.length > 0 && (
+              <Card className="mb-6">
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold">Top Venues by Orders</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {shotAnalytics.topVenues.slice(0, 5).map((v, i) => (
+                      <div key={v.venueId} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm font-bold text-gray-400 w-6">#{i + 1}</span>
+                          <span className="text-sm font-medium text-gray-900">{v.venueName}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm font-bold text-gray-900">{formatCurrency(v.revenue)}</span>
+                          <span className="text-xs text-gray-500 ml-2">({v.orderCount} orders)</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-4">
@@ -2139,9 +2227,26 @@ export default function AdminDashboard() {
                             {new Date(tx.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell>
-                            <Button variant="ghost" size="sm">
-                              <Eye className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="sm">
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              {(tx.status === 'paid' || tx.status === 'pending') && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                  onClick={() => {
+                                    if (confirm('Are you sure you want to refund this shot gift?')) {
+                                      refundMutation.mutate(tx.id);
+                                    }
+                                  }}
+                                  disabled={refundMutation.isPending}
+                                >
+                                  Refund
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))

@@ -46,6 +46,8 @@ import {
   adPlacements,
   adSlotBookings,
   appMetrics,
+  shotGiftItems,
+  inAppNotifications,
   type User, 
   type InsertUser,
   type UserTasteProfile,
@@ -128,6 +130,10 @@ import {
   type InsertAdSlotBooking,
   type AppMetric,
   type InsertAppMetric,
+  type ShotGiftItem,
+  type InsertShotGiftItem,
+  type InAppNotification,
+  type InsertInAppNotification,
   profileViews,
   profileShares,
   profileHighlights,
@@ -405,6 +411,40 @@ export interface IStorage {
   
   createVenueAnalytics(analytics: InsertVenueAnalytics): Promise<VenueAnalytics>;
   getVenueAnalytics(venueId: number, startDate?: Date, endDate?: Date): Promise<VenueAnalytics[]>;
+
+  // Shot gift items
+  createShotGiftItems(items: InsertShotGiftItem[]): Promise<ShotGiftItem[]>;
+  getShotGiftItems(shotGiftId: number): Promise<ShotGiftItem[]>;
+
+  // In-app notifications
+  createNotification(notification: InsertInAppNotification): Promise<InAppNotification>;
+  getUserNotifications(userId: number, limit?: number): Promise<InAppNotification[]>;
+  markNotificationRead(id: number): Promise<void>;
+  getUnreadNotificationCount(userId: number): Promise<number>;
+
+  // Venue menu management
+  updateVenueMenuItem(id: number, data: Partial<VenueMenuItem>): Promise<VenueMenuItem>;
+  deleteVenueMenuItem(id: number): Promise<void>;
+
+  // User search
+  searchUsers(query: string, limit?: number): Promise<{ id: number; username: string; firstName: string; profileImage: string | null }[]>;
+
+  // Shot analytics for admin
+  getShotAnalytics(): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    totalPlatformFees: number;
+    totalVenuePayouts: number;
+    pendingOrders: number;
+    redeemedOrders: number;
+    expiredOrders: number;
+    refundedOrders: number;
+    avgOrderValue: number;
+    topVenues: { venueId: number; venueName: string; orderCount: number; revenue: number }[];
+  }>;
+
+  // Refund
+  refundShotGift(id: number): Promise<ShotGift>;
 
   // Stories
   createStory(story: InsertStory): Promise<Story>;
@@ -5670,6 +5710,124 @@ export class DatabaseStorage implements IStorage {
       featureUsage,
       subscriptionDistribution
     };
+  }
+
+  async createShotGiftItems(items: InsertShotGiftItem[]): Promise<ShotGiftItem[]> {
+    if (items.length === 0) return [];
+    return await db.insert(shotGiftItems).values(items).returning();
+  }
+
+  async getShotGiftItems(shotGiftId: number): Promise<ShotGiftItem[]> {
+    return await db.select().from(shotGiftItems)
+      .where(eq(shotGiftItems.shotGiftId, shotGiftId))
+      .orderBy(shotGiftItems.id);
+  }
+
+  async createNotification(notification: InsertInAppNotification): Promise<InAppNotification> {
+    const [result] = await db.insert(inAppNotifications).values(notification).returning();
+    return result;
+  }
+
+  async getUserNotifications(userId: number, limit: number = 50): Promise<InAppNotification[]> {
+    return await db.select().from(inAppNotifications)
+      .where(eq(inAppNotifications.userId, userId))
+      .orderBy(desc(inAppNotifications.createdAt))
+      .limit(limit);
+  }
+
+  async markNotificationRead(id: number): Promise<void> {
+    await db.update(inAppNotifications).set({ isRead: true }).where(eq(inAppNotifications.id, id));
+  }
+
+  async getUnreadNotificationCount(userId: number): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)` })
+      .from(inAppNotifications)
+      .where(and(eq(inAppNotifications.userId, userId), eq(inAppNotifications.isRead, false)));
+    return result?.count || 0;
+  }
+
+  async updateVenueMenuItem(id: number, data: Partial<VenueMenuItem>): Promise<VenueMenuItem> {
+    const [result] = await db.update(venueMenuItems).set(data).where(eq(venueMenuItems.id, id)).returning();
+    return result;
+  }
+
+  async deleteVenueMenuItem(id: number): Promise<void> {
+    await db.delete(venueMenuItems).where(eq(venueMenuItems.id, id));
+  }
+
+  async searchUsers(query: string, limit: number = 10): Promise<{ id: number; username: string; firstName: string; profileImage: string | null }[]> {
+    const results = await db.select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      avatar: users.avatar,
+    }).from(users)
+      .where(or(
+        ilike(users.username, `%${query}%`),
+        ilike(users.displayName, `%${query}%`)
+      ))
+      .limit(limit);
+    return results.map(r => ({
+      id: r.id,
+      username: r.username || '',
+      firstName: r.displayName || '',
+      profileImage: r.avatar || null,
+    }));
+  }
+
+  async getShotAnalytics(): Promise<any> {
+    const [totals] = await db.select({
+      totalOrders: sql<number>`count(*)`,
+      totalRevenue: sql<string>`COALESCE(SUM(CAST(amount AS DECIMAL)), 0)`,
+      totalPlatformFees: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+      totalVenuePayouts: sql<string>`COALESCE(SUM(CAST(venue_payout AS DECIMAL)), 0)`,
+      avgOrderValue: sql<string>`COALESCE(AVG(CAST(amount AS DECIMAL)), 0)`,
+    }).from(shotGifts);
+
+    const statusCounts = await db.select({
+      status: shotGifts.status,
+      count: sql<number>`count(*)`,
+    }).from(shotGifts).groupBy(shotGifts.status);
+
+    const statusMap: Record<string, number> = {};
+    statusCounts.forEach(s => { statusMap[s.status] = s.count; });
+
+    const topVenuesResult = await db.select({
+      venueId: shotGifts.venueId,
+      venueName: venues.name,
+      orderCount: sql<number>`count(*)`,
+      revenue: sql<string>`COALESCE(SUM(CAST(${shotGifts.amount} AS DECIMAL)), 0)`,
+    }).from(shotGifts)
+      .innerJoin(venues, eq(shotGifts.venueId, venues.id))
+      .groupBy(shotGifts.venueId, venues.name)
+      .orderBy(sql`count(*) DESC`)
+      .limit(10);
+
+    return {
+      totalOrders: totals?.totalOrders || 0,
+      totalRevenue: parseFloat(totals?.totalRevenue || '0'),
+      totalPlatformFees: parseFloat(totals?.totalPlatformFees || '0'),
+      totalVenuePayouts: parseFloat(totals?.totalVenuePayouts || '0'),
+      pendingOrders: statusMap['pending'] || 0,
+      redeemedOrders: statusMap['redeemed'] || 0,
+      expiredOrders: statusMap['expired'] || 0,
+      refundedOrders: statusMap['refunded'] || 0,
+      avgOrderValue: parseFloat(totals?.avgOrderValue || '0'),
+      topVenues: topVenuesResult.map(v => ({
+        venueId: v.venueId,
+        venueName: v.venueName,
+        orderCount: v.orderCount,
+        revenue: parseFloat(v.revenue || '0'),
+      })),
+    };
+  }
+
+  async refundShotGift(id: number): Promise<ShotGift> {
+    const [result] = await db.update(shotGifts)
+      .set({ status: 'refunded' })
+      .where(eq(shotGifts.id, id))
+      .returning();
+    return result;
   }
 }
 

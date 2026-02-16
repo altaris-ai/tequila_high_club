@@ -141,5 +141,19 @@ Located in `client/src/pages/admin-dashboard.tsx`:
   - Removed all "Instagram-style" comments from code, rebranded to original terminology
   - Zero references to agavematchmaker.com or tequilamatchmaker.com remain in codebase
   - Remaining in `server/scripts/`: rewrite-descriptions.ts, seed-stripe-products.ts
+- **Send a Shot Feature UPGRADED**:
+  - Multi-item cart: `shot_gift_items` table + `in_app_notifications` table for order items and notifications
+  - Cart UI: Add multiple drinks with +/- quantity controls, category tabs (Shots/Cocktails/Bottles)
+  - Dynamic venue menu: Fetches from `/api/venue/:venueId/menu`, falls back to default drink options
+  - Recipient search: Autocomplete user search via `/api/users/search?q=query`
+  - QR Voucher redesign: Shows full order summary with all items, venue info, expiry date
+  - My Shots: Expandable cards with lazy-loaded order items, better empty states
+  - Venue Dashboard: 4 tabs (Pending/History/Menu/Payouts), menu management CRUD, real stats, QR redeem
+  - Admin analytics: Shot revenue/fees/payouts cards, status breakdown, top venues leaderboard, refund buttons
+  - Backend hardening: Input validation (max 20 items, self-send check, $10K limit, venue existence), expiry auto-detect, idempotent refunds
+  - Notifications: Recipients notified on gift, senders notified on redeem/refund
+  - Revenue split: 70% venue, 30% platform on all purchases
+  - Shot expiry: 90 days from purchase
+  - All emojis replaced with Lucide icons in brand red (#e05841)
 - **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
 - **Login Requirement**: DISABLED for demo (lines 237-241) - re-enable before production

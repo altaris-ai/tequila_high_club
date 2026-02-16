@@ -1,11 +1,12 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import finnsBeachClubImg from "@assets/finns-or-atlas-2_1771151622769.webp";
 import uluCliffhouseImg from "@assets/ULU-CLIFFHOUSE-Pool-Area-4-of-43-IMG_1380-1500x630-1-1_1771151998703.jpg";
 import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { 
   ArrowLeft, MapPin, Gift, Loader2, 
-  ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building, Navigation
+  ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building, Navigation,
+  GlassWater, Crown, Plus, Minus, Trash2, Search, ShoppingCart, Beer, ChevronDown, ChevronUp
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { apiRequest } from "@/lib/queryClient";
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -52,14 +54,36 @@ interface Venue {
   isFeatured: boolean;
 }
 
+interface VenueMenuItem {
+  id: number;
+  venueId: number;
+  tequilaId?: number;
+  customName: string;
+  price: number;
+  isAvailable: boolean;
+  category: string;
+  description?: string;
+}
+
 interface ShotOption {
   id: string;
   name: string;
   description: string;
   price: number;
   tier: 'house' | 'premium' | 'top-shelf';
-  emoji: string;
   category: 'shots' | 'cocktails' | 'bottles';
+}
+
+interface CartItem {
+  item: ShotOption;
+  quantity: number;
+}
+
+interface RecipientUser {
+  id: number;
+  username: string;
+  firstName: string;
+  profileImage?: string;
 }
 
 type DrinkCategory = 'shots' | 'cocktails' | 'bottles';
@@ -71,17 +95,25 @@ const drinkCategories: { key: DrinkCategory; label: string }[] = [
 ];
 
 const allDrinkOptions: ShotOption[] = [
-  { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', emoji: '🥃', category: 'shots' },
-  { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', emoji: '✨', category: 'shots' },
-  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', emoji: '👑', category: 'shots' },
-  { id: 'margarita', name: 'Classic Margarita', description: 'Lime, triple sec, blanco', price: 14, tier: 'house', emoji: '🍋', category: 'cocktails' },
-  { id: 'paloma', name: 'Paloma', description: 'Grapefruit soda, blanco, lime', price: 14, tier: 'house', emoji: '🍊', category: 'cocktails' },
-  { id: 'sunrise', name: 'Tequila Sunrise', description: 'Orange juice, grenadine, reposado', price: 16, tier: 'premium', emoji: '🌅', category: 'cocktails' },
-  { id: 'oaxacan', name: 'Oaxacan Old Fashioned', description: 'Mezcal, añejo, agave, bitters', price: 22, tier: 'top-shelf', emoji: '🥂', category: 'cocktails' },
-  { id: 'bottle-blanco', name: 'Patrón Silver', description: '750ml Blanco', price: 85, tier: 'house', emoji: '🍾', category: 'bottles' },
-  { id: 'bottle-repo', name: 'Don Julio 1942', description: '750ml Añejo', price: 180, tier: 'premium', emoji: '🏆', category: 'bottles' },
-  { id: 'bottle-premium', name: 'Clase Azul Reposado', description: '750ml Reposado', price: 250, tier: 'top-shelf', emoji: '💎', category: 'bottles' },
+  { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', category: 'shots' },
+  { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', category: 'shots' },
+  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', category: 'shots' },
+  { id: 'margarita', name: 'Classic Margarita', description: 'Lime, triple sec, blanco', price: 14, tier: 'house', category: 'cocktails' },
+  { id: 'paloma', name: 'Paloma', description: 'Grapefruit soda, blanco, lime', price: 14, tier: 'house', category: 'cocktails' },
+  { id: 'sunrise', name: 'Tequila Sunrise', description: 'Orange juice, grenadine, reposado', price: 16, tier: 'premium', category: 'cocktails' },
+  { id: 'oaxacan', name: 'Oaxacan Old Fashioned', description: 'Mezcal, añejo, agave, bitters', price: 22, tier: 'top-shelf', category: 'cocktails' },
+  { id: 'bottle-blanco', name: 'Patrón Silver', description: '750ml Blanco', price: 85, tier: 'house', category: 'bottles' },
+  { id: 'bottle-repo', name: 'Don Julio 1942', description: '750ml Añejo', price: 180, tier: 'premium', category: 'bottles' },
+  { id: 'bottle-premium', name: 'Clase Azul Reposado', description: '750ml Reposado', price: 250, tier: 'top-shelf', category: 'bottles' },
 ];
+
+function getDrinkIcon(category: DrinkCategory, tier: string) {
+  if (tier === 'top-shelf') return <Crown className="w-5 h-5 text-[#e05841]" />;
+  if (tier === 'premium') return <Sparkles className="w-5 h-5 text-[#e05841]" />;
+  if (category === 'cocktails') return <GlassWater className="w-5 h-5 text-[#e05841]" />;
+  if (category === 'bottles') return <Beer className="w-5 h-5 text-[#e05841]" />;
+  return <Wine className="w-5 h-5 text-[#e05841]" />;
+}
 
 const cityCoordinates: Record<string, { lat: number; lng: number }> = {
   'New York': { lat: 40.7128, lng: -74.0060 },
@@ -178,15 +210,21 @@ export default function SendShot() {
   const [selectedCountry, setSelectedCountry] = useState<string>("");
   const [selectedCity, setSelectedCity] = useState<string>("");
   const [selectedVenue, setSelectedVenue] = useState<Venue | null>(null);
-  const [selectedShot, setSelectedShot] = useState<ShotOption | null>(null);
+  const [cart, setCart] = useState<Map<string, CartItem>>(new Map());
   const [selectedCategory, setSelectedCategory] = useState<DrinkCategory>('shots');
-  const [recipientName, setRecipientName] = useState("");
+  const [selectedRecipient, setSelectedRecipient] = useState<RecipientUser | null>(null);
+  const [recipientSearch, setRecipientSearch] = useState("");
+  const [showRecipientResults, setShowRecipientResults] = useState(false);
   const [message, setMessage] = useState("");
   const [showSendPanel, setShowSendPanel] = useState(false);
+  const [showCartSummary, setShowCartSummary] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [geoLoading, setGeoLoading] = useState(true);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const touchStartX = useRef(0);
+  const recipientInputRef = useRef<HTMLInputElement>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const { toast } = useToast();
 
   const featuredCarousel = [
@@ -217,9 +255,103 @@ export default function SendShot() {
     }
   }, []);
 
+  useEffect(() => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      setDebouncedSearch(recipientSearch);
+    }, 300);
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
+  }, [recipientSearch]);
+
   const { data: venues = [], isLoading } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
   });
+
+  const { data: venueMenu = [] } = useQuery<VenueMenuItem[]>({
+    queryKey: ["/api/venue", selectedVenue?.id, "menu"],
+    queryFn: async () => {
+      if (!selectedVenue) return [];
+      const res = await fetch(`/api/venue/${selectedVenue.id}/menu`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedVenue,
+  });
+
+  const { data: userSearchResults = [] } = useQuery<RecipientUser[]>({
+    queryKey: ["/api/users/search", debouncedSearch],
+    queryFn: async () => {
+      if (!debouncedSearch || debouncedSearch.length < 2) return [];
+      const res = await fetch(`/api/users/search?q=${encodeURIComponent(debouncedSearch)}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: debouncedSearch.length >= 2,
+  });
+
+  const displayDrinkOptions = useMemo(() => {
+    const availableMenu = venueMenu.filter(item => item.isAvailable);
+    if (availableMenu.length > 0) {
+      return availableMenu.map((item): ShotOption => {
+        const cat = (item.category === 'shots' || item.category === 'cocktails' || item.category === 'bottles')
+          ? item.category as DrinkCategory
+          : 'shots';
+        const tier = item.price >= 50 ? 'top-shelf' : item.price >= 20 ? 'premium' : 'house';
+        return {
+          id: `menu-${item.id}`,
+          name: item.customName,
+          description: item.description || '',
+          price: item.price,
+          tier,
+          category: cat,
+        };
+      });
+    }
+    return allDrinkOptions;
+  }, [venueMenu]);
+
+  const cartItems = useMemo(() => Array.from(cart.values()), [cart]);
+  const cartTotal = useMemo(() => cartItems.reduce((sum, ci) => sum + ci.item.price * ci.quantity, 0), [cartItems]);
+  const cartCount = useMemo(() => cartItems.reduce((sum, ci) => sum + ci.quantity, 0), [cartItems]);
+  const processingFee = Math.round(cartTotal * 0.30 * 100) / 100;
+  const grandTotal = Math.round((cartTotal + processingFee) * 100) / 100;
+
+  const addToCart = useCallback((item: ShotOption) => {
+    setCart(prev => {
+      const next = new Map(prev);
+      const existing = next.get(item.id);
+      if (existing) {
+        next.set(item.id, { item, quantity: existing.quantity + 1 });
+      } else {
+        next.set(item.id, { item, quantity: 1 });
+      }
+      return next;
+    });
+  }, []);
+
+  const removeFromCart = useCallback((itemId: string) => {
+    setCart(prev => {
+      const next = new Map(prev);
+      next.delete(itemId);
+      return next;
+    });
+  }, []);
+
+  const updateQuantity = useCallback((itemId: string, qty: number) => {
+    setCart(prev => {
+      const next = new Map(prev);
+      const existing = next.get(itemId);
+      if (!existing) return prev;
+      if (qty <= 0) {
+        next.delete(itemId);
+      } else {
+        next.set(itemId, { ...existing, quantity: qty });
+      }
+      return next;
+    });
+  }, []);
 
   const activeVenues = useMemo(() => {
     return venues.filter(v => v.isActive);
@@ -288,18 +420,15 @@ export default function SendShot() {
 
   const sendShotMutation = useMutation({
     mutationFn: async (giftData: any) => {
-      const response = await fetch('/api/shot-gifts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(giftData),
-      });
-      if (!response.ok) throw new Error('Failed to send shot');
+      const response = await apiRequest('POST', '/api/shots/purchase', giftData);
       return response.json();
     },
     onSuccess: (data: any) => {
       toast({
-        title: "Shot Sent!",
-        description: `Your gift is on its way! Code: ${data.redemptionCode}`,
+        title: "Drinks Sent!",
+        description: data.redemptionCode
+          ? `Your gift is on its way! Code: ${data.redemptionCode}`
+          : "Your gift is on its way!",
       });
       setLocation("/club");
     },
@@ -316,25 +445,34 @@ export default function SendShot() {
     setSelectedVenue(venue);
     setShowSendPanel(true);
     setSelectedCategory('shots');
-    setSelectedShot(null);
+    setCart(new Map());
+    setSelectedRecipient(null);
+    setRecipientSearch("");
+    setShowCartSummary(false);
   };
 
   const handleSendShot = () => {
-    if (!recipientName || !selectedShot || !selectedVenue) {
+    if (!selectedRecipient || cartItems.length === 0 || !selectedVenue) {
       toast({
         title: "Missing info",
-        description: "Please fill in all required fields",
+        description: "Please select a recipient and add drinks to your cart",
         variant: "destructive",
       });
       return;
     }
 
     sendShotMutation.mutate({
+      senderId: 1,
+      recipientId: selectedRecipient.id,
       venueId: selectedVenue.id,
-      recipientUsername: recipientName.startsWith('@') ? recipientName : `@${recipientName}`,
-      shotType: selectedShot.id,
-      price: selectedShot.price,
       message: message || null,
+      items: cartItems.map(({ item, quantity }) => ({
+        name: item.name,
+        category: item.category,
+        quantity,
+        unitPrice: item.price,
+        description: item.description,
+      })),
     });
   };
 
@@ -599,7 +737,14 @@ export default function SendShot() {
                       <h2 className="font-bold text-gray-900">{selectedVenue.name}</h2>
                       <p className="text-xs text-gray-500">{selectedVenue.city}, {selectedVenue.country}</p>
                     </div>
-                    <div className="w-10" />
+                    <div className="relative w-10 h-10 flex items-center justify-center">
+                      <ShoppingCart className="w-5 h-5 text-gray-600" />
+                      {cartCount > 0 && (
+                        <span className="absolute -top-1 -right-1 w-5 h-5 bg-[#e05841] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                          {cartCount}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex-1 overflow-y-auto p-4 space-y-5">
@@ -611,33 +756,93 @@ export default function SendShot() {
                       </p>
                     </div>
 
-                    <div>
+                    <div className="relative">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         <Users className="w-4 h-4 inline mr-1" />
-                        Who's getting this shot?
+                        Who's getting this?
                       </label>
-                      <Input
-                        placeholder="@username or friend's name"
-                        value={recipientName}
-                        onChange={(e) => setRecipientName(e.target.value)}
-                        className="text-base py-5"
-                      />
+                      <div className="relative">
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          ref={recipientInputRef}
+                          placeholder="Search by username or name..."
+                          value={selectedRecipient ? `@${selectedRecipient.username}` : recipientSearch}
+                          onChange={(e) => {
+                            if (selectedRecipient) {
+                              setSelectedRecipient(null);
+                            }
+                            setRecipientSearch(e.target.value);
+                            setShowRecipientResults(true);
+                          }}
+                          onFocus={() => {
+                            if (!selectedRecipient && recipientSearch.length >= 2) {
+                              setShowRecipientResults(true);
+                            }
+                          }}
+                          className="text-base py-5 pl-10"
+                        />
+                        {selectedRecipient && (
+                          <button
+                            onClick={() => {
+                              setSelectedRecipient(null);
+                              setRecipientSearch("");
+                              recipientInputRef.current?.focus();
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center"
+                          >
+                            <X className="w-3 h-3 text-gray-600" />
+                          </button>
+                        )}
+                      </div>
+                      <AnimatePresence>
+                        {showRecipientResults && !selectedRecipient && userSearchResults.length > 0 && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-10 max-h-48 overflow-y-auto"
+                          >
+                            {userSearchResults.map((user) => (
+                              <button
+                                key={user.id}
+                                onClick={() => {
+                                  setSelectedRecipient(user);
+                                  setRecipientSearch("");
+                                  setShowRecipientResults(false);
+                                }}
+                                className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors min-h-[44px]"
+                              >
+                                <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                  {user.profileImage ? (
+                                    <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover rounded-full" />
+                                  ) : (
+                                    <Users className="w-4 h-4 text-[#e05841]" />
+                                  )}
+                                </div>
+                                <div className="text-left">
+                                  <p className="text-sm font-medium text-gray-900">@{user.username}</p>
+                                  {user.firstName && (
+                                    <p className="text-xs text-gray-500">{user.firstName}</p>
+                                  )}
+                                </div>
+                              </button>
+                            ))}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-3">
                         <Sparkles className="w-4 h-4 inline mr-1" />
-                        Choose your gift
+                        Choose your gifts
                       </label>
                       <div className="flex border-b border-gray-200 mb-3">
                         {drinkCategories.map((cat) => (
                           <button
                             key={cat.key}
-                            onClick={() => {
-                              setSelectedCategory(cat.key);
-                              setSelectedShot(null);
-                            }}
-                            className={`flex-1 py-2.5 text-sm font-bold tracking-wide transition-all ${
+                            onClick={() => setSelectedCategory(cat.key)}
+                            className={`flex-1 py-2.5 text-sm font-bold tracking-wide transition-all min-h-[44px] ${
                               selectedCategory === cat.key
                                 ? 'text-[#e05841] border-b-2 border-[#e05841]'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -648,31 +853,149 @@ export default function SendShot() {
                         ))}
                       </div>
                       <div className="space-y-2">
-                        {allDrinkOptions.filter(d => d.category === selectedCategory).map((shot) => (
-                          <motion.div
-                            key={shot.id}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => setSelectedShot(shot)}
-                            className={`p-3 rounded-xl cursor-pointer transition-all border-2 ${
-                              selectedShot?.id === shot.id
-                                ? 'border-[#e05841] bg-[#e05841]/5'
-                                : 'border-gray-100 hover:border-gray-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-3">
-                                <span className="text-xl">{shot.emoji}</span>
-                                <div>
-                                  <h4 className="font-semibold text-gray-900 text-sm">{shot.name}</h4>
-                                  <p className="text-xs text-gray-500">{shot.description}</p>
+                        {displayDrinkOptions.filter(d => d.category === selectedCategory).map((shot) => {
+                          const inCart = cart.get(shot.id);
+                          return (
+                            <motion.div
+                              key={shot.id}
+                              whileTap={{ scale: 0.98 }}
+                              className={`p-3 rounded-xl transition-all border-2 ${
+                                inCart
+                                  ? 'border-[#e05841] bg-[#e05841]/5'
+                                  : 'border-gray-100 hover:border-gray-200'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3 flex-1 min-w-0">
+                                  <div className="w-10 h-10 rounded-lg bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
+                                    {getDrinkIcon(shot.category, shot.tier)}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <h4 className="font-semibold text-gray-900 text-sm truncate">{shot.name}</h4>
+                                    <p className="text-xs text-gray-500 truncate">{shot.description}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                                  <span className="font-bold text-[#e05841] text-sm">${shot.price}</span>
+                                  {inCart ? (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        onClick={() => updateQuantity(shot.id, inCart.quantity - 1)}
+                                        className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+                                      >
+                                        <Minus className="w-3 h-3 text-gray-700" />
+                                      </button>
+                                      <span className="w-6 text-center text-sm font-bold text-gray-900">{inCart.quantity}</span>
+                                      <button
+                                        onClick={() => updateQuantity(shot.id, inCart.quantity + 1)}
+                                        className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
+                                      >
+                                        <Plus className="w-3 h-3 text-white" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={() => addToCart(shot)}
+                                      className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
+                                    >
+                                      <Plus className="w-4 h-4 text-white" />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
-                              <span className="font-bold text-[#e05841]">${shot.price}</span>
-                            </div>
-                          </motion.div>
-                        ))}
+                            </motion.div>
+                          );
+                        })}
                       </div>
                     </div>
+
+                    {cartItems.length > 0 && (
+                      <div className="border border-gray-200 rounded-xl overflow-hidden">
+                        <button
+                          onClick={() => setShowCartSummary(!showCartSummary)}
+                          className="w-full flex items-center justify-between p-4 bg-gray-50 hover:bg-gray-100 transition-colors min-h-[44px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <ShoppingCart className="w-4 h-4 text-[#e05841]" />
+                            <span className="font-semibold text-gray-900 text-sm">
+                              Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-[#e05841]">${cartTotal.toFixed(2)}</span>
+                            {showCartSummary ? (
+                              <ChevronUp className="w-4 h-4 text-gray-400" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-gray-400" />
+                            )}
+                          </div>
+                        </button>
+                        <AnimatePresence>
+                          {showCartSummary && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="p-4 space-y-3">
+                                {cartItems.map(({ item, quantity }) => (
+                                  <div key={item.id} className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <div className="w-7 h-7 rounded-md bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
+                                        {getDrinkIcon(item.category, item.tier)}
+                                      </div>
+                                      <span className="text-sm text-gray-900 truncate">{item.name}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                                      <div className="flex items-center gap-1">
+                                        <button
+                                          onClick={() => updateQuantity(item.id, quantity - 1)}
+                                          className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+                                        >
+                                          <Minus className="w-3 h-3 text-gray-600" />
+                                        </button>
+                                        <span className="w-5 text-center text-xs font-bold">{quantity}</span>
+                                        <button
+                                          onClick={() => updateQuantity(item.id, quantity + 1)}
+                                          className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+                                        >
+                                          <Plus className="w-3 h-3 text-gray-600" />
+                                        </button>
+                                      </div>
+                                      <span className="text-sm font-medium text-gray-900 w-16 text-right">
+                                        ${(item.price * quantity).toFixed(2)}
+                                      </span>
+                                      <button
+                                        onClick={() => removeFromCart(item.id)}
+                                        className="w-7 h-7 rounded-full hover:bg-red-50 flex items-center justify-center transition-colors"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5 text-gray-400 hover:text-[#e05841]" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                                <div className="border-t border-gray-100 pt-3 space-y-1.5">
+                                  <div className="flex justify-between text-sm">
+                                    <span className="text-gray-500">Subtotal</span>
+                                    <span className="text-gray-900">${cartTotal.toFixed(2)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-sm">
+                                    <span className="text-gray-500">Processing fee</span>
+                                    <span className="text-gray-900">${processingFee.toFixed(2)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-base font-bold pt-1">
+                                    <span className="text-gray-900">Total</span>
+                                    <span className="text-[#e05841]">${grandTotal.toFixed(2)}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )}
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -690,15 +1013,17 @@ export default function SendShot() {
                   <div className="p-4 border-t bg-white flex-shrink-0">
                     <Button
                       onClick={handleSendShot}
-                      disabled={!recipientName || !selectedShot || sendShotMutation.isPending}
-                      className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl"
+                      disabled={!selectedRecipient || cartItems.length === 0 || sendShotMutation.isPending}
+                      className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl min-h-[44px]"
                     >
                       {sendShotMutation.isPending ? (
                         <Loader2 className="w-5 h-5 animate-spin mr-2" />
                       ) : (
                         <Gift className="w-5 h-5 mr-2" />
                       )}
-                      Send {selectedCategory === 'bottles' ? 'Bottle' : selectedCategory === 'cocktails' ? 'Cocktail' : 'Shot'} {selectedShot ? `($${selectedShot.price})` : ''}
+                      {cartCount > 0
+                        ? `Send ${cartCount} ${cartCount === 1 ? 'Drink' : 'Drinks'} ($${grandTotal.toFixed(2)})`
+                        : 'Add drinks to send'}
                     </Button>
                   </div>
                 </div>

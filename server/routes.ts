@@ -300,6 +300,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Search users
+  app.get("/api/users/search", async (req, res) => {
+    try {
+      const query = (req.query.q as string) || '';
+      if (query.length < 2) return res.json([]);
+      const users = await storage.searchUsers(query, 10);
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to search users" });
+    }
+  });
+
   app.get("/api/users", async (req, res) => {
     try {
       // For now, return sample users with different tiers
@@ -4378,6 +4390,17 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Admin - Content Management (Tequilas)
+  // Shot analytics for admin
+  app.get("/api/admin/shot-analytics", async (req, res) => {
+    try {
+      const analytics = await storage.getShotAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching shot analytics:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
+  });
+
   app.post("/api/admin/tequilas", async (req, res) => {
     try {
       const tequila = await storage.createTequila(req.body);
@@ -4977,64 +5000,101 @@ Respond ONLY with valid JSON in this exact format:
   // SEND A SHOT PAYMENT ROUTES
   // ============================================
 
-  // Create shot purchase (with Stripe checkout)
+  // Create shot purchase (with Stripe checkout) - supports multi-item cart
   app.post("/api/shots/purchase", async (req, res) => {
     try {
-      const { senderId, recipientId, venueId, tequilaId, shotTier, message, amount } = req.body;
+      const { senderId, recipientId, venueId, message, items } = req.body;
       
-      // Validate required fields
-      if (!senderId || !recipientId || !venueId || !amount) {
-        return res.status(400).json({ error: "Missing required fields: senderId, recipientId, venueId, amount" });
+      if (!senderId || !recipientId || !venueId || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Missing required fields" });
       }
       
-      // Calculate fees (platform takes 30%)
-      const platformFee = parseFloat((amount * 0.30).toFixed(2));
-      const venuePayout = parseFloat((amount - platformFee).toFixed(2));
+      if (items.length > 20) {
+        return res.status(400).json({ error: "Maximum 20 items per order" });
+      }
       
-      // Generate unique redemption code
+      if (senderId === recipientId) {
+        return res.status(400).json({ error: "Cannot send a shot to yourself" });
+      }
+      
+      let totalAmount = 0;
+      for (const item of items) {
+        if (!item.name || !item.category || !item.unitPrice || !item.quantity) {
+          return res.status(400).json({ error: "Each item must have name, category, unitPrice, and quantity" });
+        }
+        if (item.unitPrice <= 0 || item.quantity <= 0 || item.quantity > 100) {
+          return res.status(400).json({ error: "Invalid price or quantity" });
+        }
+        totalAmount += item.unitPrice * item.quantity;
+      }
+      
+      if (totalAmount > 10000) {
+        return res.status(400).json({ error: "Order total cannot exceed $10,000" });
+      }
+      
+      const venue = await storage.getVenue(venueId);
+      if (!venue || !venue.isActive) {
+        return res.status(400).json({ error: "Invalid or inactive venue" });
+      }
+      
+      const platformFee = parseFloat((totalAmount * 0.30).toFixed(2));
+      const venuePayout = parseFloat((totalAmount - platformFee).toFixed(2));
       const redemptionCode = `THC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-      
-      // Create expiry date (90 days from now)
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 90);
       
-      // Check if Stripe is configured
       const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
       
+      const shotGift = await storage.createShotGift({
+        senderId,
+        recipientId,
+        venueId,
+        message,
+        amount: totalAmount.toString(),
+        platformFee: platformFee.toString(),
+        venuePayout: venuePayout.toString(),
+        expiresAt,
+      });
+      
+      await storage.updateShotGift(shotGift.id, { redemptionCode });
+      
+      const giftItems = await storage.createShotGiftItems(
+        items.map((item: any) => ({
+          shotGiftId: shotGift.id,
+          itemName: item.name,
+          itemCategory: item.category,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice.toString(),
+          totalPrice: (item.unitPrice * item.quantity).toString(),
+          description: item.description || null,
+        }))
+      );
+      
+      await storage.createNotification({
+        userId: recipientId,
+        type: 'shot_received',
+        title: 'You received a gift!',
+        body: `Someone sent you ${items.length > 1 ? items.length + ' drinks' : 'a drink'} to redeem at a venue!`,
+        data: { shotGiftId: shotGift.id, redemptionCode },
+      });
+      
       if (stripeSecretKey) {
-        // Create Stripe checkout session
         const Stripe = (await import('stripe')).default;
         const stripe = new Stripe(stripeSecretKey, { apiVersion: '2025-01-27.acacia' });
         
-        // Create pending shot gift first
-        const shotGift = await storage.createShotGift({
-          senderId,
-          recipientId,
-          venueId,
-          tequilaId,
-          message,
-          amount: amount.toString(),
-          platformFee: platformFee.toString(),
-          venuePayout: venuePayout.toString(),
-          expiresAt,
-        });
-        
-        // Update with redemption code (status stays pending until payment)
-        await storage.updateShotGift(shotGift.id, { redemptionCode });
-        
         const session = await stripe.checkout.sessions.create({
           payment_method_types: ['card'],
-          line_items: [{
+          line_items: items.map((item: any) => ({
             price_data: {
               currency: 'usd',
               product_data: {
-                name: shotTier || 'Tequila Shot Gift',
-                description: `Gift a shot at the venue - includes 5 second bartender confirmation`,
+                name: item.name,
+                description: item.description || `${item.category} gift`,
               },
-              unit_amount: Math.round(amount * 100), // Stripe uses cents
+              unit_amount: Math.round(item.unitPrice * 100),
             },
-            quantity: 1,
-          }],
+            quantity: item.quantity,
+          })),
           mode: 'payment',
           success_url: `${req.headers.origin || 'https://localhost:5000'}/shot-voucher/${redemptionCode}?success=true`,
           cancel_url: `${req.headers.origin || 'https://localhost:5000'}/send-shot?cancelled=true`,
@@ -5044,44 +5104,16 @@ Respond ONLY with valid JSON in this exact format:
           },
         });
         
-        // Store Stripe session ID
-        await storage.updateShotGift(shotGift.id, {
-          stripeSessionId: session.id
-        });
+        await storage.updateShotGift(shotGift.id, { stripeSessionId: session.id } as any);
         
-        res.json({ 
-          checkoutUrl: session.url,
-          shotGiftId: shotGift.id,
-          redemptionCode 
-        });
+        res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
-        // Demo mode: mark as paid immediately
-        const shotGift = await storage.createShotGift({
-          senderId,
-          recipientId,
-          venueId,
-          tequilaId,
-          message,
-          amount: amount.toString(),
-          platformFee: platformFee.toString(),
-          venuePayout: venuePayout.toString(),
-          expiresAt,
-        });
-        
-        const updatedGift = await storage.updateShotGift(shotGift.id, {
-          redemptionCode,
-          status: 'paid'
-        });
-        
-        res.json({ 
-          shotGift: updatedGift,
-          redemptionCode,
-          demoMode: true
-        });
+        const updatedGift = await storage.updateShotGift(shotGift.id, { status: 'paid' });
+        res.json({ shotGift: updatedGift, items: giftItems, redemptionCode });
       }
     } catch (error) {
-      console.error("Error creating shot purchase:", error);
-      res.status(500).json({ error: "Failed to create shot purchase" });
+      console.error("Error purchasing shot:", error);
+      res.status(500).json({ error: "Failed to process purchase" });
     }
   });
   
@@ -5150,7 +5182,18 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  // Get shot by redemption code (for voucher display)
+  // Get shot gift items
+  app.get("/api/shots/:id/items", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const items = await storage.getShotGiftItems(id);
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch items" });
+    }
+  });
+
+  // Get shot by redemption code (for voucher display) - includes items and venue
   app.get("/api/shots/redeem/:code", async (req, res) => {
     try {
       const code = req.params.code;
@@ -5158,7 +5201,9 @@ Respond ONLY with valid JSON in this exact format:
       if (!shot) {
         return res.status(404).json({ error: "Shot not found" });
       }
-      res.json(shot);
+      const items = await storage.getShotGiftItems(shot.id);
+      const venue = await storage.getVenue(shot.venueId);
+      res.json({ ...shot, items, venue });
     } catch (error) {
       console.error("Error fetching shot:", error);
       res.status(500).json({ error: "Failed to fetch shot" });
@@ -5183,15 +5228,89 @@ Respond ONLY with valid JSON in this exact format:
         return res.status(400).json({ error: "Shot has expired" });
       }
       
+      if (new Date() > new Date(shot.expiresAt)) {
+        await storage.updateShotGift(id, { status: 'expired' });
+        return res.status(400).json({ error: "Shot has expired" });
+      }
+      
       const updatedShot = await storage.updateShotGift(id, {
         status: 'redeemed',
         redeemedAt: new Date()
+      });
+      
+      await storage.createNotification({
+        userId: shot.senderId,
+        type: 'shot_redeemed',
+        title: 'Your gift was redeemed!',
+        body: `Your $${shot.amount} shot gift has been redeemed at the venue.`,
+        data: { shotGiftId: id },
       });
       
       res.json(updatedShot);
     } catch (error) {
       console.error("Error confirming shot:", error);
       res.status(500).json({ error: "Failed to confirm shot redemption" });
+    }
+  });
+
+  // ============================================
+  // NOTIFICATION ROUTES
+  // ============================================
+
+  app.get("/api/notifications/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const notifications = await storage.getUserNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/:userId/unread-count", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ count });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch count" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.markNotificationRead(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark as read" });
+    }
+  });
+
+  // Admin shot refund
+  app.post("/api/admin/shots/:id/refund", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const shot = await storage.getShotGift(id);
+      if (!shot) return res.status(404).json({ error: "Shot not found" });
+      if (shot.status === 'redeemed') return res.status(400).json({ error: "Cannot refund redeemed shot" });
+      if (shot.status === 'refunded') return res.status(400).json({ error: "Shot already refunded" });
+      if (shot.status === 'expired') return res.status(400).json({ error: "Cannot refund expired shot" });
+      
+      const refunded = await storage.refundShotGift(id);
+      
+      await storage.createNotification({
+        userId: shot.senderId,
+        type: 'refund',
+        title: 'Shot Gift Refunded',
+        body: `Your $${shot.amount} shot gift has been refunded.`,
+        data: { shotGiftId: id },
+      });
+      
+      res.json(refunded);
+    } catch (error) {
+      console.error("Error refunding shot:", error);
+      res.status(500).json({ error: "Failed to refund" });
     }
   });
 
@@ -5211,6 +5330,37 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error logging in venue user:", error);
       res.status(500).json({ error: "Failed to login" });
+    }
+  });
+
+  // Venue menu management
+  app.post("/api/venue/:venueId/menu", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const item = await storage.createVenueMenuItem({ ...req.body, venueId });
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create menu item" });
+    }
+  });
+
+  app.patch("/api/venue/menu/:itemId", async (req, res) => {
+    try {
+      const itemId = parseInt(req.params.itemId);
+      const item = await storage.updateVenueMenuItem(itemId, req.body);
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update menu item" });
+    }
+  });
+
+  app.delete("/api/venue/menu/:itemId", async (req, res) => {
+    try {
+      const itemId = parseInt(req.params.itemId);
+      await storage.deleteVenueMenuItem(itemId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete menu item" });
     }
   });
 

@@ -1166,6 +1166,31 @@ export const shotGifts = pgTable("shot_gifts", {
   createdAt: timestamp("created_at").defaultNow()
 });
 
+// Shot Gift Items (individual items in a multi-item order)
+export const shotGiftItems = pgTable("shot_gift_items", {
+  id: serial("id").primaryKey(),
+  shotGiftId: integer("shot_gift_id").notNull().references(() => shotGifts.id),
+  itemName: varchar("item_name", { length: 255 }).notNull(),
+  itemCategory: varchar("item_category", { length: 50 }).notNull(), // shots, cocktails, bottles
+  quantity: integer("quantity").notNull().default(1),
+  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// In-App Notifications
+export const inAppNotifications = pgTable("in_app_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  type: varchar("type", { length: 50 }).notNull(), // shot_received, shot_redeemed, shot_expired, refund
+  title: varchar("title", { length: 255 }).notNull(),
+  body: text("body"),
+  data: jsonb("data").$type<Record<string, any>>(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
 // Venue Menu Items (available shots/tequilas at each venue)
 export const venueMenuItems = pgTable("venue_menu_items", {
   id: serial("id").primaryKey(),
@@ -1354,6 +1379,24 @@ export const insertShotGiftSchema = createInsertSchema(shotGifts).pick({
   expiresAt: true,
 });
 
+export const insertShotGiftItemSchema = createInsertSchema(shotGiftItems).pick({
+  shotGiftId: true,
+  itemName: true,
+  itemCategory: true,
+  quantity: true,
+  unitPrice: true,
+  totalPrice: true,
+  description: true,
+});
+
+export const insertInAppNotificationSchema = createInsertSchema(inAppNotifications).pick({
+  userId: true,
+  type: true,
+  title: true,
+  body: true,
+  data: true,
+});
+
 export const insertVenueMenuItemSchema = createInsertSchema(venueMenuItems).pick({
   venueId: true,
   tequilaId: true,
@@ -1390,6 +1433,12 @@ export type InsertVenue = z.infer<typeof insertVenueSchema>;
 
 export type ShotGift = typeof shotGifts.$inferSelect;
 export type InsertShotGift = z.infer<typeof insertShotGiftSchema>;
+
+export type ShotGiftItem = typeof shotGiftItems.$inferSelect;
+export type InsertShotGiftItem = z.infer<typeof insertShotGiftItemSchema>;
+
+export type InAppNotification = typeof inAppNotifications.$inferSelect;
+export type InsertInAppNotification = z.infer<typeof insertInAppNotificationSchema>;
 
 export type VenueMenuItem = typeof venueMenuItems.$inferSelect;
 export type InsertVenueMenuItem = z.infer<typeof insertVenueMenuItemSchema>;
