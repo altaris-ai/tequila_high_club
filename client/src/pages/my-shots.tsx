@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
 type ShotGift = {
   id: number;
@@ -307,18 +308,21 @@ function StatsCard({ stats }: { stats: GiftingStats }) {
 export default function MyShots() {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const { user: authUser } = useAuth();
   const [activeTab, setActiveTab] = useState<"received" | "sent">("received");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const userId = 1;
+  const userId = (authUser as any)?.id || null;
 
   const { data: receivedShots, isLoading: loadingReceived } = useQuery<ShotGift[]>({
     queryKey: ["/api/shots/received", userId],
     queryFn: () => fetch(`/api/shots/received/${userId}`).then(r => r.json()),
+    enabled: !!userId,
   });
 
   const { data: sentShots, isLoading: loadingSent } = useQuery<ShotGift[]>({
     queryKey: ["/api/shots/sent", userId],
     queryFn: () => fetch(`/api/shots/sent/${userId}`).then(r => r.json()),
+    enabled: !!userId,
   });
 
   const giftingStats = useMemo<GiftingStats>(() => {
@@ -354,6 +358,21 @@ export default function MyShots() {
   const shots = activeTab === "received" ? receivedShots : sentShots;
   const isLoading = activeTab === "received" ? loadingReceived : loadingSent;
   const pendingCount = (receivedShots || []).filter(s => (s.status === "pending" || s.status === "paid") && new Date(s.expiresAt) > new Date()).length;
+
+  if (!userId) {
+    return (
+      <MobileLayout>
+        <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
+          <Gift className="w-16 h-16 text-gray-300 mb-4" />
+          <h2 className="text-lg font-semibold text-gray-700 mb-2">Sign in to view your shots</h2>
+          <p className="text-sm text-gray-500 text-center mb-4">Log in to see gifts you've sent and received.</p>
+          <Link href="/login">
+            <button className="px-6 py-3 bg-[#e05841] text-white rounded-xl font-medium">Sign In</button>
+          </Link>
+        </div>
+      </MobileLayout>
+    );
+  }
 
   return (
     <MobileLayout>

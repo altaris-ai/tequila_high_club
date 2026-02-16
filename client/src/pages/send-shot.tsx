@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -242,6 +243,7 @@ function StepIndicator({ currentStep, steps }: { currentStep: number; steps: str
 
 export default function SendShot() {
   const [, setLocation] = useLocation();
+  const { user: authUser } = useAuth();
   const [selectedCountry, setSelectedCountry] = useState<string>("");
   const [selectedCity, setSelectedCity] = useState<string>("");
   const [selectedVenue, setSelectedVenue] = useState<Venue | null>(null);
@@ -358,8 +360,7 @@ export default function SendShot() {
     if (customTip) return parseFloat(customTip) || 0;
     return Math.round(cartTotal * (tipPercent / 100) * 100) / 100;
   }, [cartTotal, tipPercent, customTip]);
-  const processingFee = Math.round(cartTotal * 0.029 * 100) / 100;
-  const grandTotal = Math.round((cartTotal + tipAmount + processingFee) * 100) / 100;
+  const grandTotal = Math.round((cartTotal + tipAmount) * 100) / 100;
 
   const addToCart = useCallback((item: ShotOption) => {
     setCart(prev => {
@@ -467,6 +468,10 @@ export default function SendShot() {
       return response.json();
     },
     onSuccess: (data: any) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
       toast({
         title: "Drinks Sent!",
         description: data.redemptionCode
@@ -475,10 +480,12 @@ export default function SendShot() {
       });
       setLocation("/my-shots");
     },
-    onError: () => {
+    onError: (error: any) => {
+      const msg = error?.message || "Please try again";
       toast({
         title: "Failed to send",
-        description: "Please try again",
+        description: msg.includes("429") ? "Too many purchases. Please wait a moment." :
+                     msg.includes("closed") ? "This venue is currently closed." : msg,
         variant: "destructive",
       });
     },
@@ -515,7 +522,6 @@ export default function SendShot() {
     if (!selectedRecipient || cartItems.length === 0 || !selectedVenue) return;
 
     sendShotMutation.mutate({
-      senderId: 1,
       recipientId: selectedRecipient.id,
       venueId: selectedVenue.id,
       message: message || null,
@@ -1156,10 +1162,6 @@ export default function SendShot() {
                                   <span className="text-gray-900">${tipAmount.toFixed(2)}</span>
                                 </div>
                               )}
-                              <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Processing fee</span>
-                                <span className="text-gray-900">${processingFee.toFixed(2)}</span>
-                              </div>
                               <div className="border-t border-dashed border-gray-200 pt-2 mt-2 flex justify-between">
                                 <span className="font-bold text-gray-900">Total</span>
                                 <span className="font-bold text-xl text-[#e05841]">${grandTotal.toFixed(2)}</span>

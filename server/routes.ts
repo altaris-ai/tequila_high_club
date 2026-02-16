@@ -13,6 +13,28 @@ import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
 import moderationRoutes from "./moderation-routes";
 
+// Helper: get DB user from auth session
+async function getDbUser(req: any): Promise<{ id: number; username: string } | null> {
+  const user = req.user as any;
+  if (!user?.claims?.sub) return null;
+  const dbUser = await storage.getUserByAuthId(user.claims.sub);
+  return dbUser ? { id: dbUser.id, username: dbUser.username } : null;
+}
+
+// Simple in-memory rate limiter
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = rateLimitStore.get(key);
+  if (!entry || now > entry.resetAt) {
+    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxRequests) return false;
+  entry.count++;
+  return true;
+}
+
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
 
@@ -5003,9 +5025,25 @@ Respond ONLY with valid JSON in this exact format:
   // Create shot purchase (with Stripe checkout) - supports multi-item cart
   app.post("/api/shots/purchase", async (req, res) => {
     try {
-      const { senderId, recipientId, venueId, message, items, occasion, tipAmount } = req.body;
+      const { recipientId, venueId, message, items, occasion, tipAmount } = req.body;
       
-      if (!senderId || !recipientId || !venueId || !items || !Array.isArray(items) || items.length === 0) {
+      // Auth: get sender from session, fallback to body for demo mode
+      let senderId: number;
+      const dbUser = await getDbUser(req);
+      if (dbUser) {
+        senderId = dbUser.id;
+      } else if (req.body.senderId) {
+        senderId = req.body.senderId;
+      } else {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      // Rate limit: max 5 purchases per minute per user
+      if (!rateLimit(`purchase:${senderId}`, 5, 60000)) {
+        return res.status(429).json({ error: "Too many purchases. Please wait a moment." });
+      }
+      
+      if (!recipientId || !venueId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "Missing required fields" });
       }
       
@@ -5017,7 +5055,7 @@ Respond ONLY with valid JSON in this exact format:
         return res.status(400).json({ error: "Cannot send a shot to yourself" });
       }
       
-      let totalAmount = 0;
+      let subtotal = 0;
       for (const item of items) {
         if (!item.name || !item.category || !item.unitPrice || !item.quantity) {
           return res.status(400).json({ error: "Each item must have name, category, unitPrice, and quantity" });
@@ -5025,8 +5063,14 @@ Respond ONLY with valid JSON in this exact format:
         if (item.unitPrice <= 0 || item.quantity <= 0 || item.quantity > 100) {
           return res.status(400).json({ error: "Invalid price or quantity" });
         }
-        totalAmount += item.unitPrice * item.quantity;
+        subtotal += item.unitPrice * item.quantity;
       }
+      
+      const validOccasions = ['birthday', 'celebration', 'congrats', 'thank-you', 'just-because'];
+      const sanitizedOccasion = occasion && validOccasions.includes(occasion) ? occasion : null;
+      const sanitizedTip = tipAmount && !isNaN(parseFloat(tipAmount)) && parseFloat(tipAmount) >= 0 ? parseFloat(tipAmount) : 0;
+      
+      const totalAmount = parseFloat((subtotal + sanitizedTip).toFixed(2));
       
       if (totalAmount > 10000) {
         return res.status(400).json({ error: "Order total cannot exceed $10,000" });
@@ -5037,17 +5081,37 @@ Respond ONLY with valid JSON in this exact format:
         return res.status(400).json({ error: "Invalid or inactive venue" });
       }
       
-      const platformFee = parseFloat((totalAmount * 0.30).toFixed(2));
-      const venuePayout = parseFloat((totalAmount - platformFee).toFixed(2));
+      // Check venue hours if available
+      if (venue.openingHours) {
+        const now = new Date();
+        const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+        const today = dayNames[now.getDay()];
+        const hours = venue.openingHours as Record<string, any>;
+        const todayHours = hours[today];
+        if (todayHours && todayHours.closed === true) {
+          return res.status(400).json({ error: "This venue is currently closed. Try again during business hours." });
+        }
+        if (todayHours && todayHours.open && todayHours.close) {
+          const currentTime = now.getHours() * 100 + now.getMinutes();
+          const openTime = parseInt(todayHours.open.replace(':', ''));
+          const closeTime = parseInt(todayHours.close.replace(':', ''));
+          if (closeTime > openTime && (currentTime < openTime || currentTime > closeTime)) {
+            return res.status(400).json({ error: `This venue is open ${todayHours.open} - ${todayHours.close}. Try again during business hours.` });
+          }
+        }
+      }
+      
+      // Revenue split: 70% venue, 30% platform (on subtotal, not tip)
+      const platformFee = parseFloat((subtotal * 0.30).toFixed(2));
+      const venuePayout = parseFloat((subtotal - platformFee + sanitizedTip).toFixed(2));
       const redemptionCode = `THC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 90);
       
-      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      // Get venue currency (default USD)
+      const currency = (venue as any).currency || 'usd';
       
-      const validOccasions = ['birthday', 'celebration', 'congrats', 'thank-you', 'just-because'];
-      const sanitizedOccasion = occasion && validOccasions.includes(occasion) ? occasion : null;
-      const sanitizedTip = tipAmount && !isNaN(parseFloat(tipAmount)) && parseFloat(tipAmount) >= 0 ? parseFloat(tipAmount) : 0;
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
       const shotGift = await storage.createShotGift({
         senderId,
@@ -5084,23 +5148,47 @@ Respond ONLY with valid JSON in this exact format:
         data: { shotGiftId: shotGift.id, redemptionCode },
       });
       
+      // Send real-time WebSocket notification to recipient
+      sendToUser(recipientId, {
+        type: 'shot_received',
+        shotGiftId: shotGift.id,
+        message: `You received a gift!`,
+      });
+      
       if (stripeSecretKey) {
         const Stripe = (await import('stripe')).default;
-        const stripe = new Stripe(stripeSecretKey, { apiVersion: '2025-01-27.acacia' });
+        const stripe = new Stripe(stripeSecretKey);
+        
+        const lineItems: any[] = items.map((item: any) => ({
+          price_data: {
+            currency,
+            product_data: {
+              name: item.name,
+              description: item.description || `${item.category} gift`,
+            },
+            unit_amount: Math.round(item.unitPrice * 100),
+          },
+          quantity: item.quantity,
+        }));
+        
+        // Add tip as separate line item if present
+        if (sanitizedTip > 0) {
+          lineItems.push({
+            price_data: {
+              currency,
+              product_data: {
+                name: 'Tip',
+                description: 'Gratuity for bartender',
+              },
+              unit_amount: Math.round(sanitizedTip * 100),
+            },
+            quantity: 1,
+          });
+        }
         
         const session = await stripe.checkout.sessions.create({
           payment_method_types: ['card'],
-          line_items: items.map((item: any) => ({
-            price_data: {
-              currency: 'usd',
-              product_data: {
-                name: item.name,
-                description: item.description || `${item.category} gift`,
-              },
-              unit_amount: Math.round(item.unitPrice * 100),
-            },
-            quantity: item.quantity,
-          })),
+          line_items: lineItems,
           mode: 'payment',
           success_url: `${req.headers.origin || 'https://localhost:5000'}/shot-voucher/${redemptionCode}?success=true`,
           cancel_url: `${req.headers.origin || 'https://localhost:5000'}/send-shot?cancelled=true`,
@@ -5110,12 +5198,12 @@ Respond ONLY with valid JSON in this exact format:
           },
         });
         
-        await storage.updateShotGift(shotGift.id, { stripeSessionId: session.id } as any);
+        await storage.updateShotGift(shotGift.id, { stripePaymentIntentId: session.id });
         
         res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
         const updatedGift = await storage.updateShotGift(shotGift.id, { status: 'paid' });
-        res.json({ shotGift: updatedGift, items: giftItems, redemptionCode });
+        res.json({ shotGift: updatedGift, items: giftItems, redemptionCode, mode: 'demo' });
       }
     } catch (error) {
       console.error("Error purchasing shot:", error);
@@ -5134,7 +5222,7 @@ Respond ONLY with valid JSON in this exact format:
     
     try {
       const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(stripeSecretKey, { apiVersion: '2025-01-27.acacia' });
+      const stripe = new Stripe(stripeSecretKey);
       
       const sig = req.headers['stripe-signature'] as string;
       let event: any;
@@ -5152,7 +5240,7 @@ Respond ONLY with valid JSON in this exact format:
         if (shotGiftId) {
           await storage.updateShotGift(shotGiftId, {
             status: 'paid',
-            stripePaymentId: session.payment_intent
+            stripePaymentIntentId: session.payment_intent
           });
         }
       }
@@ -5164,10 +5252,17 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  // Get user's sent shots
-  app.get("/api/shots/sent/:userId", async (req, res) => {
+  // Get user's sent shots (supports auth or explicit userId)
+  app.get("/api/shots/sent/:userId?", async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      let userId: number;
+      if (req.params.userId) {
+        userId = parseInt(req.params.userId);
+      } else {
+        const dbUser = await getDbUser(req);
+        if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+        userId = dbUser.id;
+      }
       const shots = await storage.getSentShots(userId);
       res.json(shots);
     } catch (error) {
@@ -5176,10 +5271,17 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  // Get user's received shots
-  app.get("/api/shots/received/:userId", async (req, res) => {
+  // Get user's received shots (supports auth or explicit userId)
+  app.get("/api/shots/received/:userId?", async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      let userId: number;
+      if (req.params.userId) {
+        userId = parseInt(req.params.userId);
+      } else {
+        const dbUser = await getDbUser(req);
+        if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+        userId = dbUser.id;
+      }
       const shots = await storage.getReceivedShots(userId);
       res.json(shots);
     } catch (error) {
@@ -5304,6 +5406,110 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Social proof error:", error);
       res.json({ totalGifts: 0, totalValue: 0, uniqueSenders: 0, uniqueRecipients: 0, venuesUsed: 0 });
+    }
+  });
+
+  // Peak hours analytics for a venue (real data from redemption timestamps)
+  app.get("/api/venue/:venueId/peak-hours", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const result = await db.execute(sql`
+        SELECT EXTRACT(HOUR FROM redeemed_at) as hour, COUNT(*) as count
+        FROM shot_gifts
+        WHERE venue_id = ${venueId} AND status = 'redeemed' AND redeemed_at IS NOT NULL
+          AND redeemed_at > NOW() - INTERVAL '30 days'
+        GROUP BY EXTRACT(HOUR FROM redeemed_at)
+        ORDER BY hour
+      `);
+      const hourCounts: Record<number, number> = {};
+      let maxCount = 1;
+      for (const row of result.rows) {
+        const h = parseInt(row.hour as string);
+        const c = parseInt(row.count as string);
+        hourCounts[h] = c;
+        if (c > maxCount) maxCount = c;
+      }
+      const hours = [];
+      for (let h = 12; h <= 23; h++) {
+        const count = hourCounts[h] || 0;
+        const labels = h === 0 ? '12am' : h === 12 ? '12pm' : h > 12 ? `${h-12}pm` : `${h}am`;
+        hours.push({ hour: labels, count, pct: Math.round((count / maxCount) * 100) });
+      }
+      for (let h = 0; h <= 2; h++) {
+        const count = hourCounts[h] || 0;
+        const labels = h === 0 ? '12am' : `${h}am`;
+        hours.push({ hour: labels, count, pct: Math.round((count / maxCount) * 100) });
+      }
+      res.json(hours);
+    } catch (error) {
+      console.error("Peak hours error:", error);
+      res.json([]);
+    }
+  });
+
+  // Admin: 7-day revenue aggregation (real data)
+  app.get("/api/admin/shot-revenue-trend", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT DATE(created_at) as day,
+               COUNT(*) as orders,
+               SUM(CAST(amount AS numeric)) as revenue,
+               SUM(CAST(platform_fee AS numeric)) as platform_fees,
+               SUM(CAST(venue_payout AS numeric)) as venue_payouts,
+               SUM(CASE WHEN tip_amount IS NOT NULL THEN CAST(tip_amount AS numeric) ELSE 0 END) as tips
+        FROM shot_gifts
+        WHERE status IN ('paid', 'redeemed')
+          AND created_at > NOW() - INTERVAL '7 days'
+        GROUP BY DATE(created_at)
+        ORDER BY day
+      `);
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dayStr = d.toISOString().split('T')[0];
+        const row = result.rows.find((r: any) => (r.day as string)?.substring(0, 10) === dayStr);
+        days.push({
+          day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+          date: dayStr,
+          orders: row ? parseInt(row.orders as string) : 0,
+          revenue: row ? parseFloat(row.revenue as string) : 0,
+          platformFees: row ? parseFloat(row.platform_fees as string) : 0,
+          venuePayouts: row ? parseFloat(row.venue_payouts as string) : 0,
+          tips: row ? parseFloat(row.tips as string) : 0,
+        });
+      }
+      res.json(days);
+    } catch (error) {
+      console.error("Revenue trend error:", error);
+      res.json([]);
+    }
+  });
+
+  // Auto-expire pending shots and return stats
+  app.post("/api/shots/expire-check", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        UPDATE shot_gifts
+        SET status = 'expired'
+        WHERE status IN ('pending', 'paid')
+          AND expires_at < NOW()
+        RETURNING id, sender_id, amount
+      `);
+      const expiredCount = result.rows.length;
+      for (const row of result.rows) {
+        await storage.createNotification({
+          userId: parseInt(row.sender_id as string),
+          type: 'shot_expired',
+          title: 'Gift expired',
+          body: `Your $${row.amount} gift has expired and is eligible for refund.`,
+          data: { shotGiftId: parseInt(row.id as string) },
+        });
+      }
+      res.json({ expired: expiredCount, message: `${expiredCount} shots marked as expired` });
+    } catch (error) {
+      console.error("Expire check error:", error);
+      res.status(500).json({ error: "Failed to check expiry" });
     }
   });
 

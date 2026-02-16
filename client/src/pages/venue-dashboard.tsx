@@ -229,10 +229,14 @@ export default function VenueDashboard() {
   const hasMore = redemptions.length < totalRedemptions;
 
   const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const peakHoursData = [
-    { hour: '6pm', pct: 20 }, { hour: '7pm', pct: 45 }, { hour: '8pm', pct: 75 },
-    { hour: '9pm', pct: 100 }, { hour: '10pm', pct: 85 }, { hour: '11pm', pct: 60 },
-    { hour: '12am', pct: 30 },
+  const { data: peakHoursApi } = useQuery<{ hour: string; count: number; pct: number }[]>({
+    queryKey: ["/api/venue", venueId, "peak-hours"],
+    queryFn: () => fetch(`/api/venue/${venueId}/peak-hours`).then(r => r.json()),
+  });
+  const peakHoursData = peakHoursApi && peakHoursApi.length > 0 ? peakHoursApi : [
+    { hour: '6pm', pct: 0 }, { hour: '7pm', pct: 0 }, { hour: '8pm', pct: 0 },
+    { hour: '9pm', pct: 0 }, { hour: '10pm', pct: 0 }, { hour: '11pm', pct: 0 },
+    { hour: '12am', pct: 0 },
   ];
 
   return (

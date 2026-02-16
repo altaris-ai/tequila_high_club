@@ -280,6 +280,36 @@ const defaultBrandForm = {
   description: "",
 };
 
+function RevenueTrendChart() {
+  const { data: trendData } = useQuery<any[]>({
+    queryKey: ["/api/admin/shot-revenue-trend"],
+    queryFn: () => fetch("/api/admin/shot-revenue-trend").then(r => r.json()),
+  });
+  const days = trendData || [];
+  const maxRevenue = Math.max(...days.map((d: any) => d.revenue || 0), 1);
+  if (days.length === 0 || days.every((d: any) => d.revenue === 0)) {
+    return (
+      <div className="h-64 flex items-center justify-center text-gray-400">
+        No revenue data yet - orders will appear here
+      </div>
+    );
+  }
+  return (
+    <div className="h-64 flex items-end gap-2 px-2">
+      {days.map((d: any, i: number) => (
+        <div key={i} className="flex-1 flex flex-col items-center gap-1">
+          <span className="text-[10px] text-gray-500">${d.revenue?.toFixed(0)}</span>
+          <div
+            className="w-full bg-[#e05841] rounded-t-sm min-h-[4px] transition-all"
+            style={{ height: `${Math.max((d.revenue / maxRevenue) * 200, 4)}px` }}
+          />
+          <span className="text-[10px] text-gray-500">{d.day}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
@@ -2879,9 +2909,7 @@ export default function AdminDashboard() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-64 flex items-center justify-center text-gray-400">
-                    Chart placeholder - Daily revenue trend
-                  </div>
+                  <RevenueTrendChart />
                 </CardContent>
               </Card>
 
@@ -2894,7 +2922,7 @@ export default function AdminDashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className="h-64 flex items-center justify-center text-gray-400">
-                    Chart placeholder - Venue performance
+                    No data yet - venues will appear here once shots are redeemed
                   </div>
                 </CardContent>
               </Card>
