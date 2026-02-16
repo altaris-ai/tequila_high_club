@@ -7415,7 +7415,7 @@ Respond ONLY with valid JSON in this exact format:
       
       // Navigate to the pitch deck
       const baseUrl = `http://localhost:5000`;
-      await page.goto(`${baseUrl}/pitch-deck.html`, { 
+      await page.goto(`${baseUrl}/decks/pitch-deck.html`, { 
         waitUntil: 'networkidle0',
         timeout: 60000 
       });
@@ -7496,7 +7496,7 @@ Respond ONLY with valid JSON in this exact format:
       await page.emulateMediaType('screen');
       
       const baseUrl = `http://localhost:5000`;
-      await page.goto(`${baseUrl}/venue-deck.html`, { 
+      await page.goto(`${baseUrl}/decks/venue-deck.html`, { 
         waitUntil: 'networkidle0',
         timeout: 60000 
       });
@@ -7647,7 +7647,7 @@ Respond ONLY with valid JSON in this exact format:
       await page.setViewport({ width: 1920, height: 1080 });
       
       const baseUrl = `http://localhost:5000`;
-      await page.goto(`${baseUrl}/execution-blueprint.html`, { 
+      await page.goto(`${baseUrl}/decks/execution-blueprint.html`, { 
         waitUntil: 'networkidle0',
         timeout: 60000 
       });
