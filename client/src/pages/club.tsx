@@ -1003,8 +1003,7 @@ export default function Community() {
                       </div>
                       
                       <div className="px-4 pt-3 pb-3">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-4">
+                        <div className="flex items-center justify-center gap-6 mb-2">
                             <motion.button 
                               onClick={() => handleLikeClick(post.id)}
                               className={`flex items-center gap-1.5 ${likedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
@@ -1041,42 +1040,16 @@ export default function Community() {
                               <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
                               </svg>
-                              {/* Share count would be shown here when tracking is implemented */}
                             </motion.button>
-                          </div>
-                          <motion.button 
-                            className={`${savedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
-                            data-testid={`button-save-${post.id}`}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => saveMutation.mutate(post.id)}
-                          >
-                            <Bookmark className={`w-6 h-6 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
-                          </motion.button>
+                            <motion.button 
+                              className={`${savedPosts.has(post.id) ? 'text-[#e05841]' : 'text-gray-700 dark:text-gray-300'}`}
+                              data-testid={`button-save-${post.id}`}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => saveMutation.mutate(post.id)}
+                            >
+                              <Bookmark className={`w-6 h-6 ${savedPosts.has(post.id) ? 'fill-current' : ''}`} />
+                            </motion.button>
                         </div>
-                        
-                        {/* "Liked by X and Y others" */}
-                        {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 0 && (
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="flex -space-x-2">
-                              <div className="w-5 h-5 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] border border-white dark:border-gray-800" />
-                            </div>
-                            <p className="text-sm text-gray-900 dark:text-white">
-                              Liked by{' '}
-                              <Link href="/user/tequila_lover">
-                                <span className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors">tequila_lover</span>
-                              </Link>
-                              {((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) > 1 && (
-                                <> and <span 
-                                  className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setLikesModalPostId(post.id);
-                                  }}
-                                >{((post.likes || 0) + (likedPosts.has(post.id) ? 1 : 0)) - 1} others</span></>
-                              )}
-                            </p>
-                          </div>
-                        )}
 
                         {/* One-line caption with username */}
                         <p className="text-sm text-gray-900 dark:text-white line-clamp-1">
