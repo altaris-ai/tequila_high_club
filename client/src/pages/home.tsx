@@ -10,10 +10,10 @@ import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
 import { useAppUser } from "@/hooks/use-app-user";
-import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin } from "lucide-react";
+import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin, TrendingUp } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import type { Tequila, Masterclass } from "@shared/schema";
 import tequilaPlaceholder from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 import agaveBackground from "@assets/stock_images/agave_field_tequila__1577fb17.jpg";
@@ -26,6 +26,14 @@ function DesktopHome() {
 
   const { data: masterclasses } = useQuery<Masterclass[]>({
     queryKey: ["/api/masterclasses"],
+  });
+
+  const { data: clubPosts } = useQuery<any[]>({
+    queryKey: ["/api/community/posts", { limit: 8 }],
+  });
+
+  const { data: trendingTequilas } = useQuery<any[]>({
+    queryKey: ["/api/tequilas/trending"],
   });
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -328,47 +336,52 @@ function DesktopHome() {
             className="flex gap-3 md:gap-5 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 md:mx-0 md:px-0"
             style={{ scrollSnapType: 'x mandatory' }}
           >
-            {[
-              { id: 1, image: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400', username: '@tequila_master', likes: 234 },
-              { id: 2, image: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=400', username: '@agave_lover', likes: 189 },
-              { id: 3, image: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400', username: '@mezcal_fan', likes: 312 },
-              { id: 4, image: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=400', username: '@jalisco_nights', likes: 156 },
-              { id: 5, image: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400', username: '@cantina_vibes', likes: 278 },
-              { id: 6, image: 'https://images.unsplash.com/photo-1609951651556-5334e2706168?w=400', username: '@spirits_collector', likes: 421 },
-              { id: 7, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=400', username: '@blanco_aficionado', likes: 198 },
-              { id: 8, image: 'https://images.unsplash.com/photo-1516997121675-4c2d1684aa3e?w=400', username: '@anejo_dreams', likes: 267 },
-            ].map((post) => (
-              <div 
-                key={post.id} 
-                className="flex-shrink-0 w-[240px] md:w-[300px] relative rounded-xl overflow-hidden bg-white shadow-sm border border-gray-200"
-                style={{ scrollSnapAlign: 'start' }}
-              >
-                <div className="relative h-44">
-                  <img 
-                    src={post.image} 
-                    alt={`Post by ${post.username}`}
-                    className="w-full h-full object-cover brightness-75"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="bg-white/95 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
-                      <Download className="w-3 h-3 text-brand-red" />
-                      <span className="text-xs font-semibold text-gray-900">Get App to Unlock</span>
+            {(clubPosts as any)?.posts?.length > 0 ? (clubPosts as any).posts.slice(0, 8).map((post: any) => (
+              <Link key={post.id} href="/club">
+                <div 
+                  className="flex-shrink-0 w-[240px] md:w-[300px] relative rounded-xl overflow-hidden bg-white shadow-sm border border-gray-200 cursor-pointer hover:shadow-lg transition-shadow"
+                  style={{ scrollSnapAlign: 'start' }}
+                >
+                  <div className="relative h-44">
+                    {post.imageUrl ? (
+                      <img 
+                        src={post.imageUrl} 
+                        alt={`Post by ${post.username || 'user'}`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-brand-red/20 to-orange-400/20 flex items-center justify-center">
+                        <Users className="w-12 h-12 text-brand-red/40" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <img
+                        src={post.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.username || post.userId}`}
+                        alt={post.username || 'user'}
+                        className="w-8 h-8 rounded-full object-cover"
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">@{post.username || 'user'}</p>
+                        <p className="text-xs text-gray-500">{post.likes || 0} likes</p>
+                      </div>
                     </div>
+                    {post.content && (
+                      <p className="text-xs text-gray-600 line-clamp-2">{post.content.slice(0, 80)}{post.content.length > 80 ? '...' : ''}</p>
+                    )}
                   </div>
                 </div>
-                <div className="p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-red to-orange-400 flex items-center justify-center text-white text-xs font-bold">
-                      {post.username.charAt(1).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">{post.username}</p>
-                      <p className="text-xs text-gray-500">{post.likes} likes</p>
-                    </div>
-                  </div>
+              </Link>
+            )) : (
+              <Link href="/club">
+                <div className="flex-shrink-0 w-[300px] rounded-xl overflow-hidden bg-gradient-to-br from-brand-red to-orange-500 p-6 text-white cursor-pointer hover:shadow-lg transition-shadow">
+                  <Users className="w-10 h-10 mb-3 opacity-80" />
+                  <h3 className="font-bold text-lg mb-1">Join the Club</h3>
+                  <p className="text-white/80 text-sm">Be the first to share your tequila journey with the community!</p>
                 </div>
-              </div>
-            ))}
+              </Link>
+            )}
           </div>
         </section>
 
@@ -419,6 +432,47 @@ function DesktopHome() {
                     </div>
                   )}
                   <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Trending Now Section */}
+        <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-50">
+          <div className="flex items-center justify-between mb-4 md:mb-6">
+            <div>
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2 md:gap-3">
+                <TrendingUp className="w-5 h-5 md:w-7 md:h-7 text-green-500" />
+                Trending Now
+              </h2>
+              <p className="text-sm md:text-base text-gray-600">Most popular with the community right now</p>
+            </div>
+            <Link href="/discover">
+              <span className="text-brand-red text-sm font-semibold">See All</span>
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+            {(trendingTequilas || []).map((tequila: any) => (
+              <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group p-4 text-center">
+                  <div className="w-20 h-20 mx-auto mb-3 flex items-center justify-center">
+                    {tequila.imageUrl ? (
+                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
+                    ) : (
+                      <Wine className="w-12 h-12 text-amber-300" />
+                    )}
+                  </div>
+                  <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
+                  <p className="text-gray-500 text-xs truncate">{tequila.brand}</p>
+                  <div className="flex items-center justify-center gap-1 mt-2">
+                    {tequila.communityRating && (
+                      <>
+                        <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
+                        <span className="text-sm font-medium">{Number(tequila.communityRating).toFixed(1)}</span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </Link>
             ))}
@@ -711,6 +765,24 @@ function MobileHome() {
 
 export default function Home() {
   const { isWeb } = usePlatform();
+
+  useEffect(() => {
+    document.title = "Tequila High Club — Discover, Collect & Connect";
+    const metaDesc = document.querySelector('meta[name="description"]') || document.createElement('meta');
+    metaDesc.setAttribute('name', 'description');
+    metaDesc.setAttribute('content', 'Your premium tequila database. Discover 9,000+ authentic tequilas, connect with enthusiasts, and learn from masterclasses. Join the world\'s leading tequila community.');
+    if (!document.querySelector('meta[name="description"]')) document.head.appendChild(metaDesc);
+    
+    const ogTitle = document.querySelector('meta[property="og:title"]') || document.createElement('meta');
+    ogTitle.setAttribute('property', 'og:title');
+    ogTitle.setAttribute('content', 'Tequila High Club — Discover, Collect & Connect');
+    if (!document.querySelector('meta[property="og:title"]')) document.head.appendChild(ogTitle);
+    
+    const ogDesc = document.querySelector('meta[property="og:description"]') || document.createElement('meta');
+    ogDesc.setAttribute('property', 'og:description');
+    ogDesc.setAttribute('content', 'Your premium tequila database. 9,000+ authentic tequilas, masterclasses, and a thriving community.');
+    if (!document.querySelector('meta[property="og:description"]')) document.head.appendChild(ogDesc);
+  }, []);
 
   if (isWeb) {
     return <DesktopHome />;

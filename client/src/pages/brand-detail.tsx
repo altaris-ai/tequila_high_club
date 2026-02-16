@@ -292,9 +292,11 @@ export default function BrandDetail() {
             >
               {likeMutation.isPending ? 'Adding...' : 'I Like This Tequila'}
             </button>
-            <button className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
-              View All Reviews
-            </button>
+            <Link href="/club">
+              <button className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-3 font-semibold transition-colors">
+                View All Reviews
+              </button>
+            </Link>
           </div>
         </section>
       </main>

@@ -80,8 +80,7 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
               <div className="flex items-center justify-between mb-1">
                 <div>
                   <h4 className="font-semibold text-gray-900">{review.username}</h4>
-                  <p className="text-xs text-gray-500">Tequila Phenom</p>
-                  <p className="text-xs text-gray-500">324 ratings</p>
+                  <p className="text-xs text-gray-500">Club Member</p>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-bold text-gray-900">{review.totalRating}</div>

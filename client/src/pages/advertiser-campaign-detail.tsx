@@ -26,17 +26,17 @@ export default function CampaignDetail() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const { data: campaign, isLoading } = useQuery({
+  const { data: campaign, isLoading } = useQuery<any>({
     queryKey: [`/api/campaigns/${campaignId}`],
     enabled: campaignId > 0
   });
   
-  const { data: analytics = [] } = useQuery({
+  const { data: analytics = [] } = useQuery<any[]>({
     queryKey: [`/api/campaigns/${campaignId}/analytics`],
     enabled: campaignId > 0
   });
   
-  const { data: content = [] } = useQuery({
+  const { data: content = [] } = useQuery<any[]>({
     queryKey: [`/api/campaigns/${campaignId}/content`],
     enabled: campaignId > 0
   });
@@ -74,12 +74,7 @@ export default function CampaignDetail() {
   const ctr = campaign.impressions > 0 ? (campaign.clicks / campaign.impressions * 100).toFixed(2) : "0.00";
   const cpc = campaign.clicks > 0 ? (campaign.spent / campaign.clicks).toFixed(2) : "0.00";
 
-  // Mock chart data
-  const chartData = analytics.length > 0 ? analytics : Array.from({ length: 7 }, (_, i) => ({
-    date: new Date(Date.now() - (6 - i) * 24 * 60 * 60 * 1000).toLocaleDateString(),
-    impressions: Math.floor(Math.random() * 1000) + 100,
-    clicks: Math.floor(Math.random() * 50) + 5
-  }));
+  const chartData = analytics.length > 0 ? analytics : [];
 
   return (
     <MobileLayout>
@@ -221,18 +216,28 @@ export default function CampaignDetail() {
             </TabsList>
             
             <TabsContent value="analytics" className="p-4">
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="impressions" stroke="#e2664b" name="Impressions" />
-                    <Line type="monotone" dataKey="clicks" stroke="#4CAF50" name="Clicks" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              {chartData.length > 0 ? (
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" />
+                      <YAxis />
+                      <Tooltip />
+                      <Line type="monotone" dataKey="impressions" stroke="#e2664b" name="Impressions" />
+                      <Line type="monotone" dataKey="clicks" stroke="#4CAF50" name="Clicks" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="h-64 flex items-center justify-center text-center">
+                  <div>
+                    <TrendingUp className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500 font-medium">No analytics data yet</p>
+                    <p className="text-gray-400 text-sm">Data will appear once your campaign starts running</p>
+                  </div>
+                </div>
+              )}
             </TabsContent>
             
             <TabsContent value="content" className="p-4">
@@ -276,26 +281,6 @@ export default function CampaignDetail() {
           </Tabs>
         </section>
 
-        {/* Simulate Activity Button (for demo) */}
-        <div className="p-4">
-          <Button 
-            className="w-full"
-            variant="outline"
-            onClick={() => {
-              recordMetricMutation.mutate({
-                impressions: Math.floor(Math.random() * 100) + 10,
-                clicks: Math.floor(Math.random() * 10) + 1,
-                spent: Math.random() * 5 + 0.5
-              });
-              toast({
-                title: "Activity Simulated",
-                description: "Metrics have been updated",
-              });
-            }}
-          >
-            Simulate Activity (Demo)
-          </Button>
-        </div>
       </main>
     </MobileLayout>
   );

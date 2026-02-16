@@ -502,6 +502,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/membership/stats", async (req, res) => {
+    try {
+      const result = await db.select({ count: sql<number>`count(*)` }).from(users);
+      res.json({ totalMembers: Number(result[0]?.count || 0) });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch membership stats" });
+    }
+  });
+
+  app.get("/api/tequilas/trending", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 8;
+      const trending = await db.select({
+        id: tequilas.id,
+        name: tequilas.name,
+        brand: tequilas.brand,
+        type: tequilas.type,
+        imageUrl: tequilas.imageUrl,
+        panelRating: tequilas.panelRating,
+        communityRating: tequilas.communityRating,
+      }).from(tequilas)
+        .where(sql`${tequilas.communityRating} IS NOT NULL`)
+        .orderBy(sql`${tequilas.communityRating} DESC NULLS LAST, ${tequilas.totalRatings} DESC NULLS LAST`)
+        .limit(limit);
+      res.json(trending);
+    } catch (error) {
+      console.error("Error fetching trending tequilas:", error);
+      res.status(500).json({ message: "Failed to fetch trending tequilas" });
+    }
+  });
+
   // Get all tequilas
   app.get("/api/tequilas", async (req, res) => {
     try {
@@ -524,6 +555,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(tequila);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch tequila" });
+    }
+  });
+
+  app.get("/api/brands/paginated", async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = Math.min(parseInt(req.query.limit as string) || 25, 100);
+      const offset = (page - 1) * limit;
+      const search = (req.query.q as string) || "";
+      const sortBy = (req.query.sort as string) || "name";
+      const region = (req.query.region as string) || "";
+      
+      let query = db.select().from(brands).$dynamic();
+      let countQuery = db.select({ count: sql<number>`count(*)::int` }).from(brands).$dynamic();
+      
+      if (search.trim()) {
+        const searchFilter = sql`(${brands.name} ILIKE ${'%' + search + '%'} OR ${brands.nom} ILIKE ${'%' + search + '%'})`;
+        query = query.where(searchFilter);
+        countQuery = countQuery.where(searchFilter);
+      }
+      
+      if (region.trim()) {
+        const regionFilter = sql`${brands.region} ILIKE ${'%' + region + '%'}`;
+        query = query.where(regionFilter);
+        countQuery = countQuery.where(regionFilter);
+      }
+      
+      if (sortBy === "name") {
+        query = query.orderBy(brands.name);
+      } else if (sortBy === "nom") {
+        query = query.orderBy(brands.nom);
+      } else if (sortBy === "region") {
+        query = query.orderBy(brands.region);
+      }
+      
+      const [totalResult] = await countQuery;
+      const total = totalResult.count;
+      const results = await query.limit(limit).offset(offset);
+      
+      res.json({
+        brands: results,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit),
+        limit,
+      });
+    } catch (error) {
+      console.error("Error fetching paginated brands:", error);
+      res.status(500).json({ message: "Failed to fetch brands" });
     }
   });
 
@@ -586,6 +666,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(tequilas);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch brand tequilas" });
+    }
+  });
+
+  app.get("/api/distilleries/paginated", async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = Math.min(parseInt(req.query.limit as string) || 25, 100);
+      const offset = (page - 1) * limit;
+      const search = (req.query.q as string) || "";
+      const sortBy = (req.query.sort as string) || "name";
+      const region = (req.query.region as string) || "";
+      
+      let query = db.select().from(distilleries).$dynamic();
+      let countQuery = db.select({ count: sql<number>`count(*)::int` }).from(distilleries).$dynamic();
+      
+      if (search.trim()) {
+        const searchFilter = sql`(${distilleries.name} ILIKE ${'%' + search + '%'} OR ${distilleries.nom} ILIKE ${'%' + search + '%'})`;
+        query = query.where(searchFilter);
+        countQuery = countQuery.where(searchFilter);
+      }
+      
+      if (region.trim()) {
+        const regionFilter = sql`${distilleries.region} ILIKE ${'%' + region + '%'}`;
+        query = query.where(regionFilter);
+        countQuery = countQuery.where(regionFilter);
+      }
+      
+      if (sortBy === "name") {
+        query = query.orderBy(distilleries.name);
+      } else if (sortBy === "nom") {
+        query = query.orderBy(distilleries.nom);
+      } else if (sortBy === "region") {
+        query = query.orderBy(distilleries.region);
+      }
+      
+      const [totalResult] = await countQuery;
+      const total = totalResult.count;
+      const results = await query.limit(limit).offset(offset);
+      
+      res.json({
+        distilleries: results,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit),
+        limit,
+      });
+    } catch (error) {
+      console.error("Error fetching paginated distilleries:", error);
+      res.status(500).json({ message: "Failed to fetch distilleries" });
     }
   });
 
@@ -747,6 +876,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(masterclasses);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch masterclasses" });
+    }
+  });
+
+  app.get("/api/masterclasses/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const all = await storage.getMasterclasses();
+      const found = all.find((m: any) => m.id === id);
+      if (!found) return res.status(404).json({ message: "Masterclass not found" });
+      res.json(found);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch masterclass" });
     }
   });
 

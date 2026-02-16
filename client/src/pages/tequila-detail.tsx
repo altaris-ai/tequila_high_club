@@ -234,13 +234,10 @@ export default function TequilaDetail() {
                   return 'text-white';
                 };
                 
-                // Mock rating numbers for visual effect (these would come from community data)
-                const mockRating = Math.floor(Math.random() * 40) + 30;
-                
                 return (
                   <div key={index} className="flex flex-col items-center flex-shrink-0">
-                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getAromaColor(aroma)} ${getTextColor(aroma)} font-bold text-lg`}>
-                      {mockRating}
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getAromaColor(aroma)} ${getTextColor(aroma)}`}>
+                      <Eye className="w-5 h-5" />
                     </div>
                     <div className="text-xs text-gray-700 mt-2 text-center max-w-16 leading-tight">
                       {aroma}
@@ -259,7 +256,6 @@ export default function TequilaDetail() {
             
             <div className="flex space-x-4 overflow-x-auto pb-4 pt-4">
               {tequila.flavors.map((flavor, index) => {
-                // Color mapping for different flavors (matching aroma colors)
                 const getFlavorColor = (flavorName: string) => {
                   const name = flavorName.toLowerCase();
                   if (name.includes('agave') || name.includes('cooked')) return 'bg-amber-700';
@@ -283,13 +279,10 @@ export default function TequilaDetail() {
                   return 'text-white';
                 };
                 
-                // Mock rating numbers for visual effect (these would come from community data)
-                const mockRating = Math.floor(Math.random() * 40) + 35;
-                
                 return (
                   <div key={index} className="flex flex-col items-center flex-shrink-0">
-                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getFlavorColor(flavor)} ${getTextColor(flavor)} font-bold text-lg`}>
-                      {mockRating}
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center ${getFlavorColor(flavor)} ${getTextColor(flavor)}`}>
+                      <Palette className="w-5 h-5" />
                     </div>
                     <div className="text-xs text-gray-700 mt-2 text-center max-w-16 leading-tight">
                       {flavor}

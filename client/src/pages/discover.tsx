@@ -3,7 +3,7 @@ import DesktopLayout from "@/components/desktop-layout";
 import { Search, MapPin, Award, Filter, X, Building2, Wine, Star, ChevronLeft, ChevronRight, Download, Smartphone } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Brand, Distillery } from "@shared/schema";
 import { usePlatform } from "@/lib/platform";
 import { SiApple, SiGoogleplay } from "react-icons/si";
@@ -11,45 +11,68 @@ import agaveBackground from "@assets/stock_images/agave_field_tequila__4ff9b23f.
 
 type ViewMode = "brands" | "distilleries";
 
+function buildPaginatedUrl(base: string, params: Record<string, any>): string {
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      searchParams.set(key, String(value));
+    }
+  }
+  return `${base}?${searchParams.toString()}`;
+}
+
 function DesktopDiscover() {
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("brands");
   const [currentPage, setCurrentPage] = useState(1);
+  const [sortBy, setSortBy] = useState("name");
+  const [regionFilter, setRegionFilter] = useState("");
   const itemsPerPage = 25;
 
-  const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands"],
-    enabled: viewMode === "brands" && !searchQuery.trim(),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-  });
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-  const { data: searchedBrands, isLoading: searchBrandsLoading } = useQuery<Brand[]>({
-    queryKey: [`/api/brands/search?q=${encodeURIComponent(searchQuery)}`],
-    enabled: viewMode === "brands" && !!searchQuery.trim(),
+  useEffect(() => {
+    document.title = viewMode === "brands" 
+      ? "Discover Tequila Brands | Tequila High Club" 
+      : "Discover Distilleries | Tequila High Club";
+  }, [viewMode]);
+
+  const brandsQuery = useQuery<{ brands: Brand[]; total: number; page: number; totalPages: number }>({
+    queryKey: ["/api/brands/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage }],
+    queryFn: async () => {
+      const url = buildPaginatedUrl("/api/brands/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: viewMode === "brands",
     staleTime: 60 * 1000,
   });
 
-  const { data: distilleries, isLoading: distilleriesLoading } = useQuery<Distillery[]>({
-    queryKey: [`/api/distilleries/search?q=${encodeURIComponent(searchQuery)}`],
+  const distilleriesQuery = useQuery<{ distilleries: Distillery[]; total: number; page: number; totalPages: number }>({
+    queryKey: ["/api/distilleries/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage }],
+    queryFn: async () => {
+      const url = buildPaginatedUrl("/api/distilleries/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
     enabled: viewMode === "distilleries",
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
-  const brands = searchQuery.trim() ? searchedBrands : allBrands;
-  const isLoading = viewMode === "brands" 
-    ? (searchQuery.trim() ? searchBrandsLoading : brandsLoading)
-    : distilleriesLoading;
-
-  const totalItems = viewMode === "brands" ? (brands?.length || 0) : (distilleries?.length || 0);
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const paginatedBrands = brandsQuery.data?.brands || [];
+  const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
+  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
+  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-
-  const paginatedBrands = brands?.slice(startIndex, endIndex) || [];
-  const paginatedDistilleries = distilleries?.slice(startIndex, endIndex) || [];
+  const endIndex = startIndex + (viewMode === "brands" ? paginatedBrands.length : paginatedDistilleries.length);
 
   return (
     <DesktopLayout>
@@ -74,7 +97,6 @@ function DesktopDiscover() {
         <div className="px-4 md:px-6 lg:px-8 pb-12 overflow-x-hidden">
           <div className="max-w-6xl mx-auto">
             <div className="flex gap-8">
-              {/* Behind the Scenes sidebar - Desktop only */}
               <aside className="hidden lg:block w-72 flex-shrink-0">
                 <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden sticky top-24">
                   <div 
@@ -114,7 +136,7 @@ function DesktopDiscover() {
                   <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div className="flex gap-2">
                       <button
-                        onClick={() => { setViewMode("brands"); setSearchQuery(""); setCurrentPage(1); }}
+                        onClick={() => { setViewMode("brands"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setSortBy("name"); setRegionFilter(""); }}
                         data-testid="toggle-brands"
                         className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
                           viewMode === "brands"
@@ -125,7 +147,7 @@ function DesktopDiscover() {
                         Brands
                       </button>
                       <button
-                        onClick={() => { setViewMode("distilleries"); setSearchQuery(""); setCurrentPage(1); }}
+                        onClick={() => { setViewMode("distilleries"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setSortBy("name"); setRegionFilter(""); }}
                         data-testid="toggle-distilleries"
                         className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
                           viewMode === "distilleries"
@@ -136,10 +158,34 @@ function DesktopDiscover() {
                         Distilleries
                       </button>
                     </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={sortBy}
+                        onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
+                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
+                      >
+                        <option value="name">Sort by Name</option>
+                        <option value="nom">Sort by NOM</option>
+                        <option value="region">Sort by Region</option>
+                      </select>
+                      <select
+                        value={regionFilter}
+                        onChange={(e) => { setRegionFilter(e.target.value); setCurrentPage(1); }}
+                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
+                      >
+                        <option value="">All Regions</option>
+                        <option value="Jalisco">Jalisco</option>
+                        <option value="Los Altos">Los Altos</option>
+                        <option value="Los Valles">Los Valles</option>
+                        <option value="Guanajuato">Guanajuato</option>
+                        <option value="Michoacán">Michoacán</option>
+                        <option value="Tamaulipas">Tamaulipas</option>
+                      </select>
+                    </div>
                     
                     <div className="flex items-center gap-4">
                       <span className="text-sm text-gray-500">
-                        {startIndex + 1} – {Math.min(endIndex, totalItems)} of {totalItems}
+                        {totalItems > 0 ? `${startIndex + 1} – ${Math.min(endIndex, totalItems)} of ${totalItems}` : '0 results'}
                       </span>
                       <div className="flex gap-1">
                         <button
@@ -174,7 +220,7 @@ function DesktopDiscover() {
                     />
                     {searchQuery && (
                       <button
-                        onClick={() => setSearchQuery("")}
+                        onClick={() => { setSearchQuery(""); setDebouncedSearch(""); }}
                         className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
                       >
                         <X className="w-5 h-5" />
@@ -186,7 +232,6 @@ function DesktopDiscover() {
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                   {viewMode === "brands" ? (
                     <>
-                      {/* Desktop Table Header */}
                       <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                         <div className="col-span-5">Brand</div>
                         <div className="col-span-3">Region</div>
@@ -217,7 +262,6 @@ function DesktopDiscover() {
                               className="hover:bg-gray-50 cursor-pointer transition-colors"
                               data-testid={`row-brand-${brand.id}`}
                             >
-                              {/* Mobile Card Layout */}
                               <div className="md:hidden p-4">
                                 <div className="flex items-center gap-3">
                                   <div className="w-12 h-12 bg-gray-50 border border-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -247,7 +291,6 @@ function DesktopDiscover() {
                                 </div>
                               </div>
                               
-                              {/* Desktop Table Row */}
                               <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center">
                                 <div className="col-span-5 flex items-center gap-3">
                                   <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
@@ -282,7 +325,6 @@ function DesktopDiscover() {
                     </>
                   ) : (
                     <>
-                      {/* Desktop Table Header */}
                       <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                         <div className="col-span-2">NOM</div>
                         <div className="col-span-4">Distillery</div>
@@ -314,7 +356,6 @@ function DesktopDiscover() {
                               className="hover:bg-gray-50 cursor-pointer transition-colors"
                               data-testid={`row-distillery-${distillery.id}`}
                             >
-                              {/* Mobile Card Layout */}
                               <div className="md:hidden p-4">
                                 <div className="flex items-center gap-3">
                                   <div className="w-12 h-12 bg-brand-red/10 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -336,7 +377,6 @@ function DesktopDiscover() {
                                 </div>
                               </div>
                               
-                              {/* Desktop Table Row */}
                               <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center">
                                 <div className="col-span-2">
                                   <span className="font-bold text-brand-red">NOM<br/>{distillery.nom}</span>
@@ -401,51 +441,54 @@ function DesktopDiscover() {
 function MobileDiscover() {
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("brands");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortBy, setSortBy] = useState("name");
+  const [regionFilter, setRegionFilter] = useState("");
   const [showFilter, setShowFilter] = useState(false);
-  const [selectedFilters, setSelectedFilters] = useState<{
-    type?: string;
-    priceRange?: number;
-    region?: string;
-    panelRating?: number;
-  }>({});
+  const itemsPerPage = 25;
 
-  const { data: allBrands, isLoading: brandsLoading } = useQuery<Brand[]>({
-    queryKey: ["/api/brands"],
-    enabled: viewMode === "brands" && !searchQuery.trim(),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-  });
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-  const { data: searchedBrands, isLoading: searchBrandsLoading } = useQuery<Brand[]>({
-    queryKey: [`/api/brands/search?q=${encodeURIComponent(searchQuery)}`],
-    enabled: viewMode === "brands" && !!searchQuery.trim(),
+  useEffect(() => {
+    document.title = viewMode === "brands" 
+      ? "Discover Tequila Brands | Tequila High Club" 
+      : "Discover Distilleries | Tequila High Club";
+  }, [viewMode]);
+
+  const brandsQuery = useQuery<{ brands: Brand[]; total: number; page: number; totalPages: number }>({
+    queryKey: ["/api/brands/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage }],
+    queryFn: async () => {
+      const url = buildPaginatedUrl("/api/brands/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: viewMode === "brands",
     staleTime: 60 * 1000,
   });
 
-  const { data: distilleries, isLoading: distilleriesLoading } = useQuery<Distillery[]>({
-    queryKey: [`/api/distilleries/search?q=${encodeURIComponent(searchQuery)}`],
+  const distilleriesQuery = useQuery<{ distilleries: Distillery[]; total: number; page: number; totalPages: number }>({
+    queryKey: ["/api/distilleries/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage }],
+    queryFn: async () => {
+      const url = buildPaginatedUrl("/api/distilleries/paginated", { page: currentPage, q: debouncedSearch, sort: sortBy, region: regionFilter, limit: itemsPerPage });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
     enabled: viewMode === "distilleries",
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
-  const brands = searchQuery.trim() ? searchedBrands : allBrands;
-  const isLoading = viewMode === "brands" 
-    ? (searchQuery.trim() ? searchBrandsLoading : brandsLoading)
-    : distilleriesLoading;
-
-  const filteredBrands = brands?.filter(brand => {
-    const matchesRegion = !selectedFilters.region || 
-      brand.region.toLowerCase().includes(selectedFilters.region.toLowerCase());
-    return matchesRegion;
-  }) || [];
-
-  const clearFilters = () => {
-    setSelectedFilters({});
-  };
-
-  const hasActiveFilters = Object.values(selectedFilters).some(Boolean);
+  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const paginatedBrands = brandsQuery.data?.brands || [];
+  const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
+  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
+  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
 
   return (
     <MobileLayout>
@@ -457,7 +500,7 @@ function MobileDiscover() {
         <section className="px-4 py-4">
           <div className="flex items-center gap-2 mb-4">
             <button
-              onClick={() => { setViewMode("brands"); setSearchQuery(""); }}
+              onClick={() => { setViewMode("brands"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setSortBy("name"); setRegionFilter(""); }}
               data-testid="toggle-brands"
               className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-all duration-200 ${
                 viewMode === "brands"
@@ -468,7 +511,7 @@ function MobileDiscover() {
               Brands
             </button>
             <button
-              onClick={() => { setViewMode("distilleries"); setSearchQuery(""); }}
+              onClick={() => { setViewMode("distilleries"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setSortBy("name"); setRegionFilter(""); }}
               data-testid="toggle-distilleries"
               className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-all duration-200 ${
                 viewMode === "distilleries"
@@ -487,41 +530,44 @@ function MobileDiscover() {
                 type="text"
                 placeholder={viewMode === "brands" ? "Search brands or NOM..." : "Search distilleries by NOM or name..."}
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                 data-testid="input-search"
                 className="input-premium pl-11"
               />
             </div>
-            {viewMode === "brands" && (
-              <button 
-                onClick={() => setShowFilter(!showFilter)}
-                data-testid="button-filter"
-                className={`p-3 rounded-xl transition-all duration-200 ${showFilter ? 'bg-brand-red text-white shadow-sm' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
-              >
-                <Filter className="w-4 h-4" />
-              </button>
-            )}
+            <button 
+              onClick={() => setShowFilter(!showFilter)}
+              data-testid="button-filter"
+              className={`p-3 rounded-xl transition-all duration-200 ${showFilter ? 'bg-brand-red text-white shadow-sm' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+            >
+              <Filter className="w-4 h-4" />
+            </button>
           </div>
 
-          {hasActiveFilters && viewMode === "brands" && (
+          {(regionFilter || sortBy !== "name") && (
             <div className="flex items-center space-x-2 mt-3">
               <span className="text-sm text-gray-500">Filters:</span>
               <div className="flex flex-wrap gap-2">
-                {Object.entries(selectedFilters).map(([key, value]) => {
-                  if (!value) return null;
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setSelectedFilters(prev => ({ ...prev, [key]: undefined }))}
-                      className="inline-flex items-center space-x-1 px-2 py-1 bg-brand-red/10 text-brand-red rounded-full text-xs"
-                    >
-                      <span>{key}: {value}</span>
-                      <X className="w-3 h-3" />
-                    </button>
-                  );
-                })}
+                {regionFilter && (
+                  <button
+                    onClick={() => { setRegionFilter(""); setCurrentPage(1); }}
+                    className="inline-flex items-center space-x-1 px-2 py-1 bg-brand-red/10 text-brand-red rounded-full text-xs"
+                  >
+                    <span>Region: {regionFilter}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {sortBy !== "name" && (
+                  <button
+                    onClick={() => { setSortBy("name"); setCurrentPage(1); }}
+                    className="inline-flex items-center space-x-1 px-2 py-1 bg-brand-red/10 text-brand-red rounded-full text-xs"
+                  >
+                    <span>Sort: {sortBy}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
                 <button
-                  onClick={clearFilters}
+                  onClick={() => { setRegionFilter(""); setSortBy("name"); setCurrentPage(1); }}
                   className="text-xs text-gray-500 hover:text-gray-700"
                 >
                   Clear all
@@ -531,22 +577,38 @@ function MobileDiscover() {
           )}
         </section>
 
-        {showFilter && viewMode === "brands" && (
+        {showFilter && (
           <section className="px-4 pb-4">
             <div className="bg-gray-50 rounded-xl p-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Filter Brands</h3>
+              <h3 className="font-semibold text-gray-900 mb-3">Filters</h3>
               
+              <div className="mb-3">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Sort By</label>
+                <select
+                  value={sortBy}
+                  onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
+                  className="w-full p-2 border border-gray-200 rounded-lg text-sm"
+                >
+                  <option value="name">Name</option>
+                  <option value="nom">NOM</option>
+                  <option value="region">Region</option>
+                </select>
+              </div>
+
               <div className="mb-3">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Region</label>
                 <select
-                  value={selectedFilters.region || ""}
-                  onChange={(e) => setSelectedFilters(prev => ({ ...prev, region: e.target.value || undefined }))}
+                  value={regionFilter}
+                  onChange={(e) => { setRegionFilter(e.target.value); setCurrentPage(1); }}
                   className="w-full p-2 border border-gray-200 rounded-lg text-sm"
                 >
                   <option value="">All Regions</option>
                   <option value="Jalisco">Jalisco</option>
                   <option value="Los Altos">Los Altos</option>
                   <option value="Los Valles">Los Valles</option>
+                  <option value="Guanajuato">Guanajuato</option>
+                  <option value="Michoacán">Michoacán</option>
+                  <option value="Tamaulipas">Tamaulipas</option>
                 </select>
               </div>
 
@@ -565,11 +627,11 @@ function MobileDiscover() {
             <>
               <div className="mb-4">
                 <p className="text-sm text-muted-foreground">
-                  {searchQuery.trim() 
-                    ? `${filteredBrands?.length || 0} results for "${searchQuery}"`
-                    : `${filteredBrands?.length || 0} Tequila Brands`
+                  {debouncedSearch.trim() 
+                    ? `${totalItems} results for "${debouncedSearch}"`
+                    : `${totalItems} Tequila Brands`
                   }
-                  {hasActiveFilters && ` (filtered)`}
+                  {regionFilter && ` in ${regionFilter}`}
                 </p>
               </div>
 
@@ -590,7 +652,7 @@ function MobileDiscover() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {filteredBrands?.map((brand) => (
+                  {paginatedBrands.map((brand) => (
                     <div 
                       key={brand.id} 
                       onClick={() => setLocation(`/brand/${brand.id}`)}
@@ -643,10 +705,11 @@ function MobileDiscover() {
             <>
               <div className="mb-4">
                 <p className="text-sm text-muted-foreground">
-                  {searchQuery.trim() 
-                    ? `${distilleries?.length || 0} results for "${searchQuery}"`
-                    : `${distilleries?.length || 0} Distilleries`
+                  {debouncedSearch.trim() 
+                    ? `${totalItems} results for "${debouncedSearch}"`
+                    : `${totalItems} Distilleries`
                   }
+                  {regionFilter && ` in ${regionFilter}`}
                 </p>
               </div>
 
@@ -666,7 +729,7 @@ function MobileDiscover() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {distilleries?.map((distillery) => (
+                  {paginatedDistilleries.map((distillery) => (
                     <div 
                       key={distillery.id} 
                       onClick={() => setLocation(`/nom/${distillery.nom}`)}
@@ -700,6 +763,50 @@ function MobileDiscover() {
                 </div>
               )}
             </>
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex justify-center mt-6 gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`w-10 h-10 rounded-full font-medium text-sm transition-colors ${
+                      currentPage === pageNum
+                        ? 'bg-brand-red text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </section>
       </main>

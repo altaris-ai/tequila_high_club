@@ -1,6 +1,7 @@
 import MobileLayout from "@/components/mobile-layout";
 import { Crown, Check, Star, Sparkles, Zap, Wine, Shield, Users, TrendingUp, Award, Clock, Gift } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
 
@@ -8,17 +9,11 @@ type BillingCycle = "monthly" | "annual";
 
 export default function Membership() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
-  const [memberCount, setMemberCount] = useState(12847);
-  
-  // Simulate live member count updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (Math.random() > 0.7) {
-        setMemberCount(prev => prev + 1);
-      }
-    }, 8000);
-    return () => clearInterval(interval);
-  }, []);
+  const { data: memberStats } = useQuery<{ totalMembers: number }>({
+    queryKey: ["/api/membership/stats"],
+    staleTime: 60000,
+  });
+  const memberCount = memberStats?.totalMembers || 0;
 
   const plans = [
     {
