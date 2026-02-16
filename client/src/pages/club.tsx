@@ -14,7 +14,7 @@ import { CommentsModal } from "@/components/comments-modal";
 import ShareSheetModal from "@/components/share-sheet-modal";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Eye } from "lucide-react";
+import { MessageCircle, Send, Gift, Edit3, Share2, Bookmark, Flag, Copy, Loader2, Volume2, VolumeX, UserPlus, X, Play, Heart } from "lucide-react";
 import AgaveIcon from "@/components/agave-icon";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
@@ -198,20 +198,6 @@ const parseContent = (content: string) => {
   return parts;
 };
 
-const DEFAULT_PROFILE = {
-  displayName: 'Tequila Enthusiast',
-  username: 'agavelover',
-  bio: 'Exploring the world of fine tequilas one sip at a time.',
-  location: 'Los Angeles, CA',
-  website: '',
-  favoriteTequila: 'Fortaleza Still Strength',
-  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
-  level: 5,
-  xp: 1250,
-  streak: 12,
-};
-
-const PROFILE_STORAGE_KEY = 'thc_user_profile';
 
 export default function Community() {
   const { user: appUser, userId } = useAppUser();
@@ -304,15 +290,15 @@ export default function Community() {
   const userProfile = appUser ? {
     displayName: appUser.displayName || appUser.username,
     username: appUser.username,
-    bio: appUser.bio || DEFAULT_PROFILE.bio,
-    location: appUser.location || DEFAULT_PROFILE.location,
+    bio: appUser.bio || '',
+    location: appUser.location || '',
     website: appUser.website || '',
-    favoriteTequila: appUser.favoriteTequila || DEFAULT_PROFILE.favoriteTequila,
-    avatar: appUser.avatar || DEFAULT_PROFILE.avatar,
-    level: appUser.level || DEFAULT_PROFILE.level,
-    xp: appUser.xp || DEFAULT_PROFILE.xp,
-    streak: appUser.streakDays || DEFAULT_PROFILE.streak,
-  } : DEFAULT_PROFILE;
+    favoriteTequila: appUser.favoriteTequila || '',
+    avatar: appUser.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${appUser.username}`,
+    level: appUser.level || 1,
+    xp: appUser.xp || 0,
+    streak: appUser.streakDays || 0,
+  } : null;
 
   const userStats = {
     posts: appUser?.postCount || 0,
@@ -320,13 +306,24 @@ export default function Community() {
     following: appUser?.followingCount || 0,
   };
 
-  // Suggested users data
-  const suggestedUsers = [
-    { id: 10, username: "tequila_sommelier", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop", isOnline: true },
-    { id: 11, username: "agave_explorer", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=60&h=60&fit=crop", isOnline: false },
-    { id: 12, username: "mezcal_master", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=60&h=60&fit=crop", isOnline: true },
-    { id: 13, username: "jalisco_native", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=60&h=60&fit=crop", isOnline: false },
-  ];
+  const { data: suggestedUsers = [] } = useQuery<{ id: number; username: string; displayName: string | null; profileImageUrl: string | null; level: number | null }[]>({
+    queryKey: ["/api/feed/suggested-users"],
+    enabled: !dismissedSuggestions,
+    staleTime: 1000 * 60 * 5,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: async (username: string) => {
+      return apiRequest('POST', `/api/users/${username}/follow`);
+    },
+    onSuccess: (_data, username) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/feed/suggested-users"] });
+      toast({ title: `Following @${username}!` });
+    },
+    onError: () => {
+      toast({ title: "Failed to follow", variant: "destructive" });
+    },
+  });
 
   const { data: savedData } = useQuery<{ savedPostIds: number[] }>({
     queryKey: ["/api/community/saved"],
@@ -492,8 +489,8 @@ export default function Community() {
         title: "Got it",
         description: "You'll see less content like this",
       });
-    } catch (error) {
-      console.error('Error recording feedback:', error);
+    } catch {
+      toast({ title: "Something went wrong", variant: "destructive" });
     }
   };
 
@@ -712,7 +709,7 @@ export default function Community() {
           setAllPosts(prev => prev.filter(p => p.id !== post.id));
           toast({ title: 'Got it', description: 'We\'ll show you less content like this.' });
         } catch {
-          toast({ title: 'Got it', description: 'We\'ll show you less content like this.' });
+          toast({ title: 'Something went wrong', variant: 'destructive' });
         }
       },
     },
@@ -724,7 +721,7 @@ export default function Community() {
           await apiRequest("POST", "/api/report", { contentType: 'post', contentId: post.id, reason: 'spam' });
           toast({ title: 'Post reported', description: 'We\'ll review this post.' });
         } catch {
-          toast({ title: 'Post reported', description: 'We\'ll review this post.' });
+          toast({ title: 'Failed to report', variant: 'destructive' });
         }
       },
       destructive: true,
@@ -741,6 +738,8 @@ export default function Community() {
           <StoriesBar />
 
           <section className="bg-white dark:bg-gray-900 px-4 py-5 border-b border-gray-100 dark:border-gray-800">
+            {userProfile && (
+            <>
             {/* User Profile Header - matching Profile page */}
             <div className="flex items-center gap-4 mb-5">
               <Link href={`/club-profile/${userProfile.username}`}>
@@ -826,23 +825,20 @@ export default function Community() {
                       >
                         <div className="relative mb-2">
                           <img 
-                            src={user.avatar}
+                            src={user.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
                             alt={user.username}
                             className="w-14 h-14 rounded-full object-cover"
                           />
-                          {user.isOnline && (
-                            <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-700" />
-                          )}
                         </div>
                         <span className="text-xs font-medium text-gray-900 dark:text-white truncate w-full text-center">
-                          @{user.username.slice(0, 10)}...
+                          @{user.username.length > 10 ? user.username.slice(0, 10) + '...' : user.username}
                         </span>
                         <button 
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
                             hapticFeedback('medium');
-                            toast({ title: `Following @${user.username}!` });
+                            followMutation.mutate(user.username);
                           }}
                           className="mt-2 px-4 py-1.5 bg-[#e05841] text-white text-xs font-medium rounded-lg"
                         >
@@ -853,6 +849,8 @@ export default function Community() {
                   ))}
                 </div>
               </div>
+            )}
+            </>
             )}
           </section>
 
@@ -936,12 +934,9 @@ export default function Community() {
                       <SuggestedPostsSection 
                         posts={suggestedPosts}
                         onDismiss={() => setDismissedSuggestions(true)}
-                        onFollowClick={(userId, username) => {
+                        onFollowClick={(_followUserId, username) => {
                           hapticFeedback('light');
-                          toast({
-                            title: "Following!",
-                            description: `You are now following @${username}`,
-                          });
+                          followMutation.mutate(username);
                         }}
                       />
                     )}
@@ -992,10 +987,10 @@ export default function Community() {
                               muted={isMuted}
                               playsInline
                             />
-                            {/* Views counter on video */}
+                            {/* Likes counter on video */}
                             <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                              <Eye className="w-4 h-4 text-white" />
-                              <span className="text-white text-sm font-medium">{((post.id * 127 + 89) % 5000 + 500).toLocaleString()}</span>
+                              <Heart className="w-4 h-4 text-white" />
+                              <span className="text-white text-sm font-medium">{(post.likes || 0).toLocaleString()}</span>
                             </div>
                             {/* Sound toggle */}
                             <button
@@ -1168,10 +1163,7 @@ export default function Community() {
                       e.preventDefault();
                       e.stopPropagation();
                       hapticFeedback('light');
-                      toast({
-                        title: user.isFollowing ? "Unfollowed" : "Following!",
-                        description: `You ${user.isFollowing ? 'unfollowed' : 'are now following'} @${user.username}`,
-                      });
+                      followMutation.mutate(user.username);
                     }}
                   >
                     {user.isFollowing ? 'Following' : 'Follow'}

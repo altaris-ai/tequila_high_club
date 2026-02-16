@@ -3457,6 +3457,30 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  app.get("/api/feed/suggested-users", async (req, res) => {
+    try {
+      const currentUser = await getDbUser(req);
+      const currentUserId = currentUser?.id || 0;
+      const limit = parseInt(req.query.limit as string) || 6;
+      
+      const suggestedUsers = await db.select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        profileImageUrl: users.avatar,
+        level: users.level,
+      }).from(users)
+        .where(sql`${users.id} != ${currentUserId} AND ${users.username} IS NOT NULL`)
+        .orderBy(sql`RANDOM()`)
+        .limit(limit);
+      
+      res.json(suggestedUsers);
+    } catch (error: any) {
+      console.error("Suggested users error:", error);
+      res.status(500).json({ error: "Failed to fetch suggested users" });
+    }
+  });
+
   // ============================================
   // STORIES ROUTES
   // ============================================

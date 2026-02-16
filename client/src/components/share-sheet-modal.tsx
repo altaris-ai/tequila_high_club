@@ -90,6 +90,11 @@ export default function ShareSheetModal({
     enabled: isOpen,
   });
 
+  const { data: suggestedUsers = [] } = useQuery<{ id: number; username: string; displayName: string | null; profileImageUrl: string | null }[]>({
+    queryKey: ["/api/feed/suggested-users"],
+    enabled: isOpen && conversations.length === 0,
+  });
+
   const handleSendToContact = async (contact: ConversationContact) => {
     hapticFeedback('light');
     try {
@@ -153,8 +158,32 @@ export default function ShareSheetModal({
 
         <div className="px-4 pb-4 overflow-x-auto scrollbar-hide">
           <div className="grid grid-cols-3 gap-4">
-            {filteredContacts.length === 0 && (
+            {filteredContacts.length === 0 && suggestedUsers.length === 0 && (
               <p className="col-span-3 text-center text-sm text-gray-400 py-2">No recent conversations</p>
+            )}
+            {filteredContacts.length === 0 && suggestedUsers.length > 0 && (
+              <>
+                <p className="col-span-3 text-xs text-gray-400 mb-1">Suggested people</p>
+                {suggestedUsers.slice(0, 6).map((user) => (
+                  <motion.button
+                    key={user.id}
+                    onClick={() => {
+                      hapticFeedback('light');
+                      handleCopyLink();
+                      toast({ title: `Link copied! Share with @${user.username}` });
+                    }}
+                    className="flex flex-col items-center gap-2"
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <img 
+                      src={user.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} 
+                      alt={user.username}
+                      className="w-14 h-14 rounded-full object-cover"
+                    />
+                    <span className="text-xs text-white font-medium text-center line-clamp-1 max-w-[80px]">{user.username}</span>
+                  </motion.button>
+                ))}
+              </>
             )}
             {filteredContacts.map((contact: any) => (
               <motion.button

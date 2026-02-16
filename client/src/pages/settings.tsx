@@ -1,20 +1,28 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Bell, Shield, Globe, Moon, Sun, Smartphone, ChevronRight, Monitor, Loader2 } from "lucide-react";
+import { Bell, Shield, Globe, Moon, Sun, Smartphone, ChevronRight, Monitor, Loader2, LogOut, Trash2, Download } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { hapticFeedback } from "@/lib/haptics";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAppUser } from "@/hooks/use-app-user";
+import { useState } from "react";
 import type { UserAppSetting } from "@shared/schema";
 
 type SettingsKey = keyof Omit<UserAppSetting, 'id' | 'userId' | 'updatedAt'>;
+
+const LANGUAGE_OPTIONS = ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Chinese", "Korean"];
+const CURRENCY_OPTIONS = ["USD", "EUR", "GBP", "MXN", "JPY", "CAD", "AUD", "BRL"];
+const UNIT_OPTIONS = ["Imperial", "Metric"];
+const VISIBILITY_OPTIONS = ["public", "private"];
 
 export default function Settings() {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const { toast } = useToast();
   const { userId } = useAppUser();
+  const [pickerOpen, setPickerOpen] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'signout' | null>(null);
 
   const { data: settings, isLoading } = useQuery<UserAppSetting>({
     queryKey: ["/api/user-settings"],
@@ -74,7 +82,7 @@ export default function Settings() {
       title: "Privacy & Security",
       icon: Shield,
       items: [
-        { name: "Profile Visibility", description: "Who can see your profile", value: s.profileVisibility === "public" ? "Public" : "Private" },
+        { name: "Profile Visibility", description: "Who can see your profile", value: s.profileVisibility === "public" ? "Public" : "Private", pickerKey: "profileVisibility" },
         { name: "Data Sharing", description: "Share anonymous usage data", key: "dataSharing" as SettingsKey, enabled: s.dataSharing },
         { name: "Two-Factor Authentication", description: "Add extra security to your account", key: "twoFactorAuth" as SettingsKey, enabled: s.twoFactorAuth }
       ]
@@ -83,9 +91,9 @@ export default function Settings() {
       title: "Preferences",
       icon: Globe,
       items: [
-        { name: "Language", description: "App display language", value: s.language },
-        { name: "Currency", description: "Price display currency", value: s.currency },
-        { name: "Measurement Units", description: "Imperial or Metric", value: s.measurementUnits }
+        { name: "Language", description: "App display language", value: s.language, pickerKey: "language" },
+        { name: "Currency", description: "Price display currency", value: s.currency, pickerKey: "currency" },
+        { name: "Measurement Units", description: "Imperial or Metric", value: s.measurementUnits, pickerKey: "measurementUnits" }
       ]
     }
   ];
@@ -174,6 +182,17 @@ export default function Settings() {
                             />
                             <div className="w-11 h-6 bg-gray-200 dark:bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-red"></div>
                           </label>
+                        ) : 'pickerKey' in item ? (
+                          <button
+                            onClick={() => {
+                              hapticFeedback('light');
+                              setPickerOpen(item.pickerKey!);
+                            }}
+                            className="flex items-center space-x-2"
+                          >
+                            <span className="text-gray-500 dark:text-gray-400 text-sm">{item.value}</span>
+                            <ChevronRight className="w-4 h-4 text-gray-400" />
+                          </button>
                         ) : (
                           <div className="flex items-center space-x-2">
                             <span className="text-gray-500 dark:text-gray-400 text-sm">{item.value}</span>
@@ -247,15 +266,55 @@ export default function Settings() {
 
         <section className="px-4 py-4">
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
-            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700">
-              <span className="font-medium text-gray-900 dark:text-white">Export My Data</span>
+            <button
+              onClick={async () => {
+                hapticFeedback('medium');
+                toast({ title: "Preparing export..." });
+                try {
+                  const res = await fetch('/api/users/me', { credentials: 'include' });
+                  if (!res.ok) throw new Error('Failed to fetch data');
+                  const data = await res.json();
+                  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'tequila-high-club-data.json';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast({ title: "Data exported successfully" });
+                } catch {
+                  toast({ title: "Export failed", variant: "destructive" });
+                }
+              }}
+              className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700"
+            >
+              <div className="flex items-center gap-3">
+                <Download className="w-4 h-4 text-gray-500" />
+                <span className="font-medium text-gray-900 dark:text-white">Export My Data</span>
+              </div>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
-            <button className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700">
-              <span className="font-medium text-gray-900 dark:text-white">Delete Account</span>
+            <button
+              onClick={() => {
+                hapticFeedback('medium');
+                setConfirmAction('delete');
+              }}
+              className="w-full px-4 py-4 text-left flex items-center justify-between border-b border-gray-100 dark:border-gray-700"
+            >
+              <div className="flex items-center gap-3">
+                <Trash2 className="w-4 h-4 text-red-500" />
+                <span className="font-medium text-red-600">Delete Account</span>
+              </div>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
-            <button className="w-full px-4 py-4 text-left">
+            <button
+              onClick={() => {
+                hapticFeedback('medium');
+                setConfirmAction('signout');
+              }}
+              className="w-full px-4 py-4 text-left flex items-center gap-3"
+            >
+              <LogOut className="w-4 h-4 text-red-500" />
               <span className="font-medium text-red-600">Sign Out</span>
             </button>
           </div>
@@ -265,9 +324,125 @@ export default function Settings() {
           <div className="text-center text-gray-500 dark:text-gray-400 text-sm space-y-1">
             <p>Tequila High Club</p>
             <p>Version 1.0.0</p>
-            <p>© 2025 Tequila High Club. All rights reserved.</p>
+            <p>&copy; 2025 Tequila High Club. All rights reserved.</p>
           </div>
         </section>
+
+        <AnimatePresence>
+          {pickerOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center"
+              onClick={() => setPickerOpen(null)}
+            >
+              <motion.div
+                initial={{ y: 300 }}
+                animate={{ y: 0 }}
+                exit={{ y: 300 }}
+                className="bg-white dark:bg-gray-800 rounded-t-2xl w-full max-w-md p-6"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 capitalize">
+                  {pickerOpen === 'profileVisibility' ? 'Profile Visibility' : pickerOpen === 'measurementUnits' ? 'Measurement Units' : pickerOpen}
+                </h3>
+                <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+                  {(pickerOpen === 'language' ? LANGUAGE_OPTIONS :
+                    pickerOpen === 'currency' ? CURRENCY_OPTIONS :
+                    pickerOpen === 'measurementUnits' ? UNIT_OPTIONS :
+                    VISIBILITY_OPTIONS
+                  ).map((option) => {
+                    const currentVal = s[pickerOpen as SettingsKey];
+                    const isSelected = currentVal === option || (pickerOpen === 'profileVisibility' && currentVal === option);
+                    return (
+                      <button
+                        key={option}
+                        onClick={() => {
+                          hapticFeedback('light');
+                          updateMutation.mutate({ [pickerOpen]: option });
+                          setPickerOpen(null);
+                          toast({ title: `${pickerOpen === 'profileVisibility' ? 'Visibility' : pickerOpen} updated to ${option}` });
+                        }}
+                        className={`w-full text-left px-4 py-3 rounded-xl transition-colors ${
+                          isSelected
+                            ? 'bg-[#e05841]/10 text-[#e05841] font-semibold border border-[#e05841]'
+                            : 'bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-600'
+                        }`}
+                      >
+                        {option === 'public' ? 'Public' : option === 'private' ? 'Private' : option}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  onClick={() => setPickerOpen(null)}
+                  className="w-full mt-4 py-3 text-center text-gray-500 dark:text-gray-400 font-medium"
+                >
+                  Cancel
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {confirmAction && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setConfirmAction(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-sm p-6"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
+                  {confirmAction === 'signout' ? 'Sign Out?' : 'Delete Account?'}
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">
+                  {confirmAction === 'signout'
+                    ? 'You will be signed out of your account.'
+                    : 'This action is permanent and cannot be undone. All your data will be deleted.'}
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setConfirmAction(null)}
+                    className="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={async () => {
+                      hapticFeedback('heavy');
+                      if (confirmAction === 'signout') {
+                        try {
+                          await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+                        } catch {}
+                        window.location.href = '/';
+                      } else {
+                        try {
+                          await apiRequest('DELETE', '/api/users/me');
+                          toast({ title: "Account deleted" });
+                          window.location.href = '/';
+                        } catch {
+                          toast({ title: "Failed to delete account", variant: "destructive" });
+                        }
+                      }
+                      setConfirmAction(null);
+                    }}
+                    className="flex-1 py-3 rounded-xl bg-red-600 text-white font-medium"
+                  >
+                    {confirmAction === 'signout' ? 'Sign Out' : 'Delete'}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
     </MobileLayout>
   );

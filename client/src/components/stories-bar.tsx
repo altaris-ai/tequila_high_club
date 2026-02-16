@@ -42,19 +42,13 @@ type StoryGroup = {
 const STORY_DURATION = 5000; // 5 seconds for images
 const QUICK_REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '👏'];
 
-const DEFAULT_PROFILE = {
-  displayName: 'Tequila Enthusiast',
-  username: 'agavelover',
-  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
-};
-
 export default function StoriesBar() {
   const { user: appUser, userId: currentUserId } = useAppUser();
   const userProfile = appUser ? {
-    displayName: appUser.displayName || appUser.username || DEFAULT_PROFILE.displayName,
-    username: appUser.username || DEFAULT_PROFILE.username,
-    avatar: appUser.avatar || DEFAULT_PROFILE.avatar,
-  } : DEFAULT_PROFILE;
+    displayName: appUser.displayName || appUser.username || 'Guest',
+    username: appUser.username || 'guest',
+    avatar: appUser.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${appUser.username || 'guest'}`,
+  } : { displayName: 'Guest', username: 'guest', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=guest' };
   const [viewingStory, setViewingStory] = useState<Story | null>(null);
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
   const [storyIndex, setStoryIndex] = useState(0);

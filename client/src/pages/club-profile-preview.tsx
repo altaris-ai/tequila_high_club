@@ -38,15 +38,6 @@ type UserProfileData = {
   hasActiveStory: boolean;
 };
 
-const DEFAULT_PROFILE = {
-  displayName: 'Tequila Enthusiast',
-  username: 'agavelover',
-  bio: 'Exploring the world of fine tequilas one sip at a time.',
-  location: 'Los Angeles, CA',
-  website: '',
-  favoriteTequila: 'Fortaleza Still Strength',
-  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
-};
 
 
 type Post = {
@@ -168,14 +159,14 @@ export default function ClubProfilePreview() {
   const appUserData = appUser;
 
   const profileData = appUserData ? {
-    displayName: appUserData.displayName || DEFAULT_PROFILE.displayName,
-    username: appUserData.username || DEFAULT_PROFILE.username,
-    bio: appUserData.bio || DEFAULT_PROFILE.bio,
-    location: appUserData.location || DEFAULT_PROFILE.location,
-    website: appUserData.website || DEFAULT_PROFILE.website,
-    favoriteTequila: appUserData.favoriteTequila || DEFAULT_PROFILE.favoriteTequila,
-    avatar: appUserData.avatar || DEFAULT_PROFILE.avatar,
-  } : DEFAULT_PROFILE;
+    displayName: appUserData.displayName || appUserData.username,
+    username: appUserData.username,
+    bio: appUserData.bio || '',
+    location: appUserData.location || '',
+    website: appUserData.website || '',
+    favoriteTequila: appUserData.favoriteTequila || '',
+    avatar: appUserData.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${appUserData.username}`,
+  } : { displayName: 'Guest', username: 'guest', bio: '', location: '', website: '', favoriteTequila: '', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=guest' };
   const profileUrl = `https://tequilahigh.club/@${profileData.username}`;
 
   const { data: userPosts = [], isLoading } = useQuery<Post[]>({
