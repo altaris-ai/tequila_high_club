@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useAppUser } from "@/hooks/use-app-user";
 import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Clock, Gift, Ticket, GraduationCap, Wine, MessageCircle, Share2, Heart, Users, Camera, BookOpen, CreditCard, Calendar, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
@@ -135,7 +136,7 @@ interface PassportStamp {
 }
 
 export default function Gamification() {
-  const userId = 1;
+  const { userId } = useAppUser();
 
   const { data: stats, isLoading: statsLoading } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],

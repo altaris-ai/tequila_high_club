@@ -1,4 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
+import ErrorBoundary from "@/components/error-boundary";
 import CreatePostModal from "@/components/create-post-modal";
 import MediaCarousel from "@/components/media-carousel";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
@@ -21,17 +22,17 @@ import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
+import { useAppUser } from "@/hooks/use-app-user";
 import type { CommunityPost, CommunityPostMedia, PostComment } from "@shared/schema";
 
 // Custom hook for post impression tracking
-function useImpressionTracker(userId: number = 1) {
+function useImpressionTracker(userId: number | null) {
   const trackedPosts = useRef<Set<number>>(new Set());
   
   const trackImpression = useCallback((postId: number) => {
-    if (trackedPosts.current.has(postId)) return;
+    if (trackedPosts.current.has(postId) || !userId) return;
     trackedPosts.current.add(postId);
     
-    // Fire and forget - don't await
     fetch('/api/engagement/impression', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -43,7 +44,7 @@ function useImpressionTracker(userId: number = 1) {
 }
 
 // Custom hook for video watch time tracking
-function useWatchTimeTracker(userId: number = 1) {
+function useWatchTimeTracker(userId: number | null) {
   const watchSessions = useRef<Map<number, { startTime: number; lastUpdate: number }>>(new Map());
   
   const startWatching = useCallback((postId: number) => {
@@ -55,8 +56,8 @@ function useWatchTimeTracker(userId: number = 1) {
   const stopWatching = useCallback((postId: number) => {
     const session = watchSessions.current.get(postId);
     if (session) {
-      const watchTime = (Date.now() - session.startTime) / 1000; // in seconds
-      if (watchTime >= 1) { // Only track if watched for at least 1 second
+      const watchTime = (Date.now() - session.startTime) / 1000;
+      if (watchTime >= 1 && userId) {
         fetch('/api/engagement/watch-time', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -64,7 +65,7 @@ function useWatchTimeTracker(userId: number = 1) {
             userId, 
             postId, 
             watchTimeSeconds: Math.round(watchTime),
-            completionPercentage: Math.min(100, Math.round(watchTime * 10)), // Rough estimate
+            completionPercentage: Math.min(100, Math.round(watchTime * 10)),
           }),
         }).catch(() => {});
       }
@@ -213,12 +214,12 @@ const DEFAULT_PROFILE = {
 const PROFILE_STORAGE_KEY = 'thc_user_profile';
 
 export default function Community() {
+  const { user: appUser, userId } = useAppUser();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [fullscreenMedia, setFullscreenMedia] = useState<{
     media: CommunityPostMedia[];
     initialIndex: number;
   } | null>(null);
-  const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
   const [savedPosts, setSavedPosts] = useState<Set<number>>(new Set());
   const [showHeartAnimation, setShowHeartAnimation] = useState<number | null>(null);
   const [allPosts, setAllPosts] = useState<CommunityPostWithUser[]>([]);
@@ -242,8 +243,8 @@ export default function Community() {
   const { toast } = useToast();
   
   // Algorithm tracking hooks
-  const { trackImpression } = useImpressionTracker(1); // userId=1 for now
-  const { startWatching, stopWatching } = useWatchTimeTracker(1);
+  const { trackImpression } = useImpressionTracker(userId);
+  const { startWatching, stopWatching } = useWatchTimeTracker(userId);
   
   // Intersection Observer for impression tracking
   useEffect(() => {
@@ -279,40 +280,44 @@ export default function Community() {
     return () => observer.disconnect();
   }, [allPosts, trackImpression, startWatching, stopWatching]);
 
-  // Mock users who liked posts - in production this would come from API
-  const mockLikers = [
-    { username: 'tequila_lover', displayName: 'Tequila Lover', avatar: null, isFollowing: false },
-    { username: 'agave_master', displayName: 'Agave Master', avatar: null, isFollowing: true },
-    { username: 'mezcal_mike', displayName: 'Mezcal Mike', avatar: null, isFollowing: false },
-    { username: 'blanco_queen', displayName: 'Blanco Queen', avatar: null, isFollowing: true },
-    { username: 'reposado_rey', displayName: 'Reposado Rey', avatar: null, isFollowing: false },
-    { username: 'anejo_aficionado', displayName: 'Añejo Aficionado', avatar: null, isFollowing: false },
-    { username: 'jalisco_jenny', displayName: 'Jalisco Jenny', avatar: null, isFollowing: true },
-    { username: 'highland_hunter', displayName: 'Highland Hunter', avatar: null, isFollowing: false },
-    { username: 'lowland_larry', displayName: 'Lowland Larry', avatar: null, isFollowing: false },
-    { username: 'nom_nerd', displayName: 'NOM Nerd', avatar: null, isFollowing: true },
-  ];
+  // Fetch liked post IDs from API
+  const { data: likedIdsData } = useQuery<{ likedPostIds: number[] }>({
+    queryKey: ["/api/community/liked-ids"],
+    enabled: !!userId,
+    staleTime: 0,
+  });
 
-  // Get user profile from localStorage
-  const getUserProfile = () => {
-    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_PROFILE;
-      }
-    }
-    return DEFAULT_PROFILE;
-  };
+  const likedPosts = new Set(likedIdsData?.likedPostIds || []);
 
-  const userProfile = getUserProfile();
-  
-  // User stats - would come from API in production
+  // Fetch likers for the currently open likes modal
+  const { data: likersData } = useQuery<{ username: string; displayName: string; avatar: string | null; isFollowing: boolean }[]>({
+    queryKey: ["/api/community/posts", likesModalPostId, "likers"],
+    queryFn: async () => {
+      if (!likesModalPostId) return [];
+      const res = await fetch(`/api/community/posts/${likesModalPostId}/likers`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!likesModalPostId,
+  });
+
+  const userProfile = appUser ? {
+    displayName: appUser.displayName || appUser.username,
+    username: appUser.username,
+    bio: appUser.bio || DEFAULT_PROFILE.bio,
+    location: appUser.location || DEFAULT_PROFILE.location,
+    website: appUser.website || '',
+    favoriteTequila: appUser.favoriteTequila || DEFAULT_PROFILE.favoriteTequila,
+    avatar: appUser.avatar || DEFAULT_PROFILE.avatar,
+    level: appUser.level || DEFAULT_PROFILE.level,
+    xp: appUser.xp || DEFAULT_PROFILE.xp,
+    streak: appUser.streakDays || DEFAULT_PROFILE.streak,
+  } : DEFAULT_PROFILE;
+
   const userStats = {
-    posts: 3,
-    followers: 87,
-    following: 43,
+    posts: appUser?.postCount || 0,
+    followers: appUser?.followerCount || 0,
+    following: appUser?.followingCount || 0,
   };
 
   // Suggested users data
@@ -338,7 +343,7 @@ export default function Community() {
     queryKey: ["/api/feed/personalized", feedType],
     queryFn: async () => {
       // Personalized algorithmic feed with For You or Following
-      const response = await fetch(`/api/feed/personalized?limit=10&offset=0&feedType=${feedType}&userId=1`);
+      const response = await fetch(`/api/feed/personalized?limit=10&offset=0&feedType=${feedType}&userId=${userId || ''}`);
       if (!response.ok) {
         // Fallback to regular posts if personalized feed fails
         const fallback = await fetch(`/api/community/posts?limit=10&offset=0&sortBy=trending`);
@@ -353,7 +358,7 @@ export default function Community() {
   const { data: suggestedPosts } = useQuery<CommunityPostWithUser[]>({
     queryKey: ["/api/feed/suggested"],
     queryFn: async () => {
-      const response = await fetch(`/api/feed/suggested?userId=1&limit=5`);
+      const response = await fetch(`/api/feed/suggested?userId=${userId || ''}&limit=5`);
       if (!response.ok) return [];
       return response.json();
     },
@@ -420,14 +425,18 @@ export default function Community() {
     if (isFetchingMore || !hasMore) return;
     setIsFetchingMore(true);
     try {
-      const response = await fetch(`/api/feed/personalized?limit=10&offset=${offset}&feedType=${feedType}&userId=1`);
+      const response = await fetch(`/api/feed/personalized?limit=10&offset=${offset}&feedType=${feedType}&userId=${userId || ''}`);
       if (!response.ok) {
         // Fallback to regular posts
         const fallback = await fetch(`/api/community/posts?limit=10&offset=${offset}&sortBy=trending`);
         if (!fallback.ok) throw new Error('Failed to fetch posts');
         const result: PostsResponse = await fallback.json();
         if (result.posts && result.posts.length > 0) {
-          setAllPosts(prev => [...prev, ...result.posts]);
+          setAllPosts(prev => {
+            const existingIds = new Set(prev.map(p => p.id));
+            const newPosts = result.posts.filter(p => !existingIds.has(p.id));
+            return [...prev, ...newPosts];
+          });
           setOffset(prev => prev + result.posts.length);
           setHasMore(result.hasMore);
         } else {
@@ -437,7 +446,11 @@ export default function Community() {
       }
       const result: PostsResponse = await response.json();
       if (result.posts && result.posts.length > 0) {
-        setAllPosts(prev => [...prev, ...result.posts]);
+        setAllPosts(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const newPosts = result.posts.filter(p => !existingIds.has(p.id));
+          return [...prev, ...newPosts];
+        });
         setOffset(prev => prev + result.posts.length);
         setHasMore(result.hasMore);
       } else {
@@ -452,11 +465,12 @@ export default function Community() {
 
   // Track engagement with interest updates
   const trackEngagement = async (action: string, targetType: string, targetId: number) => {
+    if (!userId) return;
     try {
       await fetch('/api/engagement/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 1, action, targetType, targetId })
+        body: JSON.stringify({ userId, action, targetType, targetId })
       });
     } catch (error) {
       // Silently fail - non-critical
@@ -469,7 +483,7 @@ export default function Community() {
       await fetch('/api/feedback/negative', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 1, targetType: 'post', targetId: postId, feedbackType: 'not_interested' })
+        body: JSON.stringify({ userId, targetType: 'post', targetId: postId, feedbackType: 'not_interested' })
       });
       // Remove from current feed
       setAllPosts(prev => prev.filter(p => p.id !== postId));
@@ -538,17 +552,19 @@ export default function Community() {
 
   const likeMutation = useMutation({
     mutationFn: async (postId: number) => {
-      return apiRequest('POST', `/api/community/posts/${postId}/like`);
+      const res = await apiRequest('POST', `/api/community/posts/${postId}/like-toggle`);
+      return res.json();
     },
-    onMutate: async (postId) => {
+    onMutate: async () => {
       hapticSuccess();
-      setLikedPosts(prev => new Set(prev).add(postId));
     },
-    onSuccess: (_, postId) => {
+    onSuccess: (data: { liked: boolean }, postId) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/community/liked-ids"] });
       queryClient.invalidateQueries({ queryKey: ["/api/community/posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/feed/personalized"] });
       toast({
-        title: "Liked! 🥃",
-        description: "You liked this post",
+        title: data.liked ? "Liked! 🥃" : "Unliked",
+        description: data.liked ? "You liked this post" : "Like removed",
       });
     },
   });
@@ -600,7 +616,7 @@ export default function Community() {
         await fetch('/api/shares/track', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: 1, postId: post.id, shareDestination: destination }),
+          body: JSON.stringify({ userId, postId: post.id, shareDestination: destination }),
         });
       } catch {} // Silent fail for analytics
     };
@@ -640,9 +656,7 @@ export default function Community() {
 
   const handleLikeClick = (postId: number) => {
     hapticFeedback('medium');
-    if (!likedPosts.has(postId)) {
-      likeMutation.mutate(postId);
-    }
+    likeMutation.mutate(postId);
   };
 
   const formatTimeAgo = (createdAt: Date | null) => {
@@ -688,7 +702,7 @@ export default function Community() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-              userId: 1, 
+              userId, 
               targetType: 'post', 
               targetId: post.id, 
               feedbackType: 'not_interested',
@@ -705,13 +719,21 @@ export default function Community() {
     {
       label: 'Report Post',
       icon: <Flag className="w-5 h-5" />,
-      onClick: () => toast({ title: 'Post reported', description: 'We\'ll review this post.' }),
+      onClick: async () => {
+        try {
+          await apiRequest("POST", "/api/report", { contentType: 'post', contentId: post.id, reason: 'spam' });
+          toast({ title: 'Post reported', description: 'We\'ll review this post.' });
+        } catch {
+          toast({ title: 'Post reported', description: 'We\'ll review this post.' });
+        }
+      },
       destructive: true,
     },
   ];
 
   return (
     <MobileLayout>
+      <ErrorBoundary>
       <PageTransition>
         <main 
           className="pb-20 bg-gray-50/50 dark:bg-gray-900 min-h-screen"
@@ -1120,7 +1142,7 @@ export default function Community() {
             <SheetTitle className="text-center">Likes</SheetTitle>
           </SheetHeader>
           <div className="overflow-y-auto py-4 space-y-3">
-            {mockLikers.map((user) => (
+            {(likersData || []).map((user) => (
               <Link key={user.username} href={`/user/${user.username}`} onClick={() => setLikesModalPostId(null)}>
                 <motion.div 
                   className="flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
@@ -1181,6 +1203,7 @@ export default function Community() {
         }}
         isSaved={shareSheetPost ? savedPosts.has(shareSheetPost.id) : false}
       />
+      </ErrorBoundary>
     </MobileLayout>
   );
 }

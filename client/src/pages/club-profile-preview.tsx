@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { ProfileEditor } from "@/components/profile-editor";
 import CreatePostModal from "@/components/create-post-modal";
+import { useAppUser } from "@/hooks/use-app-user";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import QRCode from "react-qr-code";
 
@@ -47,7 +48,6 @@ const DEFAULT_PROFILE = {
   avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
 };
 
-const PROFILE_STORAGE_KEY = 'thc_user_profile';
 
 type Post = {
   id: number;
@@ -77,7 +77,7 @@ export default function ClubProfilePreview() {
   const [isPostActionSheetOpen, setIsPostActionSheetOpen] = useState(false);
   const { toast } = useToast();
   
-  const userId = 1; // TODO: Get from auth context
+  const { user: appUser, userId } = useAppUser();
   
   // Fetch user profile extended data from backend
   const { data: userProfileData } = useQuery<UserProfileData | null>({
@@ -86,6 +86,7 @@ export default function ClubProfilePreview() {
       const res = await fetch(`/api/profile/${userId}/data`);
       return res.json();
     },
+    enabled: !!userId,
   });
 
   // Fetch profile highlights from backend
@@ -95,12 +96,14 @@ export default function ClubProfilePreview() {
       const res = await fetch(`/api/profile/${userId}/highlights`);
       return res.json();
     },
+    enabled: !!userId,
   });
 
 
   // Track profile view on mount
   const recordViewMutation = useMutation({
     mutationFn: async () => {
+      if (!userId) return;
       return apiRequest('POST', `/api/profile/${userId}/view`, { source: 'direct' });
     },
   });
@@ -108,14 +111,15 @@ export default function ClubProfilePreview() {
   // Record share
   const recordShareMutation = useMutation({
     mutationFn: async (shareType: string) => {
+      if (!userId) return;
       return apiRequest('POST', `/api/profile/${userId}/share`, { shareType });
     },
   });
 
   useEffect(() => {
-    // Track profile view when component mounts
+    if (!userId) return;
     recordViewMutation.mutate();
-  }, []);
+  }, [userId]);
 
   // Prevent body scroll when fullscreen post is open
   useEffect(() => {
@@ -161,19 +165,17 @@ export default function ClubProfilePreview() {
     favorites: userProfileData?.favoritesCount ?? 12,
   };
 
-  const getStoredProfile = () => {
-    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_PROFILE;
-      }
-    }
-    return DEFAULT_PROFILE;
-  };
+  const appUserData = appUser;
 
-  const profileData = getStoredProfile();
+  const profileData = appUserData ? {
+    displayName: appUserData.displayName || DEFAULT_PROFILE.displayName,
+    username: appUserData.username || DEFAULT_PROFILE.username,
+    bio: appUserData.bio || DEFAULT_PROFILE.bio,
+    location: appUserData.location || DEFAULT_PROFILE.location,
+    website: appUserData.website || DEFAULT_PROFILE.website,
+    favoriteTequila: appUserData.favoriteTequila || DEFAULT_PROFILE.favoriteTequila,
+    avatar: appUserData.avatar || DEFAULT_PROFILE.avatar,
+  } : DEFAULT_PROFILE;
   const profileUrl = `https://tequilahigh.club/@${profileData.username}`;
 
   const { data: userPosts = [], isLoading } = useQuery<Post[]>({
@@ -871,12 +873,6 @@ export default function ClubProfilePreview() {
       <ProfileEditor
         isOpen={isProfileEditing}
         onClose={() => setIsProfileEditing(false)}
-        onSave={(data) => {
-          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data));
-          setIsProfileEditing(false);
-          window.location.reload();
-        }}
-        initialData={profileData}
       />
       
       <CreatePostModal

@@ -8,6 +8,7 @@ import DesktopLayout from "@/components/desktop-layout";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAppUser } from "@/hooks/use-app-user";
 import { format, isValid, parseISO } from "date-fns";
 
 function safeParseDate(dateString: string | null | undefined): Date | null {
@@ -68,6 +69,7 @@ interface EventRsvp {
 function EventDetailMobile() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const { userId } = useAppUser();
 
   const { data: event, isLoading } = useQuery<Event>({
     queryKey: ["/api/events", id],
@@ -100,7 +102,7 @@ function EventDetailMobile() {
 
   const rsvpMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/events/${id}/rsvp`, { userId: 1 });
+      return apiRequest("POST", `/api/events/${id}/rsvp`, { userId: userId || 0 });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events", id] });
@@ -385,6 +387,7 @@ function EventDetailMobile() {
 function EventDetailDesktop() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const { userId } = useAppUser();
 
   const { data: event, isLoading } = useQuery<Event>({
     queryKey: ["/api/events", id],
@@ -397,7 +400,7 @@ function EventDetailDesktop() {
 
   const rsvpMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/events/${id}/rsvp`, { userId: 1 });
+      return apiRequest("POST", `/api/events/${id}/rsvp`, { userId: userId || 0 });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events", id] });

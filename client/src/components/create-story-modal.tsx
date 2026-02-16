@@ -15,6 +15,7 @@ import {
 import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAppUser } from "@/hooks/use-app-user";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { createPortal } from "react-dom";
 
@@ -186,6 +187,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { userId } = useAppUser();
   
   
   const elementsRef = useRef(elements);
@@ -505,11 +507,12 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 24);
       
+      if (!userId) throw new Error("Not logged in");
       const response = await fetch('/api/stories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 1,
+          userId,
           mediaUrl: base64Data,
           mediaType,
           duration,
@@ -823,7 +826,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 1,
+          userId: userId || 1,
           mediaUrl: mediaPreview,
           mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
           stickers: elements.map(el => ({ type: el.type, content: el.content, x: el.x, y: el.y, scale: el.scale, rotation: el.rotation })),
@@ -2801,7 +2804,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                              userId: 1,
+                              userId: userId || 1,
                               mediaUrl: mediaPreview,
                               mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
                               scheduledAt: scheduledAt.toISOString(),

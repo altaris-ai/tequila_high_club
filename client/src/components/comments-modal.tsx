@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Heart, Send, CornerDownRight, Loader2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { useAppUser } from "@/hooks/use-app-user";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { PostComment } from "@shared/schema";
 
@@ -24,8 +25,21 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
   const [newComment, setNewComment] = useState("");
   const [replyingTo, setReplyingTo] = useState<{ id: number; username: string } | null>(null);
   const [expandedReplies, setExpandedReplies] = useState<Set<number>>(new Set());
-  const [likedComments, setLikedComments] = useState<Set<number>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
+  const { userId, user } = useAppUser();
+
+  const { data: likedCommentIds } = useQuery<number[]>({
+    queryKey: ["/api/community/liked-comment-ids"],
+    queryFn: async () => {
+      const res = await fetch("/api/community/liked-comment-ids", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch liked comments");
+      const data = await res.json();
+      return data.likedCommentIds ?? [];
+    },
+    enabled: isOpen && !!userId,
+  });
+
+  const likedComments = new Set(likedCommentIds ?? []);
 
   const { data: comments, isLoading } = useQuery<CommentWithUser[]>({
     queryKey: ["/api/community/posts", postId, "comments"],
@@ -41,7 +55,7 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
     mutationFn: async (data: { content: string; parentId?: number }) => {
       if (postId <= 0) throw new Error("Invalid post ID");
       const res = await apiRequest("POST", `/api/community/posts/${postId}/comments`, {
-        userId: 1,
+        userId,
         content: data.content,
         parentId: data.parentId || null,
       });
@@ -81,15 +95,19 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
     setExpandedReplies(newSet);
   };
 
+  const likeMutation = useMutation({
+    mutationFn: async (commentId: number) => {
+      const res = await apiRequest("POST", `/api/comments/${commentId}/like`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/community/liked-comment-ids"] });
+    },
+  });
+
   const toggleLike = (commentId: number) => {
     hapticFeedback('light');
-    const newSet = new Set(likedComments);
-    if (newSet.has(commentId)) {
-      newSet.delete(commentId);
-    } else {
-      newSet.add(commentId);
-    }
-    setLikedComments(newSet);
+    likeMutation.mutate(commentId);
   };
 
   const formatTime = (date: Date | string | null) => {

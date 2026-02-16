@@ -1,10 +1,9 @@
-import { useState, useEffect } from "react";
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, BarChart3, ChevronRight, Flame, Trophy, Target, Zap, Settings, Calendar, Award, Star, Lock, Gift } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, ChevronRight, Flame, Trophy, Target, Settings, Calendar, Award, Star, Lock, Gift } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { hapticFeedback } from "@/lib/haptics";
-import { useQuery } from "@tanstack/react-query";
+import { useAppUser } from "@/hooks/use-app-user";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const ACHIEVEMENTS = [
   { id: 'top_reviewer', name: 'Top Reviewer', icon: Star, description: 'Write 50+ reviews', unlocked: true, progress: 100 },
@@ -15,38 +14,15 @@ const ACHIEVEMENTS = [
   { id: 'master_taster', name: 'Master Taster', icon: Target, description: 'Complete all masterclasses', unlocked: false, progress: 60 },
 ];
 
-const DEFAULT_PROFILE = {
-  displayName: 'Tequila Enthusiast',
-  username: 'agavelover',
-  bio: 'Exploring the world of fine tequilas one sip at a time.',
-  location: 'Los Angeles, CA',
-  website: '',
-  favoriteTequila: 'Fortaleza Still Strength',
-  avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
-};
-
-const PROFILE_STORAGE_KEY = 'thc_user_profile';
-
 export default function Profile() {
-  const [profileData] = useState(() => {
-    const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_PROFILE;
-      }
-    }
-    return DEFAULT_PROFILE;
-  });
+  const { user: appUser, isLoading } = useAppUser();
 
-  const { data: gamificationData } = useQuery<any>({
-    queryKey: ["/api/users/1/gamification"],
-  });
-
-  const level = gamificationData?.level || 1;
-  const xp = gamificationData?.xp || 5;
-  const streak = gamificationData?.streak || 1;
+  const displayName = appUser?.displayName || 'Tequila Enthusiast';
+  const username = appUser?.username || 'user';
+  const avatar = appUser?.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber';
+  const level = appUser?.level || 1;
+  const xp = appUser?.xp || 0;
+  const streak = appUser?.streakDays || 0;
 
   return (
     <MobileLayout>
@@ -55,18 +31,31 @@ export default function Profile() {
           {/* Centered Profile Picture */}
           <div className="flex flex-col items-center mb-6">
             <div className="relative mb-4">
-              <img
-                src={profileData.avatar}
-                alt="Profile"
-                className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20"
-              />
+              {isLoading ? (
+                <Skeleton className="w-24 h-24 rounded-full" />
+              ) : (
+                <img
+                  src={avatar}
+                  alt="Profile"
+                  className="w-24 h-24 rounded-full object-cover border-3 border-[#e05841]/20"
+                />
+              )}
             </div>
             
             {/* Name and Username - Centered */}
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profileData.displayName}</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-3">@{profileData.username}</p>
+            {isLoading ? (
+              <>
+                <Skeleton className="h-6 w-40 mb-1" />
+                <Skeleton className="h-4 w-28 mb-3" />
+              </>
+            ) : (
+              <>
+                <h1 className="text-xl font-bold text-gray-900 dark:text-white">{displayName}</h1>
+                <p className="text-gray-500 dark:text-gray-400 text-sm mb-3">@{username}</p>
+              </>
+            )}
             
-            <Link href={`/club-profile/${profileData.username}`}>
+            <Link href={`/club-profile/${username}`}>
               <motion.button
                 className="px-6 py-2 bg-brand-red text-white rounded-full text-sm font-medium"
                 whileTap={{ scale: 0.95 }}

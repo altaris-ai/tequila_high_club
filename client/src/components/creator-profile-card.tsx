@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "@/components/ui/badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAppUser } from "@/hooks/use-app-user";
 
 type CreatorProfile = {
   id: number;
@@ -34,12 +35,10 @@ type PaidContent = {
 
 export default function CreatorProfileCard({ 
   creatorUserId, 
-  currentUserId = 1,
   username,
   avatar 
 }: { 
   creatorUserId: number;
-  currentUserId?: number;
   username: string;
   avatar?: string;
 }) {
@@ -47,6 +46,7 @@ export default function CreatorProfileCard({
   const [tipAmount, setTipAmount] = useState("");
   const [tipMessage, setTipMessage] = useState("");
   const { toast } = useToast();
+  const { userId: currentUserId } = useAppUser();
 
   const { data: profile } = useQuery<CreatorProfile | null>({
     queryKey: ["/api/creators", creatorUserId],

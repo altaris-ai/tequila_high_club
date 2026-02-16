@@ -3571,5 +3571,33 @@ export const insertStripeWebhookEventSchema = createInsertSchema(stripeWebhookEv
 export type InsertStripeWebhookEvent = z.infer<typeof insertStripeWebhookEventSchema>;
 export type StripeWebhookEvent = typeof stripeWebhookEvents.$inferSelect;
 
+// User blocks
+export const userBlocks = pgTable("user_blocks", {
+  id: serial("id").primaryKey(),
+  blockerId: integer("blocker_id").notNull().references(() => users.id),
+  blockedId: integer("blocked_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  blockerBlockedUnique: unique().on(table.blockerId, table.blockedId),
+}));
+
+export const insertUserBlockSchema = createInsertSchema(userBlocks).omit({ id: true, createdAt: true });
+export type InsertUserBlock = z.infer<typeof insertUserBlockSchema>;
+export type UserBlock = typeof userBlocks.$inferSelect;
+
+// Comment likes
+export const commentLikes = pgTable("comment_likes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  commentId: integer("comment_id").notNull().references(() => postComments.id),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userCommentUnique: unique().on(table.userId, table.commentId),
+}));
+
+export const insertCommentLikeSchema = createInsertSchema(commentLikes).omit({ id: true, createdAt: true });
+export type InsertCommentLike = z.infer<typeof insertCommentLikeSchema>;
+export type CommentLike = typeof commentLikes.$inferSelect;
+
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";

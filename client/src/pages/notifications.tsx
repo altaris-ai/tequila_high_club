@@ -8,6 +8,7 @@ import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAppUser } from "@/hooks/use-app-user";
 
 type NotificationItem = {
   id: number;
@@ -27,36 +28,18 @@ type NotificationItem = {
 
 type NotificationFilter = 'all' | 'likes' | 'comments' | 'follows' | 'mentions';
 
-const fallbackNotifications: NotificationItem[] = [
-  {
-    id: 1, userId: 1, type: 'like', actorId: 2, postId: 5, content: 'liked your post',
-    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    fromUsername: 'agave_lover', fromAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=50&h=50&fit=crop',
-    postImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=80&h=80&fit=crop'
-  },
-  {
-    id: 2, userId: 1, type: 'follow', actorId: 3, content: 'started following you',
-    isRead: false, createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    fromUsername: 'mezcal_mike', fromAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=50&h=50&fit=crop'
-  },
-  {
-    id: 3, userId: 1, type: 'comment', actorId: 4, postId: 5, content: 'commented: "That looks amazing!"',
-    isRead: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    fromUsername: 'tequila_taster', fromAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=50&h=50&fit=crop',
-    postImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=80&h=80&fit=crop'
-  },
-];
-
 export default function Notifications() {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [wsConnected, setWsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const { toast } = useToast();
+  const { userId } = useAppUser();
 
   useEffect(() => {
+    if (!userId) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws?userId=1`;
+    const wsUrl = `${protocol}//${window.location.host}/ws?userId=${userId}`;
     
     const connectWebSocket = () => {
       try {
@@ -103,22 +86,20 @@ export default function Notifications() {
         wsRef.current.close();
       }
     };
-  }, [toast]);
+  }, [toast, userId]);
 
-  const { data: apiNotifications = [], isLoading } = useQuery<NotificationItem[]>({
+  const { data: notifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ["/api/notifications", filter],
     queryFn: async () => {
-      const res = await fetch(`/api/notifications?type=${filter}&limit=50`);
+      const res = await fetch(`/api/notifications?type=${filter}&limit=50`, { credentials: "include" });
       if (!res.ok) return [];
       return res.json();
     },
   });
 
-  const notifications = apiNotifications.length > 0 ? apiNotifications : fallbackNotifications;
-
   const markAllReadMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", "/api/notifications/read-all", { userId: 1 });
+      return apiRequest("POST", "/api/notifications/read-all");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });

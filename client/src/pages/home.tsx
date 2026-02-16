@@ -9,6 +9,7 @@ import LiveStreamsSection from "@/components/live-streams-section";
 import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
+import { useAppUser } from "@/hooks/use-app-user";
 import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
@@ -644,13 +645,14 @@ function UpcomingEventsSection() {
 
 function MobileHome() {
   const { isApp } = usePlatform();
+  const { userId } = useAppUser();
 
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
         {isApp && (
           <section className="px-4 pt-4 pb-2">
-            <GamificationHeader userId={1} />
+            <GamificationHeader userId={userId || 0} />
           </section>
         )}
 
@@ -660,7 +662,7 @@ function MobileHome() {
         
         <MasterclassSection />
         
-        {isApp && <ForYouSection userId={1} />}
+        {isApp && <ForYouSection />}
 
         {isApp ? (
           <CommunitySection />

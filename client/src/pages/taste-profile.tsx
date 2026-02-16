@@ -1,5 +1,6 @@
 import MobileLayout from "@/components/mobile-layout";
 import { useQuery } from "@tanstack/react-query";
+import { useAppUser } from "@/hooks/use-app-user";
 import { ArrowLeft, Wine, Flame, Leaf, Sun, Sparkles, Star, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -60,7 +61,7 @@ function FlavorBar({ label, value, icon: Icon, color }: { label: string; value: 
 }
 
 export default function TasteProfile() {
-  const userId = 1;
+  const { userId } = useAppUser();
   
   const { data: profile, isLoading } = useQuery<TasteProfile>({
     queryKey: [`/api/taste-profile/${userId}`],

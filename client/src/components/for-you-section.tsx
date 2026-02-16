@@ -3,6 +3,7 @@ import { Sparkles, Star, RefreshCw } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAppUser } from "@/hooks/use-app-user";
 
 type Recommendation = {
   id: number;
@@ -25,7 +26,8 @@ type Tequila = {
   priceRange?: string;
 };
 
-export default function ForYouSection({ userId = 1 }: { userId?: number }) {
+export default function ForYouSection() {
+  const { userId } = useAppUser();
   const { data: recommendations = [], isLoading, refetch } = useQuery<Recommendation[]>({
     queryKey: ["/api/users", userId, "/recommendations"],
     queryFn: async () => {
@@ -33,6 +35,7 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
       if (!res.ok) throw new Error("Failed to fetch recommendations");
       return res.json();
     },
+    enabled: !!userId,
   });
 
   const { data: tequilas = [] } = useQuery<Tequila[]>({
@@ -41,6 +44,7 @@ export default function ForYouSection({ userId = 1 }: { userId?: number }) {
 
   const generateMutation = useMutation({
     mutationFn: async () => {
+      if (!userId) return;
       await apiRequest("POST", `/api/users/${userId}/recommendations/generate`);
     },
     onSuccess: () => {

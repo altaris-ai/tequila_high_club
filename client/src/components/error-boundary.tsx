@@ -1,7 +1,5 @@
 import { Component, ReactNode } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 
 interface Props {
   children: ReactNode;
@@ -24,12 +22,11 @@ export default class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: any) {
-    console.error("Error caught by boundary:", error, errorInfo);
+    console.error("ErrorBoundary caught an error:", error, errorInfo);
   }
 
   handleReset = () => {
     this.setState({ hasError: false, error: null });
-    window.location.reload();
   };
 
   render() {
@@ -39,29 +36,28 @@ export default class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50">
-          <div className="max-w-md w-full space-y-4">
-            <Alert className="border-red-200">
-              <AlertCircle className="h-4 w-4 text-red-600" />
-              <AlertTitle>Something went wrong</AlertTitle>
-              <AlertDescription className="mt-2">
-                We're sorry, but something unexpected happened. Please try refreshing the page.
-                {process.env.NODE_ENV === 'development' && this.state.error && (
-                  <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
-                    {this.state.error.message}
-                  </pre>
-                )}
-              </AlertDescription>
-            </Alert>
-            
-            <Button 
+        <div className="min-h-[60vh] flex items-center justify-center p-6">
+          <div className="max-w-sm w-full text-center space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
+              <AlertTriangle className="w-7 h-7 text-red-500" />
+            </div>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Something went wrong</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              An unexpected error occurred. Please try again.
+            </p>
+            {import.meta.env.DEV && this.state.error && (
+              <pre className="mt-2 text-xs text-left bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 p-3 rounded-lg overflow-auto max-h-32">
+                {this.state.error.message}
+              </pre>
+            )}
+            <button
               onClick={this.handleReset}
-              className="w-full"
-              data-testid="button-refresh-error"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#e05841] text-white text-sm font-semibold rounded-xl active:scale-95 transition-transform"
+              data-testid="button-try-again"
             >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh Page
-            </Button>
+              <RefreshCw className="w-4 h-4" />
+              Try Again
+            </button>
           </div>
         </div>
       );

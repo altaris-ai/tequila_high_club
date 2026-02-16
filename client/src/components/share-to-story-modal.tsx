@@ -6,6 +6,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useAppUser } from "@/hooks/use-app-user";
 
 interface ShareToStoryModalProps {
   isOpen: boolean;
@@ -37,12 +38,14 @@ export function ShareToStoryModal({
   const [caption, setCaption] = useState("");
   const [showCaption, setShowCaption] = useState(true);
   const { toast } = useToast();
+  const { userId } = useAppUser();
 
   const createStoryMutation = useMutation({
     mutationFn: async () => {
+      if (!userId) throw new Error("Not logged in");
       if (postId <= 0) throw new Error("Invalid post ID");
       const res = await apiRequest("POST", "/api/stories", {
-        userId: 1,
+        userId,
         mediaUrl: postImage || "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=600&fit=crop",
         mediaType: "image",
         caption: caption || `Reposted from @${postUsername || 'user'}`,

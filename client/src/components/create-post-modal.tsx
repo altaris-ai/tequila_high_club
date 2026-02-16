@@ -4,6 +4,9 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { useAppUser } from "@/hooks/use-app-user";
+import { apiRequest } from "@/lib/queryClient";
+import { useUpload } from "@/hooks/use-upload";
 
 interface GeoLocation {
   lat: number;
@@ -42,6 +45,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user: appUser, userId } = useAppUser();
 
   const { data: searchedLocations = [] } = useQuery<string[]>({
     queryKey: ["/api/locations/search", locationSearch],
@@ -129,48 +133,59 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
 
   const createPostMutation = useMutation({
     mutationFn: async (data: { content: string; mediaItems: MediaItem[]; location: string; musicTrack: string; musicArtist: string; tags: string[]; latitude?: number; longitude?: number }) => {
-      const postResponse = await fetch('/api/community/posts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: 1,
-          content: data.content,
-          imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
-          location: data.location || null,
-          latitude: data.latitude || null,
-          longitude: data.longitude || null,
-          musicTrack: data.musicTrack || null,
-          musicArtist: data.musicArtist || null,
-          tags: data.tags.length > 0 ? data.tags : null,
-        }),
+      if (!userId) throw new Error('You must be logged in to create a post');
+
+      const postResponse = await apiRequest('POST', '/api/community/posts', {
+        userId,
+        content: data.content,
+        imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
+        location: data.location || null,
+        latitude: data.latitude || null,
+        longitude: data.longitude || null,
+        musicTrack: data.musicTrack || null,
+        musicArtist: data.musicArtist || null,
+        tags: data.tags.length > 0 ? data.tags : null,
       });
 
-      if (!postResponse.ok) throw new Error('Failed to create post');
       const post = await postResponse.json();
 
       if (data.mediaItems.length > 0) {
         const uploadPromises = data.mediaItems.map(async (mediaItem, index) => {
           const optimizedFile = await optimizeMediaFile(mediaItem.file, mediaItem.type);
-          
-          const base64Data = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.readAsDataURL(optimizedFile);
+
+          const urlResponse = await fetch('/api/uploads/request-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              name: optimizedFile.name,
+              size: optimizedFile.size,
+              contentType: optimizedFile.type || 'application/octet-stream',
+            }),
           });
-          
+          if (!urlResponse.ok) throw new Error(`Failed to get upload URL for media ${index + 1}`);
+          const { uploadURL, objectPath } = await urlResponse.json();
+
+          const putResponse = await fetch(uploadURL, {
+            method: 'PUT',
+            body: optimizedFile,
+            headers: { 'Content-Type': optimizedFile.type || 'application/octet-stream' },
+          });
+          if (!putResponse.ok) throw new Error(`Failed to upload media ${index + 1}`);
+
           const mediaResponse = await fetch('/api/community/posts/media', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify({
               postId: post.id,
               mediaType: mediaItem.type,
-              mediaUrl: base64Data,
+              mediaUrl: objectPath,
               aspectRatio: mediaItem.aspectRatio,
               orderIndex: index,
             }),
           });
-
-          if (!mediaResponse.ok) throw new Error(`Failed to upload media ${index + 1}`);
+          if (!mediaResponse.ok) throw new Error(`Failed to save media ${index + 1}`);
           return mediaResponse.json();
         });
 
@@ -353,7 +368,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           ) : (
             <button 
               onClick={() => createPostMutation.mutate({ content, mediaItems, location, musicTrack, musicArtist, tags, latitude: userCoords?.lat, longitude: userCoords?.lng })}
-              disabled={createPostMutation.isPending}
+              disabled={createPostMutation.isPending || !userId}
               className="text-[#e05841] font-semibold disabled:opacity-50"
             >
               {createPostMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Share'}
@@ -485,6 +500,25 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
 
         {step === 'caption' && (
           <div className="flex-1 flex flex-col bg-gray-900">
+            {!userId && (
+              <div className="px-4 py-3 bg-yellow-500/10 border-b border-yellow-500/20 text-yellow-400 text-sm text-center">
+                Please log in to share a post
+              </div>
+            )}
+            {appUser && (
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
+                <div className="w-8 h-8 rounded-full overflow-hidden bg-white/10 flex-shrink-0">
+                  {appUser.avatar ? (
+                    <img src={appUser.avatar} alt={appUser.username} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/60 text-sm font-semibold">
+                      {appUser.username?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <span className="text-white text-sm font-medium">{appUser.username}</span>
+              </div>
+            )}
             <div className="flex p-4 gap-4 border-b border-white/10">
               {mediaItems.length > 0 && (
                 <div className="w-16 h-20 rounded overflow-hidden flex-shrink-0">

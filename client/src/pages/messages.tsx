@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useUpload } from "@/hooks/use-upload";
+import { useAppUser } from "@/hooks/use-app-user";
 import type { Conversation, Message, User, MessageReaction } from "@shared/schema";
 
 interface GifResult {
@@ -33,6 +34,7 @@ interface ConversationWithDetails extends Conversation {
 const QUICK_REACTIONS = ['❤️', '🔥', '👍', '😂', '😮', '😢'];
 
 export default function Messages() {
+  const { user: appUser, userId } = useAppUser();
   const [, setLocation] = useLocation();
   const [messageInput, setMessageInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -122,7 +124,7 @@ export default function Messages() {
   }, [conversationId]);
 
   const { isConnected, sendTyping, sendReaction, markAsRead } = useWebSocket({
-    userId: 1,
+    userId: userId ?? 0,
     onMessage: handleWebSocketMessage,
   });
 
@@ -141,7 +143,7 @@ export default function Messages() {
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: async (data: { conversationId: number; content: string }) => {
+    mutationFn: async (data: { conversationId: number; content: string; imageUrl?: string }) => {
       await apiRequest("POST", "/api/messages/send", data);
     },
     onSuccess: () => {
@@ -149,6 +151,16 @@ export default function Messages() {
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
       setMessageInput("");
+    },
+  });
+
+  const reactToMessageMutation = useMutation({
+    mutationFn: async (data: { messageId: number; emoji: string }) => {
+      await apiRequest("POST", `/api/messages/${data.messageId}/react`, { emoji: data.emoji });
+    },
+    onSuccess: () => {
+      hapticSuccess();
+      queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations", conversationId] });
     },
   });
 
@@ -169,6 +181,7 @@ export default function Messages() {
     hapticFeedback('medium');
     setSelectedMessage(null);
     sendReaction(messageId, emoji);
+    reactToMessageMutation.mutate({ messageId, emoji });
     setMessageReactions(prev => {
       const next = new Map(prev);
       const existing = next.get(messageId) || [];
@@ -313,7 +326,7 @@ export default function Messages() {
   };
 
   const getOtherParticipant = (conversation: ConversationWithDetails) => {
-    return conversation.participants.find(p => p.userId !== 1)?.user;
+    return conversation.participants.find(p => p.userId !== userId)?.user;
   };
 
   const filteredConversations = conversations.filter(conv => {
@@ -542,9 +555,9 @@ export default function Messages() {
               </div>
             )}
             {messages.map((message, index) => {
-              const isOwnMessage = message.senderId === 1;
+              const isOwnMessage = message.senderId === userId;
               const showAvatar = !isOwnMessage && (index === 0 || messages[index - 1].senderId !== message.senderId);
-              const isEmoji = /^[\p{Emoji}]+$/u.test(message.content) && message.content.length <= 8;
+              const isEmoji = message.content.length <= 8 && !/[a-zA-Z0-9]/.test(message.content);
               
               return (
                 <motion.div
@@ -568,9 +581,7 @@ export default function Messages() {
                     className="relative group"
                     onDoubleClick={() => {
                       hapticFeedback('medium');
-                      if (conversationId) {
-                        sendMessageMutation.mutate({ conversationId, content: '❤️' });
-                      }
+                      reactToMessageMutation.mutate({ messageId: message.id, emoji: '❤️' });
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();

@@ -6,8 +6,8 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts } from "@shared/schema";
-import { eq, desc, gte, lt, and, sql, inArray } from "drizzle-orm";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, storyHighlights, storyHighlightItems, stories, userProfiles } from "@shared/schema";
+import { eq, desc, gte, lt, and, sql, inArray, count } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
@@ -175,6 +175,309 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error checking profile status:", error);
       res.status(500).json({ message: "Failed to check profile status" });
+    }
+  });
+
+  // ===== /api/users/me - Get current authenticated user's app profile =====
+  app.get("/api/users/me", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(404).json({ error: "Profile not found. Please complete setup." });
+      const [fullUser] = await db.select().from(users).where(eq(users.id, dbUser.id));
+      if (!fullUser) return res.status(404).json({ error: "User not found" });
+
+      const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, dbUser.id)).limit(1);
+      const [postCountResult] = await db.select({ count: count() }).from(communityPosts).where(eq(communityPosts.userId, dbUser.id));
+      const [followerResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM follows WHERE following_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+      const [followingResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM follows WHERE follower_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+
+      res.json({
+        ...fullUser,
+        bio: profile?.bio || null,
+        location: profile?.location || null,
+        website: profile?.website || null,
+        favoriteTequila: profile?.favoriteTequila || null,
+        isVerified: profile?.isVerified || false,
+        category: profile?.category || "Tequila Enthusiast",
+        postCount: postCountResult?.count || 0,
+        followerCount: Number(followerResult?.cnt) || 0,
+        followingCount: Number(followingResult?.cnt) || 0,
+      });
+    } catch (error) {
+      console.error("Error fetching current user:", error);
+      res.status(500).json({ error: "Failed to fetch user profile" });
+    }
+  });
+
+  // ===== Update current user's profile =====
+  app.patch("/api/users/me", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const { displayName, bio, location, website, favoriteTequila, avatar } = req.body;
+      const userUpdates: Record<string, any> = {};
+      const profileUpdates: Record<string, any> = {};
+      const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
+
+      if (displayName !== undefined) {
+        if (typeof displayName !== 'string' || displayName.length > 50) return res.status(400).json({ error: "Display name must be under 50 characters" });
+        userUpdates.displayName = stripHtml(displayName);
+      }
+      if (avatar !== undefined) userUpdates.avatar = avatar;
+      if (bio !== undefined) profileUpdates.bio = typeof bio === 'string' ? stripHtml(bio).slice(0, 150) : null;
+      if (location !== undefined) profileUpdates.location = typeof location === 'string' ? stripHtml(location).slice(0, 100) : null;
+      if (website !== undefined) profileUpdates.website = typeof website === 'string' ? stripHtml(website).slice(0, 200) : null;
+      if (favoriteTequila !== undefined) profileUpdates.favoriteTequila = typeof favoriteTequila === 'string' ? stripHtml(favoriteTequila).slice(0, 100) : null;
+
+      if (Object.keys(userUpdates).length === 0 && Object.keys(profileUpdates).length === 0) {
+        return res.status(400).json({ error: "No valid fields to update" });
+      }
+
+      if (Object.keys(userUpdates).length > 0) {
+        await db.update(users).set(userUpdates).where(eq(users.id, dbUser.id));
+      }
+      if (Object.keys(profileUpdates).length > 0) {
+        const [existingProfile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, dbUser.id)).limit(1);
+        if (existingProfile) {
+          await db.update(userProfiles).set(profileUpdates).where(eq(userProfiles.userId, dbUser.id));
+        } else {
+          await db.insert(userProfiles).values({ userId: dbUser.id, ...profileUpdates });
+        }
+      }
+
+      const [updatedUser] = await db.select().from(users).where(eq(users.id, dbUser.id));
+      const [updatedProfile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, dbUser.id)).limit(1);
+      res.json({
+        ...updatedUser,
+        bio: updatedProfile?.bio || null,
+        location: updatedProfile?.location || null,
+        website: updatedProfile?.website || null,
+        favoriteTequila: updatedProfile?.favoriteTequila || null,
+      });
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
+  // ===== Block user =====
+  app.post("/api/users/:userId/block", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const blockedId = parseInt(req.params.userId);
+      if (isNaN(blockedId) || blockedId === dbUser.id) return res.status(400).json({ error: "Invalid user" });
+
+      const existing = await db.select().from(userBlocks).where(and(eq(userBlocks.blockerId, dbUser.id), eq(userBlocks.blockedId, blockedId))).limit(1);
+      if (existing.length > 0) {
+        await db.delete(userBlocks).where(and(eq(userBlocks.blockerId, dbUser.id), eq(userBlocks.blockedId, blockedId)));
+        return res.json({ blocked: false });
+      }
+      await db.insert(userBlocks).values({ blockerId: dbUser.id, blockedId });
+      res.json({ blocked: true });
+    } catch (error) {
+      console.error("Error blocking user:", error);
+      res.status(500).json({ error: "Failed to block user" });
+    }
+  });
+
+  // ===== Report content =====
+  app.post("/api/report", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { contentType, contentId, reason, description } = req.body;
+      if (!contentType || !contentId || !reason) return res.status(400).json({ error: "Missing required fields" });
+      if (typeof contentType !== 'string' || typeof reason !== 'string') return res.status(400).json({ error: "Invalid field types" });
+      const validTypes = ['post', 'comment', 'story', 'message', 'user'];
+      const validReasons = ['illegal', 'violence', 'hate_speech', 'harassment', 'spam', 'misinformation', 'nudity', 'other'];
+      if (!validTypes.includes(contentType)) return res.status(400).json({ error: "Invalid content type" });
+      if (!validReasons.includes(reason)) return res.status(400).json({ error: "Invalid reason" });
+      const parsedContentId = parseInt(contentId);
+      if (isNaN(parsedContentId)) return res.status(400).json({ error: "Invalid content ID" });
+      
+      const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
+      const sanitizedDescription = description && typeof description === 'string' ? stripHtml(description).slice(0, 500) : null;
+
+      await db.insert(contentReports).values({
+        reporterId: dbUser.id,
+        contentType,
+        contentId: parsedContentId,
+        reason,
+        description: sanitizedDescription,
+      });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error reporting content:", error);
+      res.status(500).json({ error: "Failed to submit report" });
+    }
+  });
+
+  // ===== Comment like toggle =====
+  app.post("/api/comments/:commentId/like", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const commentId = parseInt(req.params.commentId);
+      if (isNaN(commentId)) return res.status(400).json({ error: "Invalid comment ID" });
+
+      const existing = await db.select().from(commentLikes).where(and(eq(commentLikes.userId, dbUser.id), eq(commentLikes.commentId, commentId))).limit(1);
+      if (existing.length > 0) {
+        await db.delete(commentLikes).where(and(eq(commentLikes.userId, dbUser.id), eq(commentLikes.commentId, commentId)));
+        await db.update(postComments).set({ likes: sql`GREATEST(COALESCE(likes, 0) - 1, 0)` }).where(eq(postComments.id, commentId));
+        return res.json({ liked: false });
+      }
+      await db.insert(commentLikes).values({ userId: dbUser.id, commentId });
+      await db.update(postComments).set({ likes: sql`COALESCE(likes, 0) + 1` }).where(eq(postComments.id, commentId));
+      res.json({ liked: true });
+    } catch (error) {
+      console.error("Error toggling comment like:", error);
+      res.status(500).json({ error: "Failed to toggle comment like" });
+    }
+  });
+
+  // ===== Post like toggle (fixes one-way-only bug) =====
+  app.post("/api/community/posts/:postId/like-toggle", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ error: "Invalid post ID" });
+
+      const existing = await db.select().from(postLikes).where(and(eq(postLikes.userId, dbUser.id), eq(postLikes.postId, postId))).limit(1);
+      if (existing.length > 0) {
+        await db.delete(postLikes).where(and(eq(postLikes.userId, dbUser.id), eq(postLikes.postId, postId)));
+        await db.update(communityPosts).set({ likes: sql`GREATEST(COALESCE(likes, 0) - 1, 0)` }).where(eq(communityPosts.id, postId));
+        return res.json({ liked: false, postId });
+      }
+      await db.insert(postLikes).values({ userId: dbUser.id, postId });
+      await db.update(communityPosts).set({ likes: sql`COALESCE(likes, 0) + 1` }).where(eq(communityPosts.id, postId));
+
+      const [post] = await db.select().from(communityPosts).where(eq(communityPosts.id, postId)).limit(1);
+      if (post && post.userId !== dbUser.id) {
+        await db.insert(notifications).values({
+          userId: post.userId,
+          type: 'like',
+          actorId: dbUser.id,
+          postId,
+          content: 'liked your post',
+        });
+      }
+      res.json({ liked: true, postId });
+    } catch (error) {
+      console.error("Error toggling post like:", error);
+      res.status(500).json({ error: "Failed to toggle like" });
+    }
+  });
+
+  // ===== Get users who liked a post (real data, replaces mockLikers) =====
+  app.get("/api/community/posts/:postId/likers", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ error: "Invalid post ID" });
+      const likers = await db.select({
+        username: users.username,
+        displayName: users.displayName,
+        avatar: users.avatar,
+        userId: users.id,
+      }).from(postLikes)
+        .innerJoin(users, eq(postLikes.userId, users.id))
+        .where(eq(postLikes.postId, postId))
+        .orderBy(desc(postLikes.createdAt))
+        .limit(50);
+      res.json(likers);
+    } catch (error) {
+      console.error("Error fetching likers:", error);
+      res.status(500).json({ error: "Failed to fetch likers" });
+    }
+  });
+
+  // ===== Get current user's liked post IDs =====
+  app.get("/api/community/liked-ids", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const liked = await db.select({ postId: postLikes.postId }).from(postLikes).where(eq(postLikes.userId, dbUser.id));
+      res.json({ likedPostIds: liked.map(l => l.postId) });
+    } catch (error) {
+      console.error("Error fetching liked IDs:", error);
+      res.status(500).json({ error: "Failed to fetch liked posts" });
+    }
+  });
+
+  // ===== Get current user's liked comment IDs =====
+  app.get("/api/community/liked-comment-ids", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const liked = await db.select({ commentId: commentLikes.commentId }).from(commentLikes).where(eq(commentLikes.userId, dbUser.id));
+      res.json({ likedCommentIds: liked.map(l => l.commentId) });
+    } catch (error) {
+      console.error("Error fetching liked comment IDs:", error);
+      res.status(500).json({ error: "Failed to fetch liked comments" });
+    }
+  });
+
+  // ===== Message reaction (real endpoint, fixes double-tap sending new message) =====
+  app.post("/api/messages/:messageId/react", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const messageId = parseInt(req.params.messageId);
+      const { emoji } = req.body;
+      if (isNaN(messageId) || !emoji) return res.status(400).json({ error: "Invalid message ID or emoji" });
+
+      const existing = await db.select().from(messageReactions).where(and(eq(messageReactions.messageId, messageId), eq(messageReactions.userId, dbUser.id), eq(messageReactions.emoji, emoji))).limit(1);
+      if (existing.length > 0) {
+        await db.delete(messageReactions).where(eq(messageReactions.id, existing[0].id));
+        return res.json({ reacted: false, emoji });
+      }
+      await db.insert(messageReactions).values({ messageId, userId: dbUser.id, emoji });
+      res.json({ reacted: true, emoji });
+    } catch (error) {
+      console.error("Error reacting to message:", error);
+      res.status(500).json({ error: "Failed to react" });
+    }
+  });
+
+  // ===== Get real notifications for current user =====
+  app.get("/api/notifications", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const results = await db.select({
+        id: notifications.id,
+        type: notifications.type,
+        actorId: notifications.actorId,
+        postId: notifications.postId,
+        content: notifications.content,
+        isRead: notifications.isRead,
+        createdAt: notifications.createdAt,
+        actorUsername: users.username,
+        actorAvatar: users.avatar,
+      }).from(notifications)
+        .leftJoin(users, eq(notifications.actorId, users.id))
+        .where(eq(notifications.userId, dbUser.id))
+        .orderBy(desc(notifications.createdAt))
+        .limit(50);
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  // ===== Mark notifications read =====
+  app.post("/api/notifications/read-all", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, dbUser.id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notifications read:", error);
+      res.status(500).json({ error: "Failed to mark notifications read" });
     }
   });
 
@@ -415,8 +718,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Missing required fields" });
       }
       
+      const authUser = await getDbUser(req);
       const [inquiry] = await db.insert(partnershipInquiries).values({
-        userId: userId || null,
+        userId: authUser?.id || null,
         distilleryId: distilleryId || null,
         distilleryNom,
         distilleryName,
@@ -530,13 +834,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Create a comment (supports replies with parentId)
-  app.post("/api/community/posts/:postId/comments", async (req, res) => {
+  app.post("/api/community/posts/:postId/comments", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ error: "Invalid post ID" });
+      
+      const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
+      
+      let content = req.body.content;
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ error: "Comment text is required" });
+      }
+      content = stripHtml(content).trim();
+      if (content.length === 0) {
+        return res.status(400).json({ error: "Comment text is required" });
+      }
+      if (content.length > 500) {
+        return res.status(400).json({ error: "Comment must be 500 characters or less" });
+      }
+      
       const commentData = {
         postId,
-        userId: req.body.userId || 1,
-        content: req.body.content,
+        userId: dbUser.id,
+        content,
         parentId: req.body.parentId ? parseInt(req.body.parentId) : null,
       };
       const comment = await storage.createPostComment(commentData);
@@ -653,18 +975,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create community post
-  app.post("/api/community/posts", async (req, res) => {
+  app.post("/api/community/posts", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       let imageUrl = req.body.imageUrl || null;
       
+      const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
+      
+      let content = req.body.content;
+      const hasMedia = !!(imageUrl || req.body.mediaUrl);
+      if (!hasMedia && (!content || typeof content !== 'string' || content.trim().length === 0)) {
+        return res.status(400).json({ error: "Post content is required when no media is attached" });
+      }
+      if (content && typeof content === 'string') {
+        content = stripHtml(content);
+        if (content.length > 2000) {
+          return res.status(400).json({ error: "Post content must be 2000 characters or less" });
+        }
+      }
+
       // If the imageUrl is base64 data, save it as a proper file
       if (imageUrl && imageUrl.startsWith('data:')) {
         imageUrl = await saveMediaFile(imageUrl, 'image');
       }
 
       const postData = {
-        userId: req.body.userId || 1, // Default to user 1 for now
-        content: req.body.content,
+        userId: dbUser.id,
+        content: content || '',
         imageUrl: imageUrl,
         rating: req.body.rating || null,
         likes: 0,
@@ -871,12 +1209,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create tequila review/rating
-  app.post("/api/tequilas/:id/reviews", async (req, res) => {
+  app.post("/api/tequilas/:id/reviews", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const tequilaId = parseInt(req.params.id);
       
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       const reviewData = {
         userId,
         tequilaId,
@@ -925,11 +1264,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get user's review for a specific tequila
-  app.get("/api/tequilas/:id/user-review", async (req, res) => {
+  app.get("/api/tequilas/:id/user-review", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const tequilaId = parseInt(req.params.id);
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       const review = await storage.getUserTequilaReview(userId, tequilaId);
       res.json(review || null);
     } catch (error) {
@@ -938,11 +1278,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Like a tequila
-  app.post("/api/tequilas/:id/like", async (req, res) => {
+  app.post("/api/tequilas/:id/like", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const tequilaId = parseInt(req.params.id);
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       await storage.likeTequila(userId, tequilaId);
       res.json({ success: true });
@@ -1198,9 +1539,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================
   // NOTIFICATIONS ROUTES  
   // ============================================
-  app.get("/api/notifications", async (req, res) => {
+  app.get("/api/notifications", isAuthenticated, async (req, res) => {
     try {
-      const userId = parseInt(req.query.userId as string) || 1;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const userId = dbUser.id;
       const type = req.query.type as string;
       const limit = parseInt(req.query.limit as string) || 50;
       
@@ -1227,9 +1570,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications", async (req, res) => {
+  app.post("/api/notifications", isAuthenticated, async (req, res) => {
     try {
-      const { userId, type, actorId, postId, storyId, commentId, content } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { type, actorId, postId, storyId, commentId, content } = req.body;
+      const userId = dbUser.id;
       
       const [notification] = await db.insert(notifications)
         .values({
@@ -1268,13 +1614,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/read-all", async (req, res) => {
+  app.post("/api/notifications/read-all", isAuthenticated, async (req, res) => {
     try {
-      const userId = parseInt(req.body.userId) || 1;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       
       await db.update(notifications)
         .set({ isRead: true })
-        .where(eq(notifications.userId, userId));
+        .where(eq(notifications.userId, dbUser.id));
       
       res.json({ success: true });
     } catch (error) {
@@ -1283,9 +1630,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/notifications/unread-count", async (req, res) => {
+  app.get("/api/notifications/unread-count", isAuthenticated, async (req, res) => {
     try {
-      const userId = parseInt(req.query.userId as string) || 1;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const userId = dbUser.id;
       
       const unread = await db.select()
         .from(notifications)
@@ -1495,10 +1844,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Messaging routes
-  app.get("/api/messages/conversations", async (req, res) => {
+  app.get("/api/messages/conversations", isAuthenticated, async (req, res) => {
     try {
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const userId = dbUser.id;
       const conversations = await storage.getConversations(userId);
       res.json(conversations);
     } catch (error) {
@@ -1507,11 +1857,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/messages/conversations", async (req, res) => {
+  app.post("/api/messages/conversations", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const { recipientId } = req.body;
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       // Check if user can message recipient
       const canMessage = await storage.canUserMessage(userId, recipientId);
@@ -1529,11 +1880,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/messages/conversations/:conversationId", async (req, res) => {
+  app.get("/api/messages/conversations/:conversationId", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const conversationId = parseInt(req.params.conversationId);
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       const messages = await storage.getMessages(conversationId, userId);
       res.json(messages);
@@ -1543,11 +1895,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/messages/send", async (req, res) => {
+  app.post("/api/messages/send", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const { conversationId, content, imageUrl } = req.body;
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       const message = await storage.sendMessage({
         conversationId,
@@ -1563,11 +1916,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/messages/conversations/:conversationId/read", async (req, res) => {
+  app.post("/api/messages/conversations/:conversationId/read", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const conversationId = parseInt(req.params.conversationId);
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       await storage.markMessagesAsRead(conversationId, userId);
       res.json({ success: true });
@@ -1577,11 +1931,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/messages/can-message/:recipientId", async (req, res) => {
+  app.get("/api/messages/can-message/:recipientId", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const recipientId = parseInt(req.params.recipientId);
-      // For now, assume user ID is 1 (would come from authentication)
-      const userId = 1;
+      const userId = dbUser.id;
       
       const canMessage = await storage.canUserMessage(userId, recipientId);
       res.json({ canMessage });
@@ -2032,7 +2387,8 @@ Respond ONLY with valid JSON in this exact format:
       }
       
       // Log analytics and update profile for scan
-      const userId = 1; // Would come from authentication
+      const scanUser = await getDbUser(req);
+      const userId = scanUser?.id || null;
       
       // Log to scan history
       try {
@@ -2103,10 +2459,12 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Update user's taste profile based on a rating
-  app.post("/api/taste-profile/update", async (req, res) => {
+  app.post("/api/taste-profile/update", isAuthenticated, async (req, res) => {
     try {
-      const { userId, tequilaId, rating, type } = req.body;
-      const profile = await storage.updateTasteProfileFromRating(userId, tequilaId, rating, type);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { tequilaId, rating, type } = req.body;
+      const profile = await storage.updateTasteProfileFromRating(dbUser.id, tequilaId, rating, type);
       res.json(profile);
     } catch (error) {
       console.error("Error updating taste profile:", error);
@@ -2573,7 +2931,8 @@ Respond ONLY with valid JSON in this exact format:
   // Get personalized feed (For You or Following)
   app.get("/api/feed/personalized", async (req, res) => {
     try {
-      const userId = req.query.userId ? parseInt(req.query.userId as string) : 1;
+      const feedUser = await getDbUser(req);
+      const userId = feedUser?.id || (req.query.userId ? parseInt(req.query.userId as string) : 1);
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
       const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
       const feedType = (req.query.feedType as 'for_you' | 'following') || 'for_you';
@@ -2599,13 +2958,15 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Track engagement - update interest scores
-  app.post("/api/engagement/track", async (req, res) => {
+  app.post("/api/engagement/track", isAuthenticated, async (req, res) => {
     try {
-      const { userId, action, targetType, targetId, metadata } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { action, targetType, targetId, metadata } = req.body;
       
       // Record the interaction
       await storage.recordInteraction({
-        userId,
+        userId: dbUser.id,
         targetType,
         targetId,
         interactionType: action,
@@ -2624,7 +2985,7 @@ Respond ONLY with valid JSON in this exact format:
       };
 
       if (targetType === 'user' && scoreDeltas[action]) {
-        await storage.updateInterestScore(userId, 'user_id', String(targetId), scoreDeltas[action]);
+        await storage.updateInterestScore(dbUser.id, 'user_id', String(targetId), scoreDeltas[action]);
       }
 
       res.json({ success: true });
@@ -2635,11 +2996,13 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Record negative feedback (not interested, hide, etc.)
-  app.post("/api/feedback/negative", async (req, res) => {
+  app.post("/api/feedback/negative", isAuthenticated, async (req, res) => {
     try {
-      const { userId, targetType, targetId, feedbackType, reason } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { targetType, targetId, feedbackType, reason } = req.body;
       const feedback = await storage.recordNegativeFeedback({
-        userId,
+        userId: dbUser.id,
         targetType,
         targetId,
         feedbackType,
@@ -2653,11 +3016,13 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Record watch time for videos
-  app.post("/api/engagement/watch-time", async (req, res) => {
+  app.post("/api/engagement/watch-time", isAuthenticated, async (req, res) => {
     try {
-      const { userId, postId, watchDuration, totalDuration, completionRate, loops } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { postId, watchDuration, totalDuration, completionRate, loops } = req.body;
       const event = await storage.recordWatchTime({
-        userId,
+        userId: dbUser.id,
         postId,
         watchDuration,
         totalDuration,
@@ -2672,11 +3037,13 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Record post impression
-  app.post("/api/engagement/impression", async (req, res) => {
+  app.post("/api/engagement/impression", isAuthenticated, async (req, res) => {
     try {
-      const { userId, postId, impressionType, dwellTime, engaged } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { postId, impressionType, dwellTime, engaged } = req.body;
       const impression = await storage.recordImpression({
-        userId,
+        userId: dbUser.id,
         postId,
         impressionType: impressionType || 'feed',
         dwellTime,
@@ -2690,11 +3057,13 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Save onboarding preferences (for cold start)
-  app.post("/api/onboarding/preferences", async (req, res) => {
+  app.post("/api/onboarding/preferences", isAuthenticated, async (req, res) => {
     try {
-      const { userId, favoriteTypes, experienceLevel, interests, followedTopics } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { favoriteTypes, experienceLevel, interests, followedTopics } = req.body;
       const prefs = await storage.saveOnboardingPreferences({
-        userId,
+        userId: dbUser.id,
         favoriteTypes,
         experienceLevel,
         interests,
@@ -2723,11 +3092,13 @@ Respond ONLY with valid JSON in this exact format:
   // FEED 100/100: SHARE ANALYTICS
   // ============================================
   
-  app.post("/api/shares/track", async (req, res) => {
+  app.post("/api/shares/track", isAuthenticated, async (req, res) => {
     try {
-      const { userId, postId, shareDestination, recipientId, metadata } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { postId, shareDestination, recipientId, metadata } = req.body;
       const share = await storage.trackShare({
-        userId,
+        userId: dbUser.id,
         postId,
         shareDestination,
         recipientId,
@@ -2755,11 +3126,13 @@ Respond ONLY with valid JSON in this exact format:
   // FEED 100/100: SAVE COLLECTIONS
   // ============================================
 
-  app.post("/api/collections", async (req, res) => {
+  app.post("/api/collections", isAuthenticated, async (req, res) => {
     try {
-      const { userId, name, description, isPrivate } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { name, description, isPrivate } = req.body;
       const collection = await storage.createCollection({
-        userId,
+        userId: dbUser.id,
         name,
         description,
         isPrivate
@@ -2833,11 +3206,13 @@ Respond ONLY with valid JSON in this exact format:
   // FEED 100/100: REPOSTS & QUOTE POSTS
   // ============================================
 
-  app.post("/api/reposts", async (req, res) => {
+  app.post("/api/reposts", isAuthenticated, async (req, res) => {
     try {
-      const { userId, originalPostId, quoteContent } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { originalPostId, quoteContent } = req.body;
       const repost = await storage.createRepost({
-        userId,
+        userId: dbUser.id,
         originalPostId,
         quoteContent
       });
@@ -2848,10 +3223,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.delete("/api/reposts", async (req, res) => {
+  app.delete("/api/reposts", isAuthenticated, async (req, res) => {
     try {
-      const { userId, originalPostId } = req.body;
-      await storage.removeRepost(userId, originalPostId);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { originalPostId } = req.body;
+      await storage.removeRepost(dbUser.id, originalPostId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing repost:", error);
@@ -2886,10 +3263,12 @@ Respond ONLY with valid JSON in this exact format:
   // FEED 100/100: PINNED POSTS
   // ============================================
 
-  app.post("/api/pins", async (req, res) => {
+  app.post("/api/pins", isAuthenticated, async (req, res) => {
     try {
-      const { userId, postId } = req.body;
-      const pin = await storage.pinPost(userId, postId);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { postId } = req.body;
+      const pin = await storage.pinPost(dbUser.id, postId);
       res.json(pin);
     } catch (error: any) {
       console.error("Error pinning post:", error);
@@ -2901,10 +3280,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.delete("/api/pins", async (req, res) => {
+  app.delete("/api/pins", isAuthenticated, async (req, res) => {
     try {
-      const { userId, postId } = req.body;
-      await storage.unpinPost(userId, postId);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { postId } = req.body;
+      await storage.unpinPost(dbUser.id, postId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error unpinning post:", error);
@@ -2941,7 +3322,8 @@ Respond ONLY with valid JSON in this exact format:
 
   app.get("/api/feed/suggested", async (req, res) => {
     try {
-      const userId = parseInt(req.query.userId as string) || 1;
+      const suggestedUser = await getDbUser(req);
+      const userId = suggestedUser?.id || (parseInt(req.query.userId as string) || 1);
       const limit = parseInt(req.query.limit as string) || 5;
       const suggestedPosts = await storage.getSuggestedPosts(userId, limit);
       res.json(suggestedPosts);
@@ -2979,14 +3361,16 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/stories", async (req, res) => {
+  app.post("/api/stories", isAuthenticated, async (req, res) => {
     try {
-      const { userId, mediaUrl, mediaType, duration, caption, location, musicTrack, stickers, filters } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { mediaUrl, mediaType, duration, caption, location, musicTrack, stickers, filters } = req.body;
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 24);
       
       const story = await storage.createStory({
-        userId,
+        userId: dbUser.id,
         mediaUrl,
         mediaType,
         duration: duration || 5,
@@ -3004,11 +3388,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/stories/:id/view", async (req, res) => {
+  app.post("/api/stories/:id/view", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const storyId = parseInt(req.params.id);
-      const { userId } = req.body;
-      await storage.viewStory(storyId, userId);
+      await storage.viewStory(storyId, dbUser.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error viewing story:", error);
@@ -3016,11 +3401,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/stories/:id/react", async (req, res) => {
+  app.post("/api/stories/:id/react", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const storyId = parseInt(req.params.id);
-      const { userId, emoji } = req.body;
-      const reaction = await storage.reactToStory(storyId, userId, emoji);
+      const { emoji } = req.body;
+      const reaction = await storage.reactToStory(storyId, dbUser.id, emoji);
       res.json(reaction);
     } catch (error) {
       console.error("Error reacting to story:", error);
@@ -3028,11 +3415,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/stories/:id/reply", async (req, res) => {
+  app.post("/api/stories/:id/reply", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const storyId = parseInt(req.params.id);
-      const { userId, content } = req.body;
-      const reply = await storage.createStoryReply(storyId, userId, content);
+      const { content } = req.body;
+      const reply = await storage.createStoryReply(storyId, dbUser.id, content);
       res.json(reply);
     } catch (error) {
       console.error("Error replying to story:", error);
@@ -3184,10 +3573,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/close-friends", async (req, res) => {
+  app.post("/api/close-friends", isAuthenticated, async (req, res) => {
     try {
-      const { userId, friendId } = req.body;
-      const result = await storage.addCloseFriend(userId, friendId);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { friendId } = req.body;
+      const result = await storage.addCloseFriend(dbUser.id, friendId);
       res.json(result);
     } catch (error) {
       console.error("Error adding close friend:", error);
@@ -3195,10 +3586,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.delete("/api/close-friends", async (req, res) => {
+  app.delete("/api/close-friends", isAuthenticated, async (req, res) => {
     try {
-      const { userId, friendId } = req.body;
-      await storage.removeCloseFriend(userId, friendId);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { friendId } = req.body;
+      await storage.removeCloseFriend(dbUser.id, friendId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing close friend:", error);
@@ -3234,11 +3627,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/story-polls/:pollId/vote", async (req, res) => {
+  app.post("/api/story-polls/:pollId/vote", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const pollId = parseInt(req.params.pollId);
-      const { userId, selectedOption } = req.body;
-      const vote = await storage.voteOnPoll(pollId, userId, selectedOption);
+      const { selectedOption } = req.body;
+      const vote = await storage.voteOnPoll(pollId, dbUser.id, selectedOption);
       res.json(vote);
     } catch (error) {
       console.error("Error voting on poll:", error);
@@ -3269,11 +3664,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/story-quizzes/:quizId/attempt", async (req, res) => {
+  app.post("/api/story-quizzes/:quizId/attempt", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const quizId = parseInt(req.params.quizId);
-      const { userId, selectedOption } = req.body;
-      const result = await storage.attemptQuiz(quizId, userId, selectedOption);
+      const { selectedOption } = req.body;
+      const result = await storage.attemptQuiz(quizId, dbUser.id, selectedOption);
       res.json(result);
     } catch (error) {
       console.error("Error attempting quiz:", error);
@@ -3293,11 +3690,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/story-sliders/:sliderId/respond", async (req, res) => {
+  app.post("/api/story-sliders/:sliderId/respond", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const sliderId = parseInt(req.params.sliderId);
-      const { userId, value } = req.body;
-      const response = await storage.respondToSlider(sliderId, userId, value);
+      const { value } = req.body;
+      const response = await storage.respondToSlider(sliderId, dbUser.id, value);
       res.json(response);
     } catch (error) {
       console.error("Error responding to slider:", error);
@@ -3317,11 +3716,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/story-countdowns/:countdownId/remind", async (req, res) => {
+  app.post("/api/story-countdowns/:countdownId/remind", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const countdownId = parseInt(req.params.countdownId);
-      const { userId } = req.body;
-      const reminder = await storage.setCountdownReminder(countdownId, userId);
+      const reminder = await storage.setCountdownReminder(countdownId, dbUser.id);
       res.json(reminder);
     } catch (error) {
       console.error("Error setting reminder:", error);
@@ -3354,11 +3754,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/add-yours-chains/:chainId/participate", async (req, res) => {
+  app.post("/api/add-yours-chains/:chainId/participate", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const chainId = parseInt(req.params.chainId);
-      const { userId, storyId } = req.body;
-      const participation = await storage.participateInChain(chainId, userId, storyId);
+      const { storyId } = req.body;
+      const participation = await storage.participateInChain(chainId, dbUser.id, storyId);
       res.json(participation);
     } catch (error) {
       console.error("Error participating in chain:", error);
@@ -3391,11 +3793,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/story-links/:linkId/click", async (req, res) => {
+  app.post("/api/story-links/:linkId/click", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const linkId = parseInt(req.params.linkId);
-      const { userId } = req.body;
-      await storage.trackLinkClick(linkId, userId);
+      await storage.trackLinkClick(linkId, dbUser.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error tracking link click:", error);
@@ -3603,13 +4006,15 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/live-streams", async (req, res) => {
+  app.post("/api/live-streams", isAuthenticated, async (req, res) => {
     try {
-      const { userId, title, description, thumbnailUrl, category, scheduledAt, requiredTier } = req.body;
-      const streamKey = `stream_${userId}_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { title, description, thumbnailUrl, category, scheduledAt, requiredTier } = req.body;
+      const streamKey = `stream_${dbUser.id}_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       
       const stream = await storage.createLiveStream({
-        userId,
+        userId: dbUser.id,
         title,
         description,
         thumbnailUrl,
@@ -3647,11 +4052,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/live-streams/:id/join", async (req, res) => {
+  app.post("/api/live-streams/:id/join", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const streamId = parseInt(req.params.id);
-      const { userId } = req.body;
-      await storage.joinLiveStream(streamId, userId);
+      await storage.joinLiveStream(streamId, dbUser.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error joining live stream:", error);
@@ -3659,11 +4065,12 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/live-streams/:id/leave", async (req, res) => {
+  app.post("/api/live-streams/:id/leave", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const streamId = parseInt(req.params.id);
-      const { userId } = req.body;
-      await storage.leaveLiveStream(streamId, userId);
+      await storage.leaveLiveStream(streamId, dbUser.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error leaving live stream:", error);
@@ -3683,13 +4090,15 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/live-streams/:id/chat", async (req, res) => {
+  app.post("/api/live-streams/:id/chat", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const streamId = parseInt(req.params.id);
-      const { userId, message, giftAmount } = req.body;
+      const { message, giftAmount } = req.body;
       const chatMessage = await storage.sendLiveStreamChat({
         streamId,
-        userId,
+        userId: dbUser.id,
         message,
         giftAmount
       });
@@ -3726,11 +4135,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/interactions", async (req, res) => {
+  app.post("/api/interactions", isAuthenticated, async (req, res) => {
     try {
-      const { userId, targetType, targetId, interactionType, weight, metadata } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { targetType, targetId, interactionType, weight, metadata } = req.body;
       const interaction = await storage.recordInteraction({
-        userId,
+        userId: dbUser.id,
         targetType,
         targetId,
         interactionType,
@@ -3781,11 +4192,13 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
-  app.post("/api/creators", async (req, res) => {
+  app.post("/api/creators", isAuthenticated, async (req, res) => {
     try {
-      const { userId, displayName, bio, tipEnabled, minimumTip, subscriptionEnabled, subscriptionPrice } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { displayName, bio, tipEnabled, minimumTip, subscriptionEnabled, subscriptionPrice } = req.body;
       const profile = await storage.createCreatorProfile({
-        userId,
+        userId: dbUser.id,
         displayName,
         bio,
         tipEnabled,
@@ -4202,10 +4615,11 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Update/create user profile data
-  app.put("/api/profile/:userId/data", async (req, res) => {
+  app.put("/api/profile/:userId/data", isAuthenticated, async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
-      const profile = await storage.upsertUserProfile({ userId, ...req.body });
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const profile = await storage.upsertUserProfile({ userId: dbUser.id, ...req.body });
       res.json(profile);
     } catch (error) {
       console.error("Error updating user profile data:", error);
@@ -4789,11 +5203,14 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Create subscription checkout session
-  app.post("/api/stripe/create-subscription-checkout", async (req, res) => {
+  app.post("/api/stripe/create-subscription-checkout", isAuthenticated, async (req, res) => {
     try {
-      const { userId, priceId, tier } = req.body;
-      if (!userId || !priceId) {
-        return res.status(400).json({ error: "Missing userId or priceId" });
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { priceId, tier } = req.body;
+      const userId = dbUser.id;
+      if (!priceId) {
+        return res.status(400).json({ error: "Missing priceId" });
       }
 
       const { stripeService } = await import('./stripeService');
@@ -4833,14 +5250,17 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Create one-time payment checkout (shot gifts, etc.)
-  app.post("/api/stripe/create-payment-checkout", async (req, res) => {
+  app.post("/api/stripe/create-payment-checkout", isAuthenticated, async (req, res) => {
     try {
-      const { userId, priceId, type, metadata } = req.body;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { priceId, type, metadata } = req.body;
+      const userId = dbUser.id;
       
       const { stripeService } = await import('./stripeService');
       let customerId = null;
       
-      if (userId) {
+      {
         const user = await storage.getUser(userId);
         if (user) {
           customerId = user.stripeCustomerId;
@@ -4873,12 +5293,11 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Create customer portal session for managing subscription
-  app.post("/api/stripe/customer-portal", async (req, res) => {
+  app.post("/api/stripe/customer-portal", isAuthenticated, async (req, res) => {
     try {
-      const { userId } = req.body;
-      if (!userId) {
-        return res.status(400).json({ error: "Missing userId" });
-      }
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const userId = dbUser.id;
 
       const user = await storage.getUser(userId);
       if (!user || !user.stripeCustomerId) {
@@ -4960,15 +5379,17 @@ Respond ONLY with valid JSON in this exact format:
   // ==========================================
 
   // Verify Apple App Store receipt
-  app.post("/api/iap/verify-apple", async (req, res) => {
+  app.post("/api/iap/verify-apple", isAuthenticated, async (req, res) => {
     try {
-      const { receiptData, userId } = req.body;
-      if (!receiptData || !userId) {
-        return res.status(400).json({ error: "Missing receiptData or userId" });
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { receiptData } = req.body;
+      if (!receiptData) {
+        return res.status(400).json({ error: "Missing receiptData" });
       }
 
       const { iapService } = await import('./iapService');
-      const result = await iapService.verifyAppleReceipt(receiptData, userId);
+      const result = await iapService.verifyAppleReceipt(receiptData, dbUser.id);
       res.json(result);
     } catch (error) {
       console.error("Error verifying Apple receipt:", error);
@@ -4977,15 +5398,17 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Verify Google Play purchase
-  app.post("/api/iap/verify-google", async (req, res) => {
+  app.post("/api/iap/verify-google", isAuthenticated, async (req, res) => {
     try {
-      const { purchaseToken, productId, userId } = req.body;
-      if (!purchaseToken || !productId || !userId) {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const { purchaseToken, productId } = req.body;
+      if (!purchaseToken || !productId) {
         return res.status(400).json({ error: "Missing required fields" });
       }
 
       const { iapService } = await import('./iapService');
-      const result = await iapService.verifyGooglePlayPurchase(purchaseToken, productId, userId);
+      const result = await iapService.verifyGooglePlayPurchase(purchaseToken, productId, dbUser.id);
       res.json(result);
     } catch (error) {
       console.error("Error verifying Google Play purchase:", error);
@@ -6521,10 +6944,12 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Get user's RSVP for an event
-  app.get("/api/events/:id/my-rsvp", async (req, res) => {
+  app.get("/api/events/:id/my-rsvp", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const eventId = parseInt(req.params.id);
-      const userId = 1; // Default user for now
+      const userId = dbUser.id;
       const [rsvp] = await db.select()
         .from(eventRsvps)
         .where(and(eq(eventRsvps.eventId, eventId), eq(eventRsvps.userId, userId)));
@@ -6536,10 +6961,13 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // RSVP to an event
-  app.post("/api/events/:id/rsvp", async (req, res) => {
+  app.post("/api/events/:id/rsvp", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const eventId = parseInt(req.params.id);
-      const { userId = 1, note } = req.body;
+      const userId = dbUser.id;
+      const { note } = req.body;
       
       // Check if event exists
       const [event] = await db.select().from(events).where(eq(events.id, eventId));

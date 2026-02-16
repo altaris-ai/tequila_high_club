@@ -4,6 +4,7 @@ import { Camera, X, Check, User, Wine, MapPin, Link as LinkIcon, Upload, Loader2
 import { hapticFeedback } from '@/lib/haptics';
 import { useToast } from '@/hooks/use-toast';
 import { useUpload } from '@/hooks/use-upload';
+import { useAppUser } from '@/hooks/use-app-user';
 
 interface ProfileData {
   displayName: string;
@@ -18,34 +19,63 @@ interface ProfileData {
 interface ProfileEditorProps {
   isOpen: boolean;
   onClose: () => void;
-  initialData: ProfileData;
-  onSave: (data: ProfileData) => void;
 }
 
-export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileEditorProps) {
-  const [data, setData] = useState<ProfileData>(initialData);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export function ProfileEditor({ isOpen, onClose }: ProfileEditorProps) {
+  const { user: appUser, updateProfile } = useAppUser();
+  const [data, setData] = useState<ProfileData>({
+    displayName: '',
+    username: '',
+    bio: '',
+    location: '',
+    website: '',
+    favoriteTequila: '',
+    avatar: '',
+  });
   const { toast } = useToast();
 
   useEffect(() => {
-    if (isOpen) {
-      setData(initialData);
+    if (isOpen && appUser) {
+      setData({
+        displayName: appUser.displayName || '',
+        username: appUser.username || '',
+        bio: appUser.bio || '',
+        location: appUser.location || '',
+        website: appUser.website || '',
+        favoriteTequila: appUser.favoriteTequila || '',
+        avatar: appUser.avatar || '',
+      });
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, appUser]);
 
   const handleSave = async () => {
     hapticFeedback('medium');
-    setIsSubmitting(true);
-    
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    onSave(data);
-    setIsSubmitting(false);
-    toast({
-      title: 'Profile updated!',
-      description: 'Your changes have been saved.',
-    });
-    onClose();
+    updateProfile.mutate(
+      {
+        displayName: data.displayName,
+        bio: data.bio,
+        location: data.location,
+        website: data.website,
+        favoriteTequila: data.favoriteTequila,
+        avatar: data.avatar,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: 'Profile updated!',
+            description: 'Your changes have been saved.',
+          });
+          onClose();
+        },
+        onError: (error: Error) => {
+          toast({
+            title: 'Failed to update profile',
+            description: error.message || 'Something went wrong. Please try again.',
+            variant: 'destructive',
+          });
+        },
+      }
+    );
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,6 +128,8 @@ export function ProfileEditor({ isOpen, onClose, initialData, onSave }: ProfileE
 
     await uploadFile(file);
   };
+
+  const isSubmitting = updateProfile.isPending;
 
   return (
     <AnimatePresence>

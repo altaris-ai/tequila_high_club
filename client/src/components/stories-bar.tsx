@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { useAppUser } from "@/hooks/use-app-user";
 import CreateStoryModal from "./create-story-modal";
 
 type Story = {
@@ -62,7 +63,8 @@ const getUserProfile = () => {
   return DEFAULT_PROFILE;
 };
 
-export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: number }) {
+export default function StoriesBar() {
+  const { user: appUser, userId: currentUserId } = useAppUser();
   const userProfile = getUserProfile();
   const [viewingStory, setViewingStory] = useState<Story | null>(null);
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
@@ -76,6 +78,8 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showHighlights, setShowHighlights] = useState(false);
   const progressIntervalRef = useRef<NodeJS.Timeout>();
+  const isPausedRef = useRef(false);
+  const progressStartRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const { data: storyAnalytics } = useQuery({
@@ -214,17 +218,24 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
     }
   };
 
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+
   const startProgressTimer = useCallback(() => {
     if (progressIntervalRef.current) {
       clearInterval(progressIntervalRef.current);
     }
     setProgress(0);
+    progressStartRef.current = Date.now();
     
-    const startTime = Date.now();
     progressIntervalRef.current = setInterval(() => {
-      if (isPaused) return;
+      if (isPausedRef.current) {
+        progressStartRef.current += 50;
+        return;
+      }
       
-      const elapsed = Date.now() - startTime;
+      const elapsed = Date.now() - progressStartRef.current;
       const newProgress = Math.min((elapsed / STORY_DURATION) * 100, 100);
       setProgress(newProgress);
       
@@ -233,7 +244,7 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
         nextStory();
       }
     }, 50);
-  }, [isPaused]);
+  }, []);
 
   useEffect(() => {
     if (viewingStory && viewingStory.mediaType !== 'video') {
@@ -296,8 +307,8 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
               whileTap={{ scale: 0.95 }}
             >
               <img 
-                src={userProfile.avatar} 
-                alt={userProfile.displayName}
+                src={appUser?.avatar || userProfile.avatar} 
+                alt={appUser?.displayName || userProfile.displayName}
                 className="w-full h-full object-cover"
               />
               <div className="absolute bottom-0 right-0 w-5 h-5 bg-[#e05841] rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
@@ -394,11 +405,21 @@ export default function StoriesBar({ currentUserId = 1 }: { currentUserId?: numb
 
               <div
                 className="absolute inset-0 flex items-center justify-center"
-                onClick={(e) => {
+                onPointerDown={() => {
+                  setIsPaused(true);
+                  if (videoRef.current) videoRef.current.pause();
+                }}
+                onPointerUp={(e) => {
+                  setIsPaused(false);
+                  if (videoRef.current) videoRef.current.play();
                   const rect = e.currentTarget.getBoundingClientRect();
                   const x = e.clientX - rect.left;
                   if (x < rect.width / 3) prevStory();
                   else nextStory();
+                }}
+                onPointerCancel={() => {
+                  setIsPaused(false);
+                  if (videoRef.current) videoRef.current.play();
                 }}
               >
                 {viewingStory.mediaType === "video" ? (
