@@ -826,7 +826,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: userId || 1,
           mediaUrl: mediaPreview,
           mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
           stickers: elements.map(el => ({ type: el.type, content: el.content, x: el.x, y: el.y, scale: el.scale, rotation: el.rotation })),
@@ -834,6 +833,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
           filter: activeFilter,
           drawPaths: drawPaths,
         }),
+        credentials: 'include',
       });
       toast({ title: "Draft Saved", description: "Your story has been saved as a draft" });
       hapticSuccess();
@@ -2804,7 +2804,6 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                              userId: userId || 1,
                               mediaUrl: mediaPreview,
                               mediaType: mediaPreview.startsWith('data:video') ? 'video' : 'image',
                               scheduledAt: scheduledAt.toISOString(),

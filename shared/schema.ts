@@ -1917,6 +1917,28 @@ export const liveStreamChat = pgTable("live_stream_chat", {
 });
 
 // ============================================
+// USER APP SETTINGS
+// ============================================
+export const userAppSettings = pgTable("user_app_settings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  priceAlerts: boolean("price_alerts").default(true),
+  newMasterclasses: boolean("new_masterclasses").default(true),
+  clubUpdates: boolean("club_updates").default(false),
+  profileVisibility: text("profile_visibility").default("public"),
+  dataSharing: boolean("data_sharing").default(false),
+  twoFactorAuth: boolean("two_factor_auth").default(false),
+  language: text("language").default("English"),
+  currency: text("currency").default("USD"),
+  measurementUnits: text("measurement_units").default("Imperial"),
+  offlineMode: boolean("offline_mode").default(true),
+  autoPlayVideos: boolean("auto_play_videos").default(true),
+  reduceMotion: boolean("reduce_motion").default(false),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UserAppSetting = typeof userAppSettings.$inferSelect;
+
 // AI RECOMMENDATIONS
 // ============================================
 export const userPreferences = pgTable("user_preferences", {

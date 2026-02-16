@@ -3,6 +3,7 @@ import { queryClient } from "@/lib/queryClient";
 import { Trophy, Flame, Star, Zap, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
+import { useAppUser } from "@/hooks/use-app-user";
 
 interface GamificationStats {
   xp: number;
@@ -20,9 +21,12 @@ interface GamificationStats {
   streakFreezes: number;
 }
 
-export default function GamificationHeader({ userId = 1 }: { userId?: number }) {
+export default function GamificationHeader({ userId: propUserId }: { userId?: number }) {
+  const { userId: authUserId } = useAppUser();
+  const userId = propUserId || authUserId;
   const { data: stats, isLoading } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],
+    enabled: !!userId,
   });
 
   const checkInMutation = useMutation({

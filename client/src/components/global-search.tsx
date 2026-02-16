@@ -18,45 +18,11 @@ interface GlobalSearchProps {
   onClose: () => void;
 }
 
-const recentSearches = [
-  'Fortaleza Still Strength',
-  'Clase Azul',
-  'Don Julio 1942',
-  'Mezcal recipes',
-];
-
 const trendingSearches = [
   'Codigo 1530',
-  'Tequila Ocho Plata',
+  'Tequila Ocho',
   'Extra Añejo',
-  'NOM 1579',
-];
-
-const mockResults: SearchResult[] = [
-  {
-    id: '1',
-    type: 'tequila',
-    title: 'Fortaleza Still Strength Blanco',
-    subtitle: 'Fortaleza • Blanco • 92 points',
-    image: '/api/placeholder/60/60',
-    href: '/tequila/1',
-  },
-  {
-    id: '2',
-    type: 'brand',
-    title: 'Fortaleza',
-    subtitle: 'NOM 1493 • Jalisco, Mexico',
-    image: '/api/placeholder/60/60',
-    href: '/brand/fortaleza',
-  },
-  {
-    id: '3',
-    type: 'masterclass',
-    title: 'Understanding Tequila Production',
-    subtitle: 'Masterclass • 45 min',
-    image: '/api/placeholder/60/60',
-    href: '/masterclass/1',
-  },
+  'Clase Azul',
 ];
 
 export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
@@ -70,15 +36,56 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
     if (isOpen && inputRef.current) {
       inputRef.current.focus();
     }
+    if (!isOpen) {
+      setQuery('');
+      setResults([]);
+    }
   }, [isOpen]);
 
   useEffect(() => {
     if (query.length >= 2) {
       setIsSearching(true);
-      const timer = setTimeout(() => {
-        setResults(mockResults.filter(r => 
-          r.title.toLowerCase().includes(query.toLowerCase())
-        ));
+      const timer = setTimeout(async () => {
+        try {
+          const searchResults: SearchResult[] = [];
+
+          const [tequilasRes, brandsRes] = await Promise.all([
+            fetch(`/api/tequilas?search=${encodeURIComponent(query)}&limit=5`),
+            fetch(`/api/brands/search?q=${encodeURIComponent(query)}&limit=5`),
+          ]);
+
+          if (tequilasRes.ok) {
+            const tequilas = await tequilasRes.json();
+            (Array.isArray(tequilas) ? tequilas : []).forEach((t: any) => {
+              searchResults.push({
+                id: `tequila-${t.id}`,
+                type: 'tequila',
+                title: t.name,
+                subtitle: `${t.brand || ''} • ${t.type || ''} • ${t.rating ? `${t.rating} pts` : ''}`.replace(/^ • | • $/g, ''),
+                image: t.imageUrl,
+                href: `/tequila/${t.id}`,
+              });
+            });
+          }
+
+          if (brandsRes.ok) {
+            const brands = await brandsRes.json();
+            (Array.isArray(brands) ? brands : []).forEach((b: any) => {
+              searchResults.push({
+                id: `brand-${b.id}`,
+                type: 'brand',
+                title: b.name,
+                subtitle: `${b.region || 'Mexico'}`,
+                href: `/brand/${b.id}`,
+              });
+            });
+          }
+
+          setResults(searchResults);
+        } catch (err) {
+          console.error('Search error:', err);
+          setResults([]);
+        }
         setIsSearching(false);
       }, 300);
       return () => clearTimeout(timer);
@@ -141,27 +148,6 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
           <div className="overflow-y-auto h-full pb-20">
             {query.length < 2 ? (
               <div className="px-4 py-4 space-y-6">
-                <div>
-                  <div className="flex items-center space-x-2 mb-3">
-                    <Clock className="w-4 h-4 text-gray-400" />
-                    <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase">
-                      Recent
-                    </h3>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {recentSearches.map((term) => (
-                      <motion.button
-                        key={term}
-                        onClick={() => handleSearchSubmit(term)}
-                        className="px-3 py-2 bg-gray-100 dark:bg-gray-800 rounded-full text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                        whileTap={{ scale: 0.95 }}
-                      >
-                        {term}
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
-
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <TrendingUp className="w-4 h-4 text-brand-red" />

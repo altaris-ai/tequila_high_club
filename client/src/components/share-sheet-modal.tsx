@@ -4,6 +4,8 @@ import { SiWhatsapp, SiX } from "react-icons/si";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
 
 interface ShareSheetModalProps {
@@ -18,14 +20,12 @@ interface ShareSheetModalProps {
   isSaved?: boolean;
 }
 
-const recentContacts = [
-  { name: "Brandon Vaughne", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=brandon" },
-  { name: "Hannah and Jes...", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=hannah" },
-  { name: "Maria | designer...", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=maria" },
-  { name: "Benny Tua", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=benny", verified: true },
-  { name: "Danny", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=danny" },
-  { name: "Patrisha", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=patrisha" },
-];
+type ConversationContact = {
+  id: number;
+  participantId: number;
+  participantUsername: string;
+  participantAvatar?: string;
+};
 
 export default function ShareSheetModal({
   isOpen,
@@ -85,17 +85,39 @@ export default function ShareSheetModal({
     onClose();
   };
 
-  const handleSendToContact = (contactName: string) => {
+  const { data: conversations = [] } = useQuery<ConversationContact[]>({
+    queryKey: ["/api/messages/conversations"],
+    enabled: isOpen,
+  });
+
+  const handleSendToContact = async (contact: ConversationContact) => {
     hapticFeedback('light');
-    toast({ title: `Sent to ${contactName}` });
+    try {
+      await apiRequest('POST', '/api/messages/send', {
+        conversationId: contact.id,
+        content: `Check this out: ${postUrl}`,
+        type: 'text',
+      });
+      hapticSuccess();
+      toast({ title: `Sent to ${contact.participantUsername}` });
+    } catch {
+      toast({ title: "Failed to send", variant: "destructive" });
+    }
     onClose();
   };
 
   if (!isOpen) return null;
 
-  const filteredContacts = searchQuery 
-    ? recentContacts.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : recentContacts;
+  const contacts = conversations.map((c: any) => ({
+    id: c.id,
+    participantId: c.otherUser?.id || c.participantId || 0,
+    participantUsername: c.otherUser?.username || c.participantUsername || 'User',
+    participantAvatar: c.otherUser?.profileImageUrl || c.participantAvatar,
+  }));
+
+  const filteredContacts = searchQuery
+    ? contacts.filter((c: any) => c.participantUsername.toLowerCase().includes(searchQuery.toLowerCase()))
+    : contacts;
 
   return (
     <AnimatePresence>
@@ -131,26 +153,24 @@ export default function ShareSheetModal({
 
         <div className="px-4 pb-4 overflow-x-auto scrollbar-hide">
           <div className="grid grid-cols-3 gap-4">
-            {filteredContacts.map((contact) => (
+            {filteredContacts.length === 0 && (
+              <p className="col-span-3 text-center text-sm text-gray-400 py-2">No recent conversations</p>
+            )}
+            {filteredContacts.map((contact: any) => (
               <motion.button
-                key={contact.name}
-                onClick={() => handleSendToContact(contact.name)}
+                key={contact.id}
+                onClick={() => handleSendToContact(contact)}
                 className="flex flex-col items-center gap-2"
                 whileTap={{ scale: 0.95 }}
               >
                 <div className="relative">
                   <img 
-                    src={contact.avatar} 
-                    alt={contact.name}
+                    src={contact.participantAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${contact.participantUsername}`} 
+                    alt={contact.participantUsername}
                     className="w-14 h-14 rounded-full object-cover"
                   />
-                  {contact.verified && (
-                    <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center">
-                      <span className="text-white text-[8px]">✓</span>
-                    </div>
-                  )}
                 </div>
-                <span className="text-xs text-white font-medium text-center line-clamp-1 max-w-[80px]">{contact.name}</span>
+                <span className="text-xs text-white font-medium text-center line-clamp-1 max-w-[80px]">{contact.participantUsername}</span>
               </motion.button>
             ))}
           </div>

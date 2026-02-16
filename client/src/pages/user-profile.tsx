@@ -198,8 +198,18 @@ export default function UserProfile() {
                     <span className="text-gray-900 dark:text-white">Share Profile</span>
                   </button>
                   <button 
-                    onClick={() => {
-                      toast({ title: "Report submitted", description: "We'll review this profile." });
+                    onClick={async () => {
+                      try {
+                        await apiRequest('POST', '/api/report', {
+                          contentType: 'user',
+                          contentId: profile?.id,
+                          reason: 'inappropriate',
+                        });
+                        hapticSuccess();
+                        toast({ title: "Report submitted", description: "We'll review this profile." });
+                      } catch {
+                        toast({ title: "Failed to report", variant: "destructive" });
+                      }
                       setShowOptions(false);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
@@ -208,8 +218,16 @@ export default function UserProfile() {
                     <span className="text-gray-900 dark:text-white">Report User</span>
                   </button>
                   <button 
-                    onClick={() => {
-                      toast({ title: "User blocked", description: `You won't see posts from @${username}` });
+                    onClick={async () => {
+                      try {
+                        if (profile?.id) {
+                          await apiRequest('POST', `/api/users/${profile.id}/block`);
+                        }
+                        hapticSuccess();
+                        toast({ title: "User blocked", description: `You won't see posts from @${username}` });
+                      } catch {
+                        toast({ title: "Failed to block user", variant: "destructive" });
+                      }
                       setShowOptions(false);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"

@@ -48,24 +48,13 @@ const DEFAULT_PROFILE = {
   avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=tequila&backgroundColor=amber',
 };
 
-const PROFILE_STORAGE_KEY = 'thc_user_profile';
-
-// Get current user's profile from localStorage
-const getUserProfile = () => {
-  const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-  if (saved) {
-    try {
-      return JSON.parse(saved);
-    } catch {
-      return DEFAULT_PROFILE;
-    }
-  }
-  return DEFAULT_PROFILE;
-};
-
 export default function StoriesBar() {
   const { user: appUser, userId: currentUserId } = useAppUser();
-  const userProfile = getUserProfile();
+  const userProfile = appUser ? {
+    displayName: appUser.displayName || appUser.username || DEFAULT_PROFILE.displayName,
+    username: appUser.username || DEFAULT_PROFILE.username,
+    avatar: appUser.avatar || DEFAULT_PROFILE.avatar,
+  } : DEFAULT_PROFILE;
   const [viewingStory, setViewingStory] = useState<Story | null>(null);
   const [storyGroupIndex, setStoryGroupIndex] = useState(0);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -96,8 +85,10 @@ export default function StoriesBar() {
     queryKey: ["/api/users", currentUserId, "highlights"],
     queryFn: async () => {
       const res = await fetch(`/api/users/${currentUserId}/highlights`);
+      if (!res.ok) return [];
       return res.json();
     },
+    enabled: !!currentUserId,
   });
 
   const createHighlightMutation = useMutation({
@@ -123,8 +114,8 @@ export default function StoriesBar() {
   const { data: stories = [], isLoading } = useQuery<Story[]>({
     queryKey: ["/api/stories", currentUserId],
     queryFn: async () => {
-      const res = await fetch(`/api/stories?userId=${currentUserId}`);
-      if (!res.ok) throw new Error("Failed to fetch stories");
+      const res = await fetch(`/api/stories${currentUserId ? `?userId=${currentUserId}` : ''}`);
+      if (!res.ok) return [];
       return res.json();
     },
   });

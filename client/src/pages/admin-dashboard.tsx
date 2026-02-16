@@ -399,8 +399,18 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleBulkAction = (action: string) => {
-    toast({ title: "Bulk Action", description: `${action} applied to ${selectedUserIds.length} users` });
+  const handleBulkAction = async (action: string) => {
+    if (selectedUserIds.length === 0) return;
+    try {
+      await apiRequest("POST", "/api/admin/users/bulk-action", {
+        action,
+        userIds: selectedUserIds,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: "Bulk Action", description: `${action} applied to ${selectedUserIds.length} users` });
+    } catch {
+      toast({ title: "Bulk action failed", variant: "destructive" });
+    }
     setSelectedUserIds([]);
   };
 

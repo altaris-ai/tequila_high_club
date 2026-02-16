@@ -6,7 +6,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, storyHighlights, storyHighlightItems, stories, userProfiles } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql, inArray, count } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
@@ -2388,42 +2388,46 @@ Respond ONLY with valid JSON in this exact format:
       
       // Log analytics and update profile for scan
       const scanUser = await getDbUser(req);
-      const userId = scanUser?.id || null;
+      const userId: number | null = scanUser?.id ?? null;
       
       // Log to scan history
-      try {
-        await storage.logScanHistory({
-          userId,
-          matchedTequilaId: result.primaryMatch?.tequila?.id || null,
-          matchedBrandId: result.primaryMatch?.brand?.id || null,
-          confidence: result.primaryMatch?.confidence || null,
-          wasConfirmed: null,
-          imageQuality: result.imageQuality?.score || null,
-          detectedBrand: result.primaryMatch?.brand?.name || null,
-          detectedType: result.primaryMatch?.tequila?.type || null,
-        });
-      } catch (historyError) {
-        console.error('Failed to log scan history:', historyError);
+      if (userId) {
+        try {
+          await storage.logScanHistory({
+            userId,
+            matchedTequilaId: result.primaryMatch?.tequila?.id || null,
+            matchedBrandId: result.primaryMatch?.brand?.id || null,
+            confidence: result.primaryMatch?.confidence || null,
+            wasConfirmed: null,
+            imageQuality: result.imageQuality?.score || null,
+            detectedBrand: result.primaryMatch?.brand?.name || null,
+            detectedType: result.primaryMatch?.tequila?.type || null,
+          });
+        } catch (historyError) {
+          console.error('Failed to log scan history:', historyError);
+        }
       }
       
       // Log analytics event
-      try {
-        await storage.logAnalyticsEvent({
-          userId,
-          eventType: 'scan',
-          brandId: result.primaryMatch?.brand?.id,
-          tequilaId: result.primaryMatch?.tequila?.id,
-          eventData: { 
-            confidence: result.primaryMatch?.confidence,
-            detectedBrand: result.primaryMatch?.brand?.name
-          }
-        });
-      } catch (analyticsError) {
-        console.error('Failed to log scan analytics:', analyticsError);
+      if (userId) {
+        try {
+          await storage.logAnalyticsEvent({
+            userId,
+            eventType: 'scan',
+            brandId: result.primaryMatch?.brand?.id,
+            tequilaId: result.primaryMatch?.tequila?.id,
+            eventData: { 
+              confidence: result.primaryMatch?.confidence,
+              detectedBrand: result.primaryMatch?.brand?.name
+            }
+          });
+        } catch (analyticsError) {
+          console.error('Failed to log scan analytics:', analyticsError);
+        }
       }
       
       // Update taste profile from scan if tequila was identified
-      if (result.primaryMatch?.found && result.primaryMatch?.tequila?.id) {
+      if (userId && result.primaryMatch?.found && result.primaryMatch?.tequila?.id) {
         try {
           const tequila = await storage.getTequila(result.primaryMatch.tequila.id);
           if (tequila) {
@@ -3119,6 +3123,126 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error fetching share analytics:", error);
       res.status(500).json({ error: "Failed to fetch share analytics" });
+    }
+  });
+
+  // ============================================
+  // USER APP SETTINGS ENDPOINTS
+  // ============================================
+
+  app.get("/api/user-settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).userId;
+      const [settings] = await db.select().from(userAppSettings).where(eq(userAppSettings.userId, userId));
+      if (!settings) {
+        const [newSettings] = await db.insert(userAppSettings).values({ userId }).returning();
+        return res.json(newSettings);
+      }
+      res.json(settings);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.patch("/api/user-settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).userId;
+      const updates = req.body;
+      updates.updatedAt = new Date();
+      
+      const [existing] = await db.select().from(userAppSettings).where(eq(userAppSettings.userId, userId));
+      if (!existing) {
+        const [newSettings] = await db.insert(userAppSettings).values({ userId, ...updates }).returning();
+        return res.json(newSettings);
+      }
+      
+      const [updated] = await db.update(userAppSettings).set(updates).where(eq(userAppSettings.userId, userId)).returning();
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // WISHLIST & USER COLLECTION ENDPOINTS
+  // ============================================
+
+  app.get("/api/wishlists", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      const items = await db.select().from(userWishlists)
+        .leftJoin(tequilas, eq(userWishlists.tequilaId, tequilas.id))
+        .where(eq(userWishlists.userId, dbUser.id))
+        .orderBy(desc(userWishlists.addedAt));
+      res.json(items.map(i => ({ ...i.user_wishlists, tequila: i.tequilas })));
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      res.status(500).json({ error: "Failed to fetch wishlist" });
+    }
+  });
+
+  app.post("/api/wishlists", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      const { tequilaId } = req.body;
+      const [item] = await db.insert(userWishlists).values({ userId: dbUser.id, tequilaId }).returning();
+      res.json(item);
+    } catch (error) {
+      console.error("Error adding to wishlist:", error);
+      res.status(500).json({ error: "Failed to add to wishlist" });
+    }
+  });
+
+  app.delete("/api/wishlists/:tequilaId", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      await db.delete(userWishlists).where(and(eq(userWishlists.userId, dbUser.id), eq(userWishlists.tequilaId, parseInt(req.params.tequilaId))));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from wishlist:", error);
+      res.status(500).json({ error: "Failed to remove from wishlist" });
+    }
+  });
+
+  app.get("/api/user-collections", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      const items = await db.select().from(userCollections)
+        .leftJoin(tequilas, eq(userCollections.tequilaId, tequilas.id))
+        .where(eq(userCollections.userId, dbUser.id))
+        .orderBy(desc(userCollections.addedAt));
+      res.json(items.map(i => ({ ...i.user_collections, tequila: i.tequilas })));
+    } catch (error) {
+      console.error("Error fetching collection:", error);
+      res.status(500).json({ error: "Failed to fetch collection" });
+    }
+  });
+
+  app.post("/api/user-collections", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      const { tequilaId, userRating, notes } = req.body;
+      const [item] = await db.insert(userCollections).values({ userId: dbUser.id, tequilaId, userRating, notes }).returning();
+      res.json(item);
+    } catch (error) {
+      console.error("Error adding to collection:", error);
+      res.status(500).json({ error: "Failed to add to collection" });
+    }
+  });
+
+  app.delete("/api/user-collections/:tequilaId", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Auth required" });
+      await db.delete(userCollections).where(and(eq(userCollections.userId, dbUser.id), eq(userCollections.tequilaId, parseInt(req.params.tequilaId))));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from collection:", error);
+      res.status(500).json({ error: "Failed to remove from collection" });
     }
   });
 
@@ -4670,6 +4794,27 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  app.post("/api/admin/users/bulk-action", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { action, userIds } = req.body;
+      if (!action || !Array.isArray(userIds) || userIds.length === 0) {
+        return res.status(400).json({ error: "Missing action or userIds" });
+      }
+      
+      if (action === "suspend") {
+        await db.update(users).set({ subscriptionTier: "suspended" }).where(inArray(users.id, userIds));
+      } else if (action === "activate") {
+        await db.update(users).set({ subscriptionTier: "blanco" }).where(inArray(users.id, userIds));
+      } else if (action === "upgrade-reposado") {
+        await db.update(users).set({ subscriptionTier: "reposado" }).where(inArray(users.id, userIds));
+      }
+      
+      res.json({ success: true, affected: userIds.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Admin - All Transactions
   app.get("/api/admin/transactions", async (req, res) => {
     try {
@@ -4989,16 +5134,16 @@ Respond ONLY with valid JSON in this exact format:
 
       const venue = await storage.getVenue(payout.venueId);
       if (!venue) return res.status(404).json({ error: "Venue not found" });
-      if (!venue.stripeConnectId) return res.status(400).json({ error: "Venue has no Stripe Connect account" });
+      if (!venue.stripeAccountId) return res.status(400).json({ error: "Venue has no Stripe Connect account" });
 
-      const stripe = (await import('./stripeService')).default;
+      const { stripeService: stripe } = await import('./stripeService');
       await storage.updateVenuePayout(id, { status: 'processing' });
 
       try {
-        const transfer = await stripe.transfers.create({
+        const transfer = await (stripe as any).stripe?.transfers?.create({
           amount: payout.netPayout,
           currency: 'usd',
-          destination: venue.stripeConnectId,
+          destination: venue.stripeAccountId,
           description: `Venue payout ${payout.periodStart} to ${payout.periodEnd}`,
           metadata: { payoutId: id.toString(), venueId: payout.venueId.toString() },
         });

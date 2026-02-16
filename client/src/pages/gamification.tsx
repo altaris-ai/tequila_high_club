@@ -140,10 +140,12 @@ export default function Gamification() {
 
   const { data: stats, isLoading: statsLoading } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],
+    enabled: !!userId,
   });
 
   const { data: challenges } = useQuery<Challenge[]>({
     queryKey: [`/api/user/${userId}/challenges`],
+    enabled: !!userId,
   });
 
   const { data: leaderboard } = useQuery<LeaderboardEntry[]>({
@@ -156,6 +158,7 @@ export default function Gamification() {
 
   const { data: passportStamps } = useQuery<PassportStamp[]>({
     queryKey: [`/api/user/${userId}/passport`],
+    enabled: !!userId,
   });
 
   const getTimeRemaining = (endDate: string) => {

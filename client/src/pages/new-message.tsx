@@ -11,31 +11,28 @@ import { ArrowLeft, Search, Crown, Sparkles, Lock } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@shared/schema";
+import { useAppUser } from "@/hooks/use-app-user";
 
 export default function NewMessage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-
-  // Get current user (hardcoded as 1 for now)
-  const { data: currentUser } = useQuery<User>({
-    queryKey: ["/api/user/1"],
-    queryFn: () => apiRequest("/api/user/1"),
-  });
+  const { user: currentUser, userId } = useAppUser();
 
   // Get all users
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
-    queryFn: () => apiRequest("/api/users"),
+    queryFn: async () => {
+      const res = await fetch("/api/users");
+      if (!res.ok) return [];
+      return res.json();
+    },
   });
 
   const createConversationMutation = useMutation({
     mutationFn: (recipientId: number) =>
-      apiRequest("/api/messages/conversations", {
-        method: "POST",
-        body: JSON.stringify({ recipientId }),
-      }),
-    onSuccess: (conversation) => {
+      apiRequest("POST", "/api/messages/conversations", { recipientId }),
+    onSuccess: (conversation: any) => {
       setLocation(`/messages/${conversation.id}`);
     },
     onError: (error: any) => {
@@ -73,8 +70,8 @@ export default function NewMessage() {
   };
 
   const filteredUsers = users
-    .filter(user => user.id !== 1) // Exclude current user
-    .filter(user => {
+    .filter((user: User) => user.id !== userId)
+    .filter((user: User) => {
       if (!searchQuery) return true;
       return user.username.toLowerCase().includes(searchQuery.toLowerCase());
     });
@@ -111,7 +108,7 @@ export default function NewMessage() {
           <div className="text-center py-8 text-gray-500">No users found</div>
         ) : (
           <div className="space-y-2">
-            {filteredUsers.map((user) => {
+            {filteredUsers.map((user: User) => {
               const canMessage = canMessageUser(user);
               
               return (

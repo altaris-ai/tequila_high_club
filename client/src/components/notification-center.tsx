@@ -1,17 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, Heart, MessageCircle, Gift, Award, X, Check, CheckCheck } from 'lucide-react';
+import { Bell, Heart, MessageCircle, Gift, Award, X, CheckCheck } from 'lucide-react';
 import { hapticFeedback } from '@/lib/haptics';
+import { useAppUser } from '@/hooks/use-app-user';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 
 interface Notification {
-  id: string;
-  type: 'like' | 'comment' | 'shot' | 'achievement' | 'system';
+  id: number;
+  type: string;
   title: string;
   message: string;
-  time: string;
+  createdAt: string;
   read: boolean;
   avatar?: string;
-  username?: string;
+  fromUsername?: string;
 }
 
 interface NotificationCenterProps {
@@ -19,56 +22,7 @@ interface NotificationCenterProps {
   onClose: () => void;
 }
 
-const mockNotifications: Notification[] = [
-  {
-    id: '1',
-    type: 'like',
-    title: 'New Like',
-    message: 'liked your post about Fortaleza Still Strength',
-    time: '2 min ago',
-    read: false,
-    username: 'TequilaExpert',
-    avatar: '/api/placeholder/40/40',
-  },
-  {
-    id: '2',
-    type: 'shot',
-    title: 'Shot Received!',
-    message: 'sent you a shot of Don Julio 1942',
-    time: '15 min ago',
-    read: false,
-    username: 'AgaveLover',
-    avatar: '/api/placeholder/40/40',
-  },
-  {
-    id: '3',
-    type: 'achievement',
-    title: 'Badge Unlocked',
-    message: 'You earned the "Bottle Scanner" badge!',
-    time: '1 hour ago',
-    read: true,
-  },
-  {
-    id: '4',
-    type: 'comment',
-    title: 'New Comment',
-    message: 'commented on your review',
-    time: '3 hours ago',
-    read: true,
-    username: 'MezcalMaster',
-    avatar: '/api/placeholder/40/40',
-  },
-  {
-    id: '5',
-    type: 'system',
-    title: 'New Masterclass',
-    message: 'The Art of Tequila Tasting is now available',
-    time: '1 day ago',
-    read: true,
-  },
-];
-
-const getNotificationIcon = (type: Notification['type']) => {
+const getNotificationIcon = (type: string) => {
   switch (type) {
     case 'like':
       return <Heart className="w-5 h-5 text-red-500" />;
@@ -83,20 +37,57 @@ const getNotificationIcon = (type: Notification['type']) => {
   }
 };
 
+function formatTimeAgo(dateStr: string) {
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
 export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps) {
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const { userId } = useAppUser();
+
+  const { data: notifications = [] } = useQuery<Notification[]>({
+    queryKey: ['/api/notifications'],
+    queryFn: async () => {
+      const res = await fetch('/api/notifications', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId && isOpen,
+    refetchInterval: isOpen ? 30000 : false,
+  });
+
+  const markAllReadMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/notifications/read-all'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+    },
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: number) => apiRequest('POST', `/api/notifications/${id}/read`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+    },
+  });
+
   const unreadCount = notifications.filter(n => !n.read).length;
 
   const markAllAsRead = () => {
     hapticFeedback('light');
-    setNotifications(notifications.map(n => ({ ...n, read: true })));
+    markAllReadMutation.mutate();
   };
 
-  const markAsRead = (id: string) => {
+  const markAsRead = (id: number) => {
     hapticFeedback('light');
-    setNotifications(notifications.map(n => 
-      n.id === id ? { ...n, read: true } : n
-    ));
+    markReadMutation.mutate(id);
   };
 
   return (
@@ -147,7 +138,12 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
             </div>
 
             <div className="overflow-y-auto h-full pb-20">
-              {notifications.length === 0 ? (
+              {!userId ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <Bell className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" />
+                  <p className="text-gray-500 dark:text-gray-400">Log in to see notifications</p>
+                </div>
+              ) : notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <Bell className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" />
                   <p className="text-gray-500 dark:text-gray-400">No notifications yet</p>
@@ -165,13 +161,13 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                           ? 'bg-white dark:bg-gray-900'
                           : 'bg-amber-50 dark:bg-amber-900/20'
                       } hover:bg-gray-50 dark:hover:bg-gray-800`}
-                      onClick={() => markAsRead(notification.id)}
+                      onClick={() => !notification.read && markAsRead(notification.id)}
                     >
                       <div className="flex-shrink-0 mt-1">
                         {notification.avatar ? (
                           <img
                             src={notification.avatar}
-                            alt={notification.username}
+                            alt={notification.fromUsername}
                             className="w-10 h-10 rounded-full"
                           />
                         ) : (
@@ -183,9 +179,9 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between">
                           <div>
-                            {notification.username && (
+                            {notification.fromUsername && (
                               <span className="font-semibold text-gray-900 dark:text-white">
-                                @{notification.username}{' '}
+                                @{notification.fromUsername}{' '}
                               </span>
                             )}
                             <span className="text-gray-700 dark:text-gray-300">
@@ -197,7 +193,7 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                           )}
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                          {notification.time}
+                          {formatTimeAgo(notification.createdAt)}
                         </p>
                       </div>
                     </motion.div>

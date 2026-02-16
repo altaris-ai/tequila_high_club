@@ -65,6 +65,7 @@ export default function TasteProfile() {
   
   const { data: profile, isLoading } = useQuery<TasteProfile>({
     queryKey: [`/api/taste-profile/${userId}`],
+    enabled: !!userId,
   });
 
   const hasProfile = profile && profile.totalRatings > 0;
