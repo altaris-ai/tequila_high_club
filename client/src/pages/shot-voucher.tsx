@@ -3,7 +3,8 @@ import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   Wine, Check, X, Clock, Gift, MapPin, User, Sparkles, AlertCircle,
-  GlassWater, Beer
+  GlassWater, Beer, Share2, Copy, Link2, Heart, Cake, PartyPopper, Trophy,
+  CheckCircle2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,6 +47,8 @@ interface ShotGift {
   expiresAt: string;
   redeemedAt?: string;
   createdAt: string;
+  occasion?: string;
+  tipAmount?: string;
   items?: ShotGiftItem[];
   venue?: Venue;
 }
@@ -61,12 +64,25 @@ function getCategoryIcon(category: string) {
   }
 }
 
+function getOccasionDisplay(occasion: string) {
+  switch (occasion) {
+    case 'birthday': return { icon: Cake, label: 'Happy Birthday!', color: 'bg-pink-50 text-pink-700 border-pink-200' };
+    case 'celebration': return { icon: PartyPopper, label: 'Celebration!', color: 'bg-purple-50 text-purple-700 border-purple-200' };
+    case 'congrats': return { icon: Trophy, label: 'Congratulations!', color: 'bg-yellow-50 text-yellow-700 border-yellow-200' };
+    case 'thank-you': return { icon: Heart, label: 'Thank You!', color: 'bg-red-50 text-red-700 border-red-200' };
+    case 'just-because': return { icon: Sparkles, label: 'Just Because!', color: 'bg-blue-50 text-blue-700 border-blue-200' };
+    default: return null;
+  }
+}
+
 export default function ShotVoucher() {
   const { code } = useParams<{ code: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [redeemed, setRedeemed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
 
   const { data: shot, isLoading, error } = useQuery<ShotGift>({
     queryKey: ["/api/shots/redeem", code],
@@ -107,9 +123,43 @@ export default function ShotVoucher() {
     confirmMutation.mutate();
   };
 
+  const handleCopyLink = () => {
+    const url = `${window.location.origin}/shot-voucher/${code}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      toast({ title: "Link copied!", description: "Share it with the recipient" });
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const handleCopyCode = () => {
+    if (!shot) return;
+    navigator.clipboard.writeText(shot.redemptionCode).then(() => {
+      toast({ title: "Code copied!", description: shot.redemptionCode });
+    });
+  };
+
+  const handleNativeShare = async () => {
+    if (!shot || !navigator.share) {
+      handleCopyLink();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: 'Tequila High Club - Gift Voucher',
+        text: `You've been gifted drinks at ${shot.venue?.name || 'a partner venue'}! Redeem with code: ${shot.redemptionCode}`,
+        url: `${window.location.origin}/shot-voucher/${code}`,
+      });
+    } catch {
+      handleCopyLink();
+    }
+  };
+
   const isExpired = shot ? new Date(shot.expiresAt) < new Date() : false;
   const isAlreadyRedeemed = shot?.status === "redeemed";
   const hasItems = shot?.items && shot.items.length > 0;
+  const daysLeft = shot ? Math.max(0, Math.ceil((new Date(shot.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+  const occasionDisplay = shot?.occasion ? getOccasionDisplay(shot.occasion) : null;
 
   if (isLoading) {
     return (
@@ -222,18 +272,68 @@ export default function ShotVoucher() {
             >
               <Card className="bg-white border-0 overflow-hidden shadow-2xl rounded-2xl">
                 <div className="bg-gradient-to-r from-[#e05841] to-[#d04e3a] px-5 py-4 text-white">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                      <Gift className="w-5 h-5" />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                        <Gift className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-semibold">Gift Voucher</h2>
+                        <p className="text-white/70 text-xs">Present to bartender to redeem</p>
+                      </div>
                     </div>
-                    <div>
-                      <h2 className="text-base font-semibold">Gift Voucher</h2>
-                      <p className="text-white/70 text-xs">Present to bartender to redeem</p>
-                    </div>
+                    <button
+                      onClick={() => setShowShareMenu(!showShareMenu)}
+                      className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </button>
                   </div>
+
+                  <AnimatePresence>
+                    {showShareMenu && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="flex gap-2 mt-3 pt-3 border-t border-white/20">
+                          <button
+                            onClick={handleNativeShare}
+                            className="flex-1 flex items-center justify-center gap-2 py-2 bg-white/20 rounded-lg text-xs font-medium hover:bg-white/30 transition-colors"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            Share
+                          </button>
+                          <button
+                            onClick={handleCopyLink}
+                            className="flex-1 flex items-center justify-center gap-2 py-2 bg-white/20 rounded-lg text-xs font-medium hover:bg-white/30 transition-colors"
+                          >
+                            {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                            {copied ? 'Copied!' : 'Copy Link'}
+                          </button>
+                          <button
+                            onClick={handleCopyCode}
+                            className="flex-1 flex items-center justify-center gap-2 py-2 bg-white/20 rounded-lg text-xs font-medium hover:bg-white/30 transition-colors"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy Code
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <CardContent className="p-5">
+                  {occasionDisplay && (
+                    <div className={`flex items-center gap-2 mb-4 px-3 py-2 rounded-lg border ${occasionDisplay.color}`}>
+                      <occasionDisplay.icon className="w-4 h-4" />
+                      <span className="text-sm font-semibold">{occasionDisplay.label}</span>
+                    </div>
+                  )}
+
                   {shot.venue && (
                     <div className="flex items-start gap-3 mb-5 pb-4 border-b border-gray-100">
                       {shot.venue.logo ? (
@@ -311,9 +411,9 @@ export default function ShotVoucher() {
 
                   <div className="border-2 border-dashed border-gray-200 rounded-xl p-5 mb-5">
                     <div className="flex justify-center mb-4">
-                      <div className="bg-white p-2 rounded-lg">
+                      <div className="bg-white p-2 rounded-lg shadow-sm">
                         <QRCode
-                          value={shot.redemptionCode}
+                          value={`${window.location.origin}/shot-voucher/${shot.redemptionCode}`}
                           size={180}
                           style={{ height: "auto", maxWidth: "100%", width: "100%" }}
                           fgColor="#1a1a1a"
@@ -322,14 +422,21 @@ export default function ShotVoucher() {
                     </div>
                     <div className="text-center">
                       <p className="text-xs text-gray-400 mb-1">Redemption Code</p>
-                      <p className="font-mono text-base font-bold text-gray-900 tracking-wider">
+                      <button
+                        onClick={handleCopyCode}
+                        className="font-mono text-base font-bold text-gray-900 tracking-wider hover:text-[#e05841] transition-colors flex items-center gap-2 mx-auto"
+                      >
                         {shot.redemptionCode}
-                      </p>
+                        <Copy className="w-3.5 h-3.5 text-gray-400" />
+                      </button>
                     </div>
                   </div>
 
                   <div className="text-center mb-5">
-                    <p className="text-xs text-gray-400">Valid until</p>
+                    <div className="flex items-center justify-center gap-2 mb-1">
+                      <Clock className="w-4 h-4 text-gray-400" />
+                      <p className="text-xs text-gray-400">Valid until</p>
+                    </div>
                     <p className="text-sm font-medium text-gray-600">
                       {new Date(shot.expiresAt).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -337,6 +444,11 @@ export default function ShotVoucher() {
                         day: "numeric",
                       })}
                     </p>
+                    {daysLeft > 0 && daysLeft <= 14 && (
+                      <Badge className="mt-1 bg-amber-100 text-amber-700 border-amber-200 text-xs">
+                        {daysLeft} {daysLeft === 1 ? 'day' : 'days'} remaining
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="border-t border-gray-100 pt-4 mb-4">

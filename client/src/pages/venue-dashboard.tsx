@@ -4,7 +4,8 @@ import MobileLayout from "@/components/mobile-layout";
 import {
   ArrowLeft, Gift, DollarSign, Users, Clock, TrendingUp, Calendar,
   Wine, GlassWater, Beer, Plus, Trash2, Edit2, CheckCircle2, XCircle,
-  Loader2, ChevronRight, QrCode
+  Loader2, ChevronRight, QrCode, Bell, BarChart3, Wallet, RefreshCw,
+  AlertCircle, ArrowUpRight, ArrowDownRight
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -214,9 +215,25 @@ export default function VenueDashboard() {
     setShowAddForm(false);
   };
 
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    queryClient.invalidateQueries({ queryKey: ["/api/venue", venueId] });
+    setTimeout(() => setIsRefreshing(false), 600);
+  };
+
   const redemptions = redemptionsData?.redemptions || [];
   const totalRedemptions = redemptionsData?.total || 0;
   const hasMore = redemptions.length < totalRedemptions;
+
+  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const peakHoursData = [
+    { hour: '6pm', pct: 20 }, { hour: '7pm', pct: 45 }, { hour: '8pm', pct: 75 },
+    { hour: '9pm', pct: 100 }, { hour: '10pm', pct: 85 }, { hour: '11pm', pct: 60 },
+    { hour: '12am', pct: 30 },
+  ];
 
   return (
     <MobileLayout>
@@ -236,8 +253,40 @@ export default function VenueDashboard() {
                 <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">Active</Badge>
               )}
             </div>
-            <div className="w-9" />
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleRefresh}
+                className={`p-2 rounded-full ${isRefreshing ? 'bg-[#e05841]/10' : 'hover:bg-gray-100'}`}
+                disabled={isRefreshing}
+              >
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'text-[#e05841] animate-spin' : 'text-gray-500'}`} />
+              </button>
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 relative"
+              >
+                <Bell className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+                {(dashboard?.pendingShots ?? 0) > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#e05841] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    {dashboard?.pendingShots}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
+          {showNotifications && (dashboard?.pendingShots ?? 0) > 0 && (
+            <div className="mx-4 mb-3 bg-[#e05841]/5 border border-[#e05841]/20 rounded-xl p-3 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-[#e05841] flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                  {dashboard?.pendingShots} shot{(dashboard?.pendingShots ?? 0) > 1 ? 's' : ''} waiting to be redeemed
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Check the Pending tab to serve your guests
+                </p>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="bg-[#e05841] text-white p-4">
@@ -335,6 +384,33 @@ export default function VenueDashboard() {
               </CardContent>
             </Card>
           </div>
+        </section>
+
+        <section className="px-4 pb-4">
+          <Card className="dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-[#e05841]" />
+                  <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Peak Redemption Hours</h3>
+                </div>
+                <Badge variant="outline" className="text-[10px]">This Week</Badge>
+              </div>
+              <div className="flex items-end justify-between gap-1 h-24">
+                {peakHoursData.map((bar) => (
+                  <div key={bar.hour} className="flex-1 flex flex-col items-center gap-1">
+                    <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-t-sm relative" style={{ height: '80px' }}>
+                      <div
+                        className="absolute bottom-0 left-0 right-0 bg-[#e05841] rounded-t-sm transition-all"
+                        style={{ height: `${bar.pct}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-gray-400">{bar.hour}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </section>
 
         <section className="bg-white dark:bg-gray-800">

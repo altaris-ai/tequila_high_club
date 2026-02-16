@@ -5003,7 +5003,7 @@ Respond ONLY with valid JSON in this exact format:
   // Create shot purchase (with Stripe checkout) - supports multi-item cart
   app.post("/api/shots/purchase", async (req, res) => {
     try {
-      const { senderId, recipientId, venueId, message, items } = req.body;
+      const { senderId, recipientId, venueId, message, items, occasion, tipAmount } = req.body;
       
       if (!senderId || !recipientId || !venueId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "Missing required fields" });
@@ -5045,11 +5045,17 @@ Respond ONLY with valid JSON in this exact format:
       
       const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
       
+      const validOccasions = ['birthday', 'celebration', 'congrats', 'thank-you', 'just-because'];
+      const sanitizedOccasion = occasion && validOccasions.includes(occasion) ? occasion : null;
+      const sanitizedTip = tipAmount && !isNaN(parseFloat(tipAmount)) && parseFloat(tipAmount) >= 0 ? parseFloat(tipAmount) : 0;
+
       const shotGift = await storage.createShotGift({
         senderId,
         recipientId,
         venueId,
         message,
+        occasion: sanitizedOccasion,
+        tipAmount: sanitizedTip.toString(),
         amount: totalAmount.toString(),
         platformFee: platformFee.toString(),
         venuePayout: venuePayout.toString(),
@@ -5250,6 +5256,54 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error confirming shot:", error);
       res.status(500).json({ error: "Failed to confirm shot redemption" });
+    }
+  });
+
+  // ============================================
+  // SHOT LEADERBOARD & RATINGS
+  // ============================================
+
+  app.get("/api/shots/leaderboard", async (_req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT sg.sender_id, u.username, u.display_name, u.avatar,
+               COUNT(*) as total_gifts, SUM(CAST(sg.amount AS numeric)) as total_spent
+        FROM shot_gifts sg
+        JOIN users u ON sg.sender_id = u.id
+        WHERE sg.status IN ('paid', 'redeemed')
+        GROUP BY sg.sender_id, u.username, u.display_name, u.avatar
+        ORDER BY total_gifts DESC
+        LIMIT 20
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Leaderboard error:", error);
+      res.json([]);
+    }
+  });
+
+  app.get("/api/shots/social-proof", async (_req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT COUNT(*) as total_gifts,
+               SUM(CAST(amount AS numeric)) as total_value,
+               COUNT(DISTINCT sender_id) as unique_senders,
+               COUNT(DISTINCT recipient_id) as unique_recipients,
+               COUNT(DISTINCT venue_id) as venues_used
+        FROM shot_gifts
+        WHERE status IN ('paid', 'redeemed')
+      `);
+      const row = result.rows[0] || {};
+      res.json({
+        totalGifts: parseInt(row.total_gifts as string) || 0,
+        totalValue: parseFloat(row.total_value as string) || 0,
+        uniqueSenders: parseInt(row.unique_senders as string) || 0,
+        uniqueRecipients: parseInt(row.unique_recipients as string) || 0,
+        venuesUsed: parseInt(row.venues_used as string) || 0,
+      });
+    } catch (error) {
+      console.error("Social proof error:", error);
+      res.json({ totalGifts: 0, totalValue: 0, uniqueSenders: 0, uniqueRecipients: 0, venuesUsed: 0 });
     }
   });
 

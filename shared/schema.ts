@@ -1155,6 +1155,8 @@ export const shotGifts = pgTable("shot_gifts", {
   venueId: integer("venue_id").notNull().references(() => venues.id),
   tequilaId: integer("tequila_id").references(() => tequilas.id),
   message: text("message"),
+  occasion: varchar("occasion", { length: 50 }),
+  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default("0"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // Price in USD
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
   venuePayout: decimal("venue_payout", { precision: 10, scale: 2 }).notNull(),
@@ -1373,6 +1375,8 @@ export const insertShotGiftSchema = createInsertSchema(shotGifts).pick({
   venueId: true,
   tequilaId: true,
   message: true,
+  occasion: true,
+  tipAmount: true,
   amount: true,
   platformFee: true,
   venuePayout: true,

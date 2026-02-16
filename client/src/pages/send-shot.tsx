@@ -6,7 +6,9 @@ import MobileLayout from "@/components/mobile-layout";
 import { 
   ArrowLeft, MapPin, Gift, Loader2, 
   ChevronRight, Star, Users, Wine, Sparkles, X, Globe, Building, Navigation,
-  GlassWater, Crown, Plus, Minus, Trash2, Search, ShoppingCart, Beer, ChevronDown, ChevronUp
+  GlassWater, Crown, Plus, Minus, Trash2, Search, ShoppingCart, Beer, ChevronDown, ChevronUp,
+  Heart, PartyPopper, Trophy, Cake, MessageCircle, Share2, Copy, Check, Clock,
+  Repeat, Bookmark, ArrowRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,6 +89,8 @@ interface RecipientUser {
 }
 
 type DrinkCategory = 'shots' | 'cocktails' | 'bottles';
+type OccasionTag = 'none' | 'birthday' | 'celebration' | 'congrats' | 'thank-you' | 'just-because';
+type CheckoutStep = 'menu' | 'review' | 'confirmed';
 
 const drinkCategories: { key: DrinkCategory; label: string }[] = [
   { key: 'shots', label: 'SHOTS' },
@@ -94,16 +98,27 @@ const drinkCategories: { key: DrinkCategory; label: string }[] = [
   { key: 'bottles', label: 'BOTTLES' },
 ];
 
+const occasionOptions: { key: OccasionTag; label: string; icon: typeof Gift }[] = [
+  { key: 'none', label: 'No Occasion', icon: Gift },
+  { key: 'birthday', label: 'Birthday', icon: Cake },
+  { key: 'celebration', label: 'Celebration', icon: PartyPopper },
+  { key: 'congrats', label: 'Congrats', icon: Trophy },
+  { key: 'thank-you', label: 'Thank You', icon: Heart },
+  { key: 'just-because', label: 'Just Because', icon: Sparkles },
+];
+
+const tipOptions = [0, 10, 15, 20, 25];
+
 const allDrinkOptions: ShotOption[] = [
   { id: 'house', name: 'House Blanco', description: 'Classic well tequila', price: 8, tier: 'house', category: 'shots' },
   { id: 'premium', name: 'Premium Reposado', description: 'Don Julio Reposado', price: 15, tier: 'premium', category: 'shots' },
-  { id: 'top-shelf', name: 'Top Shelf Añejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', category: 'shots' },
+  { id: 'top-shelf', name: 'Top Shelf Anejo', description: 'Clase Azul Reposado', price: 28, tier: 'top-shelf', category: 'shots' },
   { id: 'margarita', name: 'Classic Margarita', description: 'Lime, triple sec, blanco', price: 14, tier: 'house', category: 'cocktails' },
   { id: 'paloma', name: 'Paloma', description: 'Grapefruit soda, blanco, lime', price: 14, tier: 'house', category: 'cocktails' },
   { id: 'sunrise', name: 'Tequila Sunrise', description: 'Orange juice, grenadine, reposado', price: 16, tier: 'premium', category: 'cocktails' },
-  { id: 'oaxacan', name: 'Oaxacan Old Fashioned', description: 'Mezcal, añejo, agave, bitters', price: 22, tier: 'top-shelf', category: 'cocktails' },
-  { id: 'bottle-blanco', name: 'Patrón Silver', description: '750ml Blanco', price: 85, tier: 'house', category: 'bottles' },
-  { id: 'bottle-repo', name: 'Don Julio 1942', description: '750ml Añejo', price: 180, tier: 'premium', category: 'bottles' },
+  { id: 'oaxacan', name: 'Oaxacan Old Fashioned', description: 'Mezcal, anejo, agave, bitters', price: 22, tier: 'top-shelf', category: 'cocktails' },
+  { id: 'bottle-blanco', name: 'Patron Silver', description: '750ml Blanco', price: 85, tier: 'house', category: 'bottles' },
+  { id: 'bottle-repo', name: 'Don Julio 1942', description: '750ml Anejo', price: 180, tier: 'premium', category: 'bottles' },
   { id: 'bottle-premium', name: 'Clase Azul Reposado', description: '750ml Reposado', price: 250, tier: 'top-shelf', category: 'bottles' },
 ];
 
@@ -205,6 +220,26 @@ function getVenueCoords(venue: Venue): { lat: number; lng: number } | null {
   return null;
 }
 
+function StepIndicator({ currentStep, steps }: { currentStep: number; steps: string[] }) {
+  return (
+    <div className="flex items-center justify-center gap-1 py-3">
+      {steps.map((step, i) => (
+        <div key={step} className="flex items-center gap-1">
+          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+            i <= currentStep ? 'bg-[#e05841] text-white' : 'bg-gray-100 text-gray-400'
+          }`}>
+            <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">{i + 1}</span>
+            {step}
+          </div>
+          {i < steps.length - 1 && (
+            <ArrowRight className={`w-3 h-3 ${i < currentStep ? 'text-[#e05841]' : 'text-gray-300'}`} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SendShot() {
   const [, setLocation] = useLocation();
   const [selectedCountry, setSelectedCountry] = useState<string>("");
@@ -225,6 +260,10 @@ export default function SendShot() {
   const recipientInputRef = useRef<HTMLInputElement>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [tipPercent, setTipPercent] = useState(0);
+  const [customTip, setCustomTip] = useState("");
+  const [selectedOccasion, setSelectedOccasion] = useState<OccasionTag>('none');
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('menu');
   const { toast } = useToast();
 
   const featuredCarousel = [
@@ -315,8 +354,12 @@ export default function SendShot() {
   const cartItems = useMemo(() => Array.from(cart.values()), [cart]);
   const cartTotal = useMemo(() => cartItems.reduce((sum, ci) => sum + ci.item.price * ci.quantity, 0), [cartItems]);
   const cartCount = useMemo(() => cartItems.reduce((sum, ci) => sum + ci.quantity, 0), [cartItems]);
-  const processingFee = Math.round(cartTotal * 0.30 * 100) / 100;
-  const grandTotal = Math.round((cartTotal + processingFee) * 100) / 100;
+  const tipAmount = useMemo(() => {
+    if (customTip) return parseFloat(customTip) || 0;
+    return Math.round(cartTotal * (tipPercent / 100) * 100) / 100;
+  }, [cartTotal, tipPercent, customTip]);
+  const processingFee = Math.round(cartTotal * 0.029 * 100) / 100;
+  const grandTotal = Math.round((cartTotal + tipAmount + processingFee) * 100) / 100;
 
   const addToCart = useCallback((item: ShotOption) => {
     setCart(prev => {
@@ -430,7 +473,7 @@ export default function SendShot() {
           ? `Your gift is on its way! Code: ${data.redemptionCode}`
           : "Your gift is on its way!",
       });
-      setLocation("/club");
+      setLocation("/my-shots");
     },
     onError: () => {
       toast({
@@ -449,23 +492,35 @@ export default function SendShot() {
     setSelectedRecipient(null);
     setRecipientSearch("");
     setShowCartSummary(false);
+    setCheckoutStep('menu');
+    setTipPercent(0);
+    setCustomTip("");
+    setSelectedOccasion('none');
+    setMessage("");
+  };
+
+  const handleProceedToReview = () => {
+    if (!selectedRecipient) {
+      toast({ title: "Select a recipient", description: "Search for a friend to send this to", variant: "destructive" });
+      return;
+    }
+    if (cartItems.length === 0) {
+      toast({ title: "Cart is empty", description: "Add some drinks first", variant: "destructive" });
+      return;
+    }
+    setCheckoutStep('review');
   };
 
   const handleSendShot = () => {
-    if (!selectedRecipient || cartItems.length === 0 || !selectedVenue) {
-      toast({
-        title: "Missing info",
-        description: "Please select a recipient and add drinks to your cart",
-        variant: "destructive",
-      });
-      return;
-    }
+    if (!selectedRecipient || cartItems.length === 0 || !selectedVenue) return;
 
     sendShotMutation.mutate({
       senderId: 1,
       recipientId: selectedRecipient.id,
       venueId: selectedVenue.id,
       message: message || null,
+      occasion: selectedOccasion !== 'none' ? selectedOccasion : null,
+      tipAmount: tipAmount > 0 ? tipAmount : null,
       items: cartItems.map(({ item, quantity }) => ({
         name: item.name,
         category: item.category,
@@ -475,6 +530,8 @@ export default function SendShot() {
       })),
     });
   };
+
+  const currentStepIndex = checkoutStep === 'menu' ? 0 : checkoutStep === 'review' ? 1 : 2;
 
   return (
     <MobileLayout>
@@ -490,7 +547,11 @@ export default function SendShot() {
               <h1 className="font-bold text-lg text-gray-900">Send a Shot</h1>
               <p className="text-xs text-gray-500">Gift tequila to friends</p>
             </div>
-            <div className="w-10" />
+            <Link href="/my-shots">
+              <button className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors relative">
+                <Gift className="w-5 h-5 text-gray-700" />
+              </button>
+            </Link>
           </div>
         </header>
 
@@ -723,15 +784,21 @@ export default function SendShot() {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                className="fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-3xl max-h-[90vh] overflow-hidden md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:max-w-md md:bottom-4 md:rounded-3xl"
+                className="fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-3xl max-h-[92vh] overflow-hidden md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:max-w-md md:bottom-4 md:rounded-3xl"
               >
-                <div className="h-full flex flex-col max-h-[90vh]">
+                <div className="h-full flex flex-col max-h-[92vh]">
                   <div className="flex items-center justify-between p-4 border-b flex-shrink-0">
                     <button
-                      onClick={() => setShowSendPanel(false)}
+                      onClick={() => {
+                        if (checkoutStep === 'review') {
+                          setCheckoutStep('menu');
+                        } else {
+                          setShowSendPanel(false);
+                        }
+                      }}
                       className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center"
                     >
-                      <X className="w-5 h-5" />
+                      {checkoutStep === 'review' ? <ArrowLeft className="w-5 h-5" /> : <X className="w-5 h-5" />}
                     </button>
                     <div className="text-center">
                       <h2 className="font-bold text-gray-900">{selectedVenue.name}</h2>
@@ -747,284 +814,396 @@ export default function SendShot() {
                     </div>
                   </div>
 
+                  <StepIndicator currentStep={currentStepIndex} steps={['Select', 'Review', 'Done']} />
+
                   <div className="flex-1 overflow-y-auto p-4 space-y-5">
-                    <div className="bg-gradient-to-br from-[#e05841] to-red-600 rounded-2xl p-5 text-white text-center">
-                      <Gift className="w-10 h-10 mx-auto mb-2 opacity-90" />
-                      <h3 className="text-lg font-bold mb-1">Send Tequila Magic</h3>
-                      <p className="text-white/80 text-sm">
-                        Redeem at {selectedVenue.name}
-                      </p>
-                    </div>
-
-                    <div className="relative">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        <Users className="w-4 h-4 inline mr-1" />
-                        Who's getting this?
-                      </label>
-                      <div className="relative">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <Input
-                          ref={recipientInputRef}
-                          placeholder="Search by username or name..."
-                          value={selectedRecipient ? `@${selectedRecipient.username}` : recipientSearch}
-                          onChange={(e) => {
-                            if (selectedRecipient) {
-                              setSelectedRecipient(null);
-                            }
-                            setRecipientSearch(e.target.value);
-                            setShowRecipientResults(true);
-                          }}
-                          onFocus={() => {
-                            if (!selectedRecipient && recipientSearch.length >= 2) {
-                              setShowRecipientResults(true);
-                            }
-                          }}
-                          className="text-base py-5 pl-10"
-                        />
-                        {selectedRecipient && (
-                          <button
-                            onClick={() => {
-                              setSelectedRecipient(null);
-                              setRecipientSearch("");
-                              recipientInputRef.current?.focus();
-                            }}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center"
-                          >
-                            <X className="w-3 h-3 text-gray-600" />
-                          </button>
-                        )}
-                      </div>
-                      <AnimatePresence>
-                        {showRecipientResults && !selectedRecipient && userSearchResults.length > 0 && (
-                          <motion.div
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-10 max-h-48 overflow-y-auto"
-                          >
-                            {userSearchResults.map((user) => (
-                              <button
-                                key={user.id}
-                                onClick={() => {
-                                  setSelectedRecipient(user);
-                                  setRecipientSearch("");
-                                  setShowRecipientResults(false);
-                                }}
-                                className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors min-h-[44px]"
-                              >
-                                <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                                  {user.profileImage ? (
-                                    <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover rounded-full" />
-                                  ) : (
-                                    <Users className="w-4 h-4 text-[#e05841]" />
-                                  )}
-                                </div>
-                                <div className="text-left">
-                                  <p className="text-sm font-medium text-gray-900">@{user.username}</p>
-                                  {user.firstName && (
-                                    <p className="text-xs text-gray-500">{user.firstName}</p>
-                                  )}
-                                </div>
-                              </button>
-                            ))}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
-                        <Sparkles className="w-4 h-4 inline mr-1" />
-                        Choose your gifts
-                      </label>
-                      <div className="flex border-b border-gray-200 mb-3">
-                        {drinkCategories.map((cat) => (
-                          <button
-                            key={cat.key}
-                            onClick={() => setSelectedCategory(cat.key)}
-                            className={`flex-1 py-2.5 text-sm font-bold tracking-wide transition-all min-h-[44px] ${
-                              selectedCategory === cat.key
-                                ? 'text-[#e05841] border-b-2 border-[#e05841]'
-                                : 'text-gray-400 hover:text-gray-600'
-                            }`}
-                          >
-                            {cat.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="space-y-2">
-                        {displayDrinkOptions.filter(d => d.category === selectedCategory).map((shot) => {
-                          const inCart = cart.get(shot.id);
-                          return (
-                            <motion.div
-                              key={shot.id}
-                              whileTap={{ scale: 0.98 }}
-                              className={`p-3 rounded-xl transition-all border-2 ${
-                                inCart
-                                  ? 'border-[#e05841] bg-[#e05841]/5'
-                                  : 'border-gray-100 hover:border-gray-200'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3 flex-1 min-w-0">
-                                  <div className="w-10 h-10 rounded-lg bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
-                                    {getDrinkIcon(shot.category, shot.tier)}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <h4 className="font-semibold text-gray-900 text-sm truncate">{shot.name}</h4>
-                                    <p className="text-xs text-gray-500 truncate">{shot.description}</p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                                  <span className="font-bold text-[#e05841] text-sm">${shot.price}</span>
-                                  {inCart ? (
-                                    <div className="flex items-center gap-1">
-                                      <button
-                                        onClick={() => updateQuantity(shot.id, inCart.quantity - 1)}
-                                        className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
-                                      >
-                                        <Minus className="w-3 h-3 text-gray-700" />
-                                      </button>
-                                      <span className="w-6 text-center text-sm font-bold text-gray-900">{inCart.quantity}</span>
-                                      <button
-                                        onClick={() => updateQuantity(shot.id, inCart.quantity + 1)}
-                                        className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
-                                      >
-                                        <Plus className="w-3 h-3 text-white" />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      onClick={() => addToCart(shot)}
-                                      className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
-                                    >
-                                      <Plus className="w-4 h-4 text-white" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </motion.div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {cartItems.length > 0 && (
-                      <div className="border border-gray-200 rounded-xl overflow-hidden">
-                        <button
-                          onClick={() => setShowCartSummary(!showCartSummary)}
-                          className="w-full flex items-center justify-between p-4 bg-gray-50 hover:bg-gray-100 transition-colors min-h-[44px]"
+                    <AnimatePresence mode="wait">
+                      {checkoutStep === 'menu' && (
+                        <motion.div
+                          key="menu-step"
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -20 }}
+                          className="space-y-5"
                         >
-                          <div className="flex items-center gap-2">
-                            <ShoppingCart className="w-4 h-4 text-[#e05841]" />
-                            <span className="font-semibold text-gray-900 text-sm">
-                              Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
-                            </span>
+                          <div className="relative">
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              <Users className="w-4 h-4 inline mr-1" />
+                              Who's getting this?
+                            </label>
+                            <div className="relative">
+                              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                              <Input
+                                ref={recipientInputRef}
+                                placeholder="Search by username or name..."
+                                value={selectedRecipient ? `@${selectedRecipient.username}` : recipientSearch}
+                                onChange={(e) => {
+                                  if (selectedRecipient) {
+                                    setSelectedRecipient(null);
+                                  }
+                                  setRecipientSearch(e.target.value);
+                                  setShowRecipientResults(true);
+                                }}
+                                onFocus={() => {
+                                  if (!selectedRecipient && recipientSearch.length >= 2) {
+                                    setShowRecipientResults(true);
+                                  }
+                                }}
+                                className="text-base py-5 pl-10"
+                              />
+                              {selectedRecipient && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedRecipient(null);
+                                    setRecipientSearch("");
+                                    recipientInputRef.current?.focus();
+                                  }}
+                                  className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center"
+                                >
+                                  <X className="w-3 h-3 text-gray-600" />
+                                </button>
+                              )}
+                            </div>
+                            <AnimatePresence>
+                              {showRecipientResults && !selectedRecipient && userSearchResults.length > 0 && (
+                                <motion.div
+                                  initial={{ opacity: 0, y: -4 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  exit={{ opacity: 0, y: -4 }}
+                                  className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-10 max-h-48 overflow-y-auto"
+                                >
+                                  {userSearchResults.map((user) => (
+                                    <button
+                                      key={user.id}
+                                      onClick={() => {
+                                        setSelectedRecipient(user);
+                                        setRecipientSearch("");
+                                        setShowRecipientResults(false);
+                                      }}
+                                      className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors min-h-[44px]"
+                                    >
+                                      <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                        {user.profileImage ? (
+                                          <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover rounded-full" />
+                                        ) : (
+                                          <Users className="w-4 h-4 text-[#e05841]" />
+                                        )}
+                                      </div>
+                                      <div className="text-left">
+                                        <p className="text-sm font-medium text-gray-900">@{user.username}</p>
+                                        {user.firstName && (
+                                          <p className="text-xs text-gray-500">{user.firstName}</p>
+                                        )}
+                                      </div>
+                                    </button>
+                                  ))}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#e05841]">${cartTotal.toFixed(2)}</span>
-                            {showCartSummary ? (
-                              <ChevronUp className="w-4 h-4 text-gray-400" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4 text-gray-400" />
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-3">
+                              <Sparkles className="w-4 h-4 inline mr-1" />
+                              Choose your gifts
+                            </label>
+                            <div className="flex border-b border-gray-200 mb-3">
+                              {drinkCategories.map((cat) => (
+                                <button
+                                  key={cat.key}
+                                  onClick={() => setSelectedCategory(cat.key)}
+                                  className={`flex-1 py-2.5 text-sm font-bold tracking-wide transition-all min-h-[44px] ${
+                                    selectedCategory === cat.key
+                                      ? 'text-[#e05841] border-b-2 border-[#e05841]'
+                                      : 'text-gray-400 hover:text-gray-600'
+                                  }`}
+                                >
+                                  {cat.label}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="space-y-2">
+                              {displayDrinkOptions.filter(d => d.category === selectedCategory).map((shot) => {
+                                const inCart = cart.get(shot.id);
+                                return (
+                                  <motion.div
+                                    key={shot.id}
+                                    whileTap={{ scale: 0.98 }}
+                                    className={`p-3 rounded-xl transition-all border-2 ${
+                                      inCart
+                                        ? 'border-[#e05841] bg-[#e05841]/5'
+                                        : 'border-gray-100 hover:border-gray-200'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                                        <div className="w-10 h-10 rounded-lg bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
+                                          {getDrinkIcon(shot.category, shot.tier)}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <h4 className="font-semibold text-gray-900 text-sm truncate">{shot.name}</h4>
+                                          <p className="text-xs text-gray-500 truncate">{shot.description}</p>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                                        <span className="font-bold text-[#e05841] text-sm">${shot.price}</span>
+                                        {inCart ? (
+                                          <div className="flex items-center gap-1">
+                                            <button
+                                              onClick={() => updateQuantity(shot.id, inCart.quantity - 1)}
+                                              className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+                                            >
+                                              <Minus className="w-3 h-3 text-gray-700" />
+                                            </button>
+                                            <span className="w-6 text-center text-sm font-bold text-gray-900">{inCart.quantity}</span>
+                                            <button
+                                              onClick={() => updateQuantity(shot.id, inCart.quantity + 1)}
+                                              className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
+                                            >
+                                              <Plus className="w-3 h-3 text-white" />
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            onClick={() => addToCart(shot)}
+                                            className="w-8 h-8 rounded-full bg-[#e05841] flex items-center justify-center hover:bg-red-600 transition-colors"
+                                          >
+                                            <Plus className="w-4 h-4 text-white" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {cartItems.length > 0 && (
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">
+                                <Gift className="w-4 h-4 inline mr-1" />
+                                What's the occasion?
+                              </label>
+                              <div className="grid grid-cols-3 gap-2">
+                                {occasionOptions.map(({ key, label, icon: OccIcon }) => (
+                                  <button
+                                    key={key}
+                                    onClick={() => setSelectedOccasion(key)}
+                                    className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all min-h-[44px] ${
+                                      selectedOccasion === key
+                                        ? 'border-[#e05841] bg-[#e05841]/5'
+                                        : 'border-gray-100 hover:border-gray-200'
+                                    }`}
+                                  >
+                                    <OccIcon className={`w-5 h-5 ${selectedOccasion === key ? 'text-[#e05841]' : 'text-gray-400'}`} />
+                                    <span className={`text-xs font-medium ${selectedOccasion === key ? 'text-[#e05841]' : 'text-gray-600'}`}>{label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              <MessageCircle className="w-4 h-4 inline mr-1" />
+                              Add a message (optional)
+                            </label>
+                            <textarea
+                              placeholder={selectedOccasion === 'birthday' ? "Happy Birthday! This one's on me!" :
+                                selectedOccasion === 'congrats' ? "Congratulations! You deserve this!" :
+                                selectedOccasion === 'thank-you' ? "Thank you so much! Cheers!" :
+                                "Enjoy this on me!"}
+                              value={message}
+                              onChange={(e) => setMessage(e.target.value)}
+                              maxLength={200}
+                              className="w-full p-3 rounded-xl border border-gray-200 resize-none h-16 text-sm focus:outline-none focus:ring-2 focus:ring-[#e05841] focus:border-transparent"
+                            />
+                            <p className="text-right text-xs text-gray-400 mt-1">{message.length}/200</p>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {checkoutStep === 'review' && (
+                        <motion.div
+                          key="review-step"
+                          initial={{ opacity: 0, x: 20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 20 }}
+                          className="space-y-5"
+                        >
+                          <div className="bg-gradient-to-br from-[#e05841] to-red-600 rounded-2xl p-5 text-white">
+                            <div className="flex items-center gap-3 mb-3">
+                              <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
+                                <Gift className="w-6 h-6" />
+                              </div>
+                              <div>
+                                <h3 className="font-bold text-lg">Order Review</h3>
+                                <p className="text-white/70 text-sm">Confirm before sending</p>
+                              </div>
+                            </div>
+                            {selectedOccasion !== 'none' && (
+                              <div className="bg-white/10 rounded-lg px-3 py-2 mt-2">
+                                <p className="text-white/80 text-xs font-medium">
+                                  {occasionOptions.find(o => o.key === selectedOccasion)?.label}
+                                </p>
+                              </div>
                             )}
                           </div>
-                        </button>
-                        <AnimatePresence>
-                          {showCartSummary && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.2 }}
-                              className="overflow-hidden"
-                            >
-                              <div className="p-4 space-y-3">
-                                {cartItems.map(({ item, quantity }) => (
-                                  <div key={item.id} className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                                      <div className="w-7 h-7 rounded-md bg-[#e05841]/10 flex items-center justify-center flex-shrink-0">
-                                        {getDrinkIcon(item.category, item.tier)}
-                                      </div>
-                                      <span className="text-sm text-gray-900 truncate">{item.name}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                                      <div className="flex items-center gap-1">
-                                        <button
-                                          onClick={() => updateQuantity(item.id, quantity - 1)}
-                                          className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
-                                        >
-                                          <Minus className="w-3 h-3 text-gray-600" />
-                                        </button>
-                                        <span className="w-5 text-center text-xs font-bold">{quantity}</span>
-                                        <button
-                                          onClick={() => updateQuantity(item.id, quantity + 1)}
-                                          className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
-                                        >
-                                          <Plus className="w-3 h-3 text-gray-600" />
-                                        </button>
-                                      </div>
-                                      <span className="text-sm font-medium text-gray-900 w-16 text-right">
-                                        ${(item.price * quantity).toFixed(2)}
-                                      </span>
-                                      <button
-                                        onClick={() => removeFromCart(item.id)}
-                                        className="w-7 h-7 rounded-full hover:bg-red-50 flex items-center justify-center transition-colors"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5 text-gray-400 hover:text-[#e05841]" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                ))}
-                                <div className="border-t border-gray-100 pt-3 space-y-1.5">
-                                  <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500">Subtotal</span>
-                                    <span className="text-gray-900">${cartTotal.toFixed(2)}</span>
-                                  </div>
-                                  <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500">Processing fee</span>
-                                    <span className="text-gray-900">${processingFee.toFixed(2)}</span>
-                                  </div>
-                                  <div className="flex justify-between text-base font-bold pt-1">
-                                    <span className="text-gray-900">Total</span>
-                                    <span className="text-[#e05841]">${grandTotal.toFixed(2)}</span>
-                                  </div>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    )}
 
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Add a message (optional)
-                      </label>
-                      <textarea
-                        placeholder="Enjoy this on me!"
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        className="w-full p-3 rounded-xl border border-gray-200 resize-none h-16 text-sm focus:outline-none focus:ring-2 focus:ring-[#e05841] focus:border-transparent"
-                      />
-                    </div>
+                          <div className="bg-white border border-gray-100 rounded-xl p-4">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Sending to</p>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-full bg-[#e05841]/10 flex items-center justify-center overflow-hidden">
+                                {selectedRecipient?.profileImage ? (
+                                  <img src={selectedRecipient.profileImage} alt="" className="w-full h-full object-cover rounded-full" />
+                                ) : (
+                                  <Users className="w-5 h-5 text-[#e05841]" />
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-gray-900">@{selectedRecipient?.username}</p>
+                                {selectedRecipient?.firstName && <p className="text-xs text-gray-500">{selectedRecipient.firstName}</p>}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-white border border-gray-100 rounded-xl p-4">
+                            <div className="flex items-center justify-between mb-3">
+                              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Venue</p>
+                              <MapPin className="w-4 h-4 text-[#e05841]" />
+                            </div>
+                            <p className="font-semibold text-gray-900">{selectedVenue.name}</p>
+                            <p className="text-xs text-gray-500">{selectedVenue.address}, {selectedVenue.city}</p>
+                          </div>
+
+                          <div className="bg-white border border-gray-100 rounded-xl p-4">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Order Items</p>
+                            <div className="space-y-3">
+                              {cartItems.map(({ item, quantity }) => (
+                                <div key={item.id} className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg bg-[#e05841]/10 flex items-center justify-center">
+                                      {getDrinkIcon(item.category, item.tier)}
+                                    </div>
+                                    <div>
+                                      <p className="text-sm font-medium text-gray-900">{item.name}</p>
+                                      <p className="text-xs text-gray-400">{quantity} x ${item.price.toFixed(2)}</p>
+                                    </div>
+                                  </div>
+                                  <p className="font-semibold text-gray-900">${(item.price * quantity).toFixed(2)}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {message && (
+                            <div className="bg-gray-50 rounded-xl p-4 border-l-4 border-[#e05841]">
+                              <p className="text-xs text-gray-400 mb-1 font-medium">Your Message</p>
+                              <p className="text-gray-700 text-sm italic">"{message}"</p>
+                            </div>
+                          )}
+
+                          <div className="bg-white border border-gray-100 rounded-xl p-4">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Add a Tip for Staff</p>
+                            <div className="flex gap-2 mb-2">
+                              {tipOptions.map((pct) => (
+                                <button
+                                  key={pct}
+                                  onClick={() => { setTipPercent(pct); setCustomTip(""); }}
+                                  className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all min-h-[40px] ${
+                                    tipPercent === pct && !customTip
+                                      ? 'bg-[#e05841] text-white'
+                                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                  }`}
+                                >
+                                  {pct === 0 ? 'None' : `${pct}%`}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-gray-500">Custom:</span>
+                              <div className="relative flex-1">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                                <Input
+                                  type="number"
+                                  placeholder="0.00"
+                                  value={customTip}
+                                  onChange={(e) => { setCustomTip(e.target.value); setTipPercent(0); }}
+                                  className="pl-7 text-sm"
+                                  min="0"
+                                  step="0.50"
+                                />
+                              </div>
+                            </div>
+                            {tipAmount > 0 && (
+                              <p className="text-xs text-[#e05841] font-medium mt-2">
+                                Tip: ${tipAmount.toFixed(2)} - Thank you for supporting the staff!
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="bg-white border border-gray-200 rounded-xl p-4">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Payment Summary</p>
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-500">Subtotal ({cartCount} items)</span>
+                                <span className="text-gray-900">${cartTotal.toFixed(2)}</span>
+                              </div>
+                              {tipAmount > 0 && (
+                                <div className="flex justify-between text-sm">
+                                  <span className="text-gray-500">Tip</span>
+                                  <span className="text-gray-900">${tipAmount.toFixed(2)}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-500">Processing fee</span>
+                                <span className="text-gray-900">${processingFee.toFixed(2)}</span>
+                              </div>
+                              <div className="border-t border-dashed border-gray-200 pt-2 mt-2 flex justify-between">
+                                <span className="font-bold text-gray-900">Total</span>
+                                <span className="font-bold text-xl text-[#e05841]">${grandTotal.toFixed(2)}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-gray-50 rounded-xl p-3 flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                            <p className="text-xs text-gray-500">
+                              This voucher will be valid for 90 days. The recipient will be notified instantly and can redeem at {selectedVenue.name}.
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   <div className="p-4 border-t bg-white flex-shrink-0">
-                    <Button
-                      onClick={handleSendShot}
-                      disabled={!selectedRecipient || cartItems.length === 0 || sendShotMutation.isPending}
-                      className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl min-h-[44px]"
-                    >
-                      {sendShotMutation.isPending ? (
-                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                      ) : (
-                        <Gift className="w-5 h-5 mr-2" />
-                      )}
-                      {cartCount > 0
-                        ? `Send ${cartCount} ${cartCount === 1 ? 'Drink' : 'Drinks'} ($${grandTotal.toFixed(2)})`
-                        : 'Add drinks to send'}
-                    </Button>
+                    {checkoutStep === 'menu' ? (
+                      <Button
+                        onClick={handleProceedToReview}
+                        disabled={!selectedRecipient || cartItems.length === 0}
+                        className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl min-h-[44px]"
+                      >
+                        <ArrowRight className="w-5 h-5 mr-2" />
+                        {cartCount > 0
+                          ? `Review Order (${cartCount} ${cartCount === 1 ? 'item' : 'items'})`
+                          : 'Add drinks to continue'}
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={handleSendShot}
+                        disabled={sendShotMutation.isPending}
+                        className="w-full py-5 text-base font-bold bg-[#e05841] hover:bg-red-600 rounded-xl min-h-[44px]"
+                      >
+                        {sendShotMutation.isPending ? (
+                          <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                        ) : (
+                          <Gift className="w-5 h-5 mr-2" />
+                        )}
+                        Confirm & Send ${grandTotal.toFixed(2)}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </motion.div>
