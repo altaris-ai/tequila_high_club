@@ -20,6 +20,16 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 
+interface ShotGiftItem {
+  id: number;
+  itemName: string;
+  itemCategory: string;
+  quantity: number;
+  redeemedQuantity: number;
+  unitPrice: string;
+  totalPrice: string;
+}
+
 interface ShotGift {
   id: number;
   senderName: string;
@@ -30,6 +40,7 @@ interface ShotGift {
   status: string;
   createdAt: string;
   expiresAt: string;
+  items?: ShotGiftItem[];
 }
 
 interface Venue {
@@ -157,6 +168,18 @@ export default function VenueDashboard() {
 
   const { data: menuItems = [], isLoading: menuLoading } = useQuery<VenueMenuItem[]>({
     queryKey: ["/api/venue", venueId, "menu"],
+  });
+
+  const partialRedeemMutation = useMutation({
+    mutationFn: ({ shotId, items }: { shotId: number; items: { itemId: number; quantity: number }[] }) =>
+      apiRequest("POST", `/api/shots/partial-redeem/${shotId}`, { items }),
+    onSuccess: (_data, variables) => {
+      toast({ title: "Items Redeemed", description: "Selected items have been served" });
+      queryClient.invalidateQueries({ queryKey: ["/api/venue", venueId] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to redeem items", variant: "destructive" });
+    },
   });
 
   const redeemMutation = useMutation({
@@ -488,6 +511,8 @@ export default function VenueDashboard() {
                 <div className="space-y-3">
                   {pendingShots.map((shot) => {
                     const hoursLeft = Math.max(0, Math.ceil((new Date(shot.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
+                    const hasItems = shot.items && shot.items.length > 0;
+                    const hasUnredeemedItems = hasItems && shot.items!.some(item => (item.redeemedQuantity || 0) < item.quantity);
                     return (
                       <Card key={shot.id} className="dark:bg-gray-700 dark:border-gray-600 overflow-hidden">
                         <CardContent className="p-4">
@@ -502,9 +527,47 @@ export default function VenueDashboard() {
                                   To: {shot.recipientName}
                                 </p>
                               )}
+                              {shot.status === 'partially_redeemed' && (
+                                <span className="inline-block mt-1 text-xs font-medium px-2 py-0.5 rounded bg-yellow-100 text-yellow-800">Partially Redeemed</span>
+                              )}
                             </div>
                             <span className="font-bold text-lg text-[#e05841]">${shot.amount}</span>
                           </div>
+
+                          {hasItems && (
+                            <div className="space-y-2 mb-3">
+                              {shot.items!.map((item) => {
+                                const remaining = item.quantity - (item.redeemedQuantity || 0);
+                                const isFullyRedeemed = remaining <= 0;
+                                return (
+                                  <div key={item.id} className={`flex items-center justify-between p-2 rounded-lg ${isFullyRedeemed ? 'bg-green-50 dark:bg-green-900/20' : 'bg-gray-50 dark:bg-gray-600'}`}>
+                                    <div className="flex-1">
+                                      <p className={`text-sm font-medium ${isFullyRedeemed ? 'text-green-700 dark:text-green-400 line-through' : 'text-gray-900 dark:text-white'}`}>
+                                        {item.itemName}
+                                      </p>
+                                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        {isFullyRedeemed ? `${item.quantity}/${item.quantity} served` : `${item.redeemedQuantity || 0}/${item.quantity} served`}
+                                      </p>
+                                    </div>
+                                    {!isFullyRedeemed && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="text-xs border-[#e05841] text-[#e05841] hover:bg-[#e05841] hover:text-white ml-2"
+                                        disabled={partialRedeemMutation.isPending}
+                                        onClick={() => partialRedeemMutation.mutate({
+                                          shotId: shot.id,
+                                          items: [{ itemId: item.id, quantity: 1 }]
+                                        })}
+                                      >
+                                        Serve 1
+                                      </Button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
 
                           <div className="bg-gray-50 dark:bg-gray-600 rounded-lg p-3 mb-3">
                             <p className="text-center font-mono text-lg font-bold text-gray-900 dark:text-white tracking-wider">
@@ -523,7 +586,7 @@ export default function VenueDashboard() {
                               disabled={redeemMutation.isPending}
                               onClick={() => redeemMutation.mutate(shot.redemptionCode)}
                             >
-                              {redeemMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Redeem"}
+                              {redeemMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Redeem All"}
                             </Button>
                           </div>
                         </CardContent>

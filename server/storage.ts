@@ -589,6 +589,7 @@ export interface IStorage {
 
   // Venue Payouts
   getVenuePayouts(venueId?: number, status?: string): Promise<VenuePayout[]>;
+  getVenuePayout(id: number): Promise<VenuePayout | undefined>;
   createVenuePayout(payout: InsertVenuePayout): Promise<VenuePayout>;
   updateVenuePayout(id: number, data: Partial<InsertVenuePayout>): Promise<VenuePayout>;
   
@@ -5199,6 +5200,11 @@ export class DatabaseStorage implements IStorage {
       query = query.where(eq(venuePayouts.status, status)) as any;
     }
     return await query.orderBy(desc(venuePayouts.createdAt));
+  }
+
+  async getVenuePayout(id: number): Promise<VenuePayout | undefined> {
+    const [result] = await db.select().from(venuePayouts).where(eq(venuePayouts.id, id)).limit(1);
+    return result;
   }
 
   async createVenuePayout(payout: InsertVenuePayout): Promise<VenuePayout> {

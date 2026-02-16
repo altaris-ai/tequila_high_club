@@ -1168,7 +1168,7 @@ export const shotGifts = pgTable("shot_gifts", {
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // Price in USD
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
   venuePayout: decimal("venue_payout", { precision: 10, scale: 2 }).notNull(),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending_payment, pending, paid, redeemed, expired, refunded
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending_payment, pending, paid, partially_redeemed, redeemed, expired, refunded
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
   redemptionCode: varchar("redemption_code", { length: 50 }).unique(),
   idempotencyKey: varchar("idempotency_key", { length: 100 }),
@@ -1182,8 +1182,9 @@ export const shotGiftItems = pgTable("shot_gift_items", {
   id: serial("id").primaryKey(),
   shotGiftId: integer("shot_gift_id").notNull().references(() => shotGifts.id),
   itemName: varchar("item_name", { length: 255 }).notNull(),
-  itemCategory: varchar("item_category", { length: 50 }).notNull(), // shots, cocktails, bottles
+  itemCategory: varchar("item_category", { length: 50 }).notNull(),
   quantity: integer("quantity").notNull().default(1),
+  redeemedQuantity: integer("redeemed_quantity").notNull().default(0),
   unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
   totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
   description: text("description"),

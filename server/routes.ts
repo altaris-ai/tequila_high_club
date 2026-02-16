@@ -6,8 +6,8 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts } from "@shared/schema";
-import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts } from "@shared/schema";
+import { eq, desc, gte, lt, and, sql, inArray } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
@@ -4404,6 +4404,225 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  app.get("/api/user/purchase-history/export", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const gifts = await db.select().from(shotGifts)
+        .where(eq(shotGifts.senderId, dbUser.id))
+        .orderBy(desc(shotGifts.createdAt));
+
+      const received = await db.select().from(shotGifts)
+        .where(eq(shotGifts.recipientId, dbUser.id))
+        .orderBy(desc(shotGifts.createdAt));
+
+      const allGiftIds = [...gifts, ...received].map(g => g.id);
+      let items: any[] = [];
+      if (allGiftIds.length > 0) {
+        items = await db.select().from(shotGiftItems)
+          .where(inArray(shotGiftItems.shotGiftId, allGiftIds));
+      }
+
+      const refunds = await db.select().from(refundRequests)
+        .where(eq(refundRequests.userId, dbUser.id));
+
+      const exportData = {
+        exportDate: new Date().toISOString(),
+        userId: dbUser.id,
+        username: dbUser.username,
+        sentGifts: gifts.map(g => ({
+          id: g.id,
+          amount: g.amount,
+          status: g.status,
+          createdAt: g.createdAt,
+          expiresAt: g.expiresAt,
+          redeemedAt: g.redeemedAt,
+          items: items.filter(i => i.shotGiftId === g.id),
+        })),
+        receivedGifts: received.map(g => ({
+          id: g.id,
+          amount: g.amount,
+          status: g.status,
+          createdAt: g.createdAt,
+          expiresAt: g.expiresAt,
+          redeemedAt: g.redeemedAt,
+          items: items.filter(i => i.shotGiftId === g.id),
+        })),
+        refundRequests: refunds,
+      };
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="purchase-history-${dbUser.id}.json"`);
+      res.json(exportData);
+    } catch (error) {
+      console.error("Error exporting purchase history:", error);
+      res.status(500).json({ error: "Failed to export data" });
+    }
+  });
+
+  app.get("/api/admin/revenue-reconciliation", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const [revenue] = await db.select({
+        totalGross: sql<string>`COALESCE(SUM(CAST(amount AS DECIMAL)), 0)`,
+        totalPlatformFees: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+        totalVenuePayouts: sql<string>`COALESCE(SUM(CAST(venue_payout AS DECIMAL)), 0)`,
+        totalTips: sql<string>`COALESCE(SUM(CAST(tip_amount AS DECIMAL)), 0)`,
+        totalOrders: sql<number>`COUNT(*)`,
+        paidOrders: sql<number>`COUNT(*) FILTER (WHERE status IN ('paid', 'redeemed', 'partially_redeemed'))`,
+        refundedOrders: sql<number>`COUNT(*) FILTER (WHERE status = 'refunded')`,
+        expiredOrders: sql<number>`COUNT(*) FILTER (WHERE status = 'expired')`,
+      }).from(shotGifts)
+        .where(gte(shotGifts.createdAt, startDate));
+
+      const dailyBreakdown = await db.select({
+        date: sql<string>`DATE(created_at)`,
+        gross: sql<string>`COALESCE(SUM(CAST(amount AS DECIMAL)), 0)`,
+        fees: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+        payouts: sql<string>`COALESCE(SUM(CAST(venue_payout AS DECIMAL)), 0)`,
+        orders: sql<number>`COUNT(*)`,
+      }).from(shotGifts)
+        .where(gte(shotGifts.createdAt, startDate))
+        .groupBy(sql`DATE(created_at)`)
+        .orderBy(sql`DATE(created_at)`);
+
+      const [payoutStatus] = await db.select({
+        totalPaid: sql<string>`COALESCE(SUM(CASE WHEN status = 'paid' THEN net_payout ELSE 0 END), 0)`,
+        totalPending: sql<string>`COALESCE(SUM(CASE WHEN status = 'pending' THEN net_payout ELSE 0 END), 0)`,
+        totalFailed: sql<string>`COALESCE(SUM(CASE WHEN status = 'failed' THEN net_payout ELSE 0 END), 0)`,
+      }).from(venuePayouts);
+
+      const topVenues = await db.select({
+        venueId: shotGifts.venueId,
+        venueName: venues.name,
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${shotGifts.amount} AS DECIMAL)), 0)`,
+        orderCount: sql<number>`COUNT(*)`,
+      }).from(shotGifts)
+        .innerJoin(venues, eq(shotGifts.venueId, venues.id))
+        .where(gte(shotGifts.createdAt, startDate))
+        .groupBy(shotGifts.venueId, venues.name)
+        .orderBy(sql`SUM(CAST(${shotGifts.amount} AS DECIMAL)) DESC`)
+        .limit(10);
+
+      res.json({
+        period: { days, startDate: startDate.toISOString() },
+        summary: {
+          totalGross: parseFloat(revenue?.totalGross || '0'),
+          totalPlatformFees: parseFloat(revenue?.totalPlatformFees || '0'),
+          totalVenuePayouts: parseFloat(revenue?.totalVenuePayouts || '0'),
+          totalTips: parseFloat(revenue?.totalTips || '0'),
+          totalOrders: revenue?.totalOrders || 0,
+          paidOrders: revenue?.paidOrders || 0,
+          refundedOrders: revenue?.refundedOrders || 0,
+          expiredOrders: revenue?.expiredOrders || 0,
+        },
+        payouts: {
+          totalPaid: parseFloat(payoutStatus?.totalPaid || '0') / 100,
+          totalPending: parseFloat(payoutStatus?.totalPending || '0') / 100,
+          totalFailed: parseFloat(payoutStatus?.totalFailed || '0') / 100,
+        },
+        dailyBreakdown: dailyBreakdown.map(d => ({
+          date: d.date,
+          gross: parseFloat(d.gross),
+          fees: parseFloat(d.fees),
+          payouts: parseFloat(d.payouts),
+          orders: d.orders,
+        })),
+        topVenues: topVenues.map(v => ({
+          venueId: v.venueId,
+          venueName: v.venueName,
+          totalRevenue: parseFloat(v.totalRevenue),
+          orderCount: v.orderCount,
+        })),
+      });
+    } catch (error) {
+      console.error("Error fetching revenue reconciliation:", error);
+      res.status(500).json({ error: "Failed to fetch reconciliation data" });
+    }
+  });
+
+  app.post("/api/user/purchase-history/delete-request", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      await db.insert(paymentAuditLog).values({
+        eventType: 'gdpr_deletion_request',
+        shotGiftId: null,
+        userId: dbUser.id,
+        amount: '0',
+        status: 'pending',
+        metadata: { requestedAt: new Date().toISOString(), reason: req.body.reason },
+      });
+
+      res.json({ success: true, message: "Your data deletion request has been submitted. We will process it within 30 days as required by GDPR." });
+    } catch (error) {
+      console.error("Error submitting deletion request:", error);
+      res.status(500).json({ error: "Failed to submit deletion request" });
+    }
+  });
+
+  app.post("/api/admin/payouts/:id/execute", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const payout = await storage.getVenuePayout(id);
+      if (!payout) return res.status(404).json({ error: "Payout not found" });
+      if (payout.status !== 'pending') return res.status(400).json({ error: `Payout is already ${payout.status}` });
+
+      const venue = await storage.getVenue(payout.venueId);
+      if (!venue) return res.status(404).json({ error: "Venue not found" });
+      if (!venue.stripeConnectId) return res.status(400).json({ error: "Venue has no Stripe Connect account" });
+
+      const stripe = (await import('./stripeService')).default;
+      await storage.updateVenuePayout(id, { status: 'processing' });
+
+      try {
+        const transfer = await stripe.transfers.create({
+          amount: payout.netPayout,
+          currency: 'usd',
+          destination: venue.stripeConnectId,
+          description: `Venue payout ${payout.periodStart} to ${payout.periodEnd}`,
+          metadata: { payoutId: id.toString(), venueId: payout.venueId.toString() },
+        });
+
+        await storage.updateVenuePayout(id, {
+          status: 'paid',
+          stripeTransferId: transfer.id,
+          paidAt: new Date(),
+        });
+
+        await db.insert(paymentAuditLog).values({
+          eventType: 'venue_payout_executed',
+          shotGiftId: null,
+          userId: null,
+          amount: (payout.netPayout / 100).toFixed(2),
+          status: 'paid',
+          metadata: { payoutId: id, venueId: payout.venueId, transferId: transfer.id },
+        });
+
+        res.json({ success: true, transferId: transfer.id });
+      } catch (stripeError: any) {
+        await storage.updateVenuePayout(id, { status: 'failed' });
+        await db.insert(paymentAuditLog).values({
+          eventType: 'venue_payout_failed',
+          shotGiftId: null,
+          userId: null,
+          amount: (payout.netPayout / 100).toFixed(2),
+          status: 'failed',
+          metadata: { payoutId: id, venueId: payout.venueId, error: stripeError.message },
+        });
+        return res.status(500).json({ error: `Stripe transfer failed: ${stripeError.message}` });
+      }
+    } catch (error) {
+      console.error("Error executing payout:", error);
+      res.status(500).json({ error: "Failed to execute payout" });
+    }
+  });
+
   // Admin - App Metrics
   app.get("/api/admin/metrics", async (req, res) => {
     try {
@@ -5472,11 +5691,24 @@ Respond ONLY with valid JSON in this exact format:
         return res.status(400).json({ error: "Shot has expired" });
       }
       
+      if (shot.status === 'refunded') {
+        return res.status(400).json({ error: "Shot was refunded" });
+      }
+      
       if (new Date() > new Date(shot.expiresAt)) {
         await storage.updateShotGift(id, { status: 'expired' });
         return res.status(400).json({ error: "Shot has expired" });
       }
       
+      const giftItems = await storage.getShotGiftItems(id);
+      for (const item of giftItems) {
+        if ((item.redeemedQuantity || 0) < item.quantity) {
+          await db.update(shotGiftItems)
+            .set({ redeemedQuantity: item.quantity })
+            .where(eq(shotGiftItems.id, item.id));
+        }
+      }
+
       const updatedShot = await storage.updateShotGift(id, {
         status: 'redeemed',
         redeemedAt: new Date()
@@ -5494,6 +5726,129 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error confirming shot:", error);
       res.status(500).json({ error: "Failed to confirm shot redemption" });
+    }
+  });
+
+  app.post("/api/shots/partial-redeem/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { items } = req.body as { items: { itemId: number; quantity: number }[] };
+
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Items array is required" });
+      }
+
+      const shot = await storage.getShotGift(id);
+      if (!shot) return res.status(404).json({ error: "Shot not found" });
+      if (shot.status === 'redeemed') return res.status(400).json({ error: "Already fully redeemed" });
+      if (shot.status === 'pending_payment') return res.status(400).json({ error: "Payment not confirmed" });
+      if (shot.status === 'expired' || new Date() > new Date(shot.expiresAt)) {
+        if (shot.status !== 'expired') await storage.updateShotGift(id, { status: 'expired' });
+        return res.status(400).json({ error: "Shot has expired" });
+      }
+      if (shot.status === 'refunded') return res.status(400).json({ error: "Shot was refunded" });
+
+      const giftItems = await storage.getShotGiftItems(id);
+
+      for (const redeemItem of items) {
+        const giftItem = giftItems.find(gi => gi.id === redeemItem.itemId);
+        if (!giftItem) return res.status(400).json({ error: `Item ${redeemItem.itemId} not found` });
+        if (redeemItem.quantity < 1) return res.status(400).json({ error: "Quantity must be at least 1" });
+        const remaining = giftItem.quantity - (giftItem.redeemedQuantity || 0);
+        if (redeemItem.quantity > remaining) {
+          return res.status(400).json({ error: `Cannot redeem ${redeemItem.quantity} of "${giftItem.itemName}" — only ${remaining} remaining` });
+        }
+      }
+
+      for (const redeemItem of items) {
+        const giftItem = giftItems.find(gi => gi.id === redeemItem.itemId)!;
+        const newRedeemed = (giftItem.redeemedQuantity || 0) + redeemItem.quantity;
+        await db.update(shotGiftItems)
+          .set({ redeemedQuantity: newRedeemed })
+          .where(eq(shotGiftItems.id, redeemItem.itemId));
+      }
+
+      const updatedItems = await storage.getShotGiftItems(id);
+      const allFullyRedeemed = updatedItems.every(item => (item.redeemedQuantity || 0) >= item.quantity);
+      const someRedeemed = updatedItems.some(item => (item.redeemedQuantity || 0) > 0);
+
+      let newStatus = shot.status;
+      if (allFullyRedeemed) {
+        newStatus = 'redeemed';
+        await storage.updateShotGift(id, { status: 'redeemed', redeemedAt: new Date() });
+      } else if (someRedeemed) {
+        newStatus = 'partially_redeemed';
+        await storage.updateShotGift(id, { status: 'partially_redeemed' });
+      }
+
+      const itemNames = items.map(i => {
+        const gi = giftItems.find(g => g.id === i.itemId);
+        return `${i.quantity}x ${gi?.itemName}`;
+      }).join(', ');
+
+      await storage.createNotification({
+        userId: shot.senderId,
+        type: 'shot_redeemed',
+        title: allFullyRedeemed ? 'Your gift was fully redeemed!' : 'Your gift was partially redeemed',
+        body: `${itemNames} redeemed at the venue.`,
+        data: { shotGiftId: id, partial: !allFullyRedeemed },
+      });
+
+      res.json({ status: newStatus, items: updatedItems });
+    } catch (error) {
+      console.error("Error partially redeeming shot:", error);
+      res.status(500).json({ error: "Failed to partially redeem" });
+    }
+  });
+
+  app.post("/api/shots/:id/forward", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { newRecipientId, message } = req.body;
+
+      if (!newRecipientId) return res.status(400).json({ error: "New recipient is required" });
+
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const shot = await storage.getShotGift(id);
+      if (!shot) return res.status(404).json({ error: "Shot not found" });
+      if (shot.recipientId !== dbUser.id) return res.status(403).json({ error: "Only the recipient can forward a gift" });
+      if (shot.status !== 'paid' && shot.status !== 'partially_redeemed') {
+        return res.status(400).json({ error: "Can only forward active gifts" });
+      }
+      if (new Date() > new Date(shot.expiresAt)) {
+        await storage.updateShotGift(id, { status: 'expired' });
+        return res.status(400).json({ error: "Shot has expired" });
+      }
+      if (newRecipientId === shot.senderId) return res.status(400).json({ error: "Cannot forward back to the sender" });
+      if (newRecipientId === dbUser.id) return res.status(400).json({ error: "Cannot forward to yourself" });
+
+      const newRecipient = await storage.getUser(newRecipientId);
+      if (!newRecipient) return res.status(404).json({ error: "Recipient not found" });
+
+      await storage.updateShotGift(id, { recipientId: newRecipientId });
+
+      await storage.createNotification({
+        userId: newRecipientId,
+        type: 'shot_received',
+        title: 'You received a forwarded gift!',
+        body: `${dbUser.username} forwarded a $${shot.amount} shot gift to you${message ? `: "${message}"` : ''}`,
+        data: { shotGiftId: id, forwardedBy: dbUser.id },
+      });
+
+      await storage.createNotification({
+        userId: shot.senderId,
+        type: 'shot_forwarded',
+        title: 'Your gift was forwarded',
+        body: `${dbUser.username} forwarded your gift to ${newRecipient.username || newRecipient.displayName}`,
+        data: { shotGiftId: id },
+      });
+
+      res.json({ success: true, newRecipientId });
+    } catch (error) {
+      console.error("Error forwarding shot:", error);
+      res.status(500).json({ error: "Failed to forward gift" });
     }
   });
 
@@ -6000,6 +6355,49 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Venue dashboard stats
+  app.get("/api/venue/:venueId/pending", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const results = await db.select().from(shotGifts)
+        .where(and(
+          eq(shotGifts.venueId, venueId),
+          inArray(shotGifts.status, ['paid', 'partially_redeemed'])
+        ))
+        .orderBy(desc(shotGifts.createdAt));
+
+      const shotsWithDetails = await Promise.all(results.map(async (shot) => {
+        const sender = await db.select().from(users).where(eq(users.id, shot.senderId)).limit(1);
+        const recipient = await db.select().from(users).where(eq(users.id, shot.recipientId)).limit(1);
+        const items = await db.select().from(shotGiftItems).where(eq(shotGiftItems.shotGiftId, shot.id));
+        return {
+          id: shot.id,
+          senderName: sender[0]?.displayName || sender[0]?.username || 'Unknown',
+          recipientName: recipient[0]?.displayName || recipient[0]?.username || 'Unknown',
+          tequilaName: items.length > 0 ? items.map(i => i.itemName).join(', ') : 'Shot Gift',
+          amount: shot.amount,
+          redemptionCode: shot.redemptionCode,
+          status: shot.status,
+          createdAt: shot.createdAt,
+          expiresAt: shot.expiresAt,
+          items: items.map(i => ({
+            id: i.id,
+            itemName: i.itemName,
+            itemCategory: i.itemCategory,
+            quantity: i.quantity,
+            redeemedQuantity: i.redeemedQuantity || 0,
+            unitPrice: i.unitPrice,
+            totalPrice: i.totalPrice,
+          })),
+        };
+      }));
+
+      res.json(shotsWithDetails);
+    } catch (error) {
+      console.error("Error fetching pending shots:", error);
+      res.status(500).json({ error: "Failed to fetch pending shots" });
+    }
+  });
+
   app.get("/api/venue/:venueId/dashboard", async (req, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
