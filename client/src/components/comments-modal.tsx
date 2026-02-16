@@ -131,7 +131,7 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
       className={`flex gap-3 ${isReply ? "ml-10 mt-3" : ""}`}
     >
       <img
-        src={comment.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=40&h=40&fit=crop"}
+        src={comment.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.username}`}
         alt={comment.username}
         className={`rounded-full object-cover ${isReply ? "w-7 h-7" : "w-9 h-9"}`}
       />
@@ -235,9 +235,9 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
               </div>
             )}
             <img
-              src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=40&h=40&fit=crop"
+              src={user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'me'}`}
               alt="Your avatar"
-              className="w-8 h-8 rounded-full"
+              className="w-8 h-8 rounded-full object-cover"
             />
             <input
               ref={inputRef}

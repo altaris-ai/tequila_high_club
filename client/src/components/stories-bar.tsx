@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle, Users, BarChart3, Bookmark, Lock, Star } from "lucide-react";
+import { Plus, X, Eye, Send, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Heart, MessageCircle, Users, BarChart3, Bookmark, Lock } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -306,16 +306,11 @@ export default function StoriesBar() {
 
         {storyGroups.map((group, idx) => {
           // Close amigos get RED ring, others get gradient/gray
-          const isCloseAmigo = group.userId === 2 || group.userId === 3; // Demo: first few users are close amigos
-          
           const getRingClass = () => {
             if (!group.hasUnviewed) {
-              return "bg-gray-200 dark:bg-gray-700"; // Watched - gray ring
+              return "bg-gray-200 dark:bg-gray-700";
             }
-            if (isCloseAmigo) {
-              return "bg-[#e05841]"; // Close amigos - solid RED ring
-            }
-            return "bg-gradient-to-br from-[#e05841] via-[#ff6b4a] to-[#f2994a]"; // Unwatched - gradient ring
+            return "bg-gradient-to-br from-[#e05841] via-[#ff6b4a] to-[#f2994a]";
           };
 
           return (
@@ -328,19 +323,14 @@ export default function StoriesBar() {
                 className={`w-[68px] h-[68px] rounded-full p-[3px] transition-transform group-hover:scale-105 group-active:scale-95 ${getRingClass()}`}
               >
                 <img
-                  src={group.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"}
+                  src={group.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${group.username}`}
                   alt={group.username}
                   className="w-full h-full rounded-full object-cover border-[3px] border-white dark:border-gray-900"
                 />
               </div>
-              <div className="flex items-center gap-1">
-                {isCloseAmigo && group.hasUnviewed && (
-                  <Star className="w-2.5 h-2.5 text-[#e05841] fill-current" />
-                )}
-                <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate max-w-[60px] text-center">
-                  {group.username}
-                </span>
-              </div>
+              <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate max-w-[60px] text-center">
+                {group.username}
+              </span>
             </button>
           );
         })}
@@ -371,7 +361,7 @@ export default function StoriesBar() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <img
-                      src={viewingStory.user.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"}
+                      src={viewingStory.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${viewingStory.user.username}`}
                       alt={viewingStory.user.username}
                       className="w-8 h-8 rounded-full object-cover"
                     />
@@ -548,7 +538,7 @@ export default function StoriesBar() {
                     {storyAnalytics.views?.map((view: any, idx: number) => (
                       <div key={idx} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800">
                         <img 
-                          src={view.user?.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100"} 
+                          src={view.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${view.user?.username || 'unknown'}`} 
                           className="w-10 h-10 rounded-full object-cover"
                           alt=""
                         />
@@ -605,7 +595,7 @@ export default function StoriesBar() {
                 className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               >
                 <img 
-                  src={highlight.coverImageUrl || "https://images.unsplash.com/photo-1546171753-97d7676e4602?w=100"} 
+                  src={highlight.coverImageUrl || `https://api.dicebear.com/7.x/shapes/svg?seed=${highlight.title || 'highlight'}`} 
                   className="w-14 h-14 rounded-full object-cover border-2 border-gray-200"
                   alt=""
                 />

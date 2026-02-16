@@ -657,7 +657,7 @@ export default function Community() {
   };
 
   const formatTimeAgo = (createdAt: Date | null) => {
-    if (!createdAt) return '2 hours ago';
+    if (!createdAt) return 'Recently';
     const hours = Math.floor((Date.now() - new Date(createdAt).getTime()) / (1000 * 60 * 60));
     if (hours < 1) return 'Just now';
     if (hours < 24) return `${hours}h ago`;
@@ -1011,7 +1011,7 @@ export default function Community() {
                             className="w-full aspect-[4/5] object-cover"
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
-                              target.src = 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                              target.style.display = 'none';
                             }}
                           />
                         ) : null}
@@ -1145,7 +1145,7 @@ export default function Community() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#e05841] to-[#f2994a] flex items-center justify-center text-white font-bold text-lg">
-                      {user.displayName.charAt(0)}
+                      {(user.displayName || user.username || '?').charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">{user.username}</p>
