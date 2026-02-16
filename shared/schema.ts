@@ -1140,11 +1140,19 @@ export const venues = pgTable("venues", {
   partnerSince: timestamp("partner_since"),
   stripeAccountId: varchar("stripe_account_id", { length: 255 }),
   commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("20.00"), // Platform commission %
+  ownerUserId: integer("owner_user_id").references(() => users.id),
   isActive: boolean("is_active").default(true),
   isFeatured: boolean("is_featured").default(false),
   featuredUntil: timestamp("featured_until"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow()
+});
+
+// Rate Limits (DB-backed, survives restarts)
+export const rateLimits = pgTable("rate_limits", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Shot Gifts
@@ -1160,9 +1168,10 @@ export const shotGifts = pgTable("shot_gifts", {
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // Price in USD
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
   venuePayout: decimal("venue_payout", { precision: 10, scale: 2 }).notNull(),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, paid, redeemed, expired, refunded
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending_payment, pending, paid, redeemed, expired, refunded
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
   redemptionCode: varchar("redemption_code", { length: 50 }).unique(),
+  idempotencyKey: varchar("idempotency_key", { length: 100 }),
   redeemedAt: timestamp("redeemed_at"),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow()

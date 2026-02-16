@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
 interface ShotGift {
   id: number;
@@ -86,7 +87,7 @@ function getStatusColor(status: string) {
 export default function VenueDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [venueId] = useState(1);
+  const { user: authUser, isLoading: authLoading } = useAuth();
   const [redemptionCode, setRedemptionCode] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -94,9 +95,53 @@ export default function VenueDashboard() {
   const [menuForm, setMenuForm] = useState({ customName: "", price: "", category: "shots", description: "" });
   const [redeemFeedback, setRedeemFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const { data: venue, isLoading: venueLoading } = useQuery<Venue>({
-    queryKey: ["/api/venues", venueId],
+  // Fetch the venue linked to the authenticated user
+  const { data: myVenue, isLoading: myVenueLoading, error: myVenueError } = useQuery<Venue>({
+    queryKey: ["/api/venue/my-venue"],
+    enabled: !!authUser,
   });
+
+  const venueId = myVenue?.id || 0;
+  const venue = myVenue;
+  const venueLoading = myVenueLoading || authLoading;
+
+  if (!authLoading && !authUser) {
+    return (
+      <MobileLayout>
+        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center p-4">
+          <Card className="max-w-md w-full">
+            <CardContent className="pt-8 pb-8 text-center">
+              <Wine className="w-12 h-12 text-[#e05841] mx-auto mb-4" />
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Sign In Required</h2>
+              <p className="text-gray-500 text-sm mb-6">Please sign in to access your venue dashboard.</p>
+              <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => window.location.href = '/api/login'}>
+                Sign In
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+      </MobileLayout>
+    );
+  }
+
+  if (!myVenueLoading && (myVenueError || !myVenue) && !authLoading && authUser) {
+    return (
+      <MobileLayout>
+        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center p-4">
+          <Card className="max-w-md w-full">
+            <CardContent className="pt-8 pb-8 text-center">
+              <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No Venue Found</h2>
+              <p className="text-gray-500 text-sm mb-6">Your account is not linked to a venue. Contact support to get set up.</p>
+              <Link href="/">
+                <Button variant="outline">Go Home</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </main>
+      </MobileLayout>
+    );
+  }
 
   const { data: dashboard, isLoading: dashboardLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/venue", venueId, "dashboard"],

@@ -103,6 +103,38 @@ export class WebhookHandlers {
         WHERE stripe_customer_id = ${customerId}
       `);
     }
+    
+    // Handle shot gift payment confirmation
+    const shotGiftId = session.metadata?.shotGiftId;
+    if (shotGiftId) {
+      const giftId = parseInt(shotGiftId);
+      const recipientId = session.metadata?.recipientId ? parseInt(session.metadata.recipientId) : null;
+      
+      await db.execute(sql`
+        UPDATE shot_gifts
+        SET status = 'paid',
+            stripe_payment_intent_id = ${session.payment_intent || session.id}
+        WHERE id = ${giftId} AND status = 'pending_payment'
+      `);
+      
+      // Send notification to recipient now that payment is confirmed
+      if (recipientId) {
+        const redemptionCode = session.metadata?.redemptionCode;
+        await db.execute(sql`
+          INSERT INTO in_app_notifications (user_id, type, title, body, data, created_at)
+          VALUES (
+            ${recipientId},
+            'shot_received',
+            'You received a gift!',
+            'Someone sent you drinks to redeem at a venue!',
+            ${JSON.stringify({ shotGiftId: giftId, redemptionCode })}::jsonb,
+            NOW()
+          )
+        `);
+      }
+      
+      console.log(`Shot gift ${giftId} payment confirmed via webhook`);
+    }
   }
 
   private static async handleInvoicePaid(invoice: any): Promise<void> {

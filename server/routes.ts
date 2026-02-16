@@ -21,18 +21,23 @@ async function getDbUser(req: any): Promise<{ id: number; username: string } | n
   return dbUser ? { id: dbUser.id, username: dbUser.username } : null;
 }
 
-// Simple in-memory rate limiter
-const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
-function rateLimit(key: string, maxRequests: number, windowMs: number): boolean {
-  const now = Date.now();
-  const entry = rateLimitStore.get(key);
-  if (!entry || now > entry.resetAt) {
-    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+// DB-backed rate limiter (persists across restarts, works across instances)
+async function checkDbRateLimit(key: string, maxRequests: number, windowMs: number): Promise<boolean> {
+  try {
+    const windowStart = new Date(Date.now() - windowMs);
+    const result = await db.execute(sql`
+      SELECT COUNT(*) as cnt FROM rate_limits
+      WHERE key = ${key} AND created_at > ${windowStart}
+    `);
+    const count = parseInt(result.rows[0]?.cnt as string) || 0;
+    if (count >= maxRequests) return false;
+    await db.execute(sql`
+      INSERT INTO rate_limits (key, created_at) VALUES (${key}, NOW())
+    `);
+    return true;
+  } catch {
     return true;
   }
-  if (entry.count >= maxRequests) return false;
-  entry.count++;
-  return true;
 }
 
 // WebSocket clients map: userId -> WebSocket
@@ -5025,21 +5030,17 @@ Respond ONLY with valid JSON in this exact format:
   // Create shot purchase (with Stripe checkout) - supports multi-item cart
   app.post("/api/shots/purchase", async (req, res) => {
     try {
-      const { recipientId, venueId, message, items, occasion, tipAmount } = req.body;
+      const { recipientId, venueId, message, items, occasion, tipAmount, idempotencyKey } = req.body;
       
-      // Auth: get sender from session, fallback to body for demo mode
-      let senderId: number;
       const dbUser = await getDbUser(req);
-      if (dbUser) {
-        senderId = dbUser.id;
-      } else if (req.body.senderId) {
-        senderId = req.body.senderId;
-      } else {
+      if (!dbUser) {
         return res.status(401).json({ error: "Authentication required" });
       }
+      const senderId = dbUser.id;
       
-      // Rate limit: max 5 purchases per minute per user
-      if (!rateLimit(`purchase:${senderId}`, 5, 60000)) {
+      // DB-backed rate limit: max 5 purchases per minute per user
+      const rateLimitOk = await checkDbRateLimit(`purchase:${senderId}`, 5, 60000);
+      if (!rateLimitOk) {
         return res.status(429).json({ error: "Too many purchases. Please wait a moment." });
       }
       
@@ -5053,6 +5054,31 @@ Respond ONLY with valid JSON in this exact format:
       
       if (senderId === recipientId) {
         return res.status(400).json({ error: "Cannot send a shot to yourself" });
+      }
+      
+      // Validate recipient exists
+      const recipient = await storage.getUser(recipientId);
+      if (!recipient) {
+        return res.status(400).json({ error: "Recipient not found" });
+      }
+      
+      // Idempotency: check if this request was already processed
+      if (idempotencyKey) {
+        const existingResult = await db.execute(sql`
+          SELECT id, redemption_code, stripe_payment_intent_id, status
+          FROM shot_gifts
+          WHERE idempotency_key = ${idempotencyKey} AND sender_id = ${senderId}
+          LIMIT 1
+        `);
+        if (existingResult.rows.length > 0) {
+          const existing = existingResult.rows[0];
+          return res.json({
+            shotGiftId: existing.id,
+            redemptionCode: existing.redemption_code,
+            duplicate: true,
+            status: existing.status,
+          });
+        }
       }
       
       let subtotal = 0;
@@ -5081,7 +5107,7 @@ Respond ONLY with valid JSON in this exact format:
         return res.status(400).json({ error: "Invalid or inactive venue" });
       }
       
-      // Check venue hours if available
+      // Check venue hours (handles overnight hours like 8pm-2am)
       if (venue.openingHours) {
         const now = new Date();
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -5095,7 +5121,15 @@ Respond ONLY with valid JSON in this exact format:
           const currentTime = now.getHours() * 100 + now.getMinutes();
           const openTime = parseInt(todayHours.open.replace(':', ''));
           const closeTime = parseInt(todayHours.close.replace(':', ''));
-          if (closeTime > openTime && (currentTime < openTime || currentTime > closeTime)) {
+          
+          let isOpen: boolean;
+          if (closeTime > openTime) {
+            isOpen = currentTime >= openTime && currentTime <= closeTime;
+          } else {
+            isOpen = currentTime >= openTime || currentTime <= closeTime;
+          }
+          
+          if (!isOpen) {
             return res.status(400).json({ error: `This venue is open ${todayHours.open} - ${todayHours.close}. Try again during business hours.` });
           }
         }
@@ -5108,54 +5142,50 @@ Respond ONLY with valid JSON in this exact format:
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 90);
       
-      // Get venue currency (default USD)
       const currency = (venue as any).currency || 'usd';
       
       const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
-      const shotGift = await storage.createShotGift({
-        senderId,
-        recipientId,
-        venueId,
-        message,
-        occasion: sanitizedOccasion,
-        tipAmount: sanitizedTip.toString(),
-        amount: totalAmount.toString(),
-        platformFee: platformFee.toString(),
-        venuePayout: venuePayout.toString(),
-        expiresAt,
-      });
-      
-      await storage.updateShotGift(shotGift.id, { redemptionCode });
-      
-      const giftItems = await storage.createShotGiftItems(
-        items.map((item: any) => ({
-          shotGiftId: shotGift.id,
-          itemName: item.name,
-          itemCategory: item.category,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice.toString(),
-          totalPrice: (item.unitPrice * item.quantity).toString(),
-          description: item.description || null,
-        }))
-      );
-      
-      await storage.createNotification({
-        userId: recipientId,
-        type: 'shot_received',
-        title: 'You received a gift!',
-        body: `Someone sent you ${items.length > 1 ? items.length + ' drinks' : 'a drink'} to redeem at a venue!`,
-        data: { shotGiftId: shotGift.id, redemptionCode },
-      });
-      
-      // Send real-time WebSocket notification to recipient
-      sendToUser(recipientId, {
-        type: 'shot_received',
-        shotGiftId: shotGift.id,
-        message: `You received a gift!`,
-      });
-      
       if (stripeSecretKey) {
+        // STRIPE MODE: Create gift in 'pending_payment' status, only activate after webhook confirms payment
+        const shotGift = await storage.createShotGift({
+          senderId,
+          recipientId,
+          venueId,
+          message,
+          occasion: sanitizedOccasion,
+          tipAmount: sanitizedTip.toString(),
+          amount: totalAmount.toString(),
+          platformFee: platformFee.toString(),
+          venuePayout: venuePayout.toString(),
+          expiresAt,
+        });
+        
+        await storage.updateShotGift(shotGift.id, {
+          redemptionCode,
+          status: 'pending_payment',
+          ...(idempotencyKey ? {} : {}),
+        });
+        
+        // Store idempotency key if provided
+        if (idempotencyKey) {
+          await db.execute(sql`
+            UPDATE shot_gifts SET idempotency_key = ${idempotencyKey} WHERE id = ${shotGift.id}
+          `);
+        }
+        
+        const giftItems = await storage.createShotGiftItems(
+          items.map((item: any) => ({
+            shotGiftId: shotGift.id,
+            itemName: item.name,
+            itemCategory: item.category,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice.toString(),
+            totalPrice: (item.unitPrice * item.quantity).toString(),
+            description: item.description || null,
+          }))
+        );
+        
         const Stripe = (await import('stripe')).default;
         const stripe = new Stripe(stripeSecretKey);
         
@@ -5171,7 +5201,6 @@ Respond ONLY with valid JSON in this exact format:
           quantity: item.quantity,
         }));
         
-        // Add tip as separate line item if present
         if (sanitizedTip > 0) {
           lineItems.push({
             price_data: {
@@ -5195,6 +5224,9 @@ Respond ONLY with valid JSON in this exact format:
           metadata: {
             shotGiftId: shotGift.id.toString(),
             redemptionCode,
+            senderId: senderId.toString(),
+            recipientId: recipientId.toString(),
+            venueId: venueId.toString(),
           },
         });
         
@@ -5202,8 +5234,47 @@ Respond ONLY with valid JSON in this exact format:
         
         res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
-        const updatedGift = await storage.updateShotGift(shotGift.id, { status: 'paid' });
-        res.json({ shotGift: updatedGift, items: giftItems, redemptionCode, mode: 'demo' });
+        // NO STRIPE KEY: Demo/dev mode - create as 'pending_payment', NOT 'paid'
+        const shotGift = await storage.createShotGift({
+          senderId,
+          recipientId,
+          venueId,
+          message,
+          occasion: sanitizedOccasion,
+          tipAmount: sanitizedTip.toString(),
+          amount: totalAmount.toString(),
+          platformFee: platformFee.toString(),
+          venuePayout: venuePayout.toString(),
+          expiresAt,
+        });
+        
+        await storage.updateShotGift(shotGift.id, { redemptionCode, status: 'pending_payment' });
+        
+        if (idempotencyKey) {
+          await db.execute(sql`
+            UPDATE shot_gifts SET idempotency_key = ${idempotencyKey} WHERE id = ${shotGift.id}
+          `);
+        }
+        
+        const giftItems = await storage.createShotGiftItems(
+          items.map((item: any) => ({
+            shotGiftId: shotGift.id,
+            itemName: item.name,
+            itemCategory: item.category,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice.toString(),
+            totalPrice: (item.unitPrice * item.quantity).toString(),
+            description: item.description || null,
+          }))
+        );
+        
+        res.json({
+          shotGift,
+          items: giftItems,
+          redemptionCode,
+          mode: 'demo',
+          note: 'Gift created in pending_payment status. In production, Stripe webhook will activate it.',
+        });
       }
     } catch (error) {
       console.error("Error purchasing shot:", error);
@@ -5211,45 +5282,10 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
   
-  // Stripe webhook for payment confirmation
-  app.post("/api/webhooks/stripe", async (req, res) => {
-    const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-    
-    if (!stripeSecretKey) {
-      return res.status(200).json({ received: true, note: 'Stripe not configured' });
-    }
-    
-    try {
-      const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(stripeSecretKey);
-      
-      const sig = req.headers['stripe-signature'] as string;
-      let event: any;
-      
-      if (webhookSecret && sig) {
-        event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-      } else {
-        event = req.body;
-      }
-      
-      if (event.type === 'checkout.session.completed') {
-        const session = event.data.object;
-        const shotGiftId = parseInt(session.metadata?.shotGiftId);
-        
-        if (shotGiftId) {
-          await storage.updateShotGift(shotGiftId, {
-            status: 'paid',
-            stripePaymentIntentId: session.payment_intent
-          });
-        }
-      }
-      
-      res.json({ received: true });
-    } catch (error) {
-      console.error('Webhook error:', error);
-      res.status(400).json({ error: 'Webhook error' });
-    }
+  // Shot gift payment confirmation via Stripe webhook (handled by main webhook in index.ts)
+  // This endpoint is kept for backwards compatibility but defers to the centralized handler
+  app.post("/api/webhooks/stripe", async (_req, res) => {
+    res.status(200).json({ received: true, note: 'Use /api/stripe/webhook for verified webhooks' });
   });
 
   // Get user's sent shots (supports auth or explicit userId)
@@ -5330,6 +5366,10 @@ Respond ONLY with valid JSON in this exact format:
       
       if (shot.status === 'redeemed') {
         return res.status(400).json({ error: "Shot already redeemed" });
+      }
+      
+      if (shot.status === 'pending_payment') {
+        return res.status(400).json({ error: "Payment has not been confirmed yet" });
       }
       
       if (shot.status === 'expired') {
@@ -5430,14 +5470,9 @@ Respond ONLY with valid JSON in this exact format:
         if (c > maxCount) maxCount = c;
       }
       const hours = [];
-      for (let h = 12; h <= 23; h++) {
+      for (let h = 0; h <= 23; h++) {
         const count = hourCounts[h] || 0;
         const labels = h === 0 ? '12am' : h === 12 ? '12pm' : h > 12 ? `${h-12}pm` : `${h}am`;
-        hours.push({ hour: labels, count, pct: Math.round((count / maxCount) * 100) });
-      }
-      for (let h = 0; h <= 2; h++) {
-        const count = hourCounts[h] || 0;
-        const labels = h === 0 ? '12am' : `${h}am`;
         hours.push({ hour: labels, count, pct: Math.round((count / maxCount) * 100) });
       }
       res.json(hours);
@@ -5486,8 +5521,28 @@ Respond ONLY with valid JSON in this exact format:
     }
   });
 
+  // Cleanup abandoned pending_payment gifts (older than 1 hour without payment)
+  app.post("/api/shots/cleanup-abandoned", async (_req, res) => {
+    try {
+      const result = await db.execute(sql`
+        DELETE FROM shot_gifts
+        WHERE status = 'pending_payment'
+          AND created_at < NOW() - INTERVAL '1 hour'
+        RETURNING id
+      `);
+      // Also cleanup old rate limit entries
+      await db.execute(sql`
+        DELETE FROM rate_limits WHERE created_at < NOW() - INTERVAL '10 minutes'
+      `);
+      res.json({ cleaned: result.rows.length });
+    } catch (error) {
+      console.error("Cleanup error:", error);
+      res.status(500).json({ error: "Failed to cleanup" });
+    }
+  });
+
   // Auto-expire pending shots and return stats
-  app.post("/api/shots/expire-check", async (req, res) => {
+  app.post("/api/shots/expire-check", async (_req, res) => {
     try {
       const result = await db.execute(sql`
         UPDATE shot_gifts
@@ -5577,6 +5632,37 @@ Respond ONLY with valid JSON in this exact format:
   // ============================================
   // VENUE PORTAL ROUTES
   // ============================================
+
+  // Get venue for authenticated owner (links venue to user account)
+  app.get("/api/venue/my-venue", async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const result = await db.execute(sql`
+        SELECT * FROM venues WHERE owner_user_id = ${dbUser.id} AND is_active = true LIMIT 1
+      `);
+      if (result.rows.length === 0) {
+        // Also check venue_users table for staff/manager association
+        const venueUserResult = await db.execute(sql`
+          SELECT v.* FROM venues v
+          INNER JOIN venue_users vu ON vu.venue_id = v.id
+          WHERE vu.email = (SELECT email FROM users WHERE id = ${dbUser.id})
+            AND v.is_active = true
+          LIMIT 1
+        `);
+        if (venueUserResult.rows.length === 0) {
+          return res.status(404).json({ error: "No venue associated with your account" });
+        }
+        return res.json(venueUserResult.rows[0]);
+      }
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error fetching user venue:", error);
+      res.status(500).json({ error: "Failed to fetch venue" });
+    }
+  });
 
   // Venue login
   app.post("/api/venue/login", async (req, res) => {

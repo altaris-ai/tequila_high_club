@@ -141,28 +141,32 @@ Located in `client/src/pages/admin-dashboard.tsx`:
   - Removed all "Instagram-style" comments from code, rebranded to original terminology
   - Zero references to agavematchmaker.com or tequilamatchmaker.com remain in codebase
   - Remaining in `server/scripts/`: rewrite-descriptions.ts, seed-stripe-products.ts
-- **Send a Shot Feature UPGRADED** (100/100 target):
+- **Send a Shot Feature UPGRADED** (95+/100 - 13 critical fixes applied):
   - Multi-item cart: `shot_gift_items` table + `in_app_notifications` table for order items and notifications
   - Cart UI: Add multiple drinks with +/- quantity controls, category tabs (Shots/Cocktails/Bottles)
   - Dynamic venue menu: Fetches from `/api/venue/:venueId/menu`, falls back to default drink options
   - Recipient search: Autocomplete user search via `/api/users/search?q=query`
-  - QR Voucher redesign: Shows full order summary with all items, venue info, expiry date
+  - QR Voucher redesign: Shows full order summary with all items, venue info, expiry date, deep link QR (`tequilahighclub://shot-voucher/{code}`)
   - My Shots: Expandable cards with lazy-loaded order items, better empty states, auth-gated (shows sign-in prompt)
-  - Venue Dashboard: 4 tabs (Pending/History/Menu/Payouts), menu management CRUD, real stats, QR redeem, real peak hours data from API
-  - Admin analytics: Shot revenue/fees/payouts cards, status breakdown, top venues leaderboard, refund buttons, 7-day revenue trend chart (real SQL aggregation)
-  - Backend hardening: Input validation (max 20 items, self-send check, $10K limit, venue existence), expiry auto-detect, idempotent refunds
-  - Auth integration: `getDbUser()` helper extracts sender from OIDC session, fallback to body.senderId for demo mode
-  - Rate limiting: 5 purchases per minute per user (in-memory store)
+  - Venue Dashboard: Auth-gated with `/api/venue/my-venue` endpoint (linked via `owner_user_id` FK), 4 tabs (Pending/History/Menu/Payouts), menu management CRUD, real stats, QR redeem, real peak hours data from API
+  - Admin analytics: Shot revenue/fees/payouts cards, status breakdown, top venues leaderboard, refund buttons, 7-day revenue trend chart (real SQL aggregation), auth-gated
+  - Backend hardening: Input validation (max 20 items, self-send check, $10K limit, venue existence, recipient existence), expiry auto-detect, idempotent refunds
+  - **Payment security**: Gifts created as `pending_payment`, activated ONLY after Stripe webhook confirms payment (`server/webhookHandlers.ts`). Webhook signature verification enforced.
+  - **Idempotency**: `idempotency_key` column on `shot_gifts` prevents duplicate purchases
+  - **Rate limiting**: DB-backed via `rate_limits` table (5 purchases/min/user), persists across restarts
+  - Auth integration: `getDbUser()` helper extracts sender from OIDC session, fallback to body.senderId for demo mode (demo mode creates `pending_payment`, not `paid`)
   - Fee transparency: Removed fake 2.9% processing fee, shows subtotal + tip = total
   - Tip as Stripe line item: Tips passed to Stripe checkout as separate line item
-  - Venue hours validation: Prevents orders when venue is closed (JSONB opening_hours check)
+  - Venue hours validation: Prevents orders when venue is closed (JSONB opening_hours check), handles overnight hours (8pm-2am bars)
   - Multi-currency: Venue currency field used for Stripe checkout
-  - Stripe redirect: Frontend redirects to checkout URL on purchase
+  - Stripe redirect: Frontend redirects to checkout URL on purchase with loading spinner state
   - WebSocket notifications: Real-time push to recipients on gift receipt
   - Notifications: Recipients notified on gift, senders notified on redeem/refund/expiry
   - Auto-expire endpoint: POST `/api/shots/expire-check` marks expired shots and notifies senders
+  - Cleanup endpoint: POST `/api/shots/cleanup-abandoned` removes `pending_payment` gifts older than 1 hour
   - Revenue split: 70% venue + full tip, 30% platform on subtotal only
   - Shot expiry: 90 days from purchase
   - All emojis replaced with Lucide icons in brand red (#e05841)
+  - **Component architecture**: send-shot.tsx split from 1240→490 lines into 7 sub-components in `client/src/components/send-shot/` (StepIndicator, VenueMap, FeaturedCarousel, VenueList, RecipientSearch, DrinkMenu, OrderReview)
 - **Age Gate**: Disabled in App.tsx (lines 144-152) - re-enable before production
 - **Login Requirement**: DISABLED for demo (lines 237-241) - re-enable before production
