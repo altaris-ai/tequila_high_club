@@ -148,7 +148,7 @@ export default function ShotVoucher() {
       await navigator.share({
         title: 'Tequila High Club - Gift Voucher',
         text: `You've been gifted drinks at ${shot.venue?.name || 'a partner venue'}! Redeem with code: ${shot.redemptionCode}`,
-        url: `tequilahighclub://shot-voucher/${code}`,
+        url: `${window.location.origin}/shot-voucher/${code}`,
       });
     } catch {
       handleCopyLink();
@@ -413,7 +413,7 @@ export default function ShotVoucher() {
                     <div className="flex justify-center mb-4">
                       <div className="bg-white p-2 rounded-lg shadow-sm">
                         <QRCode
-                          value={`tequilahighclub://shot-voucher/${shot.redemptionCode}`}
+                          value={`${window.location.origin}/shot-voucher/${shot.redemptionCode}`}
                           size={180}
                           style={{ height: "auto", maxWidth: "100%", width: "100%" }}
                           fgColor="#1a1a1a"

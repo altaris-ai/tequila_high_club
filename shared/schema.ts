@@ -1462,6 +1462,50 @@ export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
 export type VenueAnalytics = typeof venueAnalytics.$inferSelect;
 export type InsertVenueAnalytics = z.infer<typeof insertVenueAnalyticsSchema>;
 
+// Payment Audit Log
+export const paymentAuditLog = pgTable("payment_audit_log", {
+  id: serial("id").primaryKey(),
+  eventType: varchar("event_type", { length: 100 }).notNull(),
+  shotGiftId: integer("shot_gift_id").references(() => shotGifts.id),
+  userId: integer("user_id").references(() => users.id),
+  stripeEventId: varchar("stripe_event_id", { length: 255 }),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
+  status: varchar("status", { length: 50 }),
+  errorMessage: text("error_message"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPaymentAuditLogSchema = createInsertSchema(paymentAuditLog).omit({ id: true, createdAt: true });
+export type InsertPaymentAuditLog = z.infer<typeof insertPaymentAuditLogSchema>;
+export type PaymentAuditLog = typeof paymentAuditLog.$inferSelect;
+
+// Refund Requests
+export const refundRequests = pgTable("refund_requests", {
+  id: serial("id").primaryKey(),
+  shotGiftId: integer("shot_gift_id").notNull().references(() => shotGifts.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  reason: text("reason").notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  adminNotes: text("admin_notes"),
+  stripeRefundId: varchar("stripe_refund_id", { length: 255 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertRefundRequestSchema = createInsertSchema(refundRequests).omit({ id: true, createdAt: true, resolvedAt: true });
+export type InsertRefundRequest = z.infer<typeof insertRefundRequestSchema>;
+export type RefundRequest = typeof refundRequests.$inferSelect;
+
+export const emailLog = pgTable("email_log", {
+  id: serial("id").primaryKey(),
+  recipientEmail: varchar("recipient_email", { length: 255 }).notNull(),
+  subject: varchar("subject", { length: 500 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("queued"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas for new admin/venue tables
 export const insertVenueUserSchema = createInsertSchema(venueUsers).pick({
   venueId: true,

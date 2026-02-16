@@ -6,7 +6,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
@@ -5254,6 +5254,15 @@ Respond ONLY with valid JSON in this exact format:
         
         await storage.updateShotGift(shotGift.id, { stripePaymentIntentId: session.id });
         
+        await db.insert(paymentAuditLog).values({
+          eventType: 'purchase_initiated',
+          shotGiftId: shotGift.id,
+          userId: senderId,
+          amount: totalAmount.toString(),
+          status: 'pending_payment',
+          metadata: { venueId, recipientId, itemCount: items.length, sessionId: session.id },
+        });
+        
         res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
         // NO STRIPE KEY: Demo/dev mode - create as 'pending_payment', NOT 'paid'
@@ -5709,10 +5718,203 @@ Respond ONLY with valid JSON in this exact format:
         data: { shotGiftId: id },
       });
       
+      await db.insert(paymentAuditLog).values({
+        eventType: 'admin_refund',
+        shotGiftId: id,
+        userId: shot.senderId,
+        amount: shot.amount,
+        status: 'refunded',
+        metadata: { adminAction: true },
+      });
+      
       res.json(refunded);
     } catch (error) {
       console.error("Error refunding shot:", error);
       res.status(500).json({ error: "Failed to refund" });
+    }
+  });
+
+  // Admin payment audit log
+  app.get("/api/admin/payment-audit-log", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = Math.min(parseInt(req.query.limit as string) || 100, 100);
+      const offset = (page - 1) * limit;
+      
+      const entries = await db.select().from(paymentAuditLog)
+        .orderBy(desc(paymentAuditLog.createdAt))
+        .limit(limit)
+        .offset(offset);
+      
+      const countResult = await db.execute(sql`SELECT COUNT(*) as total FROM payment_audit_log`);
+      const total = parseInt(countResult.rows[0]?.total as string) || 0;
+      
+      res.json({ entries, total, page, limit });
+    } catch (error) {
+      console.error("Error fetching payment audit log:", error);
+      res.status(500).json({ error: "Failed to fetch audit log" });
+    }
+  });
+
+  // User-facing refund request
+  app.post("/api/shots/:id/request-refund", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { reason } = req.body;
+      
+      const dbUser = await getDbUser(req);
+      if (!dbUser) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      if (!reason || reason.trim().length === 0) {
+        return res.status(400).json({ error: "Reason is required" });
+      }
+      
+      const shot = await storage.getShotGift(id);
+      if (!shot) return res.status(404).json({ error: "Shot gift not found" });
+      if (shot.senderId !== dbUser.id) return res.status(403).json({ error: "Only the sender can request a refund" });
+      if (shot.status !== 'paid') return res.status(400).json({ error: "Only paid, unredeemed gifts can be refunded" });
+      
+      const existingRequest = await db.select().from(refundRequests)
+        .where(and(eq(refundRequests.shotGiftId, id), eq(refundRequests.status, 'pending')))
+        .limit(1);
+      if (existingRequest.length > 0) {
+        return res.status(400).json({ error: "A refund request is already pending for this gift" });
+      }
+      
+      const [request] = await db.insert(refundRequests).values({
+        shotGiftId: id,
+        userId: dbUser.id,
+        reason: reason.trim(),
+        status: 'pending',
+      }).returning();
+      
+      await db.insert(paymentAuditLog).values({
+        eventType: 'refund_requested',
+        shotGiftId: id,
+        userId: dbUser.id,
+        amount: shot.amount,
+        status: 'pending',
+        metadata: { refundRequestId: request.id, reason: reason.trim() },
+      });
+      
+      res.json(request);
+    } catch (error) {
+      console.error("Error creating refund request:", error);
+      res.status(500).json({ error: "Failed to create refund request" });
+    }
+  });
+
+  // Admin: list refund requests
+  app.get("/api/admin/refund-requests", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const statusFilter = (req.query.status as string) || 'pending';
+      const requests = await db.select().from(refundRequests)
+        .where(eq(refundRequests.status, statusFilter))
+        .orderBy(desc(refundRequests.createdAt));
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching refund requests:", error);
+      res.status(500).json({ error: "Failed to fetch refund requests" });
+    }
+  });
+
+  // Admin: approve refund request
+  app.post("/api/admin/refund-requests/:id/approve", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [request] = await db.select().from(refundRequests).where(eq(refundRequests.id, id)).limit(1);
+      if (!request) return res.status(404).json({ error: "Refund request not found" });
+      if (request.status !== 'pending') return res.status(400).json({ error: "Request is not pending" });
+      
+      const shot = await storage.getShotGift(request.shotGiftId);
+      if (!shot) return res.status(404).json({ error: "Shot gift not found" });
+      
+      let stripeRefundId: string | null = null;
+      
+      if (shot.stripePaymentIntentId && process.env.STRIPE_SECRET_KEY) {
+        try {
+          const Stripe = (await import('stripe')).default;
+          const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+          const refund = await stripe.refunds.create({
+            payment_intent: shot.stripePaymentIntentId,
+          });
+          stripeRefundId = refund.id;
+        } catch (stripeError: any) {
+          console.error("Stripe refund error:", stripeError);
+          return res.status(500).json({ error: "Stripe refund failed: " + (stripeError.message || "Unknown error") });
+        }
+      }
+      
+      await storage.refundShotGift(request.shotGiftId);
+      
+      await db.execute(sql`
+        UPDATE refund_requests
+        SET status = 'approved', stripe_refund_id = ${stripeRefundId}, resolved_at = NOW()
+        WHERE id = ${id}
+      `);
+      
+      await storage.createNotification({
+        userId: request.userId,
+        type: 'refund',
+        title: 'Refund Approved',
+        body: `Your refund request for $${shot.amount} has been approved.`,
+        data: { shotGiftId: request.shotGiftId, refundRequestId: id },
+      });
+      
+      await db.insert(paymentAuditLog).values({
+        eventType: 'refund_approved',
+        shotGiftId: request.shotGiftId,
+        userId: request.userId,
+        amount: shot.amount,
+        status: 'refunded',
+        metadata: { refundRequestId: id, stripeRefundId },
+      });
+      
+      res.json({ success: true, stripeRefundId });
+    } catch (error) {
+      console.error("Error approving refund:", error);
+      res.status(500).json({ error: "Failed to approve refund" });
+    }
+  });
+
+  // Admin: deny refund request
+  app.post("/api/admin/refund-requests/:id/deny", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { adminNotes } = req.body;
+      
+      const [request] = await db.select().from(refundRequests).where(eq(refundRequests.id, id)).limit(1);
+      if (!request) return res.status(404).json({ error: "Refund request not found" });
+      if (request.status !== 'pending') return res.status(400).json({ error: "Request is not pending" });
+      
+      await db.execute(sql`
+        UPDATE refund_requests
+        SET status = 'denied', admin_notes = ${adminNotes || null}, resolved_at = NOW()
+        WHERE id = ${id}
+      `);
+      
+      await storage.createNotification({
+        userId: request.userId,
+        type: 'refund',
+        title: 'Refund Request Denied',
+        body: adminNotes ? `Your refund request was denied: ${adminNotes}` : 'Your refund request was denied.',
+        data: { shotGiftId: request.shotGiftId, refundRequestId: id },
+      });
+      
+      await db.insert(paymentAuditLog).values({
+        eventType: 'refund_denied',
+        shotGiftId: request.shotGiftId,
+        userId: request.userId,
+        status: 'denied',
+        metadata: { refundRequestId: id, adminNotes },
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error denying refund:", error);
+      res.status(500).json({ error: "Failed to deny refund" });
     }
   });
 

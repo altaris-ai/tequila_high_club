@@ -1,0 +1,9 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [{
+      "appID": "TEAMID.com.tequilahighclub.app",
+      "paths": ["/shot-voucher/*", "/checkout/*", "/user/*"]
+    }]
+  }
+}
