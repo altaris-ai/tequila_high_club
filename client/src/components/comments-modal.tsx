@@ -129,11 +129,14 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className={`flex gap-3 ${isReply ? "ml-10 mt-3" : ""}`}
+      role="article"
+      aria-label={`Comment by ${comment.username}`}
     >
       <img
         src={comment.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.username}`}
-        alt={comment.username}
+        alt={`${comment.username}'s avatar`}
         className={`rounded-full object-cover ${isReply ? "w-7 h-7" : "w-9 h-9"}`}
+        loading="lazy"
       />
       <div className="flex-1">
         <div className="flex items-start justify-between gap-2">
@@ -141,7 +144,9 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
             <span className="font-semibold text-sm text-gray-900 dark:text-white">
               @{comment.username}
             </span>
-            <span className="text-xs text-gray-400 ml-2">{formatTime(comment.createdAt)}</span>
+            <span className="text-xs text-gray-400 ml-2" aria-label={`posted ${formatTime(comment.createdAt)}`}>
+              {formatTime(comment.createdAt)}
+            </span>
             <p className="text-sm text-gray-700 dark:text-gray-300 mt-0.5">
               {comment.content}
             </p>
@@ -151,6 +156,7 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
                   setReplyingTo({ id: comment.id, username: comment.username });
                 }}
                 className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                aria-label={`Reply to ${comment.username}`}
               >
                 Reply
               </button>
@@ -158,8 +164,10 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
                 <button
                   onClick={() => toggleReplies(comment.id)}
                   className="text-xs text-[#e05841] flex items-center gap-1"
+                  aria-expanded={expandedReplies.has(comment.id)}
+                  aria-label={`${expandedReplies.has(comment.id) ? 'Hide' : 'View'} ${comment.replyCount} ${comment.replyCount === 1 ? 'reply' : 'replies'}`}
                 >
-                  <CornerDownRight className="w-3 h-3" />
+                  <CornerDownRight className="w-3 h-3" aria-hidden="true" />
                   {expandedReplies.has(comment.id) ? "Hide" : "View"} {comment.replyCount} {comment.replyCount === 1 ? "reply" : "replies"}
                 </button>
               )}
@@ -168,9 +176,12 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
           <button 
             onClick={() => toggleLike(comment.id)}
             className="p-1"
+            aria-label={likedComments.has(comment.id) ? 'Unlike comment' : 'Like comment'}
+            aria-pressed={likedComments.has(comment.id)}
           >
             <Heart 
-              className={`w-4 h-4 ${likedComments.has(comment.id) ? "fill-[#e05841] text-[#e05841]" : "text-gray-400"}`} 
+              className={`w-4 h-4 ${likedComments.has(comment.id) ? "fill-[#e05841] text-[#e05841]" : "text-gray-400"}`}
+              aria-hidden="true"
             />
           </button>
         </div>
@@ -193,24 +204,24 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="bottom" className="h-[60vh] rounded-t-3xl p-0">
+      <SheetContent side="bottom" className="h-[60vh] rounded-t-3xl p-0" aria-label="Comments">
         <div className="flex flex-col h-full">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="text-lg font-semibold">Comments</h2>
-            <button onClick={onClose} className="p-1">
-              <X className="w-5 h-5" />
+            <h2 className="text-lg font-semibold" id="comments-title">Comments</h2>
+            <button onClick={onClose} className="p-1" aria-label="Close comments">
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" role="list" aria-label="Comment list" aria-busy={isLoading}>
             {isLoading ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+              <div className="flex justify-center py-8" role="status" aria-label="Loading comments">
+                <Loader2 className="w-6 h-6 animate-spin text-gray-400" aria-hidden="true" />
               </div>
             ) : comments && comments.length > 0 ? (
               comments.filter(c => !c.parentId).map((comment) => renderComment(comment))
             ) : (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-gray-500" role="status">
                 <p>No comments yet</p>
                 <p className="text-sm">Be the first to comment!</p>
               </div>
@@ -220,6 +231,7 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
           <form 
             onSubmit={handleSubmit}
             className="flex items-center gap-2 px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+            aria-label={replyingTo ? `Reply to ${replyingTo.username}` : 'Add a comment'}
           >
             {replyingTo && (
               <div className="absolute -top-8 left-4 flex items-center gap-2 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-full">
@@ -251,11 +263,12 @@ export function CommentsModal({ postId, isOpen, onClose }: CommentsModalProps) {
               type="submit"
               disabled={!newComment.trim() || addCommentMutation.isPending}
               className="text-[#e05841] font-semibold disabled:opacity-50"
+              aria-label={addCommentMutation.isPending ? 'Posting comment...' : 'Post comment'}
             >
               {addCommentMutation.isPending ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Send className="w-5 h-5" />
+                <Send className="w-5 h-5" aria-hidden="true" />
               )}
             </button>
           </form>

@@ -6,7 +6,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql, inArray, count } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
@@ -971,6 +971,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching liked posts:", error);
       res.status(500).json({ message: "Failed to fetch liked posts" });
+    }
+  });
+
+  // ===== Post Reactions (emoji reactions beyond likes) =====
+  app.post("/api/community/posts/:postId/react", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const postId = parseInt(req.params.postId);
+      const { emoji } = req.body;
+      const validEmojis = ['🔥', '🥃', '💯', '🌵', '👏', '😂'];
+      if (!emoji || !validEmojis.includes(emoji)) {
+        return res.status(400).json({ error: "Invalid reaction emoji" });
+      }
+      const existing = await db.select().from(postReactions).where(
+        and(eq(postReactions.postId, postId), eq(postReactions.userId, dbUser.id), eq(postReactions.emoji, emoji))
+      );
+      if (existing.length > 0) {
+        await db.delete(postReactions).where(
+          and(eq(postReactions.postId, postId), eq(postReactions.userId, dbUser.id), eq(postReactions.emoji, emoji))
+        );
+        res.json({ reacted: false, emoji });
+      } else {
+        await db.insert(postReactions).values({ postId, userId: dbUser.id, emoji });
+        res.json({ reacted: true, emoji });
+      }
+    } catch (error) {
+      console.error("Error toggling reaction:", error);
+      res.status(500).json({ error: "Failed to toggle reaction" });
+    }
+  });
+
+  app.get("/api/community/posts/:postId/reactions", async (req, res) => {
+    try {
+      const postId = parseInt(req.params.postId);
+      const reactions = await db.select({
+        emoji: postReactions.emoji,
+        count: sql<number>`count(*)::int`,
+      }).from(postReactions).where(eq(postReactions.postId, postId)).groupBy(postReactions.emoji);
+      res.json(reactions);
+    } catch (error) {
+      console.error("Error fetching reactions:", error);
+      res.status(500).json({ error: "Failed to fetch reactions" });
+    }
+  });
+
+  app.get("/api/community/user-reactions", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const userReactions = await db.select({
+        postId: postReactions.postId,
+        emoji: postReactions.emoji,
+      }).from(postReactions).where(eq(postReactions.userId, dbUser.id));
+      res.json(userReactions);
+    } catch (error) {
+      console.error("Error fetching user reactions:", error);
+      res.status(500).json({ error: "Failed to fetch user reactions" });
     }
   });
 
@@ -3469,12 +3527,24 @@ Respond ONLY with valid JSON in this exact format:
         displayName: users.displayName,
         profileImageUrl: users.avatar,
         level: users.level,
+        postCount: sql<number>`(SELECT count(*) FROM community_posts WHERE user_id = ${users.id})::int`,
+        followerCount: sql<number>`(SELECT count(*) FROM user_follows WHERE following_id = ${users.id})::int`,
       }).from(users)
         .where(sql`${users.id} != ${currentUserId} AND ${users.username} IS NOT NULL`)
         .orderBy(sql`RANDOM()`)
         .limit(limit);
       
-      res.json(suggestedUsers);
+      const withReasons = suggestedUsers.map(user => {
+        let reason = 'New to the community';
+        if ((user.followerCount || 0) > 50) reason = `${user.followerCount} followers`;
+        else if ((user.postCount || 0) > 10) reason = `${user.postCount} posts shared`;
+        else if ((user.level || 1) >= 5) reason = `Level ${user.level} enthusiast`;
+        else if ((user.followerCount || 0) > 10) reason = 'Popular creator';
+        else if ((user.postCount || 0) > 3) reason = 'Active member';
+        return { ...user, reason };
+      });
+      
+      res.json(withReasons);
     } catch (error: any) {
       console.error("Suggested users error:", error);
       res.status(500).json({ error: "Failed to fetch suggested users" });

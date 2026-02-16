@@ -322,6 +322,19 @@ export const postComments = pgTable("post_comments", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Post reactions (emoji reactions beyond simple likes)
+export const postReactions = pgTable("post_reactions", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").references(() => communityPosts.id, { onDelete: 'cascade' }).notNull(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userPostEmojiUnique: unique().on(table.userId, table.postId, table.emoji),
+}));
+
+export type PostReaction = typeof postReactions.$inferSelect;
+
 // Saved/bookmarked posts
 export const savedPosts = pgTable("saved_posts", {
   id: serial("id").primaryKey(),

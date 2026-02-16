@@ -48,7 +48,14 @@ export const queryClient = new QueryClient({
       refetchInterval: false,
       refetchOnWindowFocus: false,
       staleTime: Infinity,
-      retry: false,
+      gcTime: 1000 * 60 * 30,
+      retry: (failureCount, error) => {
+        if (error instanceof Error && error.message.startsWith('401')) return false;
+        if (error instanceof Error && error.message.startsWith('403')) return false;
+        if (error instanceof Error && error.message.startsWith('404')) return false;
+        return failureCount < 2;
+      },
+      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
     },
     mutations: {
       retry: false,
