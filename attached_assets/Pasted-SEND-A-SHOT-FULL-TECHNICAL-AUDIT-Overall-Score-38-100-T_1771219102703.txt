@@ -1,0 +1,77 @@
+SEND A SHOT - FULL TECHNICAL AUDIT
+Overall Score: 38/100 - This feature has strong foundations but massive gaps that would get destroyed in production.
+
+1. FRONTEND DESIGN & DEVELOPMENT: 52/100
+What's good:
+Venue discovery flow is solid: carousel, country/city filters, map integration with Leaflet
+Drink category tabs (Shots/Cocktails/Bottles) work well
+Bottom sheet panel for selecting drinks is clean
+Featured venue logic with 5 global partners is smart
+What's broken:
+Single drink selection only - You can only pick ONE drink. No cart, no quantities. A user wanting 4 shots + 2 cocktails + a bottle can't do it. This is a dealbreaker for a commerce feature.
+QR voucher page is basic - Plain white card with a generic QR code, no venue branding, no drink name shown (just guesses tier from price), no visual flair. Looks like a parking receipt, not a premium gifting experience.
+Drink menu is hardcoded - 10 static options instead of pulling from the venue's actual menu (the venueMenuItems table exists in the schema but isn't used).
+Emojis still in the drink list - Brand guidelines say Lucide icons only, no emojis.
+No recipient search - Just a text input for "@username" with zero autocomplete or user lookup.
+No payment UI - The send button calls a basic mutation, no Stripe checkout integration on the frontend.
+
+2. BACKEND DEVELOPMENT: 45/100
+What's good:
+Schema is well designed: shotGifts table has proper fields (fees, payout splits, redemption codes, expiry, Stripe payment intent)
+venueMenuItems, venueAnalytics, venuePayoutItems tables exist
+70/30 revenue split calculation is correct
+Stripe checkout session creation works
+Redemption code generation is solid (THC-prefix + timestamp + random)
+Demo mode fallback when Stripe isn't configured
+Confirm endpoint prevents double-redemption and expired shots
+What's broken:
+No multi-item purchases - Backend only handles a single item per gift. No cart/order concept.
+No webhook handling for payment confirmation - The Stripe webhook partially exists but the flow is fragile
+No Stripe Connect for venue payouts - The venue payout data is tracked but there's no actual mechanism to pay venues
+No payout withdrawal endpoint - Venues can't request withdrawals
+No receipt/notification system - No email, no push notification to recipient
+No fraud protection - No velocity checks, no suspicious activity detection
+API auth is missing - Shot endpoints don't verify the requesting user matches senderId
+Hardcoded user ID - my-shots.tsx has const userId = 1 hardcoded
+
+3. ADMIN DASHBOARD INTEGRATION: 30/100
+What's good:
+Admin dashboard has venue payouts section with mock data
+Shot expiry days config exists
+Platform fee percentage config exists
+Transaction tab exists
+What's broken:
+Admin shot data is mostly mock - The payout table shows hardcoded venue names and amounts, not real data from the database
+No real shot analytics - Can't see total shots sent, revenue generated, conversion rates, popular venues, popular drinks
+No moderation controls - Can't flag suspicious transactions, freeze accounts, or handle disputes
+No refund management - Admin can't process refunds
+No real-time monitoring - No live feed of purchases/redemptions
+
+4. VENUE ADMIN DASHBOARD: 25/100
+What's good:
+Basic page exists with venue info, quick redeem input, today's stats (4 metric cards), pending shots list, and tabs
+What's broken:
+History tab says "coming soon" - The most important tab for venues (seeing past redemptions and revenue) is empty
+No payout/withdrawal section - Venues can't see their earnings balance or request payouts
+No menu management - Venues can't add/edit/remove their drink offerings
+No revenue charts - No daily/weekly/monthly revenue trends
+No QR scanner - Venue staff has to manually type redemption codes instead of scanning QR
+Hardcoded venueId = 1 - No actual venue authentication
+No Stripe Connect onboarding - Venues can't set up their bank accounts for payouts
+No notification settings - Can't configure alerts for new shots
+
+5. THINGS YOU HAVEN'T THOUGHT OF: 20/100
+Critical missing pieces for a real commerce feature:
+No refund policy system - What happens when a shot expires unredeemed? Auto-refund?
+No tax handling - Different tax rates by jurisdiction
+No currency support - Everything is USD only, but you have venues in Bali, Tokyo, etc.
+No tipping - No way to add gratuity for the bartender. Tips are only really used in United States
+No group gifting - Can't split a bottle purchase among friends
+No receipt emails - No confirmation to sender or recipient
+No push notifications - Recipient doesn't know they received a shot
+No deeplink support - Voucher URL should open directly in the app
+No analytics attribution - Can't track which marketing channel drove the purchase
+No rate limiting - Someone could spam-purchase shots
+No venue hours - Can send a shot to a venue that's closed
+No inventory tracking - Venue could run out of a specific tequila
+No dispute resolution - What if bartender refuses to serve?
