@@ -5638,11 +5638,11 @@ Respond ONLY with valid JSON in this exact format:
       const browser = await puppeteer.default.launch({
         headless: true,
         executablePath: '/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium',
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--font-render-hinting=none']
       });
       
       const page = await browser.newPage();
-      await page.setViewport({ width: 1536, height: 864 });
+      await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 2 });
       await page.emulateMediaType('screen');
       
       const baseUrl = `http://localhost:5000`;
@@ -5655,23 +5655,27 @@ Respond ONLY with valid JSON in this exact format:
       
       await page.addStyleTag({
         content: `
-          .nav-controls, #print-modal, .download-btn { display: none !important; }
+          .nav-controls, #print-modal { display: none !important; }
           .deck-container { max-width: none !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .slide {
-            width: 16in !important;
-            height: 9in !important;
-            min-height: 9in !important;
-            max-height: 9in !important;
+            width: 1920px !important;
+            height: 1080px !important;
+            min-height: 1080px !important;
+            max-height: 1080px !important;
             overflow: hidden !important;
             box-sizing: border-box !important;
-            padding: 0.4in 0.6in !important;
+            padding: 48px 64px !important;
             display: flex !important;
             flex-direction: column !important;
             page-break-after: always !important;
             break-after: page !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
           }
           .slide:last-child {
             page-break-after: avoid !important;
+            break-after: avoid !important;
           }
           .cover-slide {
             justify-content: center !important;
@@ -5681,47 +5685,71 @@ Respond ONLY with valid JSON in this exact format:
             align-items: center !important;
           }
           .phone-mockups {
-            gap: 20px !important;
-            margin: 16px 0 !important;
+            gap: 40px !important;
+            margin: 24px 0 !important;
             flex-wrap: nowrap !important;
+            justify-content: center !important;
           }
           .phone-frame {
-            width: 160px !important;
-            height: 320px !important;
+            width: 200px !important;
+            height: 400px !important;
+            border-radius: 24px !important;
+          }
+          .phone-label {
+            font-size: 14px !important;
+            margin-top: 10px !important;
+          }
+          .flow-container {
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
           }
           .flow-steps {
-            gap: 12px !important;
+            gap: 16px !important;
+          }
+          .flow-step {
+            padding: 20px !important;
           }
           .flow-step p {
-            font-size: 11px !important;
-          }
-          .flow-step h4 {
             font-size: 13px !important;
           }
+          .flow-step h4 {
+            font-size: 15px !important;
+          }
           .slide-h2 {
-            font-size: 28px !important;
+            font-size: 32px !important;
           }
           .slide-sub {
-            font-size: 14px !important;
-            margin-bottom: 16px !important;
+            font-size: 16px !important;
+            margin-bottom: 20px !important;
           }
           .benefits-grid {
             gap: 16px !important;
           }
           .benefit-card {
-            padding: 16px !important;
+            padding: 20px !important;
           }
-          .benefit-card h3 {
+          .benefit-card h4 {
             font-size: 16px !important;
           }
           .benefit-card p, .benefit-card li {
+            font-size: 13px !important;
+          }
+          .benefit-bullets li {
             font-size: 12px !important;
           }
           .revenue-split {
-            gap: 12px !important;
+            gap: 16px !important;
           }
           .tiers-row {
-            gap: 12px !important;
+            gap: 16px !important;
+          }
+          .stat-grid {
+            gap: 16px !important;
+          }
+          .slide-number {
+            font-size: 14px !important;
           }
         `
       });
@@ -5732,11 +5760,14 @@ Respond ONLY with valid JSON in this exact format:
         });
       });
       
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
       const pdfBuffer = await page.pdf({
-        width: '16in',
-        height: '9in',
+        width: '1920px',
+        height: '1080px',
         printBackground: true,
-        margin: { top: 0, right: 0, bottom: 0, left: 0 }
+        margin: { top: '0', right: '0', bottom: '0', left: '0' },
+        preferCSSPageSize: true
       });
       
       await browser.close();
@@ -5745,6 +5776,7 @@ Respond ONLY with valid JSON in this exact format:
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Length', buffer.length);
       res.setHeader('Content-Disposition', 'attachment; filename="Tequila-High-Club-Venue-Partnership-Deck.pdf"');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.end(buffer);
     } catch (error) {
       console.error("Error generating venue deck PDF:", error);
