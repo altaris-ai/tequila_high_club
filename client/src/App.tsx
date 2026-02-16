@@ -70,6 +70,8 @@ import Events from "@/pages/events";
 import EventDetail from "@/pages/event-detail";
 import AffiliateDashboard from "@/pages/affiliate-dashboard";
 import CommunityGuidelines from "@/pages/community-guidelines";
+import CheckoutSuccess from "@/pages/checkout-success";
+import CheckoutCancelled from "@/pages/checkout-cancelled";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -123,6 +125,8 @@ function Router() {
       <Route path="/events/:id" component={EventDetail} />
       <Route path="/affiliate" component={AffiliateDashboard} />
       <Route path="/community-guidelines" component={CommunityGuidelines} />
+      <Route path="/checkout/success" component={CheckoutSuccess} />
+      <Route path="/checkout/cancelled" component={CheckoutCancelled} />
       <Route component={NotFound} />
     </Switch>
   );

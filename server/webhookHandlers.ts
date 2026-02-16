@@ -1,7 +1,7 @@
 // Stripe Webhook Handlers for Tequila High Club
 import { getStripeSync } from './stripeClient';
 import { db } from './db';
-import { users } from '@shared/schema';
+import { users, stripeWebhookEvents } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
 
 export class WebhookHandlers {
@@ -27,23 +27,39 @@ export class WebhookHandlers {
   }
 
   private static async handleCustomEvent(event: any): Promise<void> {
-    switch (event.type) {
-      case 'customer.subscription.created':
-      case 'customer.subscription.updated':
-        await WebhookHandlers.handleSubscriptionUpdate(event.data.object);
-        break;
-      case 'customer.subscription.deleted':
-        await WebhookHandlers.handleSubscriptionCanceled(event.data.object);
-        break;
-      case 'checkout.session.completed':
-        await WebhookHandlers.handleCheckoutCompleted(event.data.object);
-        break;
-      case 'invoice.paid':
-        await WebhookHandlers.handleInvoicePaid(event.data.object);
-        break;
-      case 'invoice.payment_failed':
-        await WebhookHandlers.handlePaymentFailed(event.data.object);
-        break;
+    try {
+      const existing = await db.select().from(stripeWebhookEvents).where(eq(stripeWebhookEvents.eventId, event.id)).limit(1);
+      if (existing.length > 0) {
+        console.log(`Duplicate webhook event skipped: ${event.id}`);
+        return;
+      }
+
+      switch (event.type) {
+        case 'customer.subscription.created':
+        case 'customer.subscription.updated':
+          await WebhookHandlers.handleSubscriptionUpdate(event.data.object);
+          break;
+        case 'customer.subscription.deleted':
+          await WebhookHandlers.handleSubscriptionCanceled(event.data.object);
+          break;
+        case 'checkout.session.completed':
+          await WebhookHandlers.handleCheckoutCompleted(event.data.object);
+          break;
+        case 'invoice.paid':
+          await WebhookHandlers.handleInvoicePaid(event.data.object);
+          break;
+        case 'invoice.payment_failed':
+          await WebhookHandlers.handlePaymentFailed(event.data.object);
+          break;
+      }
+
+      await db.insert(stripeWebhookEvents).values({
+        eventId: event.id,
+        eventType: event.type,
+      });
+    } catch (error) {
+      console.error('Webhook idempotency/processing error:', error);
+      throw error;
     }
   }
 

@@ -5096,7 +5096,7 @@ Respond ONLY with valid JSON in this exact format:
       const sanitizedOccasion = occasion && validOccasions.includes(occasion) ? occasion : null;
       const sanitizedTip = tipAmount && !isNaN(parseFloat(tipAmount)) && parseFloat(tipAmount) >= 0 ? parseFloat(tipAmount) : 0;
       
-      const totalAmount = parseFloat((subtotal + sanitizedTip).toFixed(2));
+      let totalAmount = parseFloat((subtotal + sanitizedTip).toFixed(2));
       
       if (totalAmount > 10000) {
         return res.status(400).json({ error: "Order total cannot exceed $10,000" });
@@ -5105,6 +5105,28 @@ Respond ONLY with valid JSON in this exact format:
       const venue = await storage.getVenue(venueId);
       if (!venue || !venue.isActive) {
         return res.status(400).json({ error: "Invalid or inactive venue" });
+      }
+      
+      // Server-side price validation: fetch venue menu items from DB
+      const venueMenuResult = await db.execute(sql`
+        SELECT * FROM venue_menu_items WHERE venue_id = ${venueId} AND is_available = true
+      `);
+      const venueMenuRows = venueMenuResult.rows;
+      
+      if (venueMenuRows.length > 0) {
+        subtotal = 0;
+        for (const item of items) {
+          const menuMatch = venueMenuRows.find((m: any) =>
+            (m.custom_name || '').toLowerCase() === (item.name || '').toLowerCase() &&
+            (m.category || '').toLowerCase() === (item.category || '').toLowerCase()
+          );
+          if (!menuMatch) {
+            return res.status(400).json({ error: "Item not available at this venue" });
+          }
+          item.unitPrice = parseFloat(menuMatch.price as string);
+          subtotal += item.unitPrice * item.quantity;
+        }
+        totalAmount = parseFloat((subtotal + sanitizedTip).toFixed(2));
       }
       
       // Check venue hours (handles overnight hours like 8pm-2am)
@@ -5219,8 +5241,8 @@ Respond ONLY with valid JSON in this exact format:
           payment_method_types: ['card'],
           line_items: lineItems,
           mode: 'payment',
-          success_url: `${req.headers.origin || 'https://localhost:5000'}/shot-voucher/${redemptionCode}?success=true`,
-          cancel_url: `${req.headers.origin || 'https://localhost:5000'}/send-shot?cancelled=true`,
+          success_url: `${req.headers.origin || 'https://localhost:5000'}/checkout/success?session_id={CHECKOUT_SESSION_ID}&code=${redemptionCode}`,
+          cancel_url: `${req.headers.origin || 'https://localhost:5000'}/checkout/cancelled?gift_id=${shotGift.id}`,
           metadata: {
             shotGiftId: shotGift.id.toString(),
             redemptionCode,
@@ -5323,6 +5345,71 @@ Respond ONLY with valid JSON in this exact format:
     } catch (error) {
       console.error("Error fetching received shots:", error);
       res.status(500).json({ error: "Failed to fetch received shots" });
+    }
+  });
+
+  // Get shot gift status (for polling after Stripe redirect)
+  app.get("/api/shots/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      const shot = await storage.getShotGift(id);
+      if (!shot) {
+        return res.status(404).json({ error: "Shot gift not found" });
+      }
+      
+      if (shot.senderId !== dbUser.id && shot.recipientId !== dbUser.id) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      res.json({
+        status: shot.status,
+        redemptionCode: shot.redemptionCode,
+        updatedAt: shot.createdAt,
+      });
+    } catch (error) {
+      console.error("Error fetching shot status:", error);
+      res.status(500).json({ error: "Failed to fetch shot status" });
+    }
+  });
+
+  app.get("/api/shots/by-code/:code/status", async (req, res) => {
+    try {
+      const code = req.params.code;
+      if (!code) return res.status(400).json({ error: "Missing code" });
+
+      const dbUser = await getDbUser(req);
+      if (!dbUser) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const result = await db.execute(sql`
+        SELECT id, status, redemption_code, created_at, sender_id, recipient_id
+        FROM shot_gifts
+        WHERE redemption_code = ${code}
+        LIMIT 1
+      `);
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Gift not found" });
+      }
+      const shot = result.rows[0] as any;
+
+      if (shot.sender_id !== dbUser.id && shot.recipient_id !== dbUser.id) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      res.json({
+        status: shot.status,
+        redemptionCode: shot.redemption_code,
+        updatedAt: shot.created_at,
+      });
+    } catch (error) {
+      console.error("Error fetching shot status by code:", error);
+      res.status(500).json({ error: "Failed to fetch status" });
     }
   });
 

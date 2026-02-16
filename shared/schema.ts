@@ -3514,5 +3514,17 @@ export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 export type ProfileAnalyticsDaily = typeof profileAnalyticsDaily.$inferSelect;
 export type InsertProfileAnalyticsDaily = z.infer<typeof insertProfileAnalyticsDailySchema>;
 
+// Stripe Webhook Events (for idempotency)
+export const stripeWebhookEvents = pgTable("stripe_webhook_events", {
+  id: serial("id").primaryKey(),
+  eventId: varchar("event_id", { length: 255 }).notNull().unique(),
+  eventType: varchar("event_type", { length: 100 }).notNull(),
+  processedAt: timestamp("processed_at").defaultNow(),
+});
+
+export const insertStripeWebhookEventSchema = createInsertSchema(stripeWebhookEvents).omit({ id: true, processedAt: true });
+export type InsertStripeWebhookEvent = z.infer<typeof insertStripeWebhookEventSchema>;
+export type StripeWebhookEvent = typeof stripeWebhookEvents.$inferSelect;
+
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";
