@@ -45,6 +45,14 @@ The application supports various features such as:
 - Event RSVP tracking.
 - User taste profiles and detailed user profiles with follower counts.
 
+## 18-Phase Audit & Build Plan
+The complete audit, build strategy, and progress tracking for all 18 phases is stored in **AUDIT_BUILD_PLAN.md** at the project root. This file contains:
+- Full audit findings for all 18 phases (original scores, what works, what's broken)
+- 94 numbered checklist items to reach 100/100 on every phase
+- Key DB tables that exist but need wiring
+- Work completion tracking table
+IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before doing any work.
+
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
 - **ORM & Migrations**: `drizzle-orm`, `drizzle-kit`
