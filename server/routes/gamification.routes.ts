@@ -221,4 +221,48 @@ export function registerGamificationRoutes(app: Express) {
       res.status(500).json({ error: "Failed to fetch gamification stats" });
     }
   });
+
+  app.post("/api/gamification/claim-reward", isAuthenticated, async (req, res) => {
+    try {
+      const { rewardName, userId } = req.body;
+      if (!rewardName || !userId) {
+        return res.status(400).json({ error: "Missing rewardName or userId" });
+      }
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      const existing = await storage.getClaimedRewards(userId);
+      if (existing.includes(rewardName)) {
+        return res.status(409).json({ error: "Already claimed" });
+      }
+      await storage.claimReward(userId, rewardName);
+      res.json({ success: true, rewardName });
+    } catch (error) {
+      console.error("Error claiming reward:", error);
+      res.status(500).json({ error: "Failed to claim reward" });
+    }
+  });
+
+  app.get("/api/user/:userId/xp-history", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const history = await storage.getXpHistory(userId);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching XP history:", error);
+      res.status(500).json({ error: "Failed to fetch XP history" });
+    }
+  });
+
+  app.get("/api/user/:userId/claimed-rewards", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const claimed = await storage.getClaimedRewards(userId);
+      res.json(claimed);
+    } catch (error) {
+      console.error("Error fetching claimed rewards:", error);
+      res.status(500).json({ error: "Failed to fetch claimed rewards" });
+    }
+  });
 }

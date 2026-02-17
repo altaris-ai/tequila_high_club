@@ -1,7 +1,7 @@
-import { useState, useRef, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useRef, useCallback, Fragment } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Gift, Users } from "lucide-react";
+import { Loader2, Gift, Users, Plus, X, Megaphone } from "lucide-react";
 import { Link } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
@@ -20,6 +20,7 @@ import FeedTabs from "@/components/feed-tabs";
 import PostOptionsModal from "@/components/post-options-modal";
 import EditPostModal from "@/components/edit-post-modal";
 import LikesModal from "@/components/likes-modal";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAppUser } from "@/hooks/use-app-user";
 import { usePostActions } from "@/hooks/use-post-actions";
 import { useFeed, useInfiniteScroll, usePullToRefresh } from "@/hooks/use-feed";
@@ -27,6 +28,26 @@ import { useImpressionTracker, useWatchTimeTracker, useVideoAutoplay, usePostImp
 import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback } from "@/lib/haptics";
 import type { CommunityPostMedia } from "@shared/schema";
+
+function SponsoredPostCard({ post }: { post: any }) {
+  if (!post?.title && !post?.content) return null;
+  return (
+    <div className="border border-amber-200 bg-amber-50 rounded-xl p-4 mb-4">
+      <div className="flex items-center gap-2 mb-2">
+        <Megaphone className="w-4 h-4 text-amber-600" />
+        <span className="text-xs text-amber-600 font-medium">Sponsored</span>
+      </div>
+      {post.title && <h4 className="font-semibold text-gray-900">{post.title}</h4>}
+      {post.content && <p className="text-sm text-gray-600 mt-1">{post.content}</p>}
+      {post.ctaText && post.ctaUrl && (
+        <a href={post.ctaUrl} target="_blank" rel="noopener noreferrer"
+          className="inline-block mt-3 px-4 py-2 bg-amber-500 text-white rounded-lg text-sm font-medium hover:bg-amber-600 transition-colors">
+          {post.ctaText}
+        </a>
+      )}
+    </div>
+  );
+}
 
 export default function Community() {
   const { user: appUser, userId } = useAppUser();
@@ -43,6 +64,8 @@ export default function Community() {
   const [editPost, setEditPost] = useState<CommunityPostWithUser | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
+  const [showNewPost, setShowNewPost] = useState(false);
+  const [newPostContent, setNewPostContent] = useState("");
 
   const feed = useFeed<CommunityPostWithUser>();
   const { trackImpression } = useImpressionTracker();
@@ -51,6 +74,18 @@ export default function Community() {
   const { setPostRef } = usePostImpressionObserver(feed.posts, trackImpression, startWatching, stopWatching);
   const loadMoreRef = useInfiniteScroll(feed.fetchNextPage, feed.hasMore, feed.isFetchingMore);
   const pullToRefresh = usePullToRefresh(feed.handleRefresh);
+
+  const createPostMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/community/posts", { content: newPostContent, type: "text" });
+    },
+    onSuccess: () => {
+      setNewPostContent("");
+      setShowNewPost(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/community/posts"] });
+      toast({ title: "Posted!", description: "Your post is now live." });
+    },
+  });
 
   const { data: likedIdsData } = useQuery<{ likedPostIds: number[] }>({
     queryKey: ["/api/community/liked-ids"],
@@ -64,6 +99,10 @@ export default function Community() {
     staleTime: 0,
   });
   const savedPosts = new Set(savedData?.savedPostIds || []);
+
+  const { data: sponsoredPosts } = useQuery<any[]>({
+    queryKey: ["/api/advertising/sponsored-posts"],
+  });
 
   const { data: suggestedUsers = [] } = useQuery<{ id: number; username: string; displayName: string | null; profileImageUrl: string | null; level: number | null; reason?: string }[]>({
     queryKey: ["/api/feed/suggested-users"],
@@ -141,24 +180,28 @@ export default function Community() {
               ) : feed.posts.length > 0 ? (
                 <>
                   {feed.posts.map((post, index) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      isLiked={likedPosts.has(post.id)}
-                      isSaved={savedPosts.has(post.id)}
-                      isMuted={isMuted}
-                      isOwnPost={post.userId === userId}
-                      onLike={actions.handleLike}
-                      onSave={actions.handleSave}
-                      onComment={setCommentsPostId}
-                      onShare={handleShare}
-                      onMuteToggle={() => setIsMuted(!isMuted)}
-                      onDoubleTap={() => {}}
-                      onMediaClick={(media, idx) => setFullscreenMedia({ media, initialIndex: idx })}
-                      onMoreOptions={setOptionsPost}
-                      postRef={(el) => setPostRef(post.id, el)}
-                      videoRef={setVideoRef}
-                    />
+                    <Fragment key={post.id}>
+                      <PostCard
+                        post={post}
+                        isLiked={likedPosts.has(post.id)}
+                        isSaved={savedPosts.has(post.id)}
+                        isMuted={isMuted}
+                        isOwnPost={post.userId === userId}
+                        onLike={actions.handleLike}
+                        onSave={actions.handleSave}
+                        onComment={setCommentsPostId}
+                        onShare={handleShare}
+                        onMuteToggle={() => setIsMuted(!isMuted)}
+                        onDoubleTap={() => {}}
+                        onMediaClick={(media, idx) => setFullscreenMedia({ media, initialIndex: idx })}
+                        onMoreOptions={setOptionsPost}
+                        postRef={(el) => setPostRef(post.id, el)}
+                        videoRef={setVideoRef}
+                      />
+                      {sponsoredPosts && index > 0 && index % 5 === 4 && sponsoredPosts[Math.floor(index / 5)] && (
+                        <SponsoredPostCard post={sponsoredPosts[Math.floor(index / 5)]} />
+                      )}
+                    </Fragment>
                   ))}
 
                   <div ref={loadMoreRef} className="py-4 flex justify-center" aria-live="polite">
@@ -280,6 +323,45 @@ export default function Community() {
             <span className="text-sm font-semibold pr-1">Send a Shot</span>
           </motion.button>
         </Link>
+
+        {userId && (
+          <>
+            <button
+              onClick={() => setShowNewPost(true)}
+              className="fixed bottom-40 right-4 w-14 h-14 bg-[#e05841] rounded-full shadow-lg flex items-center justify-center text-white z-50 hover:bg-[#c04a36] transition-colors"
+            >
+              <Plus className="w-6 h-6" />
+            </button>
+
+            {showNewPost && (
+              <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
+                <div className="bg-white w-full rounded-t-2xl p-4 pb-8 animate-in slide-in-from-bottom">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold">New Post</h3>
+                    <button onClick={() => setShowNewPost(false)} className="p-2"><X className="w-5 h-5" /></button>
+                  </div>
+                  <textarea
+                    value={newPostContent}
+                    onChange={(e) => setNewPostContent(e.target.value)}
+                    placeholder="What's on your mind about tequila?"
+                    className="w-full h-32 p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841]"
+                    maxLength={500}
+                  />
+                  <div className="flex items-center justify-between mt-3">
+                    <span className="text-xs text-gray-400">{newPostContent.length}/500</span>
+                    <button
+                      onClick={() => createPostMutation.mutate()}
+                      disabled={!newPostContent.trim() || createPostMutation.isPending}
+                      className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium disabled:opacity-50"
+                    >
+                      {createPostMutation.isPending ? "Posting..." : "Post"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </ErrorBoundary>
     </MobileLayout>
   );

@@ -279,7 +279,7 @@ function DesktopDiscover() {
                                 <div className="flex items-center gap-3">
                                   <div className="w-12 h-12 bg-gray-50 border border-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
                                     {brand.imageUrl ? (
-                                      <img src={brand.imageUrl} alt={brand.name} className="w-10 h-10 object-contain" />
+                                      <img src={brand.imageUrl} alt={brand.name} className="w-10 h-10 object-contain" loading="lazy" />
                                     ) : (
                                       <Wine className="w-6 h-6 text-amber-400" />
                                     )}
@@ -308,7 +308,7 @@ function DesktopDiscover() {
                                 <div className="col-span-5 flex items-center gap-3">
                                   <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                                     {brand.imageUrl ? (
-                                      <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
+                                      <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" loading="lazy" />
                                     ) : (
                                       <Wine className="w-5 h-5 text-amber-400" />
                                     )}
@@ -461,6 +461,7 @@ function MobileDiscover() {
   const [regionFilter, setRegionFilter] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const itemsPerPage = 25;
+  const trendingSearches = ["Blanco", "Reposado", "Añejo", "Extra Añejo", "Fortaleza", "Don Julio", "Clase Azul", "Patron"];
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
@@ -602,6 +603,20 @@ function MobileDiscover() {
           )}
         </section>
 
+        {!searchQuery && (
+          <div className="px-4 py-3">
+            <h4 className="text-sm font-semibold text-gray-500 mb-2">Trending Searches</h4>
+            <div className="flex flex-wrap gap-2">
+              {trendingSearches.map(term => (
+                <button key={term} onClick={() => { setSearchQuery(term); setDebouncedSearch(term); }}
+                  className="px-3 py-1.5 bg-gray-100 rounded-full text-sm text-gray-700 hover:bg-gray-200 transition-colors">
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {showFilter && (
           <section className="px-4 pb-4">
             <div className="bg-gray-50 rounded-xl p-4">
@@ -692,6 +707,7 @@ function MobileDiscover() {
                                 src={brand.imageUrl}
                                 alt={brand.name}
                                 className="w-14 h-14 object-contain"
+                                loading="lazy"
                               />
                             ) : (
                               <Wine className="w-8 h-8 text-muted-foreground" />

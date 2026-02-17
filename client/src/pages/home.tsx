@@ -10,6 +10,8 @@ import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
 import { useAppUser } from "@/hooks/use-app-user";
+import { useRecentlyViewed } from "@/hooks/use-recently-viewed";
+import { getTequilaImageUrl } from "@/lib/image-utils";
 import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin, TrendingUp } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
@@ -186,6 +188,7 @@ function DesktopHome() {
                         src={tequila.imageUrl} 
                         alt={tequila.name}
                         className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                        loading="lazy"
                       />
                     ) : (
                       <Wine className="w-16 h-16 text-amber-300" />
@@ -259,6 +262,7 @@ function DesktopHome() {
                           src={masterclass.imageUrl || tequilaPlaceholder} 
                           alt={masterclass.title}
                           className="w-full h-44 object-cover brightness-75"
+                          loading="lazy"
                         />
                         <div className="absolute inset-0 flex items-center justify-center">
                           <div className="bg-white/95 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
@@ -285,6 +289,7 @@ function DesktopHome() {
                           src={masterclass.imageUrl || tequilaPlaceholder} 
                           alt={masterclass.title}
                           className="w-full h-44 object-cover"
+                          loading="lazy"
                         />
                         <div className="p-4 flex-1 flex flex-col">
                           <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full font-medium w-fit">Free</span>
@@ -357,6 +362,7 @@ function DesktopHome() {
                         src={post.imageUrl} 
                         alt={`Post by ${post.username || 'user'}`}
                         className="w-full h-full object-cover"
+                        loading="lazy"
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-brand-red/20 to-orange-400/20 flex items-center justify-center">
@@ -422,7 +428,7 @@ function DesktopHome() {
                   </div>
                   <div className="w-10 h-10 md:w-14 md:h-14 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                     {tequila.imageUrl ? (
-                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-8 max-w-8 md:max-h-12 md:max-w-12 object-contain" />
+                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-8 max-w-8 md:max-h-12 md:max-w-12 object-contain" loading="lazy" />
                     ) : (
                       <Wine className="w-6 h-6 md:w-8 md:h-8 text-amber-300" />
                     )}
@@ -467,7 +473,7 @@ function DesktopHome() {
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group p-4 text-center">
                   <div className="w-20 h-20 mx-auto mb-3 flex items-center justify-center">
                     {tequila.imageUrl ? (
-                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
+                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" loading="lazy" />
                     ) : (
                       <Wine className="w-12 h-12 text-amber-300" />
                     )}
@@ -638,6 +644,7 @@ function UpcomingEventsSection() {
                 src={featuredEvent.coverImage} 
                 alt={featuredEvent.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                loading="lazy"
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-brand-red to-orange-600 flex items-center justify-center">
@@ -684,7 +691,7 @@ function UpcomingEventsSection() {
               <div className="flex-shrink-0 w-36 bg-gray-100 rounded-xl overflow-hidden">
                 <div className="aspect-square relative">
                   {event.coverImage ? (
-                    <img src={event.coverImage} alt={event.title} className="w-full h-full object-cover" />
+                    <img src={event.coverImage} alt={event.title} className="w-full h-full object-cover" loading="lazy" />
                   ) : (
                     <div className="w-full h-full bg-gray-300 flex items-center justify-center">
                       <Calendar className="w-8 h-8 text-gray-400" />
@@ -709,6 +716,7 @@ function UpcomingEventsSection() {
 function MobileHome() {
   const { isApp } = usePlatform();
   const { userId } = useAppUser();
+  const { recentItems } = useRecentlyViewed();
 
   return (
     <MobileLayout>
@@ -724,6 +732,25 @@ function MobileHome() {
         {isApp && <LiveStreamsSection userTier="free" />}
         
         <MasterclassSection />
+
+        {recentItems.length > 0 && (
+          <section className="bg-white mt-1 p-4">
+            <h3 className="text-lg font-bold text-gray-900 mb-3">Recently Viewed</h3>
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {recentItems.map(item => (
+                <Link key={item.id} href={`/tequila/${item.id}`}>
+                  <div className="flex-shrink-0 w-24 text-center">
+                    <div className="w-20 h-24 mx-auto rounded-lg overflow-hidden bg-gray-100 mb-1">
+                      <img src={getTequilaImageUrl(item.imageUrl)} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
+                    </div>
+                    <p className="text-xs text-gray-700 truncate">{item.name}</p>
+                    <p className="text-[10px] text-gray-400">{item.type}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
         
         {isApp && <ForYouSection />}
 

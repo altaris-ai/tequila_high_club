@@ -1,7 +1,9 @@
 import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { storage } from "../storage";
-import { tequilas } from "@shared/schema";
+import { tequilas, sponsoredPosts, adCampaigns } from "@shared/schema";
+import { db } from "../db";
+import { eq } from "drizzle-orm";
 
 export function registerAdvertiserRoutes(app: Express) {
   app.post("/api/advertisers", isAuthenticated, async (req, res) => {
@@ -98,6 +100,18 @@ export function registerAdvertiserRoutes(app: Express) {
     } catch (error) {
       console.error("Error creating sponsored post:", error);
       res.status(500).json({ error: "Failed to create sponsored post" });
+    }
+  });
+
+  app.get("/api/advertising/sponsored-posts", async (req, res) => {
+    try {
+      const posts = await db.select().from(sponsoredPosts)
+        .innerJoin(adCampaigns, eq(sponsoredPosts.campaignId, adCampaigns.id))
+        .where(eq(adCampaigns.status, "active"))
+        .limit(5);
+      res.json(posts.map(p => p.sponsored_posts));
+    } catch (error) {
+      res.json([]);
     }
   });
 

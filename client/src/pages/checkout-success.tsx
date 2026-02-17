@@ -97,6 +97,10 @@ export default function CheckoutSuccess() {
                   </div>
                 </div>
 
+                <p className="text-xs text-amber-600 mt-2 mb-4">
+                  ⏰ This voucher expires 24 hours after purchase. Redeem it before it expires!
+                </p>
+
                 <div className="space-y-3">
                   <Button
                     onClick={() => setLocation(`/shot-voucher/${code}`)}

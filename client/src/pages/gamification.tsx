@@ -1,11 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAppUser } from "@/hooks/use-app-user";
-import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Clock, Gift, Ticket, GraduationCap, Wine, MessageCircle, Share2, Heart, Users, Camera, BookOpen, CreditCard, Calendar, Sparkles } from "lucide-react";
+import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Clock, Gift, Ticket, GraduationCap, Wine, MessageCircle, Share2, Heart, Users, Camera, BookOpen, CreditCard, Calendar, Sparkles, History } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import PageTransition from "@/components/page-transition";
 import PageError from "@/components/page-error";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 
 interface GamificationStats {
   xp: number;
@@ -138,6 +141,7 @@ interface PassportStamp {
 
 export default function Gamification() {
   const { userId } = useAppUser();
+  const { toast } = useToast();
 
   const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],
@@ -160,6 +164,40 @@ export default function Gamification() {
   const { data: passportStamps } = useQuery<PassportStamp[]>({
     queryKey: [`/api/user/${userId}/passport`],
     enabled: !!userId,
+  });
+
+  const { data: claimedRewards } = useQuery<string[]>({
+    queryKey: [`/api/user/${userId}/claimed-rewards`],
+    queryFn: async () => {
+      const res = await fetch(`/api/user/${userId}/claimed-rewards`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId,
+  });
+
+  const { data: xpHistory } = useQuery<any[]>({
+    queryKey: [`/api/user/${userId}/xp-history`],
+    queryFn: async () => {
+      const res = await fetch(`/api/user/${userId}/xp-history`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId,
+  });
+
+  const claimRewardMutation = useMutation({
+    mutationFn: async (rewardName: string) => {
+      return apiRequest("POST", "/api/gamification/claim-reward", { rewardName, userId });
+    },
+    onSuccess: () => {
+      toast({ title: "Reward Claimed!", description: "Check your profile for your new reward." });
+      queryClient.invalidateQueries({ queryKey: [`/api/user/${userId}/gamification`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/user/${userId}/claimed-rewards`] });
+    },
+    onError: () => {
+      toast({ title: "Already Claimed", description: "You've already claimed this reward.", variant: "destructive" });
+    },
   });
 
   const getTimeRemaining = (endDate: string) => {
@@ -402,9 +440,23 @@ export default function Gamification() {
                             )}
                             
                             {isUnlocked && (
-                              <div className="flex items-center gap-1 text-green-600">
-                                <Sparkles className="w-3 h-3" />
-                                <span className="text-xs font-medium">Unlocked!</span>
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-1 text-green-600">
+                                  <Sparkles className="w-3 h-3" />
+                                  <span className="text-xs font-medium">Unlocked!</span>
+                                </div>
+                                {claimedRewards?.includes(reward.name) ? (
+                                  <span className="text-[10px] font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">Claimed</span>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    className="h-7 text-xs bg-brand-red hover:bg-[#c94a36]"
+                                    disabled={claimRewardMutation.isPending}
+                                    onClick={() => claimRewardMutation.mutate(reward.name)}
+                                  >
+                                    Claim
+                                  </Button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -412,6 +464,38 @@ export default function Gamification() {
                       </motion.div>
                     );
                   })}
+                </div>
+              </section>
+
+              <section className="px-5 pb-5">
+                <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <History className="w-4 h-4 text-gray-500" />
+                  Recent XP Activity
+                </h2>
+                <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                  {xpHistory && xpHistory.length > 0 ? (
+                    <div className="divide-y divide-gray-50">
+                      {xpHistory.slice(0, 10).map((entry: any, idx: number) => (
+                        <div key={idx} className="px-4 py-3 flex items-center justify-between">
+                          <div>
+                            <p className="text-sm text-gray-700">{entry.action}</p>
+                            <p className="text-[10px] text-gray-400">
+                              {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'Recently'}
+                            </p>
+                          </div>
+                          <span className="text-xs font-bold text-brand-red bg-red-50 px-2 py-0.5 rounded-full">
+                            +{entry.xp} XP
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8 text-center">
+                      <History className="w-6 h-6 mx-auto mb-2 text-gray-200" />
+                      <p className="text-sm text-gray-500">No XP activity yet</p>
+                      <p className="text-xs text-gray-400 mt-0.5">Start earning XP to see your history here</p>
+                    </div>
+                  )}
                 </div>
               </section>
             </>

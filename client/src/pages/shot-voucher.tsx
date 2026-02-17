@@ -449,6 +449,9 @@ export default function ShotVoucher() {
                         {daysLeft} {daysLeft === 1 ? 'day' : 'days'} remaining
                       </Badge>
                     )}
+                    <p className="text-xs text-amber-600 mt-2">
+                      ⏰ This voucher expires 24 hours after purchase. Redeem it before it expires!
+                    </p>
                   </div>
 
                   <div className="border-t border-gray-100 pt-4 mb-4">

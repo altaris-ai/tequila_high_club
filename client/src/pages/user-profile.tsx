@@ -2,12 +2,13 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle, Star } from "lucide-react";
+import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle, Star, Edit3, UserPlus } from "lucide-react";
 import AgaveIcon from "@/components/agave-icon";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
+import { useAppUser } from "@/hooks/use-app-user";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
@@ -59,6 +60,11 @@ export default function UserProfile() {
   const [isPostQRCodeModalOpen, setIsPostQRCodeModalOpen] = useState(false);
   const [isAboutAccountModalOpen, setIsAboutAccountModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editBio, setEditBio] = useState("");
+
+  const { user: appUser, userId: currentUserId } = useAppUser();
 
   const getTierInfo = (tier: string) => {
     switch (tier) {
@@ -82,6 +88,8 @@ export default function UserProfile() {
     enabled: !!username,
   });
 
+  const isOwnProfile = !!(currentUserId && profile?.id && currentUserId === profile.id);
+
   const { data: posts = [], isLoading: postsLoading } = useQuery<UserPostWithMedia[]>({
     queryKey: [`/api/users/${username}/posts`],
     enabled: !!username,
@@ -102,6 +110,43 @@ export default function UserProfile() {
       });
     },
   });
+
+  const editProfileMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PATCH", "/api/user/profile", { displayName: editDisplayName, bio: editBio });
+    },
+    onSuccess: () => {
+      setShowEditProfile(false);
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/profile`] });
+      toast({ title: "Profile updated!" });
+    },
+  });
+
+  const { data: tasteProfile } = useQuery<any>({
+    queryKey: ["/api/user", profile?.id, "taste-profile"],
+    queryFn: async () => {
+      const res = await fetch(`/api/user/${profile?.id}/taste-profile`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!profile?.id,
+  });
+
+  const handleInvite = async () => {
+    const shareData = {
+      title: "Join Tequila High Club",
+      text: "Join me on Tequila High Club - the ultimate tequila community!",
+      url: window.location.origin,
+    };
+    try {
+      if (navigator.share && navigator.canShare?.(shareData)) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(window.location.origin);
+        toast({ title: "Link copied!", description: "Share it with your friends." });
+      }
+    } catch {}
+  };
 
   const formatCount = (count: number) => {
     if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
@@ -370,43 +415,92 @@ export default function UserProfile() {
             </div>
           </div>
 
-          {/* Action Buttons - Follow / Message / Send Shot */}
+          {/* Action Buttons */}
           <div className="flex gap-2 mb-2">
-            <motion.button
-              onClick={() => {
-                hapticFeedback('medium');
-                followMutation.mutate();
-              }}
-              disabled={followMutation.isPending}
-              className={`flex-1 h-9 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center ${
-                profile.isFollowing
-                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
-                  : 'bg-[#e05841] text-white'
-              }`}
-              whileTap={{ scale: 0.97 }}
-            >
-              {followMutation.isPending ? '...' : profile.isFollowing ? 'Following' : 'Follow'}
-            </motion.button>
-            <Link href={`/messages/new?to=${username}`} className="flex-1">
-              <motion.button
-                className="w-full h-9 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold text-sm flex items-center justify-center"
-                whileTap={{ scale: 0.97 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                Message
-              </motion.button>
-            </Link>
-            <Link href={`/send-shot?to=${username}`}>
-              <motion.button
-                className="h-9 w-9 bg-[#e05841] rounded-lg flex items-center justify-center"
-                whileTap={{ scale: 0.97 }}
-                onClick={() => hapticFeedback('light')}
-              >
-                <span className="text-white text-base">🥃</span>
-              </motion.button>
-            </Link>
+            {isOwnProfile ? (
+              <>
+                <motion.button
+                  onClick={() => {
+                    hapticFeedback('medium');
+                    setEditDisplayName(profile.displayName || profile.firstName || username || '');
+                    setEditBio(profile.bio || '');
+                    setShowEditProfile(true);
+                  }}
+                  className="flex-1 h-9 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5"
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  Edit Profile
+                </motion.button>
+                <motion.button
+                  onClick={() => {
+                    hapticFeedback('light');
+                    handleInvite();
+                  }}
+                  className="flex-1 h-9 bg-[#e05841] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5"
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  Invite Friends
+                </motion.button>
+              </>
+            ) : (
+              <>
+                <motion.button
+                  onClick={() => {
+                    hapticFeedback('medium');
+                    followMutation.mutate();
+                  }}
+                  disabled={followMutation.isPending}
+                  className={`flex-1 h-9 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center ${
+                    profile.isFollowing
+                      ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
+                      : 'bg-[#e05841] text-white'
+                  }`}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  {followMutation.isPending ? '...' : profile.isFollowing ? 'Following' : 'Follow'}
+                </motion.button>
+                <Link href={`/messages/new?to=${username}`} className="flex-1">
+                  <motion.button
+                    className="w-full h-9 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold text-sm flex items-center justify-center"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => hapticFeedback('light')}
+                  >
+                    Message
+                  </motion.button>
+                </Link>
+                <Link href={`/send-shot?to=${username}`}>
+                  <motion.button
+                    className="h-9 w-9 bg-[#e05841] rounded-lg flex items-center justify-center"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => hapticFeedback('light')}
+                  >
+                    <span className="text-white text-base">🥃</span>
+                  </motion.button>
+                </Link>
+              </>
+            )}
           </div>
         </section>
+
+        {tasteProfile && (tasteProfile.favoriteTypes?.length > 0 || tasteProfile.preferredFlavors?.length > 0) && (
+          <section className="px-4 py-3 border-t border-gray-100 dark:border-gray-800">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Taste Profile</h3>
+            <div className="flex flex-wrap gap-2">
+              {(tasteProfile.favoriteTypes || []).map((type: string) => (
+                <span key={type} className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs font-medium rounded-full border border-amber-200 dark:border-amber-700">
+                  🍾 {type}
+                </span>
+              ))}
+              {(tasteProfile.preferredFlavors || []).map((flavor: string) => (
+                <span key={flavor} className="px-3 py-1.5 bg-[#e05841]/10 text-[#e05841] text-xs font-medium rounded-full border border-[#e05841]/20">
+                  ✨ {flavor}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
 
         {activity.length > 0 && (
           <section className="px-4 py-3 border-t border-gray-100 dark:border-gray-800">
@@ -919,6 +1013,56 @@ export default function UserProfile() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Profile Modal */}
+      {showEditProfile && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
+          <div className="bg-white dark:bg-gray-900 w-full rounded-t-2xl p-4 pb-8 animate-in slide-in-from-bottom">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Edit Profile</h3>
+              <button onClick={() => setShowEditProfile(false)} className="p-2"><X className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Display Name</label>
+                <input
+                  type="text"
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  className="w-full p-3 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e05841] bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                  maxLength={50}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Bio</label>
+                <textarea
+                  value={editBio}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  placeholder="Tell us about yourself..."
+                  className="w-full h-24 p-3 border border-gray-200 dark:border-gray-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841] bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                  maxLength={160}
+                />
+                <span className="text-xs text-gray-400 mt-1 block text-right">{editBio.length}/160</span>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={() => setShowEditProfile(false)}
+                className="flex-1 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-white rounded-lg font-medium text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => editProfileMutation.mutate()}
+                disabled={editProfileMutation.isPending}
+                className="flex-1 py-2.5 bg-[#e05841] text-white rounded-lg font-medium text-sm disabled:opacity-50"
+              >
+                {editProfileMutation.isPending ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <MediaFullscreenModal
         isOpen={!!fullscreenMedia}

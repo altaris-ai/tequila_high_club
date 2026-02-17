@@ -229,6 +229,43 @@ export default function MasterclassPlayer() {
             </div>
 
             <div className="mb-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-3">Chapters</h2>
+              <div className="space-y-2">
+                {[
+                  { title: "Introduction", time: "0:00", duration: "5 min" },
+                  { title: "Key Concepts", time: "5:00", duration: "10 min" },
+                  { title: "Deep Dive", time: "15:00", duration: "15 min" },
+                  { title: "Practical Application", time: "30:00", duration: "10 min" },
+                  { title: "Summary & Quiz", time: "40:00", duration: "5 min" },
+                ].map((chapter, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      const video = videoRef.current;
+                      if (video) {
+                        const [mins] = chapter.time.split(':').map(Number);
+                        video.currentTime = mins * 60;
+                      }
+                    }}
+                    className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${
+                      i === 0 ? 'bg-brand-red/10 border border-brand-red/20' : 'bg-gray-50 hover:bg-gray-100'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                      i === 0 ? 'bg-brand-red text-white' : 'bg-gray-200 text-gray-600'
+                    }`}>
+                      {i + 1}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-gray-900">{chapter.title}</div>
+                      <div className="text-xs text-gray-500">{chapter.time} • {chapter.duration}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-3">Continue Your Journey</h2>
               <Link href="/my-masterclasses">
                 <button className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-lg py-3 font-medium transition-colors">

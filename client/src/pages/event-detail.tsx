@@ -316,21 +316,23 @@ function EventDetailMobile() {
             </div>
             
             <div className="flex -space-x-3">
-              {approvedGuests.slice(0, 6).map((guest, i) => (
+              {approvedGuests.slice(0, 8).map((guest, i) => (
                 <div 
                   key={guest.id}
-                  className="w-12 h-12 rounded-full border-2 border-black bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center text-white font-bold"
+                  className="w-12 h-12 rounded-full border-2 border-black overflow-hidden bg-gray-200"
                 >
                   {guest.avatar ? (
-                    <img src={guest.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                    <img src={guest.avatar} alt={guest.username || ''} className="w-full h-full object-cover" />
                   ) : (
-                    String.fromCharCode(65 + i)
+                    <div className="w-full h-full bg-[#e05841] flex items-center justify-center text-white text-sm font-bold">
+                      {(guest.username || '?').charAt(0).toUpperCase()}
+                    </div>
                   )}
                 </div>
               ))}
-              {event.currentGuests > 6 && (
+              {approvedGuests.length > 8 && (
                 <div className="w-12 h-12 rounded-full border-2 border-black bg-gray-700 flex items-center justify-center text-white text-sm font-medium">
-                  +{event.currentGuests - 6}
+                  +{approvedGuests.length - 8}
                 </div>
               )}
             </div>

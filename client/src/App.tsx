@@ -140,6 +140,21 @@ function AppContent() {
   const [profileCheckDone, setProfileCheckDone] = useState(false);
   const [showAgeGate, setShowAgeGate] = useState(false);
 
+  useEffect(() => {
+    let startX = 0;
+    const handleTouchStart = (e: TouchEvent) => { startX = e.touches[0].clientX; };
+    const handleTouchEnd = (e: TouchEvent) => {
+      const diff = e.changedTouches[0].clientX - startX;
+      if (startX < 30 && diff > 80) { window.history.back(); }
+    };
+    document.addEventListener('touchstart', handleTouchStart);
+    document.addEventListener('touchend', handleTouchEnd);
+    return () => {
+      document.removeEventListener('touchstart', handleTouchStart);
+      document.removeEventListener('touchend', handleTouchEnd);
+    };
+  }, []);
+
   // Check profile status from server (only for app mode)
   const { data: profileStatus } = useQuery<{ hasProfile: boolean; user: any }>({
     queryKey: ["/api/profile/status"],

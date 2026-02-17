@@ -556,6 +556,11 @@ export interface IStorage {
   calculateExponentialLevelXp(level: number): number;
   getUserLevelFromXp(xp: number): number;
 
+  // Reward claiming & XP history
+  claimReward(userId: number, rewardName: string): Promise<void>;
+  getClaimedRewards(userId: number): Promise<string[]>;
+  getXpHistory(userId: number): Promise<{ action: string; xp: number; createdAt: string }[]>;
+
   // Admin Dashboard
   getAdminStats(): Promise<{
     totalUsers: number;
@@ -1227,6 +1232,9 @@ export class MemStorage implements IStorage {
   async getLeaderboard(type: 'weekly' | 'monthly' | 'alltime', limit?: number): Promise<LeaderboardSnapshot[]> { return []; }
   calculateExponentialLevelXp(level: number): number { return level * 100; }
   getUserLevelFromXp(xp: number): number { return Math.floor(xp / 100) + 1; }
+  async claimReward(userId: number, rewardName: string): Promise<void> {}
+  async getClaimedRewards(userId: number): Promise<string[]> { return []; }
+  async getXpHistory(userId: number): Promise<{ action: string; xp: number; createdAt: string }[]> { return []; }
 }
 
 // DatabaseStorage implementation
@@ -5827,6 +5835,30 @@ export class DatabaseStorage implements IStorage {
       .where(eq(shotGifts.id, id))
       .returning();
     return result;
+  }
+
+  private claimedRewardsMap: Map<number, string[]> = new Map();
+
+  async claimReward(userId: number, rewardName: string): Promise<void> {
+    const existing = this.claimedRewardsMap.get(userId) || [];
+    existing.push(rewardName);
+    this.claimedRewardsMap.set(userId, existing);
+  }
+
+  async getClaimedRewards(userId: number): Promise<string[]> {
+    return this.claimedRewardsMap.get(userId) || [];
+  }
+
+  async getXpHistory(userId: number): Promise<{ action: string; xp: number; createdAt: string }[]> {
+    try {
+      const results = await db.execute(
+        sql`SELECT action, xp, created_at as "createdAt" FROM xp_history WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 50`
+      );
+      if (results.rows && results.rows.length > 0) {
+        return results.rows as any[];
+      }
+    } catch {}
+    return [];
   }
 }
 

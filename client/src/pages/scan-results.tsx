@@ -4,8 +4,11 @@ import Confetti from "@/components/confetti";
 import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle, Search, Keyboard, ChevronRight, Sparkles, Camera, RefreshCw, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticSuccess, hapticFeedback } from "@/lib/haptics";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface AlternativeMatch {
   id: number;
@@ -65,8 +68,39 @@ export default function ScanResults() {
   const [isManualSearching, setIsManualSearching] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [feedbackGiven, setFeedbackGiven] = useState<'correct' | 'wrong' | null>(null);
+  const [addedToCollection, setAddedToCollection] = useState(false);
+  const { toast } = useToast();
   
   const uploadedImage = localStorage.getItem('scannedImage');
+
+  const addToCollectionMutation = useMutation({
+    mutationFn: async (tequilaId: number) => {
+      return apiRequest("POST", "/api/collection/add", { tequilaId });
+    },
+    onSuccess: () => {
+      setAddedToCollection(true);
+      hapticSuccess();
+      toast({
+        title: "Added to Collection!",
+        description: "This tequila has been added to your collection.",
+      });
+    },
+    onError: (error: any) => {
+      if (error?.message?.includes('already')) {
+        setAddedToCollection(true);
+        toast({
+          title: "Already in Collection",
+          description: "This tequila is already in your collection.",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to add to collection. Please try again.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
 
   const analysisSteps = [
     "Detecting label...",
@@ -451,12 +485,33 @@ export default function ScanResults() {
                 {/* Action Buttons */}
                 <div className="grid grid-cols-2 gap-3 mb-6">
                   <motion.button 
-                    onClick={() => setLocation('/collection')}
-                    className="bg-brand-red text-white rounded-xl py-3 px-4 font-semibold flex items-center justify-center gap-2"
-                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      const tequilaId = scanResult.primaryMatch.tequila?.id || scanResult.primaryMatch.brand?.id;
+                      if (tequilaId && !addedToCollection) {
+                        addToCollectionMutation.mutate(tequilaId);
+                      }
+                    }}
+                    disabled={addedToCollection || addToCollectionMutation.isPending}
+                    className={`rounded-xl py-3 px-4 font-semibold flex items-center justify-center gap-2 ${
+                      addedToCollection 
+                        ? 'bg-green-600 text-white' 
+                        : 'bg-brand-red text-white'
+                    } disabled:opacity-70`}
+                    whileTap={{ scale: addedToCollection ? 1 : 0.95 }}
                   >
-                    <Heart className="w-5 h-5" />
-                    <span>Add to Collection</span>
+                    {addedToCollection ? (
+                      <>
+                        <CheckCircle className="w-5 h-5" />
+                        <span>In Collection</span>
+                      </>
+                    ) : addToCollectionMutation.isPending ? (
+                      <span>Adding...</span>
+                    ) : (
+                      <>
+                        <Heart className="w-5 h-5" />
+                        <span>Add to Collection</span>
+                      </>
+                    )}
                   </motion.button>
                   <motion.button 
                     onClick={() => setLocation('/wishlist')}

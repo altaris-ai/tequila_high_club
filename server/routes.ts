@@ -22,6 +22,30 @@ import { registerAdminRoutes } from "./routes/admin.routes";
 import { registerVenueRoutes } from "./routes/venue.routes";
 import { registerAdvertiserRoutes } from "./routes/advertiser.routes";
 
+const responseCache = new Map<string, { data: any; timestamp: number }>();
+const CACHE_TTL = 60000;
+
+function cacheMiddleware(req: any, res: any, next: any) {
+  if (req.method !== 'GET') return next();
+  const key = req.originalUrl;
+  const cached = responseCache.get(key);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return res.json(cached.data);
+  }
+  const originalJson = res.json.bind(res);
+  res.json = (data: any) => {
+    if (res.statusCode === 200) {
+      responseCache.set(key, { data, timestamp: Date.now() });
+      if (responseCache.size > 1000) {
+        const oldest = responseCache.keys().next().value;
+        if (oldest) responseCache.delete(oldest);
+      }
+    }
+    return originalJson(data);
+  };
+  next();
+}
+
 // Helper: get DB user from auth session
 export async function getDbUser(req: any): Promise<{ id: number; username: string } | null> {
   const user = req.user as any;
@@ -497,7 +521,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all tequilas
-  app.get("/api/tequilas", async (req, res) => {
+  app.get("/api/tequilas", cacheMiddleware, async (req, res) => {
     try {
       const tequilas = await storage.getTequilas();
       res.json(tequilas);
@@ -571,7 +595,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all brands
-  app.get("/api/brands", async (req, res) => {
+  app.get("/api/brands", cacheMiddleware, async (req, res) => {
     try {
       const brands = await storage.getBrands();
       res.json(brands);
@@ -1518,6 +1542,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ============= ANALYTICS DASHBOARD =============
   
+  app.post("/api/analytics/track", async (req, res) => {
+    try {
+      const { event, properties } = req.body;
+      if (!event || typeof event !== 'string' || event.length > 100) {
+        return res.status(400).json({ error: "Invalid event name" });
+      }
+      const safeProps = properties && typeof properties === 'object' ? 
+        JSON.stringify(properties).slice(0, 1000) : '{}';
+      console.log(`[Analytics] ${event}`, safeProps);
+      res.json({ tracked: true });
+    } catch {
+      res.json({ tracked: false });
+    }
+  });
+
   // Log analytics event
   app.post("/api/analytics/event", async (req, res) => {
     try {

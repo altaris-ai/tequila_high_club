@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -7,6 +7,7 @@ import TequilaRatingModal from "@/components/tequila-rating-modal";
 import CommunityRatings from "@/components/community-ratings";
 import { Star, ArrowLeft, Heart, ShoppingCart, Award, Beaker, Eye, Palette } from "lucide-react";
 import { getTequilaImageUrl, IMAGE_PLACEHOLDERS } from "@/lib/image-utils";
+import { useRecentlyViewed } from "@/hooks/use-recently-viewed";
 
 interface TequilaDetail {
   id: number;
@@ -46,12 +47,24 @@ interface TequilaDetail {
 
 export default function TequilaDetail() {
   const { tequilaId } = useParams();
+  const { addRecentItem } = useRecentlyViewed();
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: tequila, isLoading } = useQuery<TequilaDetail>({
     queryKey: [`/api/tequilas/${tequilaId}`],
   });
+
+  useEffect(() => {
+    if (tequila) {
+      addRecentItem({
+        id: tequila.id,
+        name: tequila.name,
+        type: tequila.type,
+        imageUrl: tequila.imageUrl || '',
+      });
+    }
+  }, [tequila?.id]);
 
   const submitRatingMutation = useMutation({
     mutationFn: async (ratings: { aroma: number; flavor: number; finish: number; recommend: number; value: number; title?: string; content?: string }) => {

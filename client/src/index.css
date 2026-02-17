@@ -460,3 +460,10 @@
     @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-red to-red-500;
   }
 }
+
+@media (pointer: coarse) {
+  button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
