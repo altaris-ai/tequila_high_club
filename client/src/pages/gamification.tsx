@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import MobileLayout from "@/components/mobile-layout";
 import PageTransition from "@/components/page-transition";
+import PageError from "@/components/page-error";
 
 interface GamificationStats {
   xp: number;
@@ -138,7 +139,7 @@ interface PassportStamp {
 export default function Gamification() {
   const { userId } = useAppUser();
 
-  const { data: stats, isLoading: statsLoading } = useQuery<GamificationStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],
     enabled: !!userId,
   });
@@ -186,6 +187,14 @@ export default function Gamification() {
         <div className="flex items-center justify-center min-h-screen bg-white">
           <div className="w-8 h-8 border-2 border-gray-200 border-t-brand-red rounded-full animate-spin" />
         </div>
+      </MobileLayout>
+    );
+  }
+
+  if (statsError) {
+    return (
+      <MobileLayout>
+        <PageError message="Failed to load gamification data" onRetry={() => refetchStats()} />
       </MobileLayout>
     );
   }

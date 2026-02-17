@@ -8,6 +8,7 @@ import type { Brand, Distillery } from "@shared/schema";
 import { usePlatform } from "@/lib/platform";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import agaveBackground from "@assets/stock_images/agave_field_tequila__4ff9b23f.jpg";
+import PageError from "@/components/page-error";
 
 type ViewMode = "brands" | "distilleries";
 
@@ -67,12 +68,24 @@ function DesktopDiscover() {
   });
 
   const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const isError = viewMode === "brands" ? brandsQuery.isError : distilleriesQuery.isError;
   const paginatedBrands = brandsQuery.data?.brands || [];
   const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
   const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
   const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + (viewMode === "brands" ? paginatedBrands.length : paginatedDistilleries.length);
+
+  if (isError) {
+    return (
+      <DesktopLayout>
+        <PageError
+          message={`Failed to load ${viewMode}`}
+          onRetry={() => viewMode === "brands" ? brandsQuery.refetch() : distilleriesQuery.refetch()}
+        />
+      </DesktopLayout>
+    );
+  }
 
   return (
     <DesktopLayout>
@@ -485,10 +498,22 @@ function MobileDiscover() {
   });
 
   const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const isError = viewMode === "brands" ? brandsQuery.isError : distilleriesQuery.isError;
   const paginatedBrands = brandsQuery.data?.brands || [];
   const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
   const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
   const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
+
+  if (isError) {
+    return (
+      <MobileLayout>
+        <PageError
+          message={`Failed to load ${viewMode}`}
+          onRetry={() => viewMode === "brands" ? brandsQuery.refetch() : distilleriesQuery.refetch()}
+        />
+      </MobileLayout>
+    );
+  }
 
   return (
     <MobileLayout>

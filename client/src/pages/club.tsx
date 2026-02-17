@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Gift } from "lucide-react";
+import { Loader2, Gift, Users } from "lucide-react";
 import { Link } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
@@ -174,7 +174,12 @@ export default function Community() {
                   </div>
                 </>
               ) : (
-                <EmptyState type="community" />
+                <EmptyState
+                  icon={Users}
+                  title="Be the first to post"
+                  description="Share your tequila experiences with 10,000+ enthusiasts"
+                  action={{ label: "Create a Post", href: "/club" }}
+                />
               )}
             </section>
           </main>
