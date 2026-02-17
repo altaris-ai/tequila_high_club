@@ -16,6 +16,8 @@ const app = express();
 
 app.use(compression());
 
+app.get('/venue-deck.html', (_req, res) => res.redirect('/'));
+
 // Security middleware
 app.use(helmet({
   contentSecurityPolicy: {
