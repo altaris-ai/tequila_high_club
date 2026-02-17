@@ -162,13 +162,7 @@ function DesktopHome() {
               >
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
-              <Link href="/discover">
-                <button className="text-brand-red font-semibold hover:underline ml-4 hidden md:block">View All →</button>
-              </Link>
             </div>
-            <Link href="/discover" className="md:hidden">
-              <span className="text-brand-red text-sm font-semibold">See All</span>
-            </Link>
           </div>
           
           <div 
@@ -409,9 +403,6 @@ function DesktopHome() {
               </h2>
               <p className="text-sm md:text-base text-gray-600">The highest-rated tequilas by our expert panel</p>
             </div>
-            <Link href="/discover">
-              <span className="text-brand-red text-sm font-semibold">See All</span>
-            </Link>
           </div>
           
           <div className="bg-white rounded-xl md:rounded-2xl border border-gray-200 overflow-hidden">
