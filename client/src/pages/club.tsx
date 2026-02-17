@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, Fragment } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Gift, Users, Plus, X, Megaphone } from "lucide-react";
+import { Loader2, Gift, Users, Plus, X, Megaphone, Compass, MessageCircle } from "lucide-react";
 import { Link } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
@@ -166,6 +166,28 @@ export default function Community() {
               onFollow={actions.handleFollow}
               onCreatePost={() => { hapticFeedback('medium'); setIsCreateModalOpen(true); }}
             />
+
+            <div className="flex items-center justify-center gap-3 px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+              <Link href="/send-shot">
+                <button className="flex items-center gap-1.5 px-4 py-2.5 bg-[#e05841] text-white rounded-full text-sm font-semibold shadow-sm active:scale-95 transition-transform min-h-[44px]">
+                  <Gift className="w-4 h-4" />
+                  Send a Shot
+                </button>
+              </Link>
+              <Link href="/discover">
+                <button className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full text-sm font-semibold active:scale-95 transition-transform min-h-[44px]">
+                  <Compass className="w-4 h-4" />
+                  Explore
+                </button>
+              </Link>
+              <button
+                onClick={() => { hapticFeedback('light'); toast({ title: 'Messages', description: 'Coming soon!' }); }}
+                className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full text-sm font-semibold active:scale-95 transition-transform min-h-[44px]"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Message
+              </button>
+            </div>
 
             {/* Pull-to-refresh indicator */}
             <motion.div
@@ -332,56 +354,33 @@ export default function Community() {
           isSaved={shareSheetPost ? savedPosts.has(shareSheetPost.id) : false}
         />
 
-        <Link href="/send-shot">
-          <motion.button
-            className="fixed bottom-24 right-4 z-40 bg-[#e05841] text-white rounded-full p-4 shadow-lg shadow-red-500/30 flex items-center gap-2"
-            whileTap={{ scale: 0.9 }}
-            whileHover={{ scale: 1.05 }}
-            aria-label="Send a Shot"
-          >
-            <Gift className="w-5 h-5" />
-            <span className="text-sm font-semibold pr-1">Send a Shot</span>
-          </motion.button>
-        </Link>
-
-        {userId && (
-          <>
-            <button
-              onClick={() => setShowNewPost(true)}
-              className="fixed bottom-40 right-4 w-14 h-14 bg-[#e05841] rounded-full shadow-lg flex items-center justify-center text-white z-50 hover:bg-[#c04a36] transition-colors"
-            >
-              <Plus className="w-6 h-6" />
-            </button>
-
-            {showNewPost && (
-              <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
-                <div className="bg-white w-full rounded-t-2xl p-4 pb-8 animate-in slide-in-from-bottom">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold">New Post</h3>
-                    <button onClick={() => setShowNewPost(false)} className="p-2"><X className="w-5 h-5" /></button>
-                  </div>
-                  <textarea
-                    value={newPostContent}
-                    onChange={(e) => setNewPostContent(e.target.value)}
-                    placeholder="What's on your mind about tequila?"
-                    className="w-full h-32 p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841]"
-                    maxLength={500}
-                  />
-                  <p className="text-xs text-gray-400 mt-1">Use #hashtags to categorize your post</p>
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-xs text-gray-400">{newPostContent.length}/500</span>
-                    <button
-                      onClick={() => createPostMutation.mutate()}
-                      disabled={!newPostContent.trim() || createPostMutation.isPending}
-                      className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium disabled:opacity-50"
-                    >
-                      {createPostMutation.isPending ? "Posting..." : "Post"}
-                    </button>
-                  </div>
-                </div>
+        {userId && showNewPost && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
+            <div className="bg-white w-full rounded-t-2xl p-4 pb-8 animate-in slide-in-from-bottom">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold">New Post</h3>
+                <button onClick={() => setShowNewPost(false)} className="p-2"><X className="w-5 h-5" /></button>
               </div>
-            )}
-          </>
+              <textarea
+                value={newPostContent}
+                onChange={(e) => setNewPostContent(e.target.value)}
+                placeholder="What's on your mind about tequila?"
+                className="w-full h-32 p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841]"
+                maxLength={500}
+              />
+              <p className="text-xs text-gray-400 mt-1">Use #hashtags to categorize your post</p>
+              <div className="flex items-center justify-between mt-3">
+                <span className="text-xs text-gray-400">{newPostContent.length}/500</span>
+                <button
+                  onClick={() => createPostMutation.mutate()}
+                  disabled={!newPostContent.trim() || createPostMutation.isPending}
+                  className="bg-[#e05841] text-white px-6 py-2 rounded-full font-medium disabled:opacity-50"
+                >
+                  {createPostMutation.isPending ? "Posting..." : "Post"}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </ErrorBoundary>
     </MobileLayout>
