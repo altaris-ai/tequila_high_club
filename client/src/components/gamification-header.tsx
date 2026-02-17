@@ -51,10 +51,24 @@ export default function GamificationHeader({ userId: propUserId }: { userId?: nu
     );
   }
 
-  if (!stats) return null;
+  const displayStats = stats || {
+    xp: 0,
+    level: 1,
+    streakDays: 0,
+    lastCheckIn: null,
+    achievementsUnlocked: 0,
+    totalAchievements: 21,
+    progressPercentage: 0,
+    nextLevelXp: 100,
+    neededXp: 100,
+    progressXp: 0,
+    xpMultiplier: 1,
+    isDoubleXp: false,
+    streakFreezes: 0,
+  };
 
-  const canCheckIn = !stats.lastCheckIn || 
-    new Date().getTime() - new Date(stats.lastCheckIn).getTime() >= 24 * 60 * 60 * 1000;
+  const canCheckIn = !displayStats.lastCheckIn || 
+    new Date().getTime() - new Date(displayStats.lastCheckIn).getTime() >= 24 * 60 * 60 * 1000;
 
   return (
     <Link href="/gamification">
@@ -68,38 +82,38 @@ export default function GamificationHeader({ userId: propUserId }: { userId?: nu
               <div className="bg-white/20 backdrop-blur-sm rounded-full p-2.5">
                 <Star className="w-5 h-5 text-yellow-300" />
               </div>
-              <span className="text-[10px] mt-1 font-medium">Level {stats.level}</span>
+              <span className="text-[10px] mt-1 font-medium">Level {displayStats.level}</span>
             </div>
 
             <div className="flex flex-col items-center min-w-[48px]">
               <div className="bg-white/20 backdrop-blur-sm rounded-full p-2.5 relative">
                 <Flame className="w-5 h-5 text-orange-300" />
-                {stats.streakDays > 0 && (
+                {displayStats.streakDays > 0 && (
                   <span className="absolute -top-1 -right-1 bg-orange-500 text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
-                    {stats.streakDays}
+                    {displayStats.streakDays}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] mt-1 font-medium">{stats.streakDays} Day{stats.streakDays !== 1 ? 's' : ''}</span>
+              <span className="text-[10px] mt-1 font-medium">{displayStats.streakDays} Day{displayStats.streakDays !== 1 ? 's' : ''}</span>
             </div>
 
             <div className="flex flex-col items-center min-w-[48px]">
               <div className="bg-white/20 backdrop-blur-sm rounded-full p-2.5">
                 <Trophy className="w-5 h-5 text-amber-300" />
               </div>
-              <span className="text-[10px] mt-1 font-medium">{stats.achievementsUnlocked}/{stats.totalAchievements}</span>
+              <span className="text-[10px] mt-1 font-medium">{displayStats.achievementsUnlocked}/{displayStats.totalAchievements}</span>
             </div>
           </div>
 
           <div className="flex flex-col items-end gap-2">
-            {stats.isDoubleXp && (
+            {displayStats.isDoubleXp && (
               <motion.div
                 className="bg-yellow-400 text-yellow-900 px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
                 animate={{ scale: [1, 1.05, 1] }}
                 transition={{ repeat: Infinity, duration: 2 }}
               >
                 <Zap className="w-3 h-3" />
-                {stats.xpMultiplier}x XP
+                {displayStats.xpMultiplier}x XP
               </motion.div>
             )}
             {canCheckIn && (
@@ -120,13 +134,13 @@ export default function GamificationHeader({ userId: propUserId }: { userId?: nu
 
         <div className="mt-3">
           <div className="flex justify-between text-[10px] mb-1 opacity-90">
-            <span>{stats.xp?.toLocaleString() || 0} XP</span>
-            <span>Next: {stats.nextLevelXp?.toLocaleString() || 100} XP</span>
+            <span>{displayStats.xp?.toLocaleString() || 0} XP</span>
+            <span>Next: {displayStats.nextLevelXp?.toLocaleString() || 100} XP</span>
           </div>
           <div className="w-full bg-white/20 rounded-full h-2 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-yellow-300 to-yellow-500 transition-all duration-500"
-              style={{ width: `${stats.progressPercentage || 0}%` }}
+              style={{ width: `${displayStats.progressPercentage || 0}%` }}
             />
           </div>
         </div>
