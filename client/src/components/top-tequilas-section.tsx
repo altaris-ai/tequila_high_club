@@ -50,11 +50,8 @@ export default function TopTequilasSection() {
 
   return (
     <section className="px-4 mb-6">
-      <div className="section-header mb-4">
+      <div className="mb-4">
         <h2 className="section-title">This Week's Top 10</h2>
-        <Link href="/discover">
-          <span className="section-link">View All</span>
-        </Link>
       </div>
       
       <div className="space-y-2.5">

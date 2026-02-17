@@ -44,11 +44,8 @@ export default function FeaturedTequilasScroll() {
 
   return (
     <section className="mb-6 pt-4">
-      <div className="section-header px-4">
+      <div className="px-4 mb-2">
         <h2 className="section-title">Featured Tequilas</h2>
-        <Link href="/discover">
-          <span className="section-link">See All</span>
-        </Link>
       </div>
       
       <div className="flex gap-3 pl-4 pr-4 overflow-x-auto scrollbar-hide pb-2">
