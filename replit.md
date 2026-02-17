@@ -30,6 +30,7 @@ Tequila High Club is a mobile-first web application designed for tequila enthusi
 ### Data
 - **Database**: PostgreSQL (Neon serverless compatible)
 - **ORM**: Drizzle ORM for type-safe operations and migrations. The database schema includes over 130 tables covering extensive data on tequilas, brands, distilleries, venues, masterclasses, and events.
+- **Live Data**: 2,570+ brands, real events, masterclasses, community posts all served from the database. NO mock data anywhere.
 
 ### UI/UX Decisions
 The application emphasizes a mobile-first responsive design across all user interfaces.
@@ -53,17 +54,17 @@ The complete audit, build strategy, and progress tracking for all 18 phases is s
 - Work completion tracking table
 IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before doing any work.
 
-## Current Progress (as of Feb 17, 2026)
+## Current Progress (as of Feb 18, 2026)
 **94/94 items complete (100/100 estimated score)**
 
 ### ALL 18 Phases Complete (100%)
 - Phase 1 (Homepage): ForYou section, trending, recently viewed, skeletons
-- Phase 2 (Discover): Filters, sort, region filter, recently viewed, trending searches
+- Phase 2 (Discover): Filters, sort, region filter, search bar only (no trending searches — keep it simple, people just search brands)
 - Phase 3 (Reviews): Reviews wired, sort, helpful voting, verified purchase badges, review photos
 - Phase 4 (Masterclass): Chapters, progress tracking, tier-based access gating, chapter quizzes, completion certificates
 - Phase 5 (Events): Stripe tickets, calendar download, sharing, attendee display, reminders, map view
 - Phase 6 (Scan): History, scan-to-collection, premium gating for free users, profile count
-- Phase 7 (Club): Hashtag system with inline rendering, video post support, following feed, post creation
+- Phase 7 (Club): Hashtag system with inline rendering, video post support, following feed, post creation, 3-button action bar (Explore/Send a Shot/Message)
 - Phase 8 (Profile): Follow system, counts, post grid, edit profile, invite friends, taste profile, activity
 - Phase 9 (XP Rewards): Reward tiers from DB API, leaderboard, challenges, unlocks, claiming, XP history, streak freeze
 - Phase 10 (Send a Shot): Venue menu, real venue images from DB, voucher expiry, recipient notifications, gift message limit
@@ -86,6 +87,16 @@ IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before 
 - **Homepage event section** shows a SINGLE featured event only (admin-picked via `isFeatured` flag, or closest upcoming). NO carousel of additional events underneath.
 - **`/venue-deck.html`** redirects to `/` so the preview always loads the homepage.
 - **No sign-in walls on user pages** during development. Pages like My Shots, Wishlist, Collection should show empty content (not a "Sign In Required" blocker) when no user is logged in. Venue Dashboard is the exception (admin-level).
+- **Discover page** has NO trending searches section — keep it simple, just the search bar for finding brands.
+- **Club page action bar** has 3 rectangular buttons in this order: **Explore - Send a Shot - Message**. Located below stories/header, above For You/Following tabs. Send a Shot is red (#e05841), others are gray. NO floating buttons on the club page.
+
+### Key Design Decisions
+- **Brand color**: `#e05841` (red) used for primary actions, CTAs, and accent elements
+- **Hashtags**: Rendered inline with regex split on `/(#\w+)/g`, styled with brand-red (#e05841)
+- **Frequency capping**: In-memory Map, max 3 impressions per user/ad per hour, wired into `/api/advertising/sponsored-posts`
+- **Masterclass tier hierarchy**: free < blanco < reposado < anejo < extra_anejo (client-side gating for MVP)
+- **WebSocket broadcast**: Exposed globally via `(global as any).broadcastUpdate` for cross-module real-time updates
+- **Mobile-first**: App is distinct from website. All tap targets minimum 44px. Swipe-back gesture supported.
 
 ### Infrastructure Added
 - CORS middleware with origin whitelist (Replit domains + localhost)
