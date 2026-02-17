@@ -4,7 +4,7 @@ import { db } from "../db";
 import { storage } from "../storage";
 import { saveMediaFile } from "../media";
 import { getDbUser } from "../routes";
-import { notifications, contentReports, analyticsEvents, commentLikes, postLikes, postComments, communityPosts, postReactions, users } from "@shared/schema";
+import { notifications, contentReports, analyticsEvents, commentLikes, postLikes, postComments, communityPosts, communityPostMedia, postReactions, users } from "@shared/schema";
 import { eq, desc, and, sql, count } from "drizzle-orm";
 import { z } from "zod";
 
@@ -621,6 +621,64 @@ export function registerCommunityRoutes(app: Express) {
     } catch (error) {
       console.error('Trending tags error:', error);
       res.json(["tequila", "mezcal", "agave", "cocktails", "reposado", "anejo", "blanco", "shots", "cheers", "fiesta"]);
+    }
+  });
+
+  app.get("/api/explore/feed", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 30;
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const posts = await db
+        .select({
+          id: communityPosts.id,
+          userId: communityPosts.userId,
+          content: communityPosts.content,
+          imageUrl: communityPosts.imageUrl,
+          likes: communityPosts.likes,
+          comments: communityPosts.comments,
+          tags: communityPosts.tags,
+          location: communityPosts.location,
+          createdAt: communityPosts.createdAt,
+          username: users.username,
+          displayName: users.displayName,
+          avatar: users.avatar,
+        })
+        .from(communityPosts)
+        .innerJoin(users, eq(communityPosts.userId, users.id))
+        .where(eq(communityPosts.isArchived, false))
+        .orderBy(
+          sql`(COALESCE(${communityPosts.likes}, 0) * 3 + COALESCE(${communityPosts.comments}, 0) * 5 + CASE WHEN ${communityPosts.createdAt} > NOW() - INTERVAL '24 hours' THEN 50 WHEN ${communityPosts.createdAt} > NOW() - INTERVAL '7 days' THEN 20 ELSE 0 END) DESC`
+        )
+        .limit(limit)
+        .offset(offset);
+
+      const postIds = posts.map(p => p.id);
+      let mediaMap: Record<number, any[]> = {};
+      if (postIds.length > 0) {
+        const media = await db
+          .select()
+          .from(communityPostMedia)
+          .where(sql`${communityPostMedia.postId} IN (${sql.join(postIds.map(id => sql`${id}`), sql`, `)})`)
+          .orderBy(communityPostMedia.orderIndex);
+        for (const m of media) {
+          if (!mediaMap[m.postId]) mediaMap[m.postId] = [];
+          mediaMap[m.postId].push(m);
+        }
+      }
+
+      const enriched = posts.map(p => ({
+        ...p,
+        media: mediaMap[p.id] || [],
+      }));
+
+      const totalResult = await db.select({ count: sql<number>`count(*)::int` }).from(communityPosts).where(eq(communityPosts.isArchived, false));
+      const total = totalResult[0]?.count || 0;
+
+      res.json({ posts: enriched, hasMore: offset + limit < total, total });
+    } catch (error) {
+      console.error("Explore feed error:", error);
+      res.status(500).json({ message: "Failed to fetch explore feed" });
     }
   });
 }

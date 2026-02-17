@@ -168,7 +168,7 @@ export default function Community() {
             />
 
             <div className="flex items-center justify-center gap-3 px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-              <Link href="/discover">
+              <Link href="/explore">
                 <button className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-md text-sm font-semibold active:scale-95 transition-transform min-h-[44px]">
                   <Compass className="w-4 h-4" />
                   Explore
