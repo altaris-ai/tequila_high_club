@@ -71,6 +71,15 @@ async function broadcastToConversation(conversationId: number, data: object, exc
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      res.json({ status: "ok", timestamp: new Date().toISOString() });
+    } catch {
+      res.status(503).json({ status: "degraded", timestamp: new Date().toISOString() });
+    }
+  });
+
   // Setup Replit Auth (BEFORE other routes)
   await setupAuth(app);
   registerAuthRoutes(app);

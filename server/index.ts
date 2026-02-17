@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import path from "path";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
@@ -12,6 +13,8 @@ import { authRoutes } from './routes/auth.routes';
 import { csrfProtection, requireRole, authMiddleware } from './middleware/auth.middleware';
 
 const app = express();
+
+app.use(compression());
 
 // Security middleware
 app.use(helmet({
