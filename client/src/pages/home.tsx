@@ -722,26 +722,7 @@ function MobileHome() {
     <MobileLayout>
       <main className="pb-20 bg-white">
         <section className="px-4 pt-4 pb-2">
-          {userId ? (
-            <GamificationHeader userId={userId} />
-          ) : (
-            <Link href="/login">
-              <div className="bg-gradient-to-r from-brand-red to-orange-500 text-white p-4 rounded-2xl cursor-pointer">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                      <Trophy className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-sm">Start Earning XP</p>
-                      <p className="text-xs text-white/80">Sign in to track your progress & daily check-in</p>
-                    </div>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-white/70" />
-                </div>
-              </div>
-            </Link>
-          )}
+          <GamificationHeader userId={userId || 0} />
         </section>
 
         <FeaturedTequilasScroll />
