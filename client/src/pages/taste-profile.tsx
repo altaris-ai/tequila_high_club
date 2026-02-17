@@ -1,8 +1,6 @@
 import MobileLayout from "@/components/mobile-layout";
 import { useQuery } from "@tanstack/react-query";
 import { useAppUser } from "@/hooks/use-app-user";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { ArrowLeft, Wine, Flame, Leaf, Sun, Sparkles, Star, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -65,13 +63,10 @@ function FlavorBar({ label, value, icon: Icon, color }: { label: string; value: 
 export default function TasteProfile() {
   const { userId } = useAppUser();
   
-  const { data: profile, isLoading, isError, refetch } = useQuery<TasteProfile>({
+  const { data: profile, isLoading } = useQuery<TasteProfile>({
     queryKey: [`/api/taste-profile/${userId}`],
     enabled: !!userId,
   });
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const hasProfile = profile && profile.totalRatings > 0;
 

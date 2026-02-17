@@ -1,15 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams, Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiRequest } from "@/lib/queryClient";
 import MobileLayout from "@/components/mobile-layout";
 import TequilaRatingModal from "@/components/tequila-rating-modal";
 import CommunityRatings from "@/components/community-ratings";
 import { Star, ArrowLeft, Heart, ShoppingCart, Award, Beaker, Eye, Palette } from "lucide-react";
 import { getTequilaImageUrl, IMAGE_PLACEHOLDERS } from "@/lib/image-utils";
-import { ReviewSection } from "@/components/review-section";
 
 interface TequilaDetail {
   id: number;
@@ -52,19 +49,9 @@ export default function TequilaDetail() {
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data: tequila, isLoading, isError, refetch } = useQuery<TequilaDetail>({
+  const { data: tequila, isLoading } = useQuery<TequilaDetail>({
     queryKey: [`/api/tequilas/${tequilaId}`],
   });
-
-  useEffect(() => {
-    if (tequilaId) {
-      const key = 'recently_viewed_tequilas';
-      const stored = JSON.parse(localStorage.getItem(key) || '[]');
-      const numId = Number(tequilaId);
-      const updated = [numId, ...stored.filter((id: number) => id !== numId)].slice(0, 10);
-      localStorage.setItem(key, JSON.stringify(updated));
-    }
-  }, [tequilaId]);
 
   const submitRatingMutation = useMutation({
     mutationFn: async (ratings: { aroma: number; flavor: number; finish: number; recommend: number; value: number }) => {
@@ -76,8 +63,15 @@ export default function TequilaDetail() {
     },
   });
 
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
+  if (isLoading) {
+    return (
+      <MobileLayout>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-red"></div>
+        </div>
+      </MobileLayout>
+    );
+  }
 
   if (!tequila) {
     return (
@@ -325,11 +319,6 @@ export default function TequilaDetail() {
           <p className="text-sm text-gray-600 text-center mb-6">Personal Scores & Reviews From Our Club</p>
           
           <CommunityRatings tequilaId={tequila.id} />
-        </section>
-
-        {/* Reviews Section */}
-        <section className="bg-white mt-1 p-6">
-          <ReviewSection tequilaId={tequila.id} />
         </section>
 
       </main>

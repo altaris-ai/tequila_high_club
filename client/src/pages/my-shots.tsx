@@ -3,8 +3,6 @@ import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import { ArrowLeft, Gift, Wine, GlassWater, Beer, MapPin, Clock, CheckCircle2, XCircle, ChevronRight, ChevronDown, ChevronUp, Send, Inbox, Loader2, Share2, Copy, Repeat, TrendingUp, Award, Heart, Cake, PartyPopper, Trophy, Sparkles, RefreshCw } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -315,7 +313,7 @@ export default function MyShots() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const userId = (authUser as any)?.id || null;
 
-  const { data: receivedShots, isLoading: loadingReceived, isError: receivedError, refetch: refetchReceived } = useQuery<ShotGift[]>({
+  const { data: receivedShots, isLoading: loadingReceived } = useQuery<ShotGift[]>({
     queryKey: ["/api/shots/received", userId],
     queryFn: () => fetch(`/api/shots/received/${userId}`).then(r => r.json()),
     enabled: !!userId,
@@ -356,9 +354,6 @@ export default function MyShots() {
     await queryClient.invalidateQueries({ queryKey: ["/api/shots/sent", userId] });
     setTimeout(() => setIsRefreshing(false), 600);
   }, [queryClient, userId]);
-
-  if (loadingReceived && loadingSent) return <MobileLayout><ContentSkeleton variant="card" count={3} /></MobileLayout>;
-  if (receivedError) return <MobileLayout><ErrorState onRetry={() => refetchReceived()} /></MobileLayout>;
 
   const shots = activeTab === "received" ? receivedShots : sentShots;
   const isLoading = activeTab === "received" ? loadingReceived : loadingSent;

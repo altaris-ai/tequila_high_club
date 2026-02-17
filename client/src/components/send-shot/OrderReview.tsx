@@ -78,7 +78,7 @@ export default function OrderReview({
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-[#e05841]/10 flex items-center justify-center overflow-hidden">
             {selectedRecipient?.profileImage ? (
-              <img loading="lazy" src={selectedRecipient.profileImage} alt="" className="w-full h-full object-cover rounded-full" />
+              <img src={selectedRecipient.profileImage} alt="" className="w-full h-full object-cover rounded-full" />
             ) : (
               <Users className="w-5 h-5 text-[#e05841]" />
             )}

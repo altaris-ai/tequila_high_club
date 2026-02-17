@@ -4,8 +4,8 @@ import { db } from "../db";
 import { storage } from "../storage";
 import { saveMediaFile } from "../media";
 import { getDbUser } from "../routes";
-import { notifications, contentReports, analyticsEvents, commentLikes, postLikes, postComments, communityPosts, postReactions, users, userFollows } from "@shared/schema";
-import { eq, desc, and, sql, count, inArray } from "drizzle-orm";
+import { notifications, contentReports, analyticsEvents, commentLikes, postLikes, postComments, communityPosts, postReactions, users } from "@shared/schema";
+import { eq, desc, and, sql, count } from "drizzle-orm";
 
 export function registerCommunityRoutes(app: Express) {
   app.post("/api/comments/:commentId/like", isAuthenticated, async (req, res) => {
@@ -583,103 +583,6 @@ export function registerCommunityRoutes(app: Express) {
     } catch (error) {
       console.error('Post report error:', error);
       res.status(500).json({ message: "Failed to submit report" });
-    }
-  });
-
-  app.get("/api/community/feed", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-      const limit = parseInt(req.query.limit as string) || 50;
-      const offset = parseInt(req.query.offset as string) || 0;
-
-      const followedUserIds = db.select({ id: userFollows.followingId })
-        .from(userFollows)
-        .where(eq(userFollows.followerId, dbUser.id));
-
-      const posts = await db.select({
-        id: communityPosts.id,
-        userId: communityPosts.userId,
-        content: communityPosts.content,
-        imageUrl: communityPosts.imageUrl,
-        rating: communityPosts.rating,
-        likes: communityPosts.likes,
-        comments: communityPosts.comments,
-        createdAt: communityPosts.createdAt,
-        username: users.username,
-        displayName: users.displayName,
-        avatar: users.avatar,
-      })
-      .from(communityPosts)
-      .innerJoin(users, eq(communityPosts.userId, users.id))
-      .where(inArray(communityPosts.userId, followedUserIds))
-      .orderBy(desc(communityPosts.createdAt))
-      .limit(limit)
-      .offset(offset);
-
-      res.json(posts);
-    } catch (error) {
-      console.error("Error fetching following feed:", error);
-      res.status(500).json({ error: "Failed to fetch feed" });
-    }
-  });
-
-  app.get("/api/community/hashtags/trending", async (_req, res) => {
-    try {
-      const result = await db.execute(sql`
-        WITH content_tags AS (
-          SELECT regexp_matches(content, '#([a-zA-Z0-9_]+)', 'g') as tag_match
-          FROM community_posts
-          WHERE content LIKE '%#%'
-          AND created_at > NOW() - INTERVAL '30 days'
-        ),
-        array_tags AS (
-          SELECT unnest(tags) as tag
-          FROM community_posts
-          WHERE tags IS NOT NULL AND array_length(tags, 1) > 0
-          AND created_at > NOW() - INTERVAL '30 days'
-        ),
-        all_tags AS (
-          SELECT LOWER(tag_match[1]) as tag FROM content_tags
-          UNION ALL
-          SELECT LOWER(tag) as tag FROM array_tags
-        )
-        SELECT tag, COUNT(*) as usage_count
-        FROM all_tags
-        WHERE tag IS NOT NULL AND LENGTH(tag) > 1
-        GROUP BY tag
-        ORDER BY usage_count DESC
-        LIMIT 15
-      `);
-      const hashtags = result.rows.map((r: any) => ({
-        name: r.tag as string,
-        count: parseInt(r.usage_count as string) || 0,
-      }));
-      if (hashtags.length === 0) {
-        res.json([
-          { name: "tequila", count: 42 },
-          { name: "mezcal", count: 28 },
-          { name: "agave", count: 25 },
-          { name: "cocktails", count: 20 },
-          { name: "reposado", count: 18 },
-          { name: "anejo", count: 15 },
-          { name: "blanco", count: 12 },
-          { name: "shots", count: 10 },
-          { name: "cheers", count: 8 },
-          { name: "fiesta", count: 6 },
-        ]);
-        return;
-      }
-      res.json(hashtags);
-    } catch (error) {
-      console.error("Error fetching trending hashtags:", error);
-      res.json([
-        { name: "tequila", count: 42 },
-        { name: "mezcal", count: 28 },
-        { name: "agave", count: 25 },
-        { name: "cocktails", count: 20 },
-        { name: "reposado", count: 18 },
-      ]);
     }
   });
 

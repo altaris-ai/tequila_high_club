@@ -1,7 +1,7 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Hash, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
 import CreatePostModal from "@/components/create-post-modal";
@@ -42,7 +42,6 @@ export default function Community() {
   const [editPost, setEditPost] = useState<CommunityPostWithUser | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
-  const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
 
   const feed = useFeed<CommunityPostWithUser>();
   const { trackImpression } = useImpressionTracker();
@@ -70,25 +69,6 @@ export default function Community() {
     enabled: !dismissedSuggestions,
     staleTime: 1000 * 60 * 5,
   });
-
-  const { data: trendingHashtags = [] } = useQuery<{ name: string; count: number }[]>({
-    queryKey: ["/api/community/hashtags/trending"],
-    staleTime: 1000 * 60 * 5,
-  });
-
-  const filteredPosts = useMemo(() => {
-    if (!activeHashtag) return feed.posts;
-    return feed.posts.filter(post => {
-      const contentMatch = post.content?.toLowerCase().includes(`#${activeHashtag}`);
-      const tagsMatch = (post as any).tags?.some((t: string) => t.toLowerCase() === activeHashtag);
-      return contentMatch || tagsMatch;
-    });
-  }, [feed.posts, activeHashtag]);
-
-  const handleHashtagClick = useCallback((tag: string) => {
-    hapticFeedback('light');
-    setActiveHashtag(prev => prev === tag ? null : tag);
-  }, []);
 
   const userProfile = appUser ? {
     displayName: appUser.displayName || appUser.username || 'User',
@@ -146,39 +126,6 @@ export default function Community() {
 
             <FeedTabs activeTab={feed.feedType} onTabChange={feed.setFeedType} />
 
-            {trendingHashtags.length > 0 && (
-              <div className="bg-white dark:bg-gray-900 px-4 py-3 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1">
-                  {activeHashtag && (
-                    <motion.button
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      onClick={() => { setActiveHashtag(null); hapticFeedback('light'); }}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full text-xs font-medium whitespace-nowrap shrink-0"
-                    >
-                      <X className="w-3 h-3" />
-                      Clear
-                    </motion.button>
-                  )}
-                  {trendingHashtags.map((tag) => (
-                    <motion.button
-                      key={tag.name}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => handleHashtagClick(tag.name)}
-                      className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                        activeHashtag === tag.name
-                          ? 'bg-[#e05841] text-white'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      <Hash className="w-3 h-3" />
-                      {tag.name}
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <section
               {...pullToRefresh.touchHandlers}
               className="space-y-0"
@@ -190,16 +137,9 @@ export default function Community() {
                 <div role="status" aria-label="Loading posts">
                   {[...Array(3)].map((_, i) => <PostSkeleton key={i} />)}
                 </div>
-              ) : filteredPosts.length > 0 ? (
+              ) : feed.posts.length > 0 ? (
                 <>
-                  {activeHashtag && (
-                    <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-blue-100 dark:border-blue-800">
-                      <p className="text-xs text-blue-600 dark:text-blue-400">
-                        Showing posts with <span className="font-semibold">#{activeHashtag}</span>
-                      </p>
-                    </div>
-                  )}
-                  {filteredPosts.map((post, index) => (
+                  {feed.posts.map((post, index) => (
                     <PostCard
                       key={post.id}
                       post={post}
@@ -215,7 +155,6 @@ export default function Community() {
                       onDoubleTap={() => {}}
                       onMediaClick={(media, idx) => setFullscreenMedia({ media, initialIndex: idx })}
                       onMoreOptions={setOptionsPost}
-                      onHashtagClick={handleHashtagClick}
                       postRef={(el) => setPostRef(post.id, el)}
                       videoRef={setVideoRef}
                     />
@@ -228,24 +167,11 @@ export default function Community() {
                         <span className="text-sm">Loading more...</span>
                       </div>
                     )}
-                    {!feed.hasMore && filteredPosts.length > 0 && (
+                    {!feed.hasMore && feed.posts.length > 0 && (
                       <p className="text-sm text-gray-500 dark:text-gray-400">You're all caught up!</p>
                     )}
                   </div>
                 </>
-              ) : activeHashtag ? (
-                <div className="flex flex-col items-center justify-center py-16 px-4">
-                  <Hash className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-3" />
-                  <p className="text-gray-500 dark:text-gray-400 text-sm text-center">
-                    No posts found with <span className="font-semibold">#{activeHashtag}</span>
-                  </p>
-                  <button
-                    onClick={() => setActiveHashtag(null)}
-                    className="mt-3 text-[#e05841] text-sm font-medium"
-                  >
-                    Clear filter
-                  </button>
-                </div>
               ) : (
                 <EmptyState type="community" />
               )}

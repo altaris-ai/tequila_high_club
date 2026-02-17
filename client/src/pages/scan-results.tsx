@@ -1,14 +1,11 @@
 import MobileLayout from "@/components/mobile-layout";
 import PageTransition from "@/components/page-transition";
 import Confetti from "@/components/confetti";
-import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle, Search, Keyboard, ChevronRight, Sparkles, Camera, RefreshCw, ThumbsUp, ThumbsDown, Plus } from "lucide-react";
+import { ArrowLeft, Star, Heart, MapPin, Info, ExternalLink, Cpu, Eye, FileText, AlertCircle, CheckCircle, XCircle, Search, Keyboard, ChevronRight, Sparkles, Camera, RefreshCw, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticSuccess, hapticFeedback } from "@/lib/haptics";
-import { useToast } from "@/hooks/use-toast";
 
 interface AlternativeMatch {
   id: number;
@@ -60,7 +57,6 @@ interface WorldClassScanResult {
 
 export default function ScanResults() {
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
   const [scanResult, setScanResult] = useState<WorldClassScanResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -69,23 +65,7 @@ export default function ScanResults() {
   const [isManualSearching, setIsManualSearching] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [feedbackGiven, setFeedbackGiven] = useState<'correct' | 'wrong' | null>(null);
-  const [addedToCollection, setAddedToCollection] = useState(false);
-
-  const addToCollectionMutation = useMutation({
-    mutationFn: async (tequilaId: number) => {
-      return apiRequest('POST', '/api/user-collections', { tequilaId });
-    },
-    onSuccess: () => {
-      setAddedToCollection(true);
-      queryClient.invalidateQueries({ queryKey: ["/api/user-collections"] });
-      hapticSuccess();
-      toast({ title: "Added to your collection!" });
-    },
-    onError: () => {
-      toast({ title: "Failed to add to collection", variant: "destructive" });
-    },
-  });
-
+  
   const uploadedImage = localStorage.getItem('scannedImage');
 
   const analysisSteps = [
@@ -470,28 +450,13 @@ export default function ScanResults() {
 
                 {/* Action Buttons */}
                 <div className="grid grid-cols-2 gap-3 mb-6">
-                  <motion.button
-                    onClick={() => {
-                      if (!addedToCollection && scanResult?.primaryMatch?.tequila?.id) {
-                        addToCollectionMutation.mutate(scanResult.primaryMatch.tequila.id);
-                      }
-                    }}
-                    disabled={addedToCollection || addToCollectionMutation.isPending || !scanResult?.primaryMatch?.tequila?.id}
-                    className={`rounded-xl py-3 px-4 font-semibold flex items-center justify-center gap-2 ${
-                      addedToCollection
-                        ? "bg-green-600 text-white"
-                        : "bg-brand-red text-white"
-                    } disabled:opacity-70`}
+                  <motion.button 
+                    onClick={() => setLocation('/collection')}
+                    className="bg-brand-red text-white rounded-xl py-3 px-4 font-semibold flex items-center justify-center gap-2"
                     whileTap={{ scale: 0.95 }}
                   >
-                    {addToCollectionMutation.isPending ? (
-                      <RefreshCw className="w-5 h-5 animate-spin" />
-                    ) : addedToCollection ? (
-                      <CheckCircle className="w-5 h-5" />
-                    ) : (
-                      <Plus className="w-5 h-5" />
-                    )}
-                    <span>{addedToCollection ? "In Collection" : "Add to Collection"}</span>
+                    <Heart className="w-5 h-5" />
+                    <span>Add to Collection</span>
                   </motion.button>
                   <motion.button 
                     onClick={() => setLocation('/wishlist')}

@@ -2,8 +2,6 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle } from "lucide-react";
 import AgaveIcon from "@/components/agave-icon";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -79,23 +77,9 @@ export default function UserProfile() {
     }
   };
 
-  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useQuery<UserProfileData>({
+  const { data: profile, isLoading: profileLoading } = useQuery<UserProfileData>({
     queryKey: [`/api/users/${username}/profile`],
     enabled: !!username,
-  });
-
-  const userId = profile?.id;
-
-  const { data: followCounts } = useQuery<{ followers: number; following: number }>({
-    queryKey: ['/api/users', userId, 'follow-counts'],
-    queryFn: () => fetch(`/api/users/${userId}/follow-counts`).then(r => r.json()),
-    enabled: !!userId,
-  });
-
-  const { data: followStatus } = useQuery<{ isFollowing: boolean }>({
-    queryKey: ['/api/users', userId, 'is-following'],
-    queryFn: () => fetch(`/api/users/${userId}/is-following`, { credentials: 'include' }).then(r => r.json()),
-    enabled: !!userId,
   });
 
   const { data: posts = [], isLoading: postsLoading } = useQuery<UserPostWithMedia[]>({
@@ -105,21 +89,16 @@ export default function UserProfile() {
 
   const followMutation = useMutation({
     mutationFn: async () => {
-      const isCurrentlyFollowing = followStatus?.isFollowing ?? profile?.isFollowing;
-      const method = isCurrentlyFollowing ? 'DELETE' : 'POST';
-      return apiRequest(method, `/api/users/${userId}/follow`);
+      return apiRequest('POST', `/api/users/${username}/follow`);
     },
     onMutate: () => {
       hapticSuccess();
     },
     onSuccess: () => {
-      const wasFollowing = followStatus?.isFollowing ?? profile?.isFollowing;
-      queryClient.invalidateQueries({ queryKey: ['/api/users', userId, 'follow-counts'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users', userId, 'is-following'] });
       queryClient.invalidateQueries({ queryKey: [`/api/users/${username}/profile`] });
       toast({
-        title: wasFollowing ? "Unfollowed" : "Following!",
-        description: wasFollowing ? `You unfollowed @${username}` : `You're now following @${username}`,
+        title: profile?.isFollowing ? "Unfollowed" : "Following!",
+        description: profile?.isFollowing ? `You unfollowed @${username}` : `You're now following @${username}`,
       });
     },
   });
@@ -147,8 +126,6 @@ export default function UserProfile() {
       </MobileLayout>
     );
   }
-
-  if (profileError) return <MobileLayout><ErrorState onRetry={() => refetchProfile()} /></MobileLayout>;
 
   if (!profile) {
     return (
@@ -294,11 +271,11 @@ export default function UserProfile() {
                 <div className="text-xs text-gray-500">Posts</div>
               </div>
               <div className="text-center">
-                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(followCounts?.followers ?? profile.followerCount ?? 0)}</div>
+                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(profile.followerCount || 0)}</div>
                 <div className="text-xs text-gray-500">Followers</div>
               </div>
               <div className="text-center">
-                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(followCounts?.following ?? profile.followingCount ?? 0)}</div>
+                <div className="text-lg font-bold text-gray-900 dark:text-white">{formatCount(profile.followingCount || 0)}</div>
                 <div className="text-xs text-gray-500">Following</div>
               </div>
             </div>
@@ -400,13 +377,13 @@ export default function UserProfile() {
               }}
               disabled={followMutation.isPending}
               className={`flex-1 h-9 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center ${
-                (followStatus?.isFollowing ?? profile.isFollowing)
+                profile.isFollowing
                   ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
                   : 'bg-[#e05841] text-white'
               }`}
               whileTap={{ scale: 0.97 }}
             >
-              {followMutation.isPending ? '...' : (followStatus?.isFollowing ?? profile.isFollowing) ? 'Following' : 'Follow'}
+              {followMutation.isPending ? '...' : profile.isFollowing ? 'Following' : 'Follow'}
             </motion.button>
             <Link href={`/messages/new?to=${username}`} className="flex-1">
               <motion.button

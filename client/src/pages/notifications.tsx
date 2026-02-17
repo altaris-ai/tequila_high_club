@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings, Check, Loader2, Wifi, WifiOff } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -90,7 +88,7 @@ export default function Notifications() {
     };
   }, [toast, userId]);
 
-  const { data: notifications = [], isLoading, isError, refetch } = useQuery<NotificationItem[]>({
+  const { data: notifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ["/api/notifications", filter],
     queryFn: async () => {
       const res = await fetch(`/api/notifications?type=${filter}&limit=50`, { credentials: "include" });
@@ -98,8 +96,6 @@ export default function Notifications() {
       return res.json();
     },
   });
-
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const markAllReadMutation = useMutation({
     mutationFn: async () => {

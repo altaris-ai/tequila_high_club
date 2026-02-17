@@ -314,7 +314,7 @@ export function AffiliateManagement() {
                             <div className="flex items-center gap-2">
                               <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
                                 {item.user.avatar ? (
-                                  <img loading="lazy" src={item.user.avatar} alt="" className="w-8 h-8 rounded-full" />
+                                  <img src={item.user.avatar} alt="" className="w-8 h-8 rounded-full" />
                                 ) : (
                                   <Users className="w-4 h-4 text-gray-500" />
                                 )}

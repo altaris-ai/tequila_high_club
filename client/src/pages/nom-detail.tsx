@@ -3,14 +3,12 @@ import { MapPin, Wine, ChevronLeft, Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
 import type { Brand, Distillery } from "@shared/schema";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 
 export default function NomDetail() {
   const [match, params] = useRoute("/nom/:nom");
   const nom = params?.nom;
 
-  const { data: distillery, isLoading: isLoadingDistillery, isError: isErrorDistillery, refetch: refetchDistillery } = useQuery<Distillery>({
+  const { data: distillery, isLoading: isLoadingDistillery } = useQuery<Distillery>({
     queryKey: [`/api/distilleries/nom/${nom}`],
     enabled: !!nom,
   });
@@ -21,9 +19,6 @@ export default function NomDetail() {
   });
 
   const isLoading = isLoadingDistillery || isLoadingBrands;
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
-  if (isErrorDistillery) return <MobileLayout><ErrorState onRetry={() => refetchDistillery()} /></MobileLayout>;
 
   return (
     <MobileLayout>

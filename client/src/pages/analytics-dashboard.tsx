@@ -1,7 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { ArrowLeft, BarChart3, Users, Scan, Star, TrendingUp, Activity, Wine } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -61,12 +59,9 @@ function LeaderboardItem({ rank, name, count, href }: { rank: number; name: stri
 }
 
 export default function AnalyticsDashboard() {
-  const { data: analytics, isLoading, isError, refetch } = useQuery<AnalyticsDashboard>({
+  const { data: analytics, isLoading } = useQuery<AnalyticsDashboard>({
     queryKey: ['/api/analytics/dashboard'],
   });
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   return (
     <MobileLayout>

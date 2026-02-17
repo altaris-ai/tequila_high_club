@@ -3,8 +3,6 @@ import { MapPin, Wine, ChevronLeft, Award, Heart, Share2, Navigation, Users, Bui
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
 import type { Brand, Distillery } from "@shared/schema";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,11 +19,12 @@ export default function NomDetailEpic() {
   const [showPartnershipModal, setShowPartnershipModal] = useState(false);
   const { toast } = useToast();
 
-  const { data: distillery, isLoading: isLoadingDistillery, isError: isErrorDistillery, refetch: refetchDistillery } = useQuery<Distillery>({
+  const { data: distillery, isLoading: isLoadingDistillery } = useQuery<Distillery>({
     queryKey: [`/api/distilleries/nom/${nom}`],
     enabled: !!nom,
   });
 
+  // Query brands by NOM directly for more reliable results
   const { data: brands, isLoading: isLoadingBrands } = useQuery<Brand[]>({
     queryKey: [`/api/distilleries/nom/${nom}/brands`],
     enabled: !!nom,
@@ -47,8 +46,19 @@ export default function NomDetailEpic() {
   const lng = distillery?.longitude || -103.25;
   const hasCoordinates = distillery?.latitude && distillery?.longitude;
 
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
-  if (isErrorDistillery) return <MobileLayout><ErrorState onRetry={() => refetchDistillery()} /></MobileLayout>;
+  if (isLoading) {
+    return (
+      <MobileLayout>
+        <div className="animate-pulse">
+          <div className="h-64 bg-gray-200"></div>
+          <div className="px-4 py-6 space-y-4">
+            <div className="h-8 bg-gray-200 rounded"></div>
+            <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+          </div>
+        </div>
+      </MobileLayout>
+    );
+  }
 
   return (
     <MobileLayout hideHeader hideNav>

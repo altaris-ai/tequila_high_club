@@ -509,7 +509,7 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
               <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
                 <div className="w-8 h-8 rounded-full overflow-hidden bg-white/10 flex-shrink-0">
                   {appUser.avatar ? (
-                    <img loading="lazy" src={appUser.avatar} alt={appUser.username} className="w-full h-full object-cover" />
+                    <img src={appUser.avatar} alt={appUser.username} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-white/60 text-sm font-semibold">
                       {appUser.username?.charAt(0).toUpperCase()}

@@ -6,13 +6,12 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, messages, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, tequilaReviews, reviewHelpfulVotes, userFollows, userMasterclassProgress } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings } from "@shared/schema";
 import { eq, desc, gte, lt, and, sql, inArray, count } from "drizzle-orm";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
 import moderationRoutes from "./moderation-routes";
-import { responseCache } from "./middleware/cache";
 import { registerCommunityRoutes } from "./routes/community.routes";
 import { registerStoriesRoutes } from "./routes/stories.routes";
 import { registerShotsRoutes } from "./routes/shots.routes";
@@ -72,15 +71,6 @@ async function broadcastToConversation(conversationId: number, data: object, exc
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  app.get("/api/health", async (_req, res) => {
-    try {
-      await db.execute(sql`SELECT 1`);
-      res.json({ status: "healthy", timestamp: new Date().toISOString(), uptime: process.uptime() });
-    } catch (error) {
-      res.status(503).json({ status: "unhealthy", timestamp: new Date().toISOString() });
-    }
-  });
-
   // Setup Replit Auth (BEFORE other routes)
   await setupAuth(app);
   registerAuthRoutes(app);
@@ -291,50 +281,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ===== GDPR: Delete account =====
-  app.delete("/api/user/account", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-
-      await db.delete(users).where(eq(users.id, dbUser.id));
-      res.json({ success: true, message: "Account deleted" });
-    } catch (error) {
-      console.error("Error deleting account:", error);
-      res.status(500).json({ error: "Failed to delete account" });
-    }
-  });
-
-  // ===== GDPR: Data export =====
-  app.get("/api/user/data-export", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-
-      const [user] = await db.select().from(users).where(eq(users.id, dbUser.id));
-      const reviews = await db.select().from(tequilaReviews).where(eq(tequilaReviews.userId, dbUser.id));
-      const collections = await db.select().from(userCollections).where(eq(userCollections.userId, dbUser.id));
-
-      const exportData = {
-        profile: {
-          username: user?.username,
-          email: user?.email,
-          displayName: user?.displayName,
-        },
-        reviews: reviews || [],
-        collections: collections || [],
-        exportDate: new Date().toISOString(),
-      };
-
-      res.setHeader('Content-Disposition', 'attachment; filename=thc-data-export.json');
-      res.setHeader('Content-Type', 'application/json');
-      res.json(exportData);
-    } catch (error) {
-      console.error("Error exporting data:", error);
-      res.status(500).json({ error: "Failed to export data" });
-    }
-  });
-
   // ===== Block user =====
   app.post("/api/users/:userId/block", isAuthenticated, async (req, res) => {
     try {
@@ -439,24 +385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ===== Mark single notification as read =====
-  app.patch("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
-    try {
-      const notifId = parseInt(req.params.id);
-      if (isNaN(notifId)) return res.status(400).json({ error: "Invalid notification ID" });
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      await db.update(notifications)
-        .set({ isRead: true })
-        .where(and(eq(notifications.id, notifId), eq(notifications.userId, dbUser.id)));
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error marking notification as read:", error);
-      res.status(500).json({ error: "Failed to mark notification as read" });
-    }
-  });
-
-  // ===== Mark all notifications read =====
+  // ===== Mark notifications read =====
   app.post("/api/notifications/read-all", isAuthenticated, async (req, res) => {
     try {
       const dbUser = await getDbUser(req);
@@ -467,30 +396,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error marking notifications read:", error);
       res.status(500).json({ error: "Failed to mark notifications read" });
     }
-  });
-
-  // ===== Analytics event tracking =====
-  app.post("/api/analytics/event", async (req, res) => {
-    try {
-      const { event, properties } = req.body;
-      if (!event) return res.status(400).json({ error: "Event name required" });
-      const user = req.user as any;
-      const dbUser = user?.claims?.sub ? await storage.getUserByAuthId(user.claims.sub) : null;
-      await db.insert(analyticsEvents).values({
-        eventType: event,
-        eventData: properties || {},
-        userId: dbUser?.id || null,
-        createdAt: new Date(),
-      });
-      res.json({ success: true });
-    } catch (error) {
-      res.json({ success: true });
-    }
-  });
-
-  // ===== Feature flags (returns empty - no table yet) =====
-  app.get("/api/feature-flags", async (_req, res) => {
-    res.json({});
   });
 
   // Get featured tequila
@@ -504,7 +409,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get top tequilas
-  app.get("/api/tequilas/top", responseCache(300), async (req, res) => {
+  app.get("/api/tequilas/top", async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 10;
       const topTequilas = await storage.getTopTequilas(limit);
@@ -514,7 +419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/membership/stats", responseCache(600), async (req, res) => {
+  app.get("/api/membership/stats", async (req, res) => {
     try {
       const result = await db.select({ count: sql<number>`count(*)` }).from(users);
       res.json({ totalMembers: Number(result[0]?.count || 0) });
@@ -523,7 +428,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/tequilas/trending", responseCache(120), async (req, res) => {
+  app.get("/api/tequilas/trending", async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 8;
       const trending = await db.select({
@@ -545,32 +450,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all tequilas
   app.get("/api/tequilas", async (req, res) => {
     try {
-      const type = req.query.type as string;
-      const sort = req.query.sort as string;
-      
-      if (type || sort) {
-        let query = db.select().from(tequilas).$dynamic();
-        
-        if (type) {
-          query = query.where(sql`LOWER(${tequilas.type}) = LOWER(${type})`);
-        }
-        
-        if (sort === 'rating') {
-          query = query.orderBy(sql`${tequilas.panelRating} DESC NULLS LAST`);
-        } else if (sort === 'price') {
-          query = query.orderBy(sql`${tequilas.priceRange} ASC NULLS LAST`);
-        } else {
-          query = query.orderBy(tequilas.name);
-        }
-        
-        const results = await query;
-        return res.json(results);
-      }
-      
-      const allTequilas = await storage.getTequilas();
-      res.json(allTequilas);
+      const tequilas = await storage.getTequilas();
+      res.json(tequilas);
     } catch (error) {
       console.error("Error fetching tequilas:", error);
       res.status(500).json({ message: "Failed to fetch tequilas" });
@@ -912,22 +796,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/masterclasses/progress/all", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-
-      const allProgress = await db.select()
-        .from(userMasterclassProgress)
-        .where(eq(userMasterclassProgress.userId, dbUser.id));
-
-      res.json(allProgress);
-    } catch (error) {
-      console.error("Error fetching all masterclass progress:", error);
-      res.status(500).json({ error: "Failed to fetch progress" });
-    }
-  });
-
   app.get("/api/masterclasses/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -937,57 +805,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(found);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch masterclass" });
-    }
-  });
-
-  app.post("/api/masterclasses/:id/progress", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-      const masterclassId = parseInt(req.params.id);
-      const { progress, completed } = req.body;
-
-      await db.insert(userMasterclassProgress)
-        .values({
-          userId: dbUser.id,
-          masterclassId,
-          progress: Math.min(100, Math.max(0, parseInt(progress) || 0)),
-          completedAt: completed ? new Date() : null,
-          lastWatchedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: [userMasterclassProgress.userId, userMasterclassProgress.masterclassId],
-          set: {
-            progress: Math.min(100, Math.max(0, parseInt(progress) || 0)),
-            completedAt: completed ? new Date() : null,
-            lastWatchedAt: new Date(),
-          },
-        });
-
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error updating masterclass progress:", error);
-      res.status(500).json({ error: "Failed to update progress" });
-    }
-  });
-
-  app.get("/api/masterclasses/:id/progress", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-      const masterclassId = parseInt(req.params.id);
-
-      const [prog] = await db.select()
-        .from(userMasterclassProgress)
-        .where(and(
-          eq(userMasterclassProgress.userId, dbUser.id),
-          eq(userMasterclassProgress.masterclassId, masterclassId)
-        ));
-
-      res.json(prog || { progress: 0, completedAt: null });
-    } catch (error) {
-      console.error("Error fetching masterclass progress:", error);
-      res.status(500).json({ error: "Failed to fetch progress" });
     }
   });
 
@@ -1018,16 +835,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Follow/unfollow a user by username (toggles)
+  // Follow/unfollow a user
   app.post("/api/users/:username/follow", isAuthenticated, async (req, res) => {
     try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
       const { username } = req.params;
-      const targetUser = await storage.getUserByUsername(username);
-      if (!targetUser) return res.status(404).json({ error: "User not found" });
-      if (dbUser.id === targetUser.id) return res.status(400).json({ error: "Cannot follow yourself" });
-      const result = await storage.toggleFollow(dbUser.id, username);
+      // For now, assume current user ID is 1 (would come from authentication)
+      const currentUserId = 1;
+      const result = await storage.toggleFollow(currentUserId, username);
       res.json(result);
     } catch (error) {
       console.error("Error toggling follow:", error);
@@ -1081,102 +895,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get tequila reviews with sorting, helpful votes, and user info
+  // Get tequila reviews
   app.get("/api/tequilas/:id/reviews", async (req, res) => {
     try {
       const tequilaId = parseInt(req.params.id);
-      const sort = (req.query.sort as string) || 'newest';
-      
-      const reviewsRaw = await db.select({
-        id: tequilaReviews.id,
-        userId: tequilaReviews.userId,
-        tequilaId: tequilaReviews.tequilaId,
-        aromaRating: tequilaReviews.aromaRating,
-        flavorRating: tequilaReviews.flavorRating,
-        finishRating: tequilaReviews.finishRating,
-        recommendRating: tequilaReviews.recommendRating,
-        valueRating: tequilaReviews.valueRating,
-        totalRating: tequilaReviews.totalRating,
-        title: tequilaReviews.title,
-        content: tequilaReviews.content,
-        createdAt: tequilaReviews.createdAt,
-        username: users.username,
-        displayName: users.displayName,
-        avatar: users.avatar,
-      })
-      .from(tequilaReviews)
-      .leftJoin(users, eq(tequilaReviews.userId, users.id))
-      .where(eq(tequilaReviews.tequilaId, tequilaId));
-
-      const reviewIds = reviewsRaw.map(r => r.id);
-      let helpfulCounts: Record<number, { helpful: number; unhelpful: number }> = {};
-      
-      if (reviewIds.length > 0) {
-        const votes = await db.select({
-          reviewId: reviewHelpfulVotes.reviewId,
-          isHelpful: reviewHelpfulVotes.isHelpful,
-          count: sql<number>`count(*)`,
-        })
-        .from(reviewHelpfulVotes)
-        .where(inArray(reviewHelpfulVotes.reviewId, reviewIds))
-        .groupBy(reviewHelpfulVotes.reviewId, reviewHelpfulVotes.isHelpful);
-
-        for (const v of votes) {
-          if (!helpfulCounts[v.reviewId]) helpfulCounts[v.reviewId] = { helpful: 0, unhelpful: 0 };
-          if (v.isHelpful) helpfulCounts[v.reviewId].helpful = Number(v.count);
-          else helpfulCounts[v.reviewId].unhelpful = Number(v.count);
-        }
-      }
-
-      const userIds = reviewsRaw.map(r => r.userId);
-      let verifiedUsers = new Set<number>();
-      if (userIds.length > 0) {
-        const collections = await db.select({ userId: userCollections.userId })
-          .from(userCollections)
-          .where(and(
-            inArray(userCollections.userId, userIds),
-            eq(userCollections.tequilaId, tequilaId)
-          ));
-        verifiedUsers = new Set(collections.map(c => c.userId));
-      }
-
-      const reviews = reviewsRaw.map(r => ({
-        ...r,
-        helpfulCount: helpfulCounts[r.id]?.helpful || 0,
-        unhelpfulCount: helpfulCounts[r.id]?.unhelpful || 0,
-        isVerified: verifiedUsers.has(r.userId),
-      }));
-
-      if (sort === 'highest') reviews.sort((a, b) => b.totalRating - a.totalRating);
-      else if (sort === 'lowest') reviews.sort((a, b) => a.totalRating - b.totalRating);
-      else if (sort === 'helpful') reviews.sort((a, b) => b.helpfulCount - a.helpfulCount);
-      else reviews.sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
-
+      const reviews = await storage.getTequilaReviews(tequilaId);
       res.json(reviews);
     } catch (error) {
-      console.error('Failed to fetch reviews:', error);
       res.status(500).json({ message: "Failed to fetch reviews" });
-    }
-  });
-
-  // Vote on review helpfulness
-  app.post("/api/reviews/:id/helpful", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const reviewId = parseInt(req.params.id);
-      const { isHelpful } = req.body;
-      
-      await db.insert(reviewHelpfulVotes)
-        .values({ reviewId, userId: dbUser.id, isHelpful })
-        .onConflictDoUpdate({
-          target: [reviewHelpfulVotes.userId, reviewHelpfulVotes.reviewId],
-          set: { isHelpful }
-        });
-      
-      res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to vote" });
     }
   });
 
@@ -1298,7 +1024,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
+  app.post("/api/notifications/:id/read", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -1572,7 +1298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Google Vision OCR endpoint
-  app.post("/api/ocr/google-vision", isAuthenticated, async (req, res) => {
+  app.post("/api/ocr/google-vision", async (req, res) => {
     try {
       const { image } = req.body;
       
@@ -1747,7 +1473,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payment-methods", isAuthenticated, async (req, res) => {
+  app.post("/api/payment-methods", async (req, res) => {
     try {
       const method = await storage.createPaymentMethod(req.body);
       res.json(method);
@@ -1757,7 +1483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:userId/payment-methods/:methodId/default", isAuthenticated, async (req, res) => {
+  app.put("/api/users/:userId/payment-methods/:methodId/default", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const methodId = parseInt(req.params.methodId);
@@ -2121,7 +1847,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/collections/:collectionId/posts", isAuthenticated, async (req, res) => {
+  app.post("/api/collections/:collectionId/posts", async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const { postId } = req.body;
@@ -2133,7 +1859,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/collections/:collectionId/posts/:postId", isAuthenticated, async (req, res) => {
+  app.delete("/api/collections/:collectionId/posts/:postId", async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const postId = parseInt(req.params.postId);
@@ -2156,7 +1882,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/collections/:collectionId", isAuthenticated, async (req, res) => {
+  app.delete("/api/collections/:collectionId", async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const userId = parseInt(req.query.userId as string);
@@ -2391,7 +2117,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/live-streams/:id/start", isAuthenticated, async (req, res) => {
+  app.post("/api/live-streams/:id/start", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const stream = await storage.startLiveStream(id);
@@ -2402,7 +2128,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/live-streams/:id/end", isAuthenticated, async (req, res) => {
+  app.post("/api/live-streams/:id/end", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const stream = await storage.endLiveStream(id);
@@ -2484,7 +2210,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:userId/preferences", isAuthenticated, async (req, res) => {
+  app.put("/api/users/:userId/preferences", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const prefs = req.body;
@@ -2528,7 +2254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/users/:userId/recommendations/generate", isAuthenticated, async (req, res) => {
+  app.post("/api/users/:userId/recommendations/generate", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const recommendations = await storage.generateRecommendations(userId);
@@ -2574,7 +2300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/creators/:userId", isAuthenticated, async (req, res) => {
+  app.put("/api/creators/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const updates = req.body;
@@ -2586,7 +2312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/subscribe", isAuthenticated, async (req, res) => {
+  app.post("/api/creators/:creatorId/subscribe", async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { subscriberId } = req.body;
@@ -2598,7 +2324,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/unsubscribe", isAuthenticated, async (req, res) => {
+  app.post("/api/creators/:creatorId/unsubscribe", async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { subscriberId } = req.body;
@@ -2622,7 +2348,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/tip", isAuthenticated, async (req, res) => {
+  app.post("/api/creators/:creatorId/tip", async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { tipperId, amount, message, postId, streamId } = req.body;
@@ -2668,7 +2394,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/content", isAuthenticated, async (req, res) => {
+  app.post("/api/creators/:creatorId/content", async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { title, description, previewUrl, contentUrl, contentType, price, subscriberPrice } = req.body;
@@ -2689,7 +2415,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/content/:contentId/purchase", isAuthenticated, async (req, res) => {
+  app.post("/api/content/:contentId/purchase", async (req, res) => {
     try {
       const contentId = parseInt(req.params.contentId);
       const { buyerId, amount } = req.body;
@@ -2725,52 +2451,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================
   // USER FOLLOWS ROUTES
   // ============================================
-  app.get("/api/users/:userId/follow-counts", async (req, res) => {
-    try {
-      const userId = parseInt(req.params.userId);
-      const [followers] = await db.select({ count: sql<number>`count(*)` })
-        .from(userFollows)
-        .where(eq(userFollows.followingId, userId));
-      const [following] = await db.select({ count: sql<number>`count(*)` })
-        .from(userFollows)
-        .where(eq(userFollows.followerId, userId));
-      res.json({
-        followers: Number(followers?.count || 0),
-        following: Number(following?.count || 0),
-      });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch follow counts" });
-    }
-  });
-
   app.post("/api/users/:userId/follow", isAuthenticated, async (req, res) => {
     try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
       const followingId = parseInt(req.params.userId);
-      if (dbUser.id === followingId) return res.status(400).json({ error: "Cannot follow yourself" });
-
-      await db.insert(userFollows)
-        .values({ followerId: dbUser.id, followingId })
-        .onConflictDoNothing();
-      res.json({ success: true });
+      const { followerId } = req.body;
+      const follow = await storage.followUser(followerId, followingId);
+      res.json(follow);
     } catch (error) {
       console.error("Error following user:", error);
       res.status(500).json({ error: "Failed to follow user" });
     }
   });
 
-  app.delete("/api/users/:userId/follow", isAuthenticated, async (req, res) => {
+  app.post("/api/users/:userId/unfollow", isAuthenticated, async (req, res) => {
     try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
       const followingId = parseInt(req.params.userId);
-
-      await db.delete(userFollows)
-        .where(and(
-          eq(userFollows.followerId, dbUser.id),
-          eq(userFollows.followingId, followingId)
-        ));
+      const { followerId } = req.body;
+      await storage.unfollowUser(followerId, followingId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error unfollowing user:", error);
@@ -2778,19 +2475,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/users/:userId/is-following", isAuthenticated, async (req, res) => {
+  app.get("/api/users/:userId/is-following", async (req, res) => {
     try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
       const followingId = parseInt(req.params.userId);
-
-      const [result] = await db.select({ count: sql<number>`count(*)` })
-        .from(userFollows)
-        .where(and(
-          eq(userFollows.followerId, dbUser.id),
-          eq(userFollows.followingId, followingId)
-        ));
-      res.json({ isFollowing: Number(result?.count || 0) > 0 });
+      const followerId = parseInt(req.query.followerId as string);
+      const isFollowing = await storage.isFollowingUser(followerId, followingId);
+      res.json({ isFollowing });
     } catch (error) {
       console.error("Error checking follow status:", error);
       res.status(500).json({ error: "Failed to check follow status" });
@@ -3057,7 +2747,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Admin - Get comprehensive subscription analytics
 
   // Venue Connect onboarding
-  app.post("/api/stripe/venue-onboarding", isAuthenticated, async (req, res) => {
+  app.post("/api/stripe/venue-onboarding", async (req, res) => {
     try {
       const { venueId, email, venueName } = req.body;
       if (!venueId || !email) {
@@ -3147,7 +2837,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
+  app.post("/api/notifications/:id/read", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.markNotificationRead(id);
@@ -3403,24 +3093,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             break;
             
           case 'read':
-            // Mark messages as read with timestamp
+            // Mark messages as read
             if (userId && data.conversationId) {
-              const readAt = new Date();
               await storage.markMessagesAsRead(data.conversationId, userId);
-              await db.update(messages)
-                .set({ readAt })
-                .where(
-                  and(
-                    eq(messages.conversationId, data.conversationId),
-                    eq(messages.isRead, true),
-                    sql`${messages.readAt} IS NULL`
-                  )
-                );
               broadcastToConversation(data.conversationId, {
                 type: 'read_receipt',
                 conversationId: data.conversationId,
-                userId,
-                readAt: readAt.toISOString()
+                userId
               }, userId);
             }
             break;

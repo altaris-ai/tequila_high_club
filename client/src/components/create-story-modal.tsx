@@ -1996,7 +1996,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                     className="absolute bottom-28 left-4 right-4"
                   >
                     <div className="bg-black/40 backdrop-blur-md rounded-2xl p-3 flex items-center gap-3 border border-white/10">
-                      <img loading="lazy" src={selectedMusic.cover} alt="" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
+                      <img src={selectedMusic.cover} alt="" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
                       <div className="flex-1 min-w-0">
                         <p className="text-white font-semibold text-sm truncate">{selectedMusic.name}</p>
                         <p className="text-white/60 text-xs truncate">{selectedMusic.artist}</p>
@@ -2280,7 +2280,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         aria-label={`Select ${track.name} by ${track.artist}`}
                       >
                         <div className="relative">
-                          <img loading="lazy" src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover shadow-lg" />
+                          <img src={track.cover} alt="" className="w-14 h-14 rounded-xl object-cover shadow-lg" />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
                             <Play className="w-6 h-6 text-white" />
                           </div>
@@ -2636,7 +2636,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         className="w-full flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-colors active:scale-[0.98]"
                         aria-label={`Mention ${user.name}`}
                       >
-                        <img loading="lazy" src={user.avatar} alt="" className="w-12 h-12 rounded-full object-cover shadow-lg" />
+                        <img src={user.avatar} alt="" className="w-12 h-12 rounded-full object-cover shadow-lg" />
                         <div className="text-left">
                           <p className="text-white font-semibold">{user.name}</p>
                           <p className="text-white/60 text-sm">@{user.username}</p>
@@ -2868,7 +2868,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         }`}
                         aria-label={`Apply ${effect.name} effect`}
                       >
-                        <img loading="lazy" src={effect.preview} alt={effect.name} className="w-full h-full object-cover" />
+                        <img src={effect.preview} alt={effect.name} className="w-full h-full object-cover" />
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2">
                           <p className="text-white text-xs font-medium text-center truncate">{effect.name}</p>
                         </div>
@@ -2922,7 +2922,7 @@ export default function CreateStoryModal({ isOpen, onClose }: CreateStoryModalPr
                         }`}
                         aria-label={`Select ${track.name} by ${track.artist}`}
                       >
-                        <img loading="lazy" src={track.cover} alt="" className="w-12 h-12 rounded-lg object-cover shadow-lg" />
+                        <img src={track.cover} alt="" className="w-12 h-12 rounded-lg object-cover shadow-lg" />
                         <div className="flex-1 text-left">
                           <p className="text-white font-semibold text-sm truncate">{track.name}</p>
                           <p className="text-white/60 text-xs truncate">{track.artist}</p>

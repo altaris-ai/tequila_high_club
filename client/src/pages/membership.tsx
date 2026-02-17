@@ -2,8 +2,6 @@ import MobileLayout from "@/components/mobile-layout";
 import { Crown, Check, Star, Sparkles, Zap, Wine, Shield, Users, TrendingUp, Award, Clock, Gift } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
 
@@ -11,13 +9,10 @@ type BillingCycle = "monthly" | "annual";
 
 export default function Membership() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
-  const { data: memberStats, isLoading, isError, refetch } = useQuery<{ totalMembers: number }>({
+  const { data: memberStats } = useQuery<{ totalMembers: number }>({
     queryKey: ["/api/membership/stats"],
     staleTime: 60000,
   });
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={3} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
   const memberCount = memberStats?.totalMembers || 0;
 
   const plans = [

@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { 
   TrendingUp, DollarSign, Users, Link2, Copy, Check, ExternalLink,
   Award, Trophy, Target, Zap, Gift, ChevronRight, Eye, EyeOff,
@@ -187,7 +185,7 @@ export default function AffiliateDashboard() {
     paypalEmail: "",
   });
   
-  const { data: dashboard, isLoading, isError, refetch } = useQuery<AffiliateData>({
+  const { data: dashboard, isLoading } = useQuery<AffiliateData>({
     queryKey: ["/api/affiliate/dashboard"],
   });
   
@@ -377,8 +375,13 @@ export default function AffiliateDashboard() {
     return { progress, nextTier };
   };
   
-  if (isLoading) return <ContentSkeleton variant="card" count={4} />;
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center">
+        <div className="animate-spin w-12 h-12 border-4 border-[#e05841] border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
   
   if (!dashboard?.affiliate) {
     return (

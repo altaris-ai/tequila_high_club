@@ -30,7 +30,7 @@ export default function FeaturedCarousel({ items, carouselIndex, onIndexChange }
       <div className="flex transition-transform duration-300 ease-out" style={{ transform: `translateX(-${carouselIndex * 100}%)` }}>
         {items.map((item, i) => (
           <div key={i} className="w-full flex-shrink-0 relative h-48">
-            <img loading="lazy" src={item.image} alt={item.name} className="w-full h-full object-cover" />
+            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
             <div className="absolute bottom-0 left-0 right-0 p-4">
               <div className="flex items-center gap-2 mb-1">

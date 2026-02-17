@@ -2,12 +2,11 @@ import type { Express } from "express";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser } from "../routes";
-import { brands, scanHistory } from "@shared/schema";
-import { and, eq, desc } from "drizzle-orm";
-import { isAuthenticated } from "../replit_integrations/auth";
+import { brands } from "@shared/schema";
+import { and } from "drizzle-orm";
 
 export function registerScanRoutes(app: Express) {
-  app.post("/api/scan/intelligent", isAuthenticated, async (req, res) => {
+  app.post("/api/scan/intelligent", async (req, res) => {
     try {
       const { image, manualTexts } = req.body;
       
@@ -172,7 +171,7 @@ Respond ONLY with valid JSON in this exact format:
 
   // Claude Vision hybrid scan endpoint (improved accuracy 75-85%)
   // All paths return ScanMatchResult interface from intelligent-scanner.ts
-  app.post("/api/scan/hybrid", isAuthenticated, async (req, res) => {
+  app.post("/api/scan/hybrid", async (req, res) => {
     // Helper to ensure consistent response shape - defined at route level for all paths
     const formatResponse = (result: any, needsManualInput: boolean = false) => ({
       found: result.found ?? false,
@@ -266,7 +265,7 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Scan feedback endpoint - collect user corrections to improve matching
-  app.post("/api/scan/feedback", isAuthenticated, async (req, res) => {
+  app.post("/api/scan/feedback", async (req, res) => {
     try {
       const { scanId, brandId, tequilaId, isCorrect, confidence, detectedBrand, actualBrandId } = req.body;
       
@@ -300,7 +299,7 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // World-class AI scanner endpoint (100/100 quality target)
-  app.post("/api/scan/world-class", isAuthenticated, async (req, res) => {
+  app.post("/api/scan/world-class", async (req, res) => {
     try {
       const { image, images } = req.body;
       
@@ -418,22 +417,6 @@ Respond ONLY with valid JSON in this exact format:
         success: false,
         message: error.message || "Scan failed"
       });
-    }
-  });
-
-  app.get("/api/scan/history", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Auth required" });
-
-      const history = await db.select()
-        .from(scanHistory)
-        .where(eq(scanHistory.userId, dbUser.id))
-        .orderBy(desc(scanHistory.createdAt))
-        .limit(20);
-      res.json(history);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch scan history" });
     }
   });
 }

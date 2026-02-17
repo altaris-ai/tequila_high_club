@@ -5,8 +5,6 @@ import { hapticFeedback } from "@/lib/haptics";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAppUser } from "@/hooks/use-app-user";
 import { useState } from "react";
@@ -26,7 +24,7 @@ export default function Settings() {
   const [pickerOpen, setPickerOpen] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'signout' | null>(null);
 
-  const { data: settings, isLoading, isError, refetch } = useQuery<UserAppSetting>({
+  const { data: settings, isLoading } = useQuery<UserAppSetting>({
     queryKey: ["/api/user-settings"],
     enabled: !!userId,
   });
@@ -49,9 +47,6 @@ export default function Settings() {
     const current = settings[key] as boolean;
     updateMutation.mutate({ [key]: !current });
   };
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="list" count={5} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const defaults: UserAppSetting = {
     id: 0,
@@ -271,25 +266,19 @@ export default function Settings() {
 
         <section className="px-4 py-4">
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
-            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-              <div className="flex items-center space-x-3">
-                <Shield className="w-5 h-5 brand-red" />
-                <h2 className="font-semibold text-gray-900 dark:text-white">Account & Privacy</h2>
-              </div>
-            </div>
             <button
               onClick={async () => {
                 hapticFeedback('medium');
                 toast({ title: "Preparing export..." });
                 try {
-                  const res = await fetch('/api/user/data-export', { credentials: 'include' });
+                  const res = await fetch('/api/users/me', { credentials: 'include' });
                   if (!res.ok) throw new Error('Failed to fetch data');
                   const data = await res.json();
                   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = 'thc-data-export.json';
+                  a.download = 'tequila-high-club-data.json';
                   a.click();
                   URL.revokeObjectURL(url);
                   toast({ title: "Data exported successfully" });
@@ -301,10 +290,7 @@ export default function Settings() {
             >
               <div className="flex items-center gap-3">
                 <Download className="w-4 h-4 text-gray-500" />
-                <div>
-                  <span className="font-medium text-gray-900 dark:text-white block">Download My Data</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">Export all your data as JSON (GDPR)</span>
-                </div>
+                <span className="font-medium text-gray-900 dark:text-white">Export My Data</span>
               </div>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
@@ -317,10 +303,7 @@ export default function Settings() {
             >
               <div className="flex items-center gap-3">
                 <Trash2 className="w-4 h-4 text-red-500" />
-                <div>
-                  <span className="font-medium text-red-600 block">Delete Account</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">Permanently delete your account and data</span>
-                </div>
+                <span className="font-medium text-red-600">Delete Account</span>
               </div>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
@@ -442,7 +425,7 @@ export default function Settings() {
                         window.location.href = '/';
                       } else {
                         try {
-                          await apiRequest('DELETE', '/api/user/account');
+                          await apiRequest('DELETE', '/api/users/me');
                           toast({ title: "Account deleted" });
                           window.location.href = '/';
                         } catch {

@@ -1,74 +1,9 @@
 import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { storage } from "../storage";
-import { tequilas, adCampaigns, sponsoredPosts } from "@shared/schema";
-import { db } from "../db";
-import { eq, and, sql } from "drizzle-orm";
+import { tequilas } from "@shared/schema";
 
 export function registerAdvertiserRoutes(app: Express) {
-  app.get("/api/ads/active", async (req, res) => {
-    try {
-      const now = new Date();
-      const activeAds = await db
-        .select({
-          id: adCampaigns.id,
-          name: adCampaigns.name,
-          type: adCampaigns.type,
-          startDate: adCampaigns.startDate,
-          endDate: adCampaigns.endDate,
-          impressions: adCampaigns.impressions,
-          clicks: adCampaigns.clicks,
-          title: sponsoredPosts.title,
-          description: sponsoredPosts.content,
-          imageUrl: sponsoredPosts.imageUrl,
-          targetUrl: sponsoredPosts.ctaUrl,
-          ctaText: sponsoredPosts.ctaText,
-        })
-        .from(adCampaigns)
-        .leftJoin(sponsoredPosts, eq(sponsoredPosts.campaignId, adCampaigns.id))
-        .where(
-          and(
-            eq(adCampaigns.status, 'active'),
-            sql`${adCampaigns.startDate} <= ${now}`,
-            sql`${adCampaigns.endDate} >= ${now}`
-          )
-        )
-        .limit(5);
-      res.json(activeAds);
-    } catch (error) {
-      console.error("Error fetching active ads:", error);
-      res.status(500).json({ error: "Failed to fetch ads" });
-    }
-  });
-
-  app.post("/api/ads/:id/impression", async (req, res) => {
-    try {
-      const adId = parseInt(req.params.id);
-      await db
-        .update(adCampaigns)
-        .set({ impressions: sql`COALESCE(${adCampaigns.impressions}, 0) + 1` })
-        .where(eq(adCampaigns.id, adId));
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error tracking impression:", error);
-      res.status(500).json({ error: "Failed to track impression" });
-    }
-  });
-
-  app.post("/api/ads/:id/click", async (req, res) => {
-    try {
-      const adId = parseInt(req.params.id);
-      await db
-        .update(adCampaigns)
-        .set({ clicks: sql`COALESCE(${adCampaigns.clicks}, 0) + 1` })
-        .where(eq(adCampaigns.id, adId));
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error tracking click:", error);
-      res.status(500).json({ error: "Failed to track click" });
-    }
-  });
-
   app.post("/api/advertisers", isAuthenticated, async (req, res) => {
     try {
       const advertiser = await storage.createAdvertiser(req.body);

@@ -1,8 +1,7 @@
-import { Camera, Upload, Sparkles, Zap, X, Image, Crown, Check, History, Clock } from "lucide-react";
+import { Camera, Upload, Sparkles, Zap, X, Image, Crown, Check } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
 
@@ -20,12 +19,7 @@ export default function Scan() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [needsTapToStart, setNeedsTapToStart] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-
-  const { data: scanHistoryData } = useQuery<any[]>({
-    queryKey: ["/api/scan/history"],
-  });
-
+  
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -588,26 +582,6 @@ export default function Scan() {
           </motion.button>
         </div>
 
-        {/* Scan History Button */}
-        <motion.div
-          onClick={() => {
-            hapticFeedback("light");
-            setShowHistory(true);
-          }}
-          className="bg-white rounded-2xl p-4 flex items-center gap-4 cursor-pointer mb-3"
-          whileTap={{ scale: 0.98 }}
-        >
-          <div className="w-14 h-14 bg-brand-red/10 rounded-xl flex items-center justify-center">
-            <History className="w-6 h-6 text-brand-red" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold text-gray-900">Scan History</h3>
-            <p className="text-gray-500 text-sm">
-              View your recent scans ({scanHistoryData?.length || 0})
-            </p>
-          </div>
-        </motion.div>
-
         {/* Compare Tequilas Card */}
         <motion.div
           onClick={() => {
@@ -635,75 +609,6 @@ export default function Scan() {
           </div>
         </motion.div>
       </div>
-
-      {/* Scan History Modal */}
-      <AnimatePresence>
-        {showHistory && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-[60]"
-              onClick={() => setShowHistory(false)}
-            />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-[70] bg-white dark:bg-gray-900 rounded-t-3xl max-h-[60vh] overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div
-                className="flex justify-center pt-3 pb-2 cursor-pointer"
-                onClick={() => setShowHistory(false)}
-              >
-                <div className="w-10 h-1 bg-gray-300 rounded-full" />
-              </div>
-              <div className="px-6 pb-2 flex items-center gap-2">
-                <History className="w-5 h-5 text-brand-red" />
-                <h3 className="font-bold text-lg text-gray-900 dark:text-white">Scan History</h3>
-              </div>
-              <div className="px-6 pb-8 overflow-y-auto max-h-[45vh]">
-                {!scanHistoryData || scanHistoryData.length === 0 ? (
-                  <p className="text-gray-500 text-sm text-center py-6">No scans yet. Start scanning tequila bottles!</p>
-                ) : (
-                  <div className="space-y-3">
-                    {scanHistoryData.map((scan: any) => (
-                      <div
-                        key={scan.id}
-                        className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 flex items-center gap-3"
-                      >
-                        <div className="w-10 h-10 bg-brand-red/10 rounded-full flex items-center justify-center flex-shrink-0">
-                          <Camera className="w-5 h-5 text-brand-red" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 dark:text-white text-sm truncate">
-                            {scan.detectedBrand || "Unknown Brand"}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-gray-500">
-                            {scan.detectedType && <span>{scan.detectedType}</span>}
-                            {scan.confidence && (
-                              <span className={`font-medium ${scan.confidence >= 70 ? 'text-green-600' : 'text-orange-500'}`}>
-                                {Math.round(scan.confidence)}% match
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-gray-400 flex-shrink-0">
-                          <Clock className="w-3 h-3" />
-                          {scan.createdAt ? new Date(scan.createdAt).toLocaleDateString() : ""}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Premium Modal */}
       <AnimatePresence>

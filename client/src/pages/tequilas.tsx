@@ -4,20 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import type { Tequila } from "@shared/schema";
-import { ErrorState } from "@/components/error-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
 
 export default function Tequilas() {
-  const { data: tequilas, isLoading, isError, refetch } = useQuery<Tequila[]>({
+  const { data: tequilas, isLoading } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas"],
   });
   const [, setLocation] = useLocation();
   const [selectedType, setSelectedType] = useState<string>("ALL");
 
   const types = ["ALL", "Blanco", "Rosa", "Reposado", "Añejo", "Extra Añejo"];
-
-  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
-  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const filteredTequilas = tequilas?.filter(tequila => 
     selectedType === "ALL" || tequila.type === selectedType
