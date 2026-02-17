@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
+import { useAppUser } from "@/hooks/use-app-user";
 
 type ShotGift = {
   id: number;
@@ -308,10 +308,9 @@ function StatsCard({ stats }: { stats: GiftingStats }) {
 export default function MyShots() {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const { user: authUser } = useAuth();
+  const { userId } = useAppUser();
   const [activeTab, setActiveTab] = useState<"received" | "sent">("received");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const userId = (authUser as any)?.id || null;
 
   const { data: receivedShots, isLoading: loadingReceived } = useQuery<ShotGift[]>({
     queryKey: ["/api/shots/received", userId],

@@ -20,6 +20,7 @@ import agaveBackground from "@assets/stock_images/agave_field_tequila__1577fb17.
 
 
 function DesktopHome() {
+  const { userId } = useAppUser();
   const { data: tequilas } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas/top"],
   });
@@ -129,6 +130,14 @@ function DesktopHome() {
             </div>
           </div>
         </section>
+
+        {userId && (
+          <section className="px-4 md:px-6 lg:px-8 py-6">
+            <div className="max-w-4xl mx-auto">
+              <GamificationHeader userId={userId} />
+            </div>
+          </section>
+        )}
 
         <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12">
           <div className="flex items-center justify-between mb-4 md:mb-6">
@@ -704,9 +713,9 @@ function MobileHome() {
   return (
     <MobileLayout>
       <main className="pb-20 bg-white">
-        {isApp && (
+        {userId && (
           <section className="px-4 pt-4 pb-2">
-            <GamificationHeader userId={userId || 0} />
+            <GamificationHeader userId={userId} />
           </section>
         )}
 

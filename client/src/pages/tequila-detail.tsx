@@ -54,11 +54,21 @@ export default function TequilaDetail() {
   });
 
   const submitRatingMutation = useMutation({
-    mutationFn: async (ratings: { aroma: number; flavor: number; finish: number; recommend: number; value: number }) => {
-      return apiRequest(`/api/tequilas/${tequilaId}/reviews`, 'POST', ratings);
+    mutationFn: async (ratings: { aroma: number; flavor: number; finish: number; recommend: number; value: number; title?: string; content?: string }) => {
+      return apiRequest(`/api/tequilas/${tequilaId}/reviews`, 'POST', {
+        aromaRating: ratings.aroma,
+        flavorRating: ratings.flavor,
+        finishRating: ratings.finish,
+        recommendRating: ratings.recommend,
+        valueRating: ratings.value,
+        totalRating: ratings.aroma + ratings.flavor + ratings.finish + ratings.recommend + ratings.value,
+        title: ratings.title || null,
+        content: ratings.content || null,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/tequilas/${tequilaId}/reviews`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/tequilas/${tequilaId}`] });
       setIsRatingModalOpen(false);
     },
   });

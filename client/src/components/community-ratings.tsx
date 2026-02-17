@@ -89,9 +89,14 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
               </div>
 
               {/* Review Text */}
-              {review.content && (
+              {(review.title || review.content) && (
                 <div className="mt-3">
-                  <p className="text-sm text-gray-700 leading-relaxed">{review.content}</p>
+                  {review.title && (
+                    <h5 className="text-sm font-semibold text-gray-900 mb-1">{review.title}</h5>
+                  )}
+                  {review.content && (
+                    <p className="text-sm text-gray-700 leading-relaxed">{review.content}</p>
+                  )}
                 </div>
               )}
 

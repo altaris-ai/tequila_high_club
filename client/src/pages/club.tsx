@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { Loader2, Gift } from "lucide-react";
+import { Link } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
 import CreatePostModal from "@/components/create-post-modal";
@@ -262,6 +263,18 @@ export default function Community() {
           onSave={() => { if (shareSheetPost) actions.handleSave(shareSheetPost.id); }}
           isSaved={shareSheetPost ? savedPosts.has(shareSheetPost.id) : false}
         />
+
+        <Link href="/send-shot">
+          <motion.button
+            className="fixed bottom-24 right-4 z-40 bg-[#e05841] text-white rounded-full p-4 shadow-lg shadow-red-500/30 flex items-center gap-2"
+            whileTap={{ scale: 0.9 }}
+            whileHover={{ scale: 1.05 }}
+            aria-label="Send a Shot"
+          >
+            <Gift className="w-5 h-5" />
+            <span className="text-sm font-semibold pr-1">Send a Shot</span>
+          </motion.button>
+        </Link>
       </ErrorBoundary>
     </MobileLayout>
   );

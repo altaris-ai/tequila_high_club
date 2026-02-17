@@ -3597,22 +3597,15 @@ export class DatabaseStorage implements IStorage {
       // Step 8: Sort by personal score (highest first)
       scoredPosts.sort((a, b) => b.personalScore - a.personalScore);
       
-      // Step 9: Diversity injection - every 5th post is from unseen/new users if available
-      const unseenPosts = scoredPosts.filter(p => !seenPostIds.has(p.id));
-      const seenFilteredPosts = scoredPosts.filter(p => seenPostIds.has(p.id));
+      // Step 9: Deduplicate and take top posts by score
+      const seenIds = new Set<number>();
       const diverseFeed: typeof scoredPosts = [];
       
-      let unseenIndex = 0;
-      let mainIndex = 0;
-      
-      for (let i = 0; i < limit && (mainIndex < scoredPosts.length || unseenIndex < unseenPosts.length); i++) {
-        // Every 5th post (20%) is discovery content
-        if (i % 5 === 4 && unseenIndex < unseenPosts.length) {
-          diverseFeed.push(unseenPosts[unseenIndex++]);
-        } else if (mainIndex < scoredPosts.length) {
-          diverseFeed.push(scoredPosts[mainIndex++]);
-        } else if (unseenIndex < unseenPosts.length) {
-          diverseFeed.push(unseenPosts[unseenIndex++]);
+      for (const post of scoredPosts) {
+        if (diverseFeed.length >= limit) break;
+        if (!seenIds.has(post.id)) {
+          seenIds.add(post.id);
+          diverseFeed.push(post);
         }
       }
       
