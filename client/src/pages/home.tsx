@@ -593,7 +593,12 @@ function UpcomingEventsSection() {
     queryKey: ["/api/events/upcoming"],
   });
 
-  const featuredEvent = events?.[0];
+  const { data: adminFeatured } = useQuery<Event>({
+    queryKey: ["/api/events/featured"],
+  });
+
+  const closestEvent = events?.[0];
+  const featuredEvent = adminFeatured || closestEvent;
 
   if (isLoading) {
     return (
@@ -684,31 +689,6 @@ function UpcomingEventsSection() {
         </div>
       </Link>
       
-      {events && events.length > 1 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
-          {events.slice(1, 4).map(event => (
-            <Link key={event.id} href={`/events/${event.id}`}>
-              <div className="flex-shrink-0 w-36 bg-gray-100 rounded-xl overflow-hidden">
-                <div className="aspect-square relative">
-                  {event.coverImage ? (
-                    <img src={event.coverImage} alt={event.title} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <div className="w-full h-full bg-gray-300 flex items-center justify-center">
-                      <Calendar className="w-8 h-8 text-gray-400" />
-                    </div>
-                  )}
-                </div>
-                <div className="p-2">
-                  <p className="font-medium text-gray-900 text-xs truncate">{event.title}</p>
-                  <p className="text-gray-500 text-[10px]">
-                    {new Date(event.eventDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
     </section>
   );
 }
