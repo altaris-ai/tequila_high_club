@@ -31,6 +31,36 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 app.use(securityHeaders);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-CSRF-Token');
+  }
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
+
+let requestCounter = 0;
+app.use((req, res, next) => {
+  const requestId = `req_${++requestCounter}_${Date.now()}`;
+  const start = Date.now();
+  (req as any).requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    if (req.path.startsWith('/api/')) {
+      console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} ${res.statusCode} ${duration}ms rid=${requestId}`);
+    }
+  });
+  next();
+});
+
 app.use(cookieParser());
 
 // Initialize Stripe schema and sync data

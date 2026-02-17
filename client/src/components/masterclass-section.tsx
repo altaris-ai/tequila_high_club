@@ -6,13 +6,27 @@ import type { Masterclass } from "@shared/schema";
 import tequilaTerroir from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 import { usePlatform } from "@/lib/platform";
 import { DownloadAppModal } from "@/components/download-app-modal";
+import { useAppUser } from "@/hooks/use-app-user";
+
+interface MasterclassProgress {
+  masterclass_id: number;
+  progress: number;
+  completed: boolean;
+}
 
 export default function MasterclassSection() {
   const { data: masterclasses, isLoading } = useQuery<Masterclass[]>({
     queryKey: ["/api/masterclasses"],
   });
+  const { userId } = useAppUser();
+  const { data: progressData } = useQuery<MasterclassProgress[]>({
+    queryKey: ["/api/masterclasses/progress"],
+    enabled: !!userId,
+  });
   const { isWeb, isApp } = usePlatform();
   const [showDownloadModal, setShowDownloadModal] = useState(false);
+
+  const getProgress = (id: number) => progressData?.find(p => p.masterclass_id === id);
 
   if (isLoading) {
     return (
@@ -100,6 +114,23 @@ export default function MasterclassSection() {
                       {masterclass.tier === 'free' ? 'Free' : 'Premium'}
                     </span>
                   </div>
+                  {(() => {
+                    const prog = getProgress(masterclass.id);
+                    if (!prog || prog.progress === 0) return null;
+                    return (
+                      <div className="mt-2">
+                        <div className="flex items-center justify-between text-[10px] mb-1">
+                          <span className="text-muted-foreground">{prog.completed ? 'Completed' : `${prog.progress}% complete`}</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full rounded-full transition-all ${prog.completed ? 'bg-green-500' : 'bg-brand-red'}`}
+                            style={{ width: `${prog.progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             );

@@ -1,6 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { format } from "date-fns";
+import { ThumbsUp, ArrowUpDown } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAppUser } from "@/hooks/use-app-user";
 
 interface TequilaReview {
   id: number;
@@ -14,6 +18,7 @@ interface TequilaReview {
   totalRating: number;
   title?: string;
   content?: string;
+  helpfulCount?: number;
   createdAt: Date;
   username: string;
   avatar?: string;
@@ -24,8 +29,26 @@ interface CommunityRatingsProps {
 }
 
 export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
+  const [sortBy, setSortBy] = useState("newest");
+  const { userId } = useAppUser();
+
   const { data: reviews, isLoading } = useQuery<TequilaReview[]>({
-    queryKey: [`/api/tequilas/${tequilaId}/reviews`],
+    queryKey: ["/api/tequilas", tequilaId, "reviews", sortBy],
+    queryFn: async () => {
+      const res = await fetch(`/api/tequilas/${tequilaId}/reviews?sort=${sortBy}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load reviews");
+      return res.json();
+    },
+  });
+
+  const helpfulMutation = useMutation({
+    mutationFn: async (reviewId: number) => {
+      const res = await apiRequest("POST", `/api/reviews/${reviewId}/helpful`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tequilas", tequilaId, "reviews"] });
+    },
   });
 
   if (isLoading) {
@@ -57,16 +80,32 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-gray-900">{reviews.length} Review{reviews.length !== 1 ? 's' : ''}</h3>
+        <div className="flex items-center gap-1">
+          <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="text-sm text-gray-600 bg-transparent border-none focus:ring-0 cursor-pointer pr-6"
+          >
+            <option value="newest">Newest</option>
+            <option value="highest">Highest Rated</option>
+            <option value="helpful">Most Helpful</option>
+          </select>
+        </div>
+      </div>
+
       {reviews.map((review) => (
         <div key={review.id} className="bg-gray-50 rounded-lg p-4">
           <div className="flex items-start space-x-3">
-            {/* User Avatar */}
             <div className="flex-shrink-0">
               {review.avatar ? (
                 <img 
                   src={review.avatar} 
                   alt={review.username}
                   className="w-12 h-12 rounded-full object-cover"
+                  loading="lazy"
                 />
               ) : (
                 <div className="w-12 h-12 rounded-full bg-[#e2664b] flex items-center justify-center text-white font-bold">
@@ -75,7 +114,6 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
               )}
             </div>
 
-            {/* Review Content */}
             <div className="flex-1">
               <div className="flex items-center justify-between mb-1">
                 <div>
@@ -88,7 +126,6 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
                 </div>
               </div>
 
-              {/* Review Text */}
               {(review.title || review.content) && (
                 <div className="mt-3">
                   {review.title && (
@@ -100,11 +137,21 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
                 </div>
               )}
 
-              {/* Footer */}
               <div className="flex items-center justify-between mt-3">
-                <button className="text-xs text-gray-500 hover:text-[#e2664b] transition-colors">
-                  I recommend this
-                </button>
+                {userId ? (
+                  <button
+                    onClick={() => helpfulMutation.mutate(review.id)}
+                    disabled={helpfulMutation.isPending}
+                    className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-[#e2664b] transition-colors"
+                  >
+                    <ThumbsUp className="w-3.5 h-3.5" />
+                    Helpful {review.helpfulCount ? `(${review.helpfulCount})` : ''}
+                  </button>
+                ) : (
+                  <span className="text-xs text-gray-400">
+                    {review.helpfulCount ? `${review.helpfulCount} found helpful` : ''}
+                  </span>
+                )}
                 <p className="text-xs text-gray-400">
                   {format(new Date(review.createdAt), "MMM dd, yyyy")}
                 </p>
@@ -114,7 +161,6 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
         </div>
       ))}
 
-      {/* View More Button */}
       <div className="text-center pt-4">
         <Link href="/club">
           <button className="bg-gray-900 text-white px-6 py-2 rounded-full text-sm font-medium hover:bg-gray-800 transition-colors">

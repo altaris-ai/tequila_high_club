@@ -2,7 +2,7 @@ import MobileLayout from "@/components/mobile-layout";
 import MediaFullscreenModal from "@/components/media-fullscreen-modal";
 import { ProfileSkeleton } from "@/components/shimmer-skeleton";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle } from "lucide-react";
+import { ArrowLeft, Play, Grid3X3, Bookmark, MoreHorizontal, Share2, Flag, Ban, Crown, Sparkles, MessageCircle, Send, MapPin, Link as LinkIcon, Trophy, Zap, Flame, Plus, Check, X, Image as ImageIcon, Pin, QrCode, User as UserIcon, AlertCircle, Star } from "lucide-react";
 import AgaveIcon from "@/components/agave-icon";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -109,13 +109,15 @@ export default function UserProfile() {
     return count.toString();
   };
 
-  // Demo story highlights for this user
-  const storyHighlights: StoryHighlight[] = [
-    { id: 1, name: 'Collection', coverImage: 'https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=150&h=150&fit=crop' },
-    { id: 2, name: 'Tastings', coverImage: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=150&h=150&fit=crop' },
-    { id: 3, name: 'Events', coverImage: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=150&h=150&fit=crop' },
-    { id: 4, name: 'Recipes', coverImage: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=150&h=150&fit=crop' },
-  ];
+  const { data: activity = [] } = useQuery<any[]>({
+    queryKey: [`/api/users/${username}/activity`],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${username}/activity`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!username,
+  });
 
   if (profileLoading) {
     return (
@@ -406,24 +408,32 @@ export default function UserProfile() {
           </div>
         </section>
 
-        {/* Story Highlights */}
-        <section className="px-4 py-3 border-t border-gray-100 dark:border-gray-800">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Story Highlights</h3>
-          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-            {storyHighlights.map((highlight) => (
-              <div key={highlight.id} className="flex flex-col items-center gap-1.5 flex-shrink-0">
-                <div className="w-16 h-16 rounded-full border-2 border-gray-200 dark:border-gray-700 overflow-hidden">
-                  <img 
-                    src={highlight.coverImage}
-                    alt={highlight.name}
-                    className="w-full h-full object-cover"
-                  />
+        {activity.length > 0 && (
+          <section className="px-4 py-3 border-t border-gray-100 dark:border-gray-800">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Recent Activity</h3>
+            <div className="space-y-2">
+              {activity.slice(0, 5).map((item: any, i: number) => (
+                <div key={`${item.type}-${item.id}-${i}`} className="flex items-center gap-3 py-1.5">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    item.type === 'review' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'
+                  }`}>
+                    {item.type === 'review' ? <Star className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-gray-900 dark:text-white truncate">
+                      {item.type === 'review' 
+                        ? `Rated ${item.tequila_name} — ${item.total_rating}/100`
+                        : (item.content?.slice(0, 60) || 'Shared a post')}
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
+                    </p>
+                  </div>
                 </div>
-                <span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[64px]">{highlight.name}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Content Tabs */}
         <section className="border-t border-gray-100 dark:border-gray-800">
@@ -472,7 +482,7 @@ export default function UserProfile() {
           ) : tabPosts.length > 0 ? (
             <div className="grid grid-cols-3 gap-0.5">
               {tabPosts.map((post) => {
-                const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=500&fit=crop';
+                const thumbnail = post.media?.[0]?.mediaUrl || post.imageUrl || '';
                 const isVideo = post.media?.[0]?.mediaType === 'video' || post.imageUrl?.match(/\.(mp4|mov|webm)$/i);
                 const hasMultiple = (post.media?.length || 0) > 1;
                 const isPinned = (post as any).isPinned;

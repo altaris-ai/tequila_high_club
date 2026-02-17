@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
-import { Calendar, MapPin, Users, Clock, ArrowLeft, Share2, Bell, Ticket, User, MessageCircle, Camera, Upload, ChevronRight } from "lucide-react";
+import { Calendar, CalendarPlus, MapPin, Users, Clock, ArrowLeft, Share2, Bell, Ticket, User, MessageCircle, Camera, Upload, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePlatform } from "@/lib/platform";
 import MobileLayout from "@/components/mobile-layout";
@@ -243,6 +243,17 @@ function EventDetailMobile() {
                 <span className="bg-gray-800 text-gray-300 px-3 py-1 rounded-full text-sm">{event.timezone}</span>
               </div>
             )}
+            
+            <button
+              onClick={() => {
+                window.open(`/api/events/${id}/calendar`, '_blank');
+                toast({ title: "Calendar file downloading", description: "Open the .ics file to add this event to your calendar." });
+              }}
+              className="mt-3 w-full flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              Add to Calendar
+            </button>
           </div>
 
           <div className="flex items-center gap-4">

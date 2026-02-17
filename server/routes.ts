@@ -80,6 +80,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create DB indexes for performance
+  try {
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_tequila_reviews_tequila_id ON tequila_reviews(tequila_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_community_posts_user_id ON community_posts(user_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_community_posts_created_at ON community_posts(created_at DESC)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_user_follows_follower ON user_follows(follower_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_user_follows_following ON user_follows(following_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_scan_history_user_id ON scan_history(user_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_tequilas_type ON tequilas(type)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_tequilas_brand_id ON tequilas(brand_id)`);
+  } catch (e) {
+    console.log('Index creation skipped (some may already exist)');
+  }
+
+  // Feature flags
+  app.get("/api/feature-flags", async (_req, res) => {
+    try {
+      const flags = await db.execute(sql`
+        SELECT key, value, description FROM feature_flags WHERE is_active = true
+      `);
+      const flagMap: Record<string, boolean> = {};
+      for (const row of flags.rows as any[]) {
+        flagMap[row.key] = row.value === 'true' || row.value === '1';
+      }
+      res.json(flagMap);
+    } catch {
+      res.json({
+        scan_enabled: true,
+        masterclasses_enabled: true,
+        send_shot_enabled: true,
+        events_enabled: true,
+        stories_enabled: true,
+      });
+    }
+  });
+
   // Setup Replit Auth (BEFORE other routes)
   await setupAuth(app);
   registerAuthRoutes(app);
@@ -904,12 +941,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get tequila reviews
+  // Get tequila reviews (supports ?sort=newest|highest|helpful)
   app.get("/api/tequilas/:id/reviews", async (req, res) => {
     try {
       const tequilaId = parseInt(req.params.id);
-      const reviews = await storage.getTequilaReviews(tequilaId);
-      res.json(reviews);
+      const sort = (req.query.sort as string) || 'newest';
+      
+      let reviews;
+      if (sort === 'highest') {
+        reviews = await db.execute(sql`
+          SELECT r.*, u.username, u.avatar
+          FROM tequila_reviews r
+          LEFT JOIN users u ON r.user_id = u.id
+          WHERE r.tequila_id = ${tequilaId}
+          ORDER BY r.total_rating DESC
+        `);
+      } else if (sort === 'helpful') {
+        reviews = await db.execute(sql`
+          SELECT r.*, u.username, u.avatar
+          FROM tequila_reviews r
+          LEFT JOIN users u ON r.user_id = u.id
+          WHERE r.tequila_id = ${tequilaId}
+          ORDER BY r.helpful_count DESC NULLS LAST, r.created_at DESC
+        `);
+      } else {
+        reviews = await db.execute(sql`
+          SELECT r.*, u.username, u.avatar
+          FROM tequila_reviews r
+          LEFT JOIN users u ON r.user_id = u.id
+          WHERE r.tequila_id = ${tequilaId}
+          ORDER BY r.created_at DESC
+        `);
+      }
+      res.json(reviews.rows);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch reviews" });
     }
@@ -926,6 +990,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(review || null);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user review" });
+    }
+  });
+
+  // POST /api/reviews/:reviewId/helpful - Toggle helpful vote
+  app.post("/api/reviews/:reviewId/helpful", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const reviewId = parseInt(req.params.reviewId);
+      if (isNaN(reviewId)) return res.status(400).json({ error: "Invalid review ID" });
+
+      const existing = await db.execute(sql`
+        SELECT id FROM review_helpful_votes WHERE review_id = ${reviewId} AND user_id = ${dbUser.id}
+      `);
+
+      if (existing.rows.length > 0) {
+        await db.execute(sql`DELETE FROM review_helpful_votes WHERE review_id = ${reviewId} AND user_id = ${dbUser.id}`);
+        await db.execute(sql`UPDATE tequila_reviews SET helpful_count = GREATEST(0, helpful_count - 1) WHERE id = ${reviewId}`);
+        res.json({ helpful: false });
+      } else {
+        await db.execute(sql`INSERT INTO review_helpful_votes (review_id, user_id) VALUES (${reviewId}, ${dbUser.id}) ON CONFLICT DO NOTHING`);
+        await db.execute(sql`UPDATE tequila_reviews SET helpful_count = COALESCE(helpful_count, 0) + 1 WHERE id = ${reviewId}`);
+        res.json({ helpful: true });
+      }
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
     }
   });
 
@@ -3000,6 +3090,229 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating execution blueprint PDF:", error);
       res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // ============================================
+  // ENSURE REQUIRED TABLES EXIST
+  // ============================================
+  try {
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS review_helpful_votes (
+        id SERIAL PRIMARY KEY,
+        review_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(review_id, user_id)
+      )
+    `);
+    await db.execute(sql`
+      ALTER TABLE tequila_reviews ADD COLUMN IF NOT EXISTS helpful_count INTEGER DEFAULT 0
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS masterclass_progress (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        masterclass_id INTEGER NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        completed BOOLEAN NOT NULL DEFAULT FALSE,
+        updated_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(user_id, masterclass_id)
+      )
+    `);
+  } catch (tableErr) {
+    console.error('Error ensuring tables exist:', tableErr);
+  }
+
+  // ============================================
+  // SCAN HISTORY ENDPOINT (Phase 6)
+  // ============================================
+  app.get("/api/scan/history", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const history = await db.execute(sql`
+        SELECT sh.*, t.name as tequila_name, t.type as tequila_type, t.image_url as tequila_image
+        FROM scan_history sh
+        LEFT JOIN tequilas t ON sh.matched_tequila_id = t.id
+        WHERE sh.user_id = ${dbUser.id}
+        ORDER BY sh.created_at DESC
+        LIMIT 50
+      `);
+      res.json(history.rows);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // ============================================
+  // EVENTS ICS CALENDAR DOWNLOAD (Phase 5)
+  // ============================================
+  app.get("/api/events/:id/calendar", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ error: "Invalid event ID" });
+      const [event] = await db.select().from(events).where(eq(events.id, eventId));
+      if (!event) return res.status(404).json({ error: "Event not found" });
+
+      const formatICSDate = (date: Date | string) => {
+        const d = new Date(date);
+        return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+      };
+
+      const startDate = event.eventDate ? formatICSDate(event.eventDate) : formatICSDate(new Date());
+      const endDate = event.endTime ? formatICSDate(event.endTime) : formatICSDate(new Date(new Date(event.eventDate || Date.now()).getTime() + 2 * 60 * 60 * 1000));
+      const location = [event.venueName, event.venueAddress, event.city].filter(Boolean).join(', ');
+
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Tequila High Club//Events//EN',
+        'BEGIN:VEVENT',
+        `DTSTART:${startDate}`,
+        `DTEND:${endDate}`,
+        `SUMMARY:${(event.title || 'Tequila Event').replace(/,/g, '\\,')}`,
+        `DESCRIPTION:${(event.description || '').replace(/\n/g, '\\n').replace(/,/g, '\\,')}`,
+        `LOCATION:${location.replace(/,/g, '\\,')}`,
+        `UID:event-${eventId}@tequilahighclub.com`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="tequila-event-${eventId}.ics"`);
+      res.send(ics);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // ============================================
+  // GDPR ENDPOINTS (Phase 13)
+  // ============================================
+  app.delete("/api/users/me/account", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      await db.execute(sql`
+        UPDATE users SET
+          username = ${'deleted_' + dbUser.id},
+          display_name = 'Deleted User',
+          email = NULL,
+          avatar = NULL,
+          auth_id = ${'deleted_' + Date.now()}
+        WHERE id = ${dbUser.id}
+      `);
+      await db.execute(sql`DELETE FROM user_profiles WHERE user_id = ${dbUser.id}`);
+      try {
+        await db.execute(sql`DELETE FROM sessions WHERE user_id = ${dbUser.id}`);
+      } catch { /* sessions table may not exist */ }
+
+      res.json({ success: true, message: "Account deleted successfully" });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/users/me/data-export", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [userData, profileData, reviewsData, postsData] = await Promise.all([
+        db.execute(sql`SELECT id, username, display_name, email, created_at FROM users WHERE id = ${dbUser.id}`),
+        db.execute(sql`SELECT * FROM user_profiles WHERE user_id = ${dbUser.id}`),
+        db.execute(sql`SELECT * FROM tequila_reviews WHERE user_id = ${dbUser.id}`),
+        db.execute(sql`SELECT id, content, created_at FROM community_posts WHERE user_id = ${dbUser.id}`),
+      ]);
+
+      const exportData = {
+        exportDate: new Date().toISOString(),
+        user: userData.rows[0] || null,
+        profile: profileData.rows[0] || null,
+        reviews: reviewsData.rows,
+        posts: postsData.rows,
+      };
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="tequila-high-club-data-export-${dbUser.id}.json"`);
+      res.json(exportData);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // ============================================
+  // MASTERCLASS PROGRESS TRACKING (Phase 4)
+  // ============================================
+  app.post("/api/masterclasses/:id/progress", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const masterclassId = parseInt(req.params.id);
+      if (isNaN(masterclassId)) return res.status(400).json({ error: "Invalid ID" });
+      const { progress, completed } = req.body;
+      const progressVal = Math.min(100, Math.max(0, parseInt(progress) || 0));
+
+      await db.execute(sql`
+        INSERT INTO masterclass_progress (user_id, masterclass_id, progress, completed, updated_at)
+        VALUES (${dbUser.id}, ${masterclassId}, ${progressVal}, ${completed ? true : false}, NOW())
+        ON CONFLICT (user_id, masterclass_id)
+        DO UPDATE SET progress = ${progressVal}, completed = ${completed ? true : false}, updated_at = NOW()
+      `);
+
+      res.json({ progress: progressVal, completed: !!completed });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/masterclasses/progress", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const progress = await db.execute(sql`
+        SELECT masterclass_id, progress, completed, updated_at FROM masterclass_progress
+        WHERE user_id = ${dbUser.id}
+      `);
+      res.json(progress.rows);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // ============================================
+  // USER ACTIVITY HISTORY (Phase 8)
+  // ============================================
+  app.get("/api/users/:username/activity", async (req, res) => {
+    try {
+      const user = await storage.getUserByUsername(req.params.username);
+      if (!user) return res.status(404).json({ error: "User not found" });
+
+      const [reviews, posts] = await Promise.all([
+        db.execute(sql`
+          SELECT r.id, r.total_rating, r.created_at, t.name as tequila_name, 'review' as type
+          FROM tequila_reviews r
+          JOIN tequilas t ON r.tequila_id = t.id
+          WHERE r.user_id = ${user.id}
+          ORDER BY r.created_at DESC LIMIT 10
+        `),
+        db.execute(sql`
+          SELECT id, content, created_at, 'post' as type
+          FROM community_posts
+          WHERE user_id = ${user.id}
+          ORDER BY created_at DESC LIMIT 10
+        `),
+      ]);
+
+      const activity = [...reviews.rows, ...posts.rows]
+        .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, 20);
+
+      res.json(activity);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
     }
   });
 

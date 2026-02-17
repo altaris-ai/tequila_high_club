@@ -1,0 +1,27 @@
+{
+  "name": "Tequila High Club",
+  "short_name": "THC",
+  "description": "Your premium tequila database. Discover, rate, and explore 2,000+ authentic brands.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#e05841",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/thc-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/thc-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["food", "lifestyle", "social"],
+  "lang": "en",
+  "scope": "/"
+}
