@@ -25,7 +25,7 @@ export default function AnimatedHeart({ show, onComplete }: AnimatedHeartProps) 
         >
           <AgaveIcon 
             filled
-            className="w-20 h-20 text-brand-red drop-shadow-lg" 
+            className="w-20 h-20 drop-shadow-lg" 
           />
         </motion.div>
       )}
