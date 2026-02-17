@@ -839,9 +839,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/users/:username/follow", isAuthenticated, async (req, res) => {
     try {
       const { username } = req.params;
-      // For now, assume current user ID is 1 (would come from authentication)
-      const currentUserId = 1;
-      const result = await storage.toggleFollow(currentUserId, username);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const result = await storage.toggleFollow(dbUser.id, username);
       res.json(result);
     } catch (error) {
       console.error("Error toggling follow:", error);
