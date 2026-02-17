@@ -629,6 +629,16 @@ export default function AdminDashboard() {
     enabled: activeTab === "profiles",
   });
 
+  const { data: auditLogsData = [] } = useQuery<any[]>({
+    queryKey: ["/api/admin/audit-logs"],
+    enabled: activeTab === "audit",
+  });
+
+  const { data: adminMasterclasses = [] } = useQuery<any[]>({
+    queryKey: ["/api/masterclasses"],
+    enabled: activeTab === "content",
+  });
+
   const createEventMutation = useMutation({
     mutationFn: async (data: typeof defaultEventForm) => {
       return apiRequest("POST", "/api/admin/events", {
@@ -984,6 +994,8 @@ export default function AdminDashboard() {
           <NavItem id="behavioral-data" label="Behavioral Data" icon={Activity} />
           <NavItem id="team" label="Team & Roles" icon={Shield} />
           <NavItem id="intelligence" label="Intelligence" icon={Target} />
+          <NavItem id="audit" label="Audit Trail" icon={Shield} />
+          <NavItem id="content" label="Content" icon={Film} />
           <NavItem id="compliance" label="Compliance" icon={FileText} />
           <NavItem id="settings" label="Settings" icon={Settings} />
         </nav>
@@ -3858,6 +3870,82 @@ export default function AdminDashboard() {
         {/* Compliance Section */}
         {activeTab === "compliance" && (
           <ComplianceCenter />
+        )}
+
+        {activeTab === "audit" && (
+          <div className="space-y-6">
+            <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Audit Trail</h2>
+            <Card>
+              <CardContent className="pt-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Entity</TableHead>
+                      <TableHead>User</TableHead>
+                      <TableHead>IP</TableHead>
+                      <TableHead>Date</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {auditLogsData.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-8 text-gray-500">No audit logs yet</TableCell>
+                      </TableRow>
+                    ) : auditLogsData.map((log: any) => (
+                      <TableRow key={log.id}>
+                        <TableCell><Badge variant="outline">{log.action}</Badge></TableCell>
+                        <TableCell>{log.entityType} #{log.entityId}</TableCell>
+                        <TableCell>User #{log.userId}</TableCell>
+                        <TableCell className="text-xs text-gray-500">{log.ipAddress || '-'}</TableCell>
+                        <TableCell className="text-xs text-gray-500">{new Date(log.createdAt).toLocaleString()}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {activeTab === "content" && (
+          <div className="space-y-6">
+            <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Content Management</h2>
+            <Card>
+              <CardHeader>
+                <CardTitle>Masterclasses</CardTitle>
+                <CardDescription>Manage masterclass content and curriculum</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Instructor</TableHead>
+                      <TableHead>Duration</TableHead>
+                      <TableHead>Tier</TableHead>
+                      <TableHead>Category</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {adminMasterclasses.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-8 text-gray-500">No masterclasses yet</TableCell>
+                      </TableRow>
+                    ) : adminMasterclasses.map((mc: any) => (
+                      <TableRow key={mc.id}>
+                        <TableCell className="font-medium">{mc.title}</TableCell>
+                        <TableCell>{mc.instructor}</TableCell>
+                        <TableCell>{mc.duration}</TableCell>
+                        <TableCell><Badge variant="outline">{mc.tier}</Badge></TableCell>
+                        <TableCell>{mc.category || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
         )}
 
         </div>

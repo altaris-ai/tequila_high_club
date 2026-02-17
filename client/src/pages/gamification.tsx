@@ -166,6 +166,27 @@ export default function Gamification() {
     enabled: !!userId,
   });
 
+  const { data: rewardTiersFromDB } = useQuery<any[]>({
+    queryKey: ["/api/gamification/reward-tiers"],
+  });
+
+  const displayRewards = rewardTiersFromDB?.length ? rewardTiersFromDB.map((tier: any) => ({
+    name: tier.name,
+    xpRequired: tier.xpRequired || tier.xp_required,
+    icon: tier.icon || "🏆",
+    description: tier.description || `Unlock at ${tier.xpRequired || tier.xp_required} XP`,
+  })) : XP_REWARDS;
+
+  const { data: streakFreeze } = useQuery<any>({
+    queryKey: [`/api/user/${userId}/streak-freeze`],
+    queryFn: async () => {
+      const res = await fetch(`/api/user/${userId}/streak-freeze`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!userId,
+  });
+
   const { data: claimedRewards } = useQuery<string[]>({
     queryKey: [`/api/user/${userId}/claimed-rewards`],
     queryFn: async () => {
@@ -322,6 +343,14 @@ export default function Gamification() {
             ))}
           </div>
 
+          {streakFreeze && (
+            <div className="flex items-center gap-2 mt-2 px-5">
+              <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded-full">
+                ❄️ {streakFreeze.quantity || 0} Streak Freezes Available
+              </span>
+            </div>
+          )}
+
           <div className="bg-white border-b border-gray-100 sticky top-0 z-10">
             <div className="flex">
               {[
@@ -383,7 +412,7 @@ export default function Gamification() {
               <section className="px-5 pb-5">
                 <h2 className="text-base font-bold text-gray-900 mb-4">XP Reward Tiers</h2>
                 <div className="space-y-3">
-                  {XP_REWARDS.map((reward, index) => {
+                  {displayRewards.map((reward: any, index: number) => {
                     const isUnlocked = totalXp >= reward.xpRequired;
                     const progressToThis = Math.min((totalXp / reward.xpRequired) * 100, 100);
                     return (
@@ -400,7 +429,7 @@ export default function Gamification() {
                           <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                             isUnlocked ? 'bg-green-100' : 'bg-gray-100'
                           }`}>
-                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : <reward.icon className="w-6 h-6 text-[#e05841]" />}
+                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : (typeof reward.icon === 'string' ? <span className="text-2xl">{reward.icon}</span> : <reward.icon className="w-6 h-6 text-[#e05841]" />)}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">

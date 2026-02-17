@@ -84,7 +84,7 @@ export default function SendShot() {
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('menu');
   const { toast } = useToast();
 
-  const featuredCarousel = [
+  const hardcodedCarousel = [
     { name: "Finns Beach Club", city: "Bali, Indonesia", image: finnsBeachClubImg },
     { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
     { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: uluCliffhouseImg },
@@ -125,6 +125,15 @@ export default function SendShot() {
   const { data: venues = [], isLoading } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
   });
+
+  const featuredCarousel = venues.length > 0
+    ? venues.filter((v: any) => v.imageUrl).slice(0, 5).map((v: any) => ({
+        name: v.name,
+        city: v.city ? `${v.city}, ${v.country || ''}`.trim() : '',
+        image: v.imageUrl,
+      }))
+    : [];
+  const displayCarousel = featuredCarousel.length > 0 ? featuredCarousel : hardcodedCarousel;
 
   const { data: venueMenu = [] } = useQuery<VenueMenuItem[]>({
     queryKey: ["/api/venue", selectedVenue?.id, "menu"],
@@ -444,7 +453,7 @@ export default function SendShot() {
           />
         ) : (
           <FeaturedCarousel
-            items={featuredCarousel}
+            items={displayCarousel}
             carouselIndex={carouselIndex}
             onIndexChange={setCarouselIndex}
           />

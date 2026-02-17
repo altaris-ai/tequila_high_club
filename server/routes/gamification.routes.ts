@@ -255,6 +255,21 @@ export function registerGamificationRoutes(app: Express) {
     }
   });
 
+  app.get("/api/gamification/reward-tiers", async (req, res) => {
+    try {
+      const tiers = [
+        { name: "Bronze Explorer", xpRequired: 100, icon: "🥉", description: "Start your tequila journey" },
+        { name: "Silver Enthusiast", xpRequired: 500, icon: "🥈", description: "A growing appreciation" },
+        { name: "Gold Connoisseur", xpRequired: 1000, icon: "🥇", description: "True tequila knowledge" },
+        { name: "Platinum Master", xpRequired: 2500, icon: "💎", description: "Elite tequila expertise" },
+        { name: "Diamond Legend", xpRequired: 5000, icon: "👑", description: "Legendary status achieved" },
+      ];
+      res.json(tiers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reward tiers" });
+    }
+  });
+
   app.get("/api/user/:userId/claimed-rewards", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);

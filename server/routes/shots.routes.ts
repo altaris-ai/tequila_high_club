@@ -3,7 +3,7 @@ import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser, checkDbRateLimit } from "../routes";
-import { paymentAuditLog, refundRequests, shotGiftItems, users } from "@shared/schema";
+import { paymentAuditLog, refundRequests, shotGiftItems, users, notifications } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 
 export function registerShotsRoutes(app: Express) {
@@ -302,6 +302,20 @@ export function registerShotsRoutes(app: Express) {
           metadata: { venueId, recipientId, itemCount: items.length, sessionId: session.id },
         });
         
+        if (recipientId) {
+          try {
+            await db.insert(notifications).values({
+              userId: recipientId,
+              type: 'shot_received',
+              content: `You received a tequila shot gift!`,
+              actorId: senderId,
+              isRead: false,
+            });
+          } catch (e) {
+            console.error("Failed to create notification:", e);
+          }
+        }
+        
         res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
         // NO STRIPE KEY: Demo/dev mode - create as 'pending_payment', NOT 'paid'
@@ -337,6 +351,20 @@ export function registerShotsRoutes(app: Express) {
             description: item.description || null,
           }))
         );
+        
+        if (recipientId) {
+          try {
+            await db.insert(notifications).values({
+              userId: recipientId,
+              type: 'shot_received',
+              content: `You received a tequila shot gift!`,
+              actorId: senderId,
+              isRead: false,
+            });
+          } catch (e) {
+            console.error("Failed to create notification:", e);
+          }
+        }
         
         res.json({
           shotGift,

@@ -1,11 +1,86 @@
 import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { storage } from "../storage";
-import { tequilas, sponsoredPosts, adCampaigns } from "@shared/schema";
+import { tequilas, sponsoredPosts, adCampaigns, advertisers } from "@shared/schema";
 import { db } from "../db";
 import { eq } from "drizzle-orm";
 
+const adImpressionTracker = new Map<string, { count: number; lastReset: number }>();
+const FREQUENCY_CAP = 3;
+const FREQUENCY_WINDOW = 3600000;
+
+function checkFrequencyCap(userId: string, adId: number): boolean {
+  const key = `${userId}-${adId}`;
+  const now = Date.now();
+  const tracker = adImpressionTracker.get(key);
+  if (!tracker || now - tracker.lastReset > FREQUENCY_WINDOW) {
+    adImpressionTracker.set(key, { count: 1, lastReset: now });
+    return true;
+  }
+  if (tracker.count >= FREQUENCY_CAP) return false;
+  tracker.count++;
+  return true;
+}
+
 export function registerAdvertiserRoutes(app: Express) {
+  app.post("/api/advertisers/register", isAuthenticated, async (req, res) => {
+    try {
+      const { companyName, contactEmail, contactPhone } = req.body;
+      if (!companyName) return res.status(400).json({ error: "Company name required" });
+      const result = await db.insert(advertisers).values({
+        companyName,
+        contactEmail: contactEmail || '',
+        contactPhone: contactPhone || null,
+        status: 'pending',
+      }).returning();
+      res.json(result[0]);
+    } catch (error) {
+      console.error("Error registering advertiser:", error);
+      res.status(500).json({ error: "Failed to register as advertiser" });
+    }
+  });
+
+  app.post("/api/advertising/impression", async (req, res) => {
+    try {
+      const { adId, userId } = req.body;
+      if (adId && userId) {
+        checkFrequencyCap(String(userId), adId);
+      }
+      res.json({ tracked: true });
+    } catch {
+      res.json({ tracked: false });
+    }
+  });
+
+  app.get("/api/advertisers/:id/roi", async (req, res) => {
+    try {
+      const advertiserId = parseInt(req.params.id);
+      const campaigns = await db.select().from(adCampaigns)
+        .where(eq(adCampaigns.advertiserId, advertiserId));
+      
+      const totalSpent = campaigns.reduce((sum, c) => sum + (c.spent || 0), 0);
+      const totalImpressions = campaigns.reduce((sum, c) => sum + (c.impressions || 0), 0);
+      const totalClicks = campaigns.reduce((sum, c) => sum + (c.clicks || 0), 0);
+      const totalConversions = campaigns.reduce((sum, c) => sum + (c.conversions || 0), 0);
+      
+      const ctr = totalImpressions > 0 ? (totalClicks / totalImpressions * 100) : 0;
+      const cpc = totalClicks > 0 ? (totalSpent / totalClicks) : 0;
+      const conversionRate = totalClicks > 0 ? (totalConversions / totalClicks * 100) : 0;
+      
+      res.json({
+        campaigns: campaigns.length,
+        totalSpent: totalSpent.toFixed(2),
+        totalImpressions,
+        totalClicks,
+        totalConversions,
+        ctr: ctr.toFixed(2),
+        cpc: cpc.toFixed(2),
+        conversionRate: conversionRate.toFixed(2),
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch ROI data" });
+    }
+  });
   app.post("/api/advertisers", isAuthenticated, async (req, res) => {
     try {
       const advertiser = await storage.createAdvertiser(req.body);

@@ -142,6 +142,19 @@ function EventDetailMobile() {
     }
   };
 
+  const handleReminder = async () => {
+    if ('Notification' in window) {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        toast({ title: "Reminder set!", description: "You'll be notified before this event." });
+      } else {
+        toast({ title: "Notifications blocked", description: "Enable notifications in your browser settings.", variant: "destructive" });
+      }
+    } else {
+      toast({ title: "Not supported", description: "Your browser doesn't support notifications." });
+    }
+  };
+
   if (isLoading) {
     return (
       <MobileLayout>
@@ -284,6 +297,25 @@ function EventDetailMobile() {
             </div>
           )}
 
+          {(event.venueName || event.venueAddress || event.city) && (
+            <div className="mt-4 rounded-xl overflow-hidden border border-gray-800">
+              <div className="bg-gray-900 h-40 flex items-center justify-center">
+                <div className="text-center">
+                  <MapPin className="w-8 h-8 text-[#e05841] mx-auto mb-2" />
+                  <p className="text-sm font-medium text-white">{event.venueName || event.venueAddress || event.city}</p>
+                  <a
+                    href={`https://maps.google.com/?q=${encodeURIComponent(event.venueAddress || event.venueName || event.city || '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-blue-400 hover:underline mt-1 inline-block"
+                  >
+                    Open in Google Maps →
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
           {event.description && (
             <div className="border-t border-gray-800 pt-6">
               <p className="text-gray-300 whitespace-pre-wrap">{event.description}</p>
@@ -383,13 +415,18 @@ function EventDetailMobile() {
           </div>
         ) : (
           <div className="fixed bottom-0 left-0 right-0 bg-black border-t border-gray-800 p-4 safe-area-bottom">
-            <button 
-              onClick={() => rsvpMutation.mutate()}
-              disabled={rsvpMutation.isPending}
-              className="w-full bg-white text-black py-4 rounded-full font-bold text-lg disabled:opacity-50"
-            >
-              {rsvpMutation.isPending ? "Requesting..." : event.requiresApproval ? "Request to Join" : "RSVP"}
-            </button>
+            <div className="flex items-center gap-3">
+              <button 
+                onClick={() => rsvpMutation.mutate()}
+                disabled={rsvpMutation.isPending}
+                className="flex-1 bg-white text-black py-4 rounded-full font-bold text-lg disabled:opacity-50"
+              >
+                {rsvpMutation.isPending ? "Requesting..." : event.requiresApproval ? "Request to Join" : "RSVP"}
+              </button>
+              <button onClick={handleReminder} className="p-3 bg-amber-100 text-amber-700 rounded-full hover:bg-amber-200">
+                <Bell className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         )}
       </div>

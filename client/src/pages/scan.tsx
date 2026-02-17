@@ -1,15 +1,18 @@
-import { Camera, Upload, Sparkles, Zap, X, Image, Crown, Check } from "lucide-react";
+import { Camera, Upload, Sparkles, Zap, X, Image, Crown, Check, Lock } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback, hapticSuccess } from "@/lib/haptics";
+import { useAppUser } from "@/hooks/use-app-user";
 
 type ScanMode = "label" | "menu";
 
 export default function Scan() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { appUser } = useAppUser();
+  const canScan = appUser?.subscriptionTier && appUser.subscriptionTier !== 'free';
   const [isProcessing, setIsProcessing] = useState(false);
   const [scanMode, setScanMode] = useState<ScanMode>("label");
   const [flashEnabled, setFlashEnabled] = useState(false);
@@ -504,6 +507,22 @@ export default function Scan() {
             <div className="absolute bottom-0 right-0 w-12 h-12 border-r-[3px] border-b-[3px] border-white rounded-br-xl" />
           </div>
         </div>
+
+        {/* Premium Lock Overlay */}
+        {!canScan && (
+          <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/60">
+            <div className="text-center p-6">
+              <Lock className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+              <h3 className="font-bold text-lg mb-2 text-white">Premium Feature</h3>
+              <p className="text-sm text-gray-300 mb-4">Bottle scanning requires a paid membership.</p>
+              <Link href="/membership">
+                <a className="inline-block bg-[#e05841] text-white px-6 py-2 rounded-full font-medium">
+                  Upgrade Now
+                </a>
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Scan Mode Toggle */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">

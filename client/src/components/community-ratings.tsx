@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { format } from "date-fns";
-import { ThumbsUp, ArrowUpDown } from "lucide-react";
+import { ThumbsUp, ArrowUpDown, Check } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAppUser } from "@/hooks/use-app-user";
 
@@ -19,6 +19,7 @@ interface TequilaReview {
   title?: string;
   content?: string;
   helpfulCount?: number;
+  isInCollection?: boolean;
   createdAt: Date;
   username: string;
   avatar?: string;
@@ -118,7 +119,14 @@ export default function CommunityRatings({ tequilaId }: CommunityRatingsProps) {
               <div className="flex items-center justify-between mb-1">
                 <div>
                   <h4 className="font-semibold text-gray-900">{review.username}</h4>
-                  <p className="text-xs text-gray-500">Club Member</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs text-gray-500">Club Member</p>
+                    {review.isInCollection && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium">
+                        <Check className="w-3 h-3" /> Verified
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-bold text-gray-900">{review.totalRating}</div>

@@ -6,6 +6,15 @@ import { saveMediaFile } from "../media";
 import { getDbUser } from "../routes";
 import { notifications, contentReports, analyticsEvents, commentLikes, postLikes, postComments, communityPosts, postReactions, users } from "@shared/schema";
 import { eq, desc, and, sql, count } from "drizzle-orm";
+import { z } from "zod";
+
+const createPostSchema = z.object({
+  content: z.string().max(2000).optional(),
+  imageUrl: z.string().optional(),
+  mediaUrl: z.string().optional(),
+  rating: z.number().optional(),
+  publishAt: z.string().optional(),
+});
 
 export function registerCommunityRoutes(app: Express) {
   app.post("/api/comments/:commentId/like", isAuthenticated, async (req, res) => {
@@ -357,6 +366,10 @@ export function registerCommunityRoutes(app: Express) {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const parsed = createPostSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid post data", details: parsed.error.errors });
+      }
       let imageUrl = req.body.imageUrl || null;
       
       const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
@@ -378,6 +391,8 @@ export function registerCommunityRoutes(app: Express) {
         imageUrl = await saveMediaFile(imageUrl, 'image');
       }
 
+      const publishAt = req.body.publishAt ? new Date(req.body.publishAt) : null;
+
       const postData = {
         userId: dbUser.id,
         content: content || '',
@@ -385,7 +400,7 @@ export function registerCommunityRoutes(app: Express) {
         rating: req.body.rating || null,
         likes: 0,
         comments: 0,
-        createdAt: new Date()
+        createdAt: publishAt && publishAt > new Date() ? publishAt : new Date()
       };
 
       const post = await storage.createCommunityPost(postData);

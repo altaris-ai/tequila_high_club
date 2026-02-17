@@ -172,13 +172,13 @@ function AppContent() {
     //   return;
     // }
     
-    // App mode: Show onboarding for authenticated users who haven't seen it
-    if (isApp && isAuthenticated && user) {
+    // Show onboarding for authenticated users who haven't seen it (app or web)
+    if (isAuthenticated && user) {
       const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
       
       if (!hasSeenOnboarding) {
         setShowOnboarding(true);
-      } else if (profileStatus !== undefined && !profileCheckDone) {
+      } else if (isApp && profileStatus !== undefined && !profileCheckDone) {
         // Check server-side profile status after onboarding
         setProfileCheckDone(true);
         if (!profileStatus.hasProfile) {
@@ -230,6 +230,29 @@ function AppContent() {
             <WebAgeGate onVerified={handleAgeVerified} />
           )}
         </AnimatePresence>
+        {showOnboarding && (
+          <div className="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center">
+              <h2 className="text-xl font-bold mb-4">Welcome to Tequila High Club! 🥃</h2>
+              <div className="space-y-3 text-sm text-gray-600 text-left">
+                <p>• <strong>Discover</strong> - Browse our database of premium tequilas</p>
+                <p>• <strong>Scan</strong> - Use your camera to identify bottles</p>
+                <p>• <strong>Club</strong> - Connect with fellow tequila enthusiasts</p>
+                <p>• <strong>Rewards</strong> - Earn XP and unlock achievements</p>
+                <p>• <strong>Send a Shot</strong> - Gift drinks to friends at partner venues</p>
+              </div>
+              <button
+                onClick={() => {
+                  localStorage.setItem('thc_onboarding_complete', 'true');
+                  setShowOnboarding(false);
+                }}
+                className="mt-6 bg-[#e05841] text-white px-8 py-3 rounded-full font-medium w-full"
+              >
+                Let's Go!
+              </button>
+            </div>
+          </div>
+        )}
         <RouteGuard>
           <ScrollToTop />
           <Router />

@@ -29,6 +29,17 @@ import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback } from "@/lib/haptics";
 import type { CommunityPostMedia } from "@shared/schema";
 
+function renderContentWithHashtags(content: string) {
+  const parts = content.split(/(#\w+)/g);
+  return parts.map((part, i) => 
+    part.startsWith('#') ? (
+      <span key={i} className="text-[#e05841] font-medium cursor-pointer hover:underline">{part}</span>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
+}
+
 function SponsoredPostCard({ post }: { post: any }) {
   if (!post?.title && !post?.content) return null;
   return (
@@ -38,7 +49,16 @@ function SponsoredPostCard({ post }: { post: any }) {
         <span className="text-xs text-amber-600 font-medium">Sponsored</span>
       </div>
       {post.title && <h4 className="font-semibold text-gray-900">{post.title}</h4>}
-      {post.content && <p className="text-sm text-gray-600 mt-1">{post.content}</p>}
+      {post.content && <p className="text-sm text-gray-600 mt-1">{renderContentWithHashtags(post.content || '')}</p>}
+      {post.media?.filter((m: any) => m.mediaType === 'video').map((media: any) => (
+        <video
+          key={media.id}
+          src={media.mediaUrl}
+          controls
+          className="w-full rounded-lg mt-2"
+          preload="metadata"
+        />
+      ))}
       {post.ctaText && post.ctaUrl && (
         <a href={post.ctaUrl} target="_blank" rel="noopener noreferrer"
           className="inline-block mt-3 px-4 py-2 bg-amber-500 text-white rounded-lg text-sm font-medium hover:bg-amber-600 transition-colors">
@@ -347,6 +367,7 @@ export default function Community() {
                     className="w-full h-32 p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841]"
                     maxLength={500}
                   />
+                  <p className="text-xs text-gray-400 mt-1">Use #hashtags to categorize your post</p>
                   <div className="flex items-center justify-between mt-3">
                     <span className="text-xs text-gray-400">{newPostContent.length}/500</span>
                     <button

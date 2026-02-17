@@ -6,8 +6,9 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings } from "@shared/schema";
-import { eq, desc, gte, lt, and, sql, inArray, count } from "drizzle-orm";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, messages } from "@shared/schema";
+import { eq, desc, gte, lt, and, not, sql, inArray, count } from "drizzle-orm";
+import { z } from "zod";
 import { users, venues, profileSetupSchema } from "@shared/schema";
 import { authMiddleware, adminMiddleware } from "./middleware/auth.middleware";
 import affiliateRoutes from "./affiliate-routes";
@@ -24,6 +25,39 @@ import { registerAdvertiserRoutes } from "./routes/advertiser.routes";
 
 const responseCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL = 60000;
+
+const updateProfileSchema = z.object({
+  displayName: z.string().min(1).max(100).optional(),
+  bio: z.string().max(500).optional(),
+  location: z.string().max(100).optional(),
+  website: z.string().max(200).optional(),
+  favoriteTequila: z.string().max(100).optional(),
+  avatar: z.string().optional(),
+});
+
+const partnershipInquirySchema = z.object({
+  distilleryNom: z.string().min(1),
+  distilleryName: z.string().min(1),
+  inquiryType: z.string().min(1),
+  name: z.string().min(1).max(100),
+  email: z.string().email(),
+  phone: z.string().max(20).optional(),
+  company: z.string().max(100).optional(),
+  message: z.string().max(1000).optional(),
+  userId: z.number().optional(),
+  distilleryId: z.number().optional(),
+});
+
+const sendMessageSchema = z.object({
+  conversationId: z.number(),
+  content: z.string().min(1).max(2000),
+  imageUrl: z.string().optional(),
+});
+
+const analyticsTrackSchema = z.object({
+  event: z.string().min(1).max(100),
+  properties: z.record(z.any()).optional(),
+});
 
 function cacheMiddleware(req: any, res: any, next: any) {
   if (req.method !== 'GET') return next();
@@ -305,6 +339,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
 
+      const parsed = updateProfileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid profile data", details: parsed.error.errors });
+      }
       const { displayName, bio, location, website, favoriteTequila, avatar } = req.body;
       const userUpdates: Record<string, any> = {};
       const profileUpdates: Record<string, any> = {};
@@ -828,11 +866,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Submit partnership inquiry for distillery
   app.post("/api/partnership-inquiries", async (req, res) => {
     try {
-      const { distilleryNom, distilleryName, inquiryType, name, email, phone, company, message, userId, distilleryId } = req.body;
-      
-      if (!distilleryNom || !distilleryName || !inquiryType || !name || !email) {
-        return res.status(400).json({ message: "Missing required fields" });
+      const parsed = partnershipInquirySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid inquiry data", details: parsed.error.errors });
       }
+      const { distilleryNom, distilleryName, inquiryType, name, email, phone, company, message, userId, distilleryId } = req.body;
       
       const authUser = await getDbUser(req);
       const [inquiry] = await db.insert(partnershipInquiries).values({
@@ -1147,7 +1185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/:id/read", async (req, res) => {
+  app.post("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -1363,6 +1401,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const parsed = sendMessageSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid message data", details: parsed.error.errors });
+      }
       const { conversationId, content, imageUrl } = req.body;
       const userId = dbUser.id;
       
@@ -1544,10 +1586,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/analytics/track", async (req, res) => {
     try {
-      const { event, properties } = req.body;
-      if (!event || typeof event !== 'string' || event.length > 100) {
-        return res.status(400).json({ error: "Invalid event name" });
+      const parsed = analyticsTrackSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid analytics data" });
       }
+      const { event, properties } = parsed.data;
       const safeProps = properties && typeof properties === 'object' ? 
         JSON.stringify(properties).slice(0, 1000) : '{}';
       console.log(`[Analytics] ${event}`, safeProps);
@@ -1611,7 +1654,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payment-methods", async (req, res) => {
+  app.post("/api/payment-methods", isAuthenticated, async (req, res) => {
     try {
       const method = await storage.createPaymentMethod(req.body);
       res.json(method);
@@ -1621,7 +1664,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:userId/payment-methods/:methodId/default", async (req, res) => {
+  app.put("/api/users/:userId/payment-methods/:methodId/default", isAuthenticated, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const methodId = parseInt(req.params.methodId);
@@ -1985,7 +2028,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/collections/:collectionId/posts", async (req, res) => {
+  app.post("/api/collections/:collectionId/posts", isAuthenticated, async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const { postId } = req.body;
@@ -1997,7 +2040,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/collections/:collectionId/posts/:postId", async (req, res) => {
+  app.delete("/api/collections/:collectionId/posts/:postId", isAuthenticated, async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const postId = parseInt(req.params.postId);
@@ -2020,7 +2063,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/collections/:collectionId", async (req, res) => {
+  app.delete("/api/collections/:collectionId", isAuthenticated, async (req, res) => {
     try {
       const collectionId = parseInt(req.params.collectionId);
       const userId = parseInt(req.query.userId as string);
@@ -2255,7 +2298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/live-streams/:id/start", async (req, res) => {
+  app.post("/api/live-streams/:id/start", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const stream = await storage.startLiveStream(id);
@@ -2266,7 +2309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/live-streams/:id/end", async (req, res) => {
+  app.post("/api/live-streams/:id/end", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const stream = await storage.endLiveStream(id);
@@ -2348,7 +2391,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:userId/preferences", async (req, res) => {
+  app.put("/api/users/:userId/preferences", isAuthenticated, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const prefs = req.body;
@@ -2392,7 +2435,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/users/:userId/recommendations/generate", async (req, res) => {
+  app.post("/api/users/:userId/recommendations/generate", isAuthenticated, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const recommendations = await storage.generateRecommendations(userId);
@@ -2438,7 +2481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/creators/:userId", async (req, res) => {
+  app.put("/api/creators/:userId", isAuthenticated, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const updates = req.body;
@@ -2450,7 +2493,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/subscribe", async (req, res) => {
+  app.post("/api/creators/:creatorId/subscribe", isAuthenticated, async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { subscriberId } = req.body;
@@ -2462,7 +2505,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/unsubscribe", async (req, res) => {
+  app.post("/api/creators/:creatorId/unsubscribe", isAuthenticated, async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { subscriberId } = req.body;
@@ -2486,7 +2529,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/tip", async (req, res) => {
+  app.post("/api/creators/:creatorId/tip", isAuthenticated, async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { tipperId, amount, message, postId, streamId } = req.body;
@@ -2532,7 +2575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/creators/:creatorId/content", async (req, res) => {
+  app.post("/api/creators/:creatorId/content", isAuthenticated, async (req, res) => {
     try {
       const creatorId = parseInt(req.params.creatorId);
       const { title, description, previewUrl, contentUrl, contentType, price, subscriberPrice } = req.body;
@@ -2553,7 +2596,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/content/:contentId/purchase", async (req, res) => {
+  app.post("/api/content/:contentId/purchase", isAuthenticated, async (req, res) => {
     try {
       const contentId = parseInt(req.params.contentId);
       const { buyerId, amount } = req.body;
@@ -2885,7 +2928,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Admin - Get comprehensive subscription analytics
 
   // Venue Connect onboarding
-  app.post("/api/stripe/venue-onboarding", async (req, res) => {
+  app.post("/api/stripe/venue-onboarding", isAuthenticated, async (req, res) => {
     try {
       const { venueId, email, venueName } = req.body;
       if (!venueId || !email) {
@@ -2975,10 +3018,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/:id/read", async (req, res) => {
+  app.post("/api/notifications/:id/read-v2", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.markNotificationRead(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark as read" });
+    }
+  });
+
+  // Read receipt endpoints for messaging
+  app.patch("/api/messages/:id/read", isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      await db.update(messages).set({ isRead: true }).where(eq(messages.id, messageId));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark as read" });
+    }
+  });
+
+  app.patch("/api/conversations/:id/read", isAuthenticated, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      await db.update(messages)
+        .set({ isRead: true })
+        .where(and(
+          eq(messages.conversationId, conversationId),
+          not(eq(messages.senderId, dbUser.id)),
+          eq(messages.isRead, false)
+        ));
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to mark as read" });
@@ -3359,6 +3431,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // WebSocket server for real-time messaging
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  function broadcastUpdate(type: string, data: any) {
+    const message = JSON.stringify({ type, data, timestamp: Date.now() });
+    wsClients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    });
+  }
+  (global as any).broadcastUpdate = broadcastUpdate;
   
   wss.on('connection', (ws, req) => {
     let userId: number | null = null;

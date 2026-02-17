@@ -4,7 +4,7 @@ import { authMiddleware, adminMiddleware } from "../middleware/auth.middleware";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser } from "../routes";
-import { brands, events, distilleries, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, tequilas, users, venues } from "@shared/schema";
+import { brands, events, distilleries, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, tequilas, users, venues, auditLogs } from "@shared/schema";
 import { eq, desc, gte, and, sql, inArray, count } from "drizzle-orm";
 
 export function registerAdminRoutes(app: Express) {
@@ -1350,6 +1350,36 @@ export function registerAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Error seeding events:", error);
       res.status(500).json({ error: "Failed to seed events" });
+    }
+  });
+
+  app.get("/api/admin/audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const logs = await db.select().from(auditLogs)
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(50);
+      res.json(logs);
+    } catch (error) {
+      res.json([]);
+    }
+  });
+
+  app.post("/api/admin/audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).userId;
+      const { action, entityType, entityId, metadata } = req.body;
+      const log = await db.insert(auditLogs).values({
+        userId,
+        action,
+        entityType,
+        entityId,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        metadata,
+      }).returning();
+      res.json(log[0]);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create audit log" });
     }
   });
 }

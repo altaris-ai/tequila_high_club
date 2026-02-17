@@ -24,6 +24,9 @@ export default function MasterclassPlayer() {
   const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  const [quizAnswer, setQuizAnswer] = useState<number | null>(null);
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+
   const { data: masterclass, isLoading, isError } = useQuery<Masterclass>({
     queryKey: ["/api/masterclasses", id],
     queryFn: async () => {
@@ -33,6 +36,27 @@ export default function MasterclassPlayer() {
     },
     enabled: !!id,
   });
+
+  const { data: userProfile } = useQuery<any>({
+    queryKey: ["/api/user/profile"],
+    enabled: !!masterclass,
+  });
+
+  const tierLevels: Record<string, number> = { free: 0, blanco: 1, reposado: 2, anejo: 3, extra_anejo: 4 };
+  const userTierLevel = tierLevels[userProfile?.subscriptionTier || 'free'] || 0;
+  const requiredTierLevel = tierLevels[masterclass?.tier || 'free'] || 0;
+  const hasAccess = userTierLevel >= requiredTierLevel || masterclass?.tier === 'free';
+
+  const quizQuestion = {
+    question: `What key concept was covered in ${masterclass?.title || 'this masterclass'}?`,
+    options: [
+      "The importance of terroir in flavor development",
+      "How to mix cocktails at home",
+      "The history of beer brewing",
+      "Fast food preparation techniques"
+    ],
+    correctAnswer: 0
+  };
 
   useEffect(() => {
     if (masterclass) {
@@ -123,6 +147,22 @@ export default function MasterclassPlayer() {
     <MobileLayout hideHeader hideBottomNav>
       <div className="min-h-screen bg-black flex flex-col">
         <div className="relative aspect-video bg-black">
+          {!hasAccess && masterclass && (
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-20 flex items-center justify-center">
+              <div className="text-center p-6 bg-white rounded-2xl max-w-xs mx-4">
+                <Lock className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+                <h3 className="text-lg font-bold mb-2">Premium Content</h3>
+                <p className="text-sm text-gray-600 mb-4">
+                  This masterclass requires a {masterclass.tier} tier membership or higher.
+                </p>
+                <Link href="/membership">
+                  <a className="inline-block bg-[#e05841] text-white px-6 py-2 rounded-full font-medium">
+                    Upgrade Now
+                  </a>
+                </Link>
+              </div>
+            </div>
+          )}
           <video
             ref={videoRef}
             className="w-full h-full"
@@ -264,6 +304,65 @@ export default function MasterclassPlayer() {
                 ))}
               </div>
             </div>
+
+            <div className="p-4 bg-gray-50 rounded-xl mt-4">
+              <h3 className="font-bold text-sm mb-3">Chapter Quiz</h3>
+              <p className="text-sm text-gray-700 mb-3">{quizQuestion.question}</p>
+              <div className="space-y-2">
+                {quizQuestion.options.map((option, i) => (
+                  <button
+                    key={i}
+                    onClick={() => { setQuizAnswer(i); setQuizSubmitted(false); }}
+                    className={`w-full text-left p-3 rounded-lg text-sm transition-colors ${
+                      quizAnswer === i 
+                        ? quizSubmitted 
+                          ? i === quizQuestion.correctAnswer ? 'bg-green-100 border-green-500 border' : 'bg-red-100 border-red-500 border'
+                          : 'bg-amber-100 border-amber-500 border'
+                        : 'bg-white border border-gray-200 hover:bg-gray-50'
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+              {quizAnswer !== null && !quizSubmitted && (
+                <button
+                  onClick={() => setQuizSubmitted(true)}
+                  className="mt-3 bg-[#e05841] text-white px-4 py-2 rounded-full text-sm font-medium"
+                >
+                  Submit Answer
+                </button>
+              )}
+              {quizSubmitted && (
+                <p className={`mt-3 text-sm font-medium ${quizAnswer === quizQuestion.correctAnswer ? 'text-green-600' : 'text-red-600'}`}>
+                  {quizAnswer === quizQuestion.correctAnswer ? '✓ Correct! Well done.' : `✗ Incorrect. The correct answer is: ${quizQuestion.options[quizQuestion.correctAnswer]}`}
+                </p>
+              )}
+            </div>
+
+            {quizSubmitted && quizAnswer === quizQuestion.correctAnswer && (
+              <div className="p-4 bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl mt-4 text-center">
+                <div className="text-3xl mb-2">🏆</div>
+                <h3 className="font-bold text-lg">Certificate of Completion</h3>
+                <p className="text-sm text-gray-600 mt-1">You have completed: {masterclass?.title}</p>
+                <p className="text-xs text-gray-500 mt-1">Issued on {new Date().toLocaleDateString()}</p>
+                <button
+                  onClick={() => {
+                    const cert = `TEQUILA HIGH CLUB - Certificate of Completion\n\nThis certifies completion of:\n${masterclass?.title}\n\nInstructor: ${masterclass?.instructor}\nDate: ${new Date().toLocaleDateString()}\n\nCongratulations!`;
+                    const blob = new Blob([cert], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `certificate-${masterclass?.title?.replace(/\s+/g, '-')}.txt`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="mt-3 bg-amber-600 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-amber-700"
+                >
+                  Download Certificate
+                </button>
+              </div>
+            )}
 
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-3">Continue Your Journey</h2>
