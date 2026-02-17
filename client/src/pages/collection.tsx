@@ -39,21 +39,6 @@ export default function Collection() {
     },
   });
 
-  if (!userId) {
-    return (
-      <MobileLayout>
-        <main className="pb-20 bg-gray-50">
-          <section className="px-4 py-8 text-center">
-            <div className="bg-white rounded-xl p-8">
-              <Star className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-gray-900 mb-2">Sign In Required</h3>
-              <p className="text-gray-600 mb-4">Sign in to start building your collection</p>
-            </div>
-          </section>
-        </main>
-      </MobileLayout>
-    );
-  }
 
   if (isError) {
     return (

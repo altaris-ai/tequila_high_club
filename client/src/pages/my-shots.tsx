@@ -358,20 +358,6 @@ export default function MyShots() {
   const isLoading = activeTab === "received" ? loadingReceived : loadingSent;
   const pendingCount = (receivedShots || []).filter(s => (s.status === "pending" || s.status === "paid") && new Date(s.expiresAt) > new Date()).length;
 
-  if (!userId) {
-    return (
-      <MobileLayout>
-        <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
-          <Gift className="w-16 h-16 text-gray-300 mb-4" />
-          <h2 className="text-lg font-semibold text-gray-700 mb-2">Sign in to view your shots</h2>
-          <p className="text-sm text-gray-500 text-center mb-4">Log in to see gifts you've sent and received.</p>
-          <Link href="/login">
-            <button className="px-6 py-3 bg-[#e05841] text-white rounded-xl font-medium">Sign In</button>
-          </Link>
-        </div>
-      </MobileLayout>
-    );
-  }
 
   return (
     <MobileLayout>

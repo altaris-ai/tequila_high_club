@@ -85,6 +85,7 @@ IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before 
 - **GamificationHeader** (`client/src/components/gamification-header.tsx`) MUST always render at the top of the mobile homepage. It should NEVER return null or be conditionally hidden. Uses default stats (Level 1, 0 XP) when no user data is available.
 - **Homepage event section** shows a SINGLE featured event only (admin-picked via `isFeatured` flag, or closest upcoming). NO carousel of additional events underneath.
 - **`/venue-deck.html`** redirects to `/` so the preview always loads the homepage.
+- **No sign-in walls on user pages** during development. Pages like My Shots, Wishlist, Collection should show empty content (not a "Sign In Required" blocker) when no user is logged in. Venue Dashboard is the exception (admin-level).
 
 ### Infrastructure Added
 - CORS middleware with origin whitelist (Replit domains + localhost)
