@@ -1,15 +1,84 @@
 import MobileLayout from "@/components/mobile-layout";
 import DesktopLayout from "@/components/desktop-layout";
-import { Search, MapPin, Award, Filter, X, Building2, Wine, Star, ChevronLeft, ChevronRight, Download, Smartphone } from "lucide-react";
+import { Search, MapPin, Award, Filter, X, Building2, Wine, Star, ChevronLeft, ChevronRight, Download, Smartphone, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useState, useEffect } from "react";
-import type { Brand, Distillery } from "@shared/schema";
+import { useState, useEffect, useMemo } from "react";
+import type { Brand, Distillery, Tequila } from "@shared/schema";
 import { usePlatform } from "@/lib/platform";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import agaveBackground from "@assets/stock_images/agave_field_tequila__4ff9b23f.jpg";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 
-type ViewMode = "brands" | "distilleries";
+type ViewMode = "brands" | "distilleries" | "tequilas";
+
+const TEQUILA_TYPES = ["All", "Blanco", "Reposado", "Añejo", "Extra Añejo", "Joven", "Mezcal", "Cristalino"];
+const SORT_OPTIONS = [
+  { value: "name", label: "Name" },
+  { value: "rating", label: "Rating" },
+  { value: "price", label: "Price" },
+];
+
+function RecentlyViewedDiscoverSection() {
+  const [recentIds, setRecentIds] = useState<number[]>([]);
+  
+  useEffect(() => {
+    const stored = JSON.parse(localStorage.getItem('recently_viewed_tequilas') || '[]');
+    setRecentIds(stored);
+  }, []);
+
+  const { data: allTequilas } = useQuery<Tequila[]>({
+    queryKey: ["/api/tequilas"],
+    enabled: recentIds.length > 0,
+  });
+
+  const recentTequilas = useMemo(() => {
+    if (!allTequilas || recentIds.length === 0) return [];
+    return recentIds
+      .map(id => allTequilas.find(t => t.id === id))
+      .filter(Boolean) as Tequila[];
+  }, [allTequilas, recentIds]);
+
+  if (recentTequilas.length === 0) return null;
+
+  return (
+    <section className="px-4 md:px-6 lg:px-8 py-6">
+      <div className="flex items-center gap-2 mb-4">
+        <Clock className="w-5 h-5 text-blue-500" />
+        <h2 className="text-lg font-bold text-gray-900 dark:text-foreground">Recently Viewed</h2>
+      </div>
+      <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+        {recentTequilas.map((tequila) => (
+          <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+            <div className="flex-shrink-0 w-[140px] md:w-[180px] bg-white dark:bg-card rounded-xl border border-gray-200 dark:border-border overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group">
+              <div className="aspect-square bg-white dark:bg-muted flex items-center justify-center p-3">
+                {tequila.imageUrl ? (
+                  <img src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
+                ) : (
+                  <Wine className="w-12 h-12 text-amber-300" />
+                )}
+              </div>
+              <div className="p-3">
+                <h3 className="font-semibold text-gray-900 dark:text-foreground text-xs truncate">{tequila.name}</h3>
+                <p className="text-gray-500 dark:text-muted-foreground text-[10px] truncate">{tequila.brand}</p>
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">{tequila.type}</span>
+                  {tequila.panelRating && (
+                    <div className="flex items-center gap-0.5 text-[10px]">
+                      <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
+                      <span className="font-medium">{Number(tequila.panelRating).toFixed(1)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function buildPaginatedUrl(base: string, params: Record<string, any>): string {
   const searchParams = new URLSearchParams();
@@ -29,6 +98,8 @@ function DesktopDiscover() {
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState("name");
   const [regionFilter, setRegionFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [tequilaSortBy, setTequilaSortBy] = useState("name");
   const itemsPerPage = 25;
 
   useEffect(() => {
@@ -39,7 +110,9 @@ function DesktopDiscover() {
   useEffect(() => {
     document.title = viewMode === "brands" 
       ? "Discover Tequila Brands | Tequila High Club" 
-      : "Discover Distilleries | Tequila High Club";
+      : viewMode === "distilleries"
+      ? "Discover Distilleries | Tequila High Club"
+      : "Discover Tequilas | Tequila High Club";
   }, [viewMode]);
 
   const brandsQuery = useQuery<{ brands: Brand[]; total: number; page: number; totalPages: number }>({
@@ -66,13 +139,41 @@ function DesktopDiscover() {
     staleTime: 60 * 1000,
   });
 
-  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const tequilasQuery = useQuery<Tequila[]>({
+    queryKey: ["/api/tequilas", { type: typeFilter === "All" ? "" : typeFilter, sort: tequilaSortBy }],
+    queryFn: async () => {
+      const params: Record<string, string> = {};
+      if (typeFilter && typeFilter !== "All") params.type = typeFilter;
+      if (tequilaSortBy) params.sort = tequilaSortBy;
+      const url = buildPaginatedUrl("/api/tequilas", params);
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: viewMode === "tequilas",
+    staleTime: 60 * 1000,
+  });
+
+  const filteredTequilas = useMemo(() => {
+    const list = tequilasQuery.data || [];
+    if (!debouncedSearch.trim()) return list;
+    const q = debouncedSearch.toLowerCase();
+    return list.filter(t => t.name.toLowerCase().includes(q) || t.brand?.toLowerCase().includes(q));
+  }, [tequilasQuery.data, debouncedSearch]);
+
+  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : viewMode === "distilleries" ? distilleriesQuery.isLoading : tequilasQuery.isLoading;
+  const isError = viewMode === "brands" ? brandsQuery.isError : viewMode === "distilleries" ? distilleriesQuery.isError : tequilasQuery.isError;
+  const refetch = viewMode === "brands" ? brandsQuery.refetch : viewMode === "distilleries" ? distilleriesQuery.refetch : tequilasQuery.refetch;
   const paginatedBrands = brandsQuery.data?.brands || [];
   const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
-  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
-  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
+  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : viewMode === "distilleries" ? (distilleriesQuery.data?.total || 0) : filteredTequilas.length;
+  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : viewMode === "distilleries" ? (distilleriesQuery.data?.totalPages || 0) : Math.ceil(filteredTequilas.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + (viewMode === "brands" ? paginatedBrands.length : paginatedDistilleries.length);
+  const endIndex = startIndex + (viewMode === "brands" ? paginatedBrands.length : viewMode === "distilleries" ? paginatedDistilleries.length : Math.min(itemsPerPage, filteredTequilas.length - startIndex));
+  const paginatedTequilas = filteredTequilas.slice(startIndex, startIndex + itemsPerPage);
+
+  if (isLoading) return <DesktopLayout><ContentSkeleton variant="card" count={6} /></DesktopLayout>;
+  if (isError) return <DesktopLayout><ErrorState onRetry={() => refetch()} /></DesktopLayout>;
 
   return (
     <DesktopLayout>
@@ -157,30 +258,55 @@ function DesktopDiscover() {
                       >
                         Distilleries
                       </button>
+                      <button
+                        onClick={() => { setViewMode("tequilas"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setTypeFilter("All"); setTequilaSortBy("name"); }}
+                        data-testid="toggle-tequilas"
+                        className={`px-5 py-2.5 rounded-full font-medium text-sm transition-colors ${
+                          viewMode === "tequilas"
+                            ? "bg-gray-900 text-white"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                      >
+                        Tequilas
+                      </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select
-                        value={sortBy}
-                        onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
-                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
-                      >
-                        <option value="name">Sort by Name</option>
-                        <option value="nom">Sort by NOM</option>
-                        <option value="region">Sort by Region</option>
-                      </select>
-                      <select
-                        value={regionFilter}
-                        onChange={(e) => { setRegionFilter(e.target.value); setCurrentPage(1); }}
-                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
-                      >
-                        <option value="">All Regions</option>
-                        <option value="Jalisco">Jalisco</option>
-                        <option value="Los Altos">Los Altos</option>
-                        <option value="Los Valles">Los Valles</option>
-                        <option value="Guanajuato">Guanajuato</option>
-                        <option value="Michoacán">Michoacán</option>
-                        <option value="Tamaulipas">Tamaulipas</option>
-                      </select>
+                      {viewMode === "tequilas" ? (
+                        <select
+                          value={tequilaSortBy}
+                          onChange={(e) => { setTequilaSortBy(e.target.value); setCurrentPage(1); }}
+                          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
+                        >
+                          <option value="name">Sort by Name</option>
+                          <option value="rating">Sort by Rating</option>
+                          <option value="price">Sort by Price</option>
+                        </select>
+                      ) : (
+                        <>
+                          <select
+                            value={sortBy}
+                            onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
+                            className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
+                          >
+                            <option value="name">Sort by Name</option>
+                            <option value="nom">Sort by NOM</option>
+                            <option value="region">Sort by Region</option>
+                          </select>
+                          <select
+                            value={regionFilter}
+                            onChange={(e) => { setRegionFilter(e.target.value); setCurrentPage(1); }}
+                            className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 focus:border-brand-red focus:ring-1 focus:ring-brand-red/20 outline-none"
+                          >
+                            <option value="">All Regions</option>
+                            <option value="Jalisco">Jalisco</option>
+                            <option value="Los Altos">Los Altos</option>
+                            <option value="Los Valles">Los Valles</option>
+                            <option value="Guanajuato">Guanajuato</option>
+                            <option value="Michoacán">Michoacán</option>
+                            <option value="Tamaulipas">Tamaulipas</option>
+                          </select>
+                        </>
+                      )}
                     </div>
                     
                     <div className="flex items-center gap-4">
@@ -229,6 +355,24 @@ function DesktopDiscover() {
                   </div>
                 </div>
 
+                {viewMode === "tequilas" && (
+                  <div className="flex gap-2 flex-wrap mb-4">
+                    {TEQUILA_TYPES.map((type) => (
+                      <button
+                        key={type}
+                        onClick={() => { setTypeFilter(type); setCurrentPage(1); }}
+                        className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                          typeFilter === type
+                            ? "bg-brand-red text-white"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                   {viewMode === "brands" ? (
                     <>
@@ -266,7 +410,7 @@ function DesktopDiscover() {
                                 <div className="flex items-center gap-3">
                                   <div className="w-12 h-12 bg-gray-50 border border-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
                                     {brand.imageUrl ? (
-                                      <img src={brand.imageUrl} alt={brand.name} className="w-10 h-10 object-contain" />
+                                      <img loading="lazy" src={brand.imageUrl} alt={brand.name} className="w-10 h-10 object-contain" />
                                     ) : (
                                       <Wine className="w-6 h-6 text-amber-400" />
                                     )}
@@ -295,7 +439,7 @@ function DesktopDiscover() {
                                 <div className="col-span-5 flex items-center gap-3">
                                   <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                                     {brand.imageUrl ? (
-                                      <img src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
+                                      <img loading="lazy" src={brand.imageUrl} alt={brand.name} className="w-8 h-8 object-contain" />
                                     ) : (
                                       <Wine className="w-5 h-5 text-amber-400" />
                                     )}
@@ -323,7 +467,7 @@ function DesktopDiscover() {
                         </div>
                       )}
                     </>
-                  ) : (
+                  ) : viewMode === "distilleries" ? (
                     <>
                       <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
                         <div className="col-span-2">NOM</div>
@@ -397,6 +541,94 @@ function DesktopDiscover() {
                         </div>
                       )}
                     </>
+                  ) : (
+                    <>
+                      <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
+                        <div className="col-span-1">#</div>
+                        <div className="col-span-4">Tequila</div>
+                        <div className="col-span-2">Type</div>
+                        <div className="col-span-2">Brand</div>
+                        <div className="col-span-2">Price</div>
+                        <div className="col-span-1">Rating</div>
+                      </div>
+                      {isLoading ? (
+                        <div className="divide-y divide-gray-100">
+                          {[...Array(10)].map((_, i) => (
+                            <div key={i} className="p-4 animate-pulse">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-gray-200 rounded-lg" />
+                                <div className="flex-1">
+                                  <div className="h-4 bg-gray-200 rounded w-32 mb-2" />
+                                  <div className="h-3 bg-gray-200 rounded w-24" />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-gray-100">
+                          {paginatedTequilas.map((tequila, idx) => (
+                            <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                              <div className="hover:bg-gray-50 cursor-pointer transition-colors">
+                                <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center">
+                                  <div className="col-span-1 text-gray-500 font-medium">{startIndex + idx + 1}</div>
+                                  <div className="col-span-4 flex items-center gap-3">
+                                    <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
+                                      {tequila.imageUrl ? (
+                                        <img loading="lazy" src={tequila.imageUrl} alt={tequila.name} className="w-8 h-8 object-contain" />
+                                      ) : (
+                                        <Wine className="w-5 h-5 text-amber-400" />
+                                      )}
+                                    </div>
+                                    <span className="font-medium text-gray-900 truncate">{tequila.name}</span>
+                                  </div>
+                                  <div className="col-span-2">
+                                    <span className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full font-medium">{tequila.type}</span>
+                                  </div>
+                                  <div className="col-span-2 text-gray-600 text-sm truncate">{tequila.brand}</div>
+                                  <div className="col-span-2 text-gray-600 text-sm">{tequila.priceRange || '—'}</div>
+                                  <div className="col-span-1">
+                                    {tequila.panelRating ? (
+                                      <div className="flex items-center gap-1">
+                                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                                        <span className="font-bold text-gray-900">{Number(tequila.panelRating).toFixed(1)}</span>
+                                      </div>
+                                    ) : (
+                                      <span className="text-gray-400">—</span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="md:hidden p-4">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center flex-shrink-0 border border-gray-100">
+                                      {tequila.imageUrl ? (
+                                        <img loading="lazy" src={tequila.imageUrl} alt={tequila.name} className="w-10 h-10 object-contain" />
+                                      ) : (
+                                        <Wine className="w-6 h-6 text-amber-400" />
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h3 className="font-semibold text-gray-900 truncate">{tequila.name}</h3>
+                                      <p className="text-sm text-gray-500 truncate">{tequila.brand}</p>
+                                      <div className="flex items-center gap-2 mt-1">
+                                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">{tequila.type}</span>
+                                        {tequila.panelRating && (
+                                          <div className="flex items-center gap-0.5">
+                                            <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
+                                            <span className="text-xs font-medium">{Number(tequila.panelRating).toFixed(1)}</span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                                  </div>
+                                </div>
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -433,6 +665,8 @@ function DesktopDiscover() {
             </div>
           </div>
         </div>
+
+        <RecentlyViewedDiscoverSection />
       </div>
     </DesktopLayout>
   );
@@ -447,6 +681,8 @@ function MobileDiscover() {
   const [sortBy, setSortBy] = useState("name");
   const [regionFilter, setRegionFilter] = useState("");
   const [showFilter, setShowFilter] = useState(false);
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [tequilaSortBy, setTequilaSortBy] = useState("name");
   const itemsPerPage = 25;
 
   useEffect(() => {
@@ -457,7 +693,9 @@ function MobileDiscover() {
   useEffect(() => {
     document.title = viewMode === "brands" 
       ? "Discover Tequila Brands | Tequila High Club" 
-      : "Discover Distilleries | Tequila High Club";
+      : viewMode === "distilleries"
+      ? "Discover Distilleries | Tequila High Club"
+      : "Discover Tequilas | Tequila High Club";
   }, [viewMode]);
 
   const brandsQuery = useQuery<{ brands: Brand[]; total: number; page: number; totalPages: number }>({
@@ -484,11 +722,36 @@ function MobileDiscover() {
     staleTime: 60 * 1000,
   });
 
-  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : distilleriesQuery.isLoading;
+  const tequilasQuery = useQuery<Tequila[]>({
+    queryKey: ["/api/tequilas", { type: typeFilter === "All" ? "" : typeFilter, sort: tequilaSortBy }],
+    queryFn: async () => {
+      const params: Record<string, string> = {};
+      if (typeFilter && typeFilter !== "All") params.type = typeFilter;
+      if (tequilaSortBy) params.sort = tequilaSortBy;
+      const url = buildPaginatedUrl("/api/tequilas", params);
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: viewMode === "tequilas",
+    staleTime: 60 * 1000,
+  });
+
+  const filteredTequilas = useMemo(() => {
+    const list = tequilasQuery.data || [];
+    if (!debouncedSearch.trim()) return list;
+    const q = debouncedSearch.toLowerCase();
+    return list.filter(t => t.name.toLowerCase().includes(q) || t.brand?.toLowerCase().includes(q));
+  }, [tequilasQuery.data, debouncedSearch]);
+
+  const isLoading = viewMode === "brands" ? brandsQuery.isLoading : viewMode === "distilleries" ? distilleriesQuery.isLoading : tequilasQuery.isLoading;
+  const isError = viewMode === "brands" ? brandsQuery.isError : viewMode === "distilleries" ? distilleriesQuery.isError : tequilasQuery.isError;
+  const refetch = viewMode === "brands" ? brandsQuery.refetch : viewMode === "distilleries" ? distilleriesQuery.refetch : tequilasQuery.refetch;
   const paginatedBrands = brandsQuery.data?.brands || [];
   const paginatedDistilleries = distilleriesQuery.data?.distilleries || [];
-  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : (distilleriesQuery.data?.total || 0);
-  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : (distilleriesQuery.data?.totalPages || 0);
+  const totalItems = viewMode === "brands" ? (brandsQuery.data?.total || 0) : viewMode === "distilleries" ? (distilleriesQuery.data?.total || 0) : filteredTequilas.length;
+  const totalPages = viewMode === "brands" ? (brandsQuery.data?.totalPages || 0) : viewMode === "distilleries" ? (distilleriesQuery.data?.totalPages || 0) : Math.ceil(filteredTequilas.length / itemsPerPage);
+  const paginatedTequilas = filteredTequilas.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <MobileLayout>
@@ -521,6 +784,17 @@ function MobileDiscover() {
             >
               Distilleries
             </button>
+            <button
+              onClick={() => { setViewMode("tequilas"); setSearchQuery(""); setDebouncedSearch(""); setCurrentPage(1); setTypeFilter("All"); setTequilaSortBy("name"); }}
+              data-testid="toggle-tequilas"
+              className={`flex-1 py-2.5 px-4 rounded-full font-medium text-sm transition-all duration-200 ${
+                viewMode === "tequilas"
+                  ? "bg-brand-red text-white shadow-sm"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Tequilas
+            </button>
           </div>
 
           <div className="flex items-center gap-3">
@@ -544,7 +818,7 @@ function MobileDiscover() {
             </button>
           </div>
 
-          {(regionFilter || sortBy !== "name") && (
+          {viewMode !== "tequilas" && (regionFilter || sortBy !== "name") && (
             <div className="flex items-center space-x-2 mt-3">
               <span className="text-sm text-gray-500">Filters:</span>
               <div className="flex flex-wrap gap-2">
@@ -575,9 +849,40 @@ function MobileDiscover() {
               </div>
             </div>
           )}
+
+          {viewMode === "tequilas" && (
+            <div className="mt-3">
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
+                {TEQUILA_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => { setTypeFilter(type); setCurrentPage(1); }}
+                    className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                      typeFilter === type
+                        ? "bg-brand-red text-white"
+                        : "bg-muted text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <select
+                  value={tequilaSortBy}
+                  onChange={(e) => { setTequilaSortBy(e.target.value); setCurrentPage(1); }}
+                  className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs text-gray-700 outline-none"
+                >
+                  <option value="name">Sort by Name</option>
+                  <option value="rating">Sort by Rating</option>
+                  <option value="price">Sort by Price</option>
+                </select>
+              </div>
+            </div>
+          )}
         </section>
 
-        {showFilter && (
+        {showFilter && viewMode !== "tequilas" && (
           <section className="px-4 pb-4">
             <div className="bg-gray-50 rounded-xl p-4">
               <h3 className="font-semibold text-gray-900 mb-3">Filters</h3>
@@ -701,7 +1006,7 @@ function MobileDiscover() {
                 </div>
               )}
             </>
-          ) : (
+          ) : viewMode === "distilleries" ? (
             <>
               <div className="mb-4">
                 <p className="text-sm text-muted-foreground">
@@ -763,6 +1068,68 @@ function MobileDiscover() {
                 </div>
               )}
             </>
+          ) : (
+            <>
+              <div className="mb-4">
+                <p className="text-sm text-muted-foreground">
+                  {debouncedSearch.trim() 
+                    ? `${totalItems} results for "${debouncedSearch}"`
+                    : `${totalItems} Tequilas`
+                  }
+                  {typeFilter !== "All" && ` — ${typeFilter}`}
+                </p>
+              </div>
+
+              {isLoading ? (
+                <div className="space-y-3">
+                  {[...Array(10)].map((_, i) => (
+                    <div key={i} className="premium-card p-4 animate-pulse">
+                      <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 bg-muted rounded-xl"></div>
+                        <div className="flex-1">
+                          <div className="h-4 bg-muted rounded mb-2 w-32"></div>
+                          <div className="h-3 bg-muted rounded w-24"></div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {paginatedTequilas.map((tequila) => (
+                    <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                      <div className="premium-card-interactive p-4">
+                        <div className="flex items-center gap-4">
+                          <div className="w-14 h-14 rounded-xl bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
+                            {tequila.imageUrl ? (
+                              <img loading="lazy" src={tequila.imageUrl} alt={tequila.name} className="w-12 h-12 object-contain" />
+                            ) : (
+                              <Wine className="w-7 h-7 text-amber-400" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-foreground truncate">{tequila.name}</h3>
+                            <p className="text-sm text-muted-foreground truncate">{tequila.brand}</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-400 px-2 py-0.5 rounded-full">{tequila.type}</span>
+                              {tequila.priceRange && (
+                                <span className="text-xs text-muted-foreground">{tequila.priceRange}</span>
+                              )}
+                            </div>
+                          </div>
+                          {tequila.panelRating ? (
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                              <span className="font-bold text-foreground">{Number(tequila.panelRating).toFixed(1)}</span>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           {totalPages > 1 && (
@@ -808,6 +1175,10 @@ function MobileDiscover() {
               </button>
             </div>
           )}
+        </section>
+
+        <section className="px-4 pb-6">
+          <RecentlyViewedDiscoverSection />
         </section>
       </main>
     </MobileLayout>

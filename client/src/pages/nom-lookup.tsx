@@ -5,6 +5,8 @@ import { Link } from "wouter";
 import { useState, useEffect } from "react";
 import type { Distillery } from "@shared/schema";
 import { queryClient } from "@/lib/queryClient";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 
 export default function NomLookup() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -14,11 +16,14 @@ export default function NomLookup() {
     queryClient.invalidateQueries({ queryKey: ["/api/distilleries"] });
   }, []);
 
-  const { data: distilleries, isLoading } = useQuery<Distillery[]>({
+  const { data: distilleries, isLoading, isError, refetch } = useQuery<Distillery[]>({
     queryKey: ["/api/distilleries"],
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="list" count={6} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   // Filter distilleries based on search
   const filteredDistilleries = distilleries?.filter(distillery => {

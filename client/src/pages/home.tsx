@@ -13,18 +13,91 @@ import { useAppUser } from "@/hooks/use-app-user";
 import { Smartphone, Download, Star, BookOpen, Users, Wine, ChevronLeft, ChevronRight, Search, Trophy, ArrowRight, Calendar, MapPin, TrendingUp } from "lucide-react";
 import { SiApple, SiGoogleplay } from "react-icons/si";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import type { Tequila, Masterclass } from "@shared/schema";
+import { Clock } from "lucide-react";
 import tequilaPlaceholder from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 import agaveBackground from "@assets/stock_images/agave_field_tequila__1577fb17.jpg";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { AdBanner } from "@/components/ad-banner";
 
+
+function RecentlyViewedSection() {
+  const [recentIds, setRecentIds] = useState<number[]>([]);
+  
+  useEffect(() => {
+    const stored = JSON.parse(localStorage.getItem('recently_viewed_tequilas') || '[]');
+    setRecentIds(stored);
+  }, []);
+
+  const { data: allTequilas } = useQuery<Tequila[]>({
+    queryKey: ["/api/tequilas"],
+    enabled: recentIds.length > 0,
+  });
+
+  const recentTequilas = useMemo(() => {
+    if (!allTequilas || recentIds.length === 0) return [];
+    return recentIds
+      .map(id => allTequilas.find(t => t.id === id))
+      .filter(Boolean) as Tequila[];
+  }, [allTequilas, recentIds]);
+
+  if (recentTequilas.length === 0) return null;
+
+  return (
+    <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12">
+      <div className="flex items-center justify-between mb-4 md:mb-6">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2 md:gap-3">
+            <Clock className="w-5 h-5 md:w-7 md:h-7 text-blue-500" />
+            Recently Viewed
+          </h2>
+          <p className="text-sm md:text-base text-gray-600">Pick up where you left off</p>
+        </div>
+      </div>
+      <div className="flex gap-3 md:gap-5 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 md:mx-0 md:px-0">
+        {recentTequilas.map((tequila) => (
+          <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+            <div className="flex-shrink-0 w-[160px] md:w-[220px] bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group">
+              <div className="aspect-square bg-white flex items-center justify-center p-4">
+                {tequila.imageUrl ? (
+                  <img 
+                    src={tequila.imageUrl} 
+                    alt={tequila.name}
+                    className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                  />
+                ) : (
+                  <Wine className="w-16 h-16 text-amber-300" />
+                )}
+              </div>
+              <div className="p-4">
+                <h3 className="font-semibold text-gray-900 text-sm truncate">{tequila.name}</h3>
+                <p className="text-gray-500 text-xs truncate">{tequila.brand}</p>
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-xs text-amber-700 font-medium">{tequila.type}</span>
+                  {tequila.panelRating && (
+                    <div className="flex items-center gap-1 text-xs">
+                      <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
+                      <span className="font-medium">{Number(tequila.panelRating).toFixed(1)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function DesktopHome() {
-  const { data: tequilas } = useQuery<Tequila[]>({
+  const { data: tequilas, isLoading: tequilasLoading, isError: tequilasError, refetch: refetchTequilas } = useQuery<Tequila[]>({
     queryKey: ["/api/tequilas/top"],
   });
 
-  const { data: masterclasses } = useQuery<Masterclass[]>({
+  const { data: masterclasses, isLoading: masterclassesLoading } = useQuery<Masterclass[]>({
     queryKey: ["/api/masterclasses"],
   });
 
@@ -40,6 +113,11 @@ function DesktopHome() {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const featuredScrollRef = useRef<HTMLDivElement>(null);
   const masterclassScrollRef = useRef<HTMLDivElement>(null);
+
+  const isLoading = tequilasLoading && masterclassesLoading;
+
+  if (isLoading) return <ContentSkeleton variant="card" count={4} />;
+  if (tequilasError) return <ErrorState onRetry={() => refetchTequilas()} />;
 
   const featuredTequilas = tequilas?.slice(0, 12) || [];
   const topTenTequilas = tequilas?.slice(0, 10) || [];
@@ -202,6 +280,8 @@ function DesktopHome() {
             ))}
           </div>
         </section>
+
+        <AdBanner />
 
         <section className="px-4 md:px-6 lg:px-8 py-8 md:py-12 bg-gray-50">
           <div className="flex items-center justify-between mb-4 md:mb-6">
@@ -413,7 +493,7 @@ function DesktopHome() {
                   </div>
                   <div className="w-10 h-10 md:w-14 md:h-14 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
                     {tequila.imageUrl ? (
-                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-8 max-w-8 md:max-h-12 md:max-w-12 object-contain" />
+                      <img loading="lazy" src={tequila.imageUrl} alt={tequila.name} className="max-h-8 max-w-8 md:max-h-12 md:max-w-12 object-contain" />
                     ) : (
                       <Wine className="w-6 h-6 md:w-8 md:h-8 text-amber-300" />
                     )}
@@ -458,7 +538,7 @@ function DesktopHome() {
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group p-4 text-center">
                   <div className="w-20 h-20 mx-auto mb-3 flex items-center justify-center">
                     {tequila.imageUrl ? (
-                      <img src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
+                      <img loading="lazy" src={tequila.imageUrl} alt={tequila.name} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
                     ) : (
                       <Wine className="w-12 h-12 text-amber-300" />
                     )}
@@ -478,6 +558,8 @@ function DesktopHome() {
             ))}
           </div>
         </section>
+
+        <RecentlyViewedSection />
 
         {/* Download app - unified FOMO section */}
         <section className="bg-gray-900 py-12 md:py-20">
@@ -675,7 +757,7 @@ function UpcomingEventsSection() {
               <div className="flex-shrink-0 w-36 bg-gray-100 rounded-xl overflow-hidden">
                 <div className="aspect-square relative">
                   {event.coverImage ? (
-                    <img src={event.coverImage} alt={event.title} className="w-full h-full object-cover" />
+                    <img loading="lazy" src={event.coverImage} alt={event.title} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full bg-gray-300 flex items-center justify-center">
                       <Calendar className="w-8 h-8 text-gray-400" />
@@ -715,6 +797,8 @@ function MobileHome() {
         {isApp && <LiveStreamsSection userTier="free" />}
         
         <MasterclassSection />
+
+        <AdBanner />
         
         {isApp && <ForYouSection />}
 
@@ -756,6 +840,8 @@ function MobileHome() {
         )}
 
         <TopTequilasSection />
+
+        <RecentlyViewedSection />
 
         {isApp && <UpcomingEventsSection />}
       </main>

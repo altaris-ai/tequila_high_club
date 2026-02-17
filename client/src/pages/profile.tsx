@@ -1,10 +1,16 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, ChevronRight, Flame, Trophy, Target, Settings, Calendar, Award, Star, Lock, Gift, CheckCircle } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, ChevronRight, Flame, Trophy, Target, Settings, Calendar, Award, Star, Lock, Gift, CheckCircle, Share2, Pencil, X } from "lucide-react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useAppUser } from "@/hooks/use-app-user";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 
 interface AchievementWithProgress {
   id: number;
@@ -25,6 +31,10 @@ const ACHIEVEMENT_ICON_MAP: Record<string, any> = {
 
 export default function Profile() {
   const { user: appUser, isLoading } = useAppUser();
+  const { toast } = useToast();
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editBio, setEditBio] = useState('');
 
   const displayName = appUser?.displayName || 'Tequila Enthusiast';
   const username = appUser?.username || 'user';
@@ -34,7 +44,38 @@ export default function Profile() {
   const streak = appUser?.streakDays || 0;
   const userId = appUser?.id;
 
-  const { data: achievements } = useQuery<AchievementWithProgress[]>({
+  const inviteFriends = async () => {
+    const shareData = {
+      title: 'Join Tequila High Club',
+      text: 'Join me on Tequila High Club - the ultimate tequila community!',
+      url: window.location.origin,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(window.location.origin);
+        toast({ title: 'Link copied!', description: 'Share link copied to clipboard' });
+      }
+    } catch {
+    }
+  };
+
+  const editProfileMutation = useMutation({
+    mutationFn: async (data: { displayName: string; bio: string }) => {
+      return apiRequest('PATCH', '/api/users/me', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me'] });
+      setIsEditModalOpen(false);
+      toast({ title: 'Profile updated', description: 'Your profile has been saved.' });
+    },
+    onError: () => {
+      toast({ title: 'Failed to update', variant: 'destructive' });
+    },
+  });
+
+  const { data: achievements, isError: achievementsError, refetch: refetchAchievements } = useQuery<AchievementWithProgress[]>({
     queryKey: ["/api/user", userId, "achievements"],
     queryFn: async () => {
       const res = await fetch(`/api/user/${userId}/achievements`, { credentials: "include" });
@@ -43,6 +84,9 @@ export default function Profile() {
     },
     enabled: !!userId,
   });
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
+  if (achievementsError) return <MobileLayout><ErrorState onRetry={() => refetchAchievements()} /></MobileLayout>;
 
   return (
     <MobileLayout>
@@ -70,7 +114,19 @@ export default function Profile() {
               </>
             ) : (
               <>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-white">{displayName}</h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">{displayName}</h1>
+                  <button
+                    onClick={() => {
+                      setEditDisplayName(displayName);
+                      setEditBio((appUser as any)?.bio || '');
+                      setIsEditModalOpen(true);
+                    }}
+                    className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"
+                  >
+                    <Pencil className="w-4 h-4 text-gray-400" />
+                  </button>
+                </div>
                 <p className="text-gray-500 dark:text-gray-400 text-sm mb-3">@{username}</p>
               </>
             )}
@@ -267,9 +323,11 @@ export default function Profile() {
               Invite friends and earn rewards together
             </p>
             <motion.button 
-              className="bg-brand-red text-white px-6 py-2.5 rounded-full font-semibold"
+              className="bg-brand-red text-white px-6 py-2.5 rounded-full font-semibold flex items-center gap-2"
               whileTap={{ scale: 0.95 }}
+              onClick={inviteFriends}
             >
+              <Share2 className="w-4 h-4" />
               Invite Friends
             </motion.button>
           </div>
@@ -297,6 +355,52 @@ export default function Profile() {
           </Link>
         </section>
       </main>
+
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="max-w-[340px] mx-auto p-0 overflow-hidden rounded-2xl">
+          <div className="bg-white dark:bg-gray-800 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Edit Profile</h2>
+              <button onClick={() => setIsEditModalOpen(false)}>
+                <X className="w-5 h-5 text-gray-400" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Display Name</label>
+                <input
+                  type="text"
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  maxLength={50}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#e05841]"
+                  placeholder="Your display name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Bio</label>
+                <textarea
+                  value={editBio}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  maxLength={150}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#e05841]"
+                  placeholder="Tell us about yourself"
+                />
+                <p className="text-xs text-gray-400 mt-1">{editBio.length}/150</p>
+              </div>
+              <motion.button
+                onClick={() => editProfileMutation.mutate({ displayName: editDisplayName, bio: editBio })}
+                disabled={editProfileMutation.isPending}
+                className="w-full py-2.5 bg-[#e05841] text-white rounded-lg font-semibold text-sm disabled:opacity-50"
+                whileTap={{ scale: 0.97 }}
+              >
+                {editProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </motion.button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MobileLayout>
   );
 }

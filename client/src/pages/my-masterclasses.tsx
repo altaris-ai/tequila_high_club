@@ -3,6 +3,9 @@ import { Play, Clock, CheckCircle, Lock, Sparkles, Crown } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { useAppUser } from "@/hooks/use-app-user";
 import tequilaTerroir from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 
 interface Masterclass {
@@ -17,13 +20,44 @@ interface Masterclass {
   isNew: boolean;
 }
 
+interface MasterclassProgress {
+  id?: number;
+  masterclassId: number;
+  progress: number;
+  completedAt: string | null;
+}
+
 export default function MyMasterclasses() {
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<'my' | 'library'>('library');
+  const { user } = useAppUser();
 
-  const { data: allMasterclasses = [], isLoading } = useQuery<Masterclass[]>({
+  const { data: allMasterclasses = [], isLoading, isError, refetch } = useQuery<Masterclass[]>({
     queryKey: ["/api/masterclasses"],
   });
+
+  const { data: allProgress = [] } = useQuery<MasterclassProgress[]>({
+    queryKey: ["/api/masterclasses/progress/all"],
+    queryFn: async () => {
+      const res = await fetch("/api/masterclasses/progress/all", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
+  const getProgress = (masterclassId: number) => {
+    const p = allProgress.find((p: any) => p.masterclassId === masterclassId);
+    return p ? p.progress : 0;
+  };
+
+  const isCompleted = (masterclassId: number) => {
+    const p = allProgress.find((p: any) => p.masterclassId === masterclassId);
+    return p?.completedAt != null;
+  };
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const getTierColor = (tier: string) => {
     switch (tier) {
@@ -82,12 +116,34 @@ export default function MyMasterclasses() {
             <span className="text-xs text-gray-500 capitalize">{masterclass.category}</span>
           )}
         </div>
+
+        {user && getProgress(masterclass.id) > 0 && (
+          <div className="mb-3">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-gray-500">
+                {isCompleted(masterclass.id) ? (
+                  <span className="flex items-center gap-1 text-green-600">
+                    <CheckCircle className="w-3 h-3" /> Completed
+                  </span>
+                ) : (
+                  `${getProgress(masterclass.id)}% complete`
+                )}
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${isCompleted(masterclass.id) ? 'bg-green-500' : 'bg-brand-red'}`}
+                style={{ width: `${getProgress(masterclass.id)}%` }}
+              />
+            </div>
+          </div>
+        )}
         
         <button 
           onClick={() => setLocation(`/masterclass/${masterclass.id}`)}
           className="w-full bg-brand-red hover:bg-brand-red-dark text-white rounded-lg py-2 font-medium transition-colors"
         >
-          Start Learning
+          {isCompleted(masterclass.id) ? 'Watch Again' : getProgress(masterclass.id) > 0 ? 'Continue' : 'Start Learning'}
         </button>
       </div>
     </div>

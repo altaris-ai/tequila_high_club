@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -128,7 +130,7 @@ export default function Messages() {
     onMessage: handleWebSocketMessage,
   });
 
-  const { data: conversations = [], isLoading: conversationsLoading } = useQuery<ConversationWithDetails[]>({
+  const { data: conversations = [], isLoading: conversationsLoading, isError: conversationsError, refetch: refetchConversations } = useQuery<ConversationWithDetails[]>({
     queryKey: ["/api/messages/conversations"],
   });
 
@@ -345,6 +347,9 @@ export default function Messages() {
         return null;
     }
   };
+
+  if (conversationsLoading) return <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center"><ContentSkeleton variant="list" count={5} /></div>;
+  if (conversationsError) return <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center"><ErrorState onRetry={() => refetchConversations()} /></div>;
 
   if (!conversationId) {
     return (
@@ -642,7 +647,7 @@ export default function Messages() {
               {mediaPreview.type === 'video' ? (
                 <video src={mediaPreview.url} className="w-full max-h-48 object-cover" controls />
               ) : (
-                <img src={mediaPreview.url} alt="Preview" className="w-full max-h-48 object-cover" />
+                <img loading="lazy" src={mediaPreview.url} alt="Preview" className="w-full max-h-48 object-cover" />
               )}
               <button
                 onClick={() => setMediaPreview(null)}

@@ -5,6 +5,8 @@ import { Link, useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import type { Brand, Tequila } from "@shared/schema";
 import { queryClient } from "@/lib/queryClient";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 
 export default function Brands() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -22,7 +24,7 @@ export default function Brands() {
     queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
   }, []);
 
-  const { data: brands, isLoading, refetch: refetchBrands } = useQuery<Brand[]>({
+  const { data: brands, isLoading, isError, refetch: refetchBrands } = useQuery<Brand[]>({
     queryKey: ["/api/brands"],
     staleTime: 0,
     refetchOnMount: 'always',
@@ -77,6 +79,9 @@ export default function Brands() {
   };
 
   const hasActiveFilters = Object.values(selectedFilters).some(Boolean);
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetchBrands()} /></MobileLayout>;
 
   return (
     <MobileLayout>

@@ -2,6 +2,8 @@ import { useParams, Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import MobileLayout from "@/components/mobile-layout";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { Star, ArrowLeft, Heart, MapPin, Award } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -34,7 +36,7 @@ export default function BrandDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: brand, isLoading: brandLoading } = useQuery<Brand>({
+  const { data: brand, isLoading: brandLoading, isError: brandError, refetch: refetchBrand } = useQuery<Brand>({
     queryKey: [`/api/brands/${brandId}`],
   });
 
@@ -109,15 +111,8 @@ export default function BrandDetail() {
   const orderedTypes = typeOrder.filter(type => availableTypes.includes(type));
   const tequilaTypes = ["All", ...orderedTypes];
 
-  if (brandLoading || tequilasLoading) {
-    return (
-      <MobileLayout>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-red"></div>
-        </div>
-      </MobileLayout>
-    );
-  }
+  if (brandLoading || tequilasLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
+  if (brandError) return <MobileLayout><ErrorState onRetry={() => refetchBrand()} /></MobileLayout>;
 
   if (!brand) {
     return (

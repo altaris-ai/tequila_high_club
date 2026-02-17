@@ -68,7 +68,7 @@ export default function RecipientSearch({
               >
                 <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {user.profileImage ? (
-                    <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover rounded-full" />
+                    <img loading="lazy" src={user.profileImage} alt={user.username} className="w-full h-full object-cover rounded-full" />
                   ) : (
                     <Users className="w-4 h-4 text-[#e05841]" />
                   )}

@@ -9,12 +9,13 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 interface Notification {
   id: number;
   type: string;
-  title: string;
-  message: string;
+  content: string | null;
   createdAt: string;
-  read: boolean;
-  avatar?: string;
-  fromUsername?: string;
+  isRead: boolean;
+  actorId: number | null;
+  postId: number | null;
+  actorUsername: string | null;
+  actorAvatar: string | null;
 }
 
 interface NotificationCenterProps {
@@ -72,13 +73,13 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
   });
 
   const markReadMutation = useMutation({
-    mutationFn: (id: number) => apiRequest('POST', `/api/notifications/${id}/read`),
+    mutationFn: (id: number) => apiRequest('PATCH', `/api/notifications/${id}/read`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
     },
   });
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter(n => !n.isRead).length;
 
   const markAllAsRead = () => {
     hapticFeedback('light');
@@ -157,17 +158,17 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: index * 0.05 }}
                       className={`px-4 py-4 flex items-start space-x-3 cursor-pointer transition-colors ${
-                        notification.read
+                        notification.isRead
                           ? 'bg-white dark:bg-gray-900'
                           : 'bg-amber-50 dark:bg-amber-900/20'
                       } hover:bg-gray-50 dark:hover:bg-gray-800`}
-                      onClick={() => !notification.read && markAsRead(notification.id)}
+                      onClick={() => !notification.isRead && markAsRead(notification.id)}
                     >
                       <div className="flex-shrink-0 mt-1">
-                        {notification.avatar ? (
+                        {notification.actorAvatar ? (
                           <img
-                            src={notification.avatar}
-                            alt={notification.fromUsername}
+                            src={notification.actorAvatar}
+                            alt={notification.actorUsername || ''}
                             className="w-10 h-10 rounded-full"
                           />
                         ) : (
@@ -179,16 +180,16 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between">
                           <div>
-                            {notification.fromUsername && (
+                            {notification.actorUsername && (
                               <span className="font-semibold text-gray-900 dark:text-white">
-                                @{notification.fromUsername}{' '}
+                                @{notification.actorUsername}{' '}
                               </span>
                             )}
                             <span className="text-gray-700 dark:text-gray-300">
-                              {notification.message}
+                              {notification.content}
                             </span>
                           </div>
-                          {!notification.read && (
+                          {!notification.isRead && (
                             <div className="w-2 h-2 bg-brand-red rounded-full flex-shrink-0 ml-2 mt-2" />
                           )}
                         </div>

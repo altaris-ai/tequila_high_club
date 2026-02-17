@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { usePlatform } from "@/lib/platform";
 import MobileLayout from "@/components/mobile-layout";
 import DesktopLayout from "@/components/desktop-layout";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { format, isToday, isTomorrow, isThisWeek, formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 
@@ -94,7 +96,7 @@ function EventCard({ event }: { event: Event }) {
             <div className="flex items-center gap-2 text-gray-300 text-xs">
               <span>Hosted by</span>
               {event.hostAvatar ? (
-                <img src={event.hostAvatar} alt={event.hostName} className="w-4 h-4 rounded-full" />
+                <img loading="lazy" src={event.hostAvatar} alt={event.hostName} className="w-4 h-4 rounded-full" />
               ) : (
                 <div className="w-4 h-4 rounded-full bg-brand-red flex items-center justify-center text-white text-[8px] font-bold">
                   {event.hostName[0]}
@@ -112,9 +114,12 @@ function EventCard({ event }: { event: Event }) {
 function EventsListMobile() {
   const [activeFilter, setActiveFilter] = useState<string>("all");
   
-  const { data: events, isLoading } = useQuery<Event[]>({
+  const { data: events, isLoading, isError, refetch } = useQuery<Event[]>({
     queryKey: ["/api/events"],
   });
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={3} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const allUpcoming = events?.filter(e => new Date(e.eventDate) >= new Date() && e.status !== 'cancelled') || [];
   const pastEvents = events?.filter(e => new Date(e.eventDate) < new Date() || e.status === 'ended') || [];
@@ -211,9 +216,12 @@ function EventsListMobile() {
 }
 
 function EventsListDesktop() {
-  const { data: events, isLoading } = useQuery<Event[]>({
+  const { data: events, isLoading, isError, refetch } = useQuery<Event[]>({
     queryKey: ["/api/events"],
   });
+
+  if (isLoading) return <DesktopLayout><ContentSkeleton variant="card" count={6} /></DesktopLayout>;
+  if (isError) return <DesktopLayout><ErrorState onRetry={() => refetch()} /></DesktopLayout>;
 
   const upcomingEvents = events?.filter(e => new Date(e.eventDate) >= new Date() && e.status !== 'cancelled') || [];
   const pastEvents = events?.filter(e => new Date(e.eventDate) < new Date() || e.status === 'ended') || [];

@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
   LineChart,
@@ -26,7 +28,7 @@ export default function CampaignDetail() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const { data: campaign, isLoading } = useQuery<any>({
+  const { data: campaign, isLoading, isError, refetch } = useQuery<any>({
     queryKey: [`/api/campaigns/${campaignId}`],
     enabled: campaignId > 0
   });
@@ -59,15 +61,8 @@ export default function CampaignDetail() {
     }
   });
 
-  if (isLoading || !campaign) {
-    return (
-      <MobileLayout>
-        <div className="flex items-center justify-center h-screen">
-          <div className="animate-spin w-8 h-8 border-4 border-brand-red border-t-transparent rounded-full" />
-        </div>
-      </MobileLayout>
-    );
-  }
+  if (isLoading || !campaign) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const budgetUsed = campaign.budget > 0 ? (campaign.spent / campaign.budget) * 100 : 0;
   const daysLeft = Math.ceil((new Date(campaign.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));

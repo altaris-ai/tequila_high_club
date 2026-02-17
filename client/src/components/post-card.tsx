@@ -32,11 +32,12 @@ interface PostCardProps {
   onDoubleTap: (postId: number) => void;
   onMediaClick: (media: CommunityPostMedia[], index: number) => void;
   onMoreOptions: (post: CommunityPostWithUser) => void;
+  onHashtagClick?: (tag: string) => void;
   postRef?: (el: HTMLDivElement | null) => void;
   videoRef?: (postId: number, el: HTMLVideoElement | null) => void;
 }
 
-const parseContent = (content: string) => {
+const parseContent = (content: string, onHashtagClick?: (tag: string) => void) => {
   const parts: (string | JSX.Element)[] = [];
   const regex = /(@\w+|#\w+)/g;
   let lastIndex = 0;
@@ -53,7 +54,14 @@ const parseContent = (content: string) => {
       );
     } else {
       parts.push(
-        <span key={key++} className="text-blue-500 dark:text-blue-400 cursor-pointer hover:underline">{text}</span>
+        <span
+          key={key++}
+          className="text-blue-500 dark:text-blue-400 cursor-pointer hover:underline"
+          onClick={(e) => {
+            e.stopPropagation();
+            onHashtagClick?.(text.slice(1).toLowerCase());
+          }}
+        >{text}</span>
       );
     }
     lastIndex = regex.lastIndex;
@@ -91,6 +99,7 @@ function PostCard({
   onDoubleTap,
   onMediaClick,
   onMoreOptions,
+  onHashtagClick,
   postRef,
   videoRef,
 }: PostCardProps) {
@@ -253,7 +262,7 @@ function PostCard({
           <Link href={`/user/${post.username}`}>
             <span className="font-semibold hover:text-[#e05841] cursor-pointer transition-colors">@{post.username}</span>
           </Link>{' '}
-          {parseContent(post.content)}
+          {parseContent(post.content, onHashtagClick)}
         </p>
 
         {/* Timestamp */}

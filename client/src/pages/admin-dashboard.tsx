@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { 
   LayoutDashboard, Users, Building2, CreditCard, Megaphone, 
   Wine, TrendingUp, Settings, ChevronRight, Search, Filter,
@@ -422,16 +424,10 @@ export default function AdminDashboard() {
   };
 
   const handleExportUsers = () => {
-    if (!usersData?.users) return;
-    const csv = ["ID,Username,Tier,Level,XP"];
-    usersData.users.forEach(u => csv.push(`${u.id},${u.username},${u.subscriptionTier},${u.level},${u.xp}`));
-    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'users_export.csv';
+    a.href = '/api/admin/export/users';
+    a.download = 'users-export.csv';
     a.click();
-    URL.revokeObjectURL(url);
     toast({ title: "Exported", description: "Users exported to CSV file." });
   };
 
@@ -481,7 +477,7 @@ export default function AdminDashboard() {
     toast({ title: "Exported", description: "Payment report exported to CSV file." });
   };
 
-  const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
   });
 
@@ -561,6 +557,19 @@ export default function AdminDashboard() {
   const { data: profileStats, isLoading: profileStatsLoading } = useQuery<ProfileDashboardStats>({
     queryKey: ["/api/admin/profiles/stats"],
     enabled: activeTab === "profiles",
+  });
+
+  const { data: growthData } = useQuery<{ date: string; count: string }[]>({
+    queryKey: ["/api/admin/users/growth"],
+    enabled: activeTab === "overview",
+  });
+
+  const { data: activityData } = useQuery<{
+    recentReviews: { id: number; userId: number; tequilaId: number; totalRating: number; title: string | null; createdAt: string; username: string | null; tequilaName: string | null }[];
+    recentEvents: { id: number; title: string; eventType: string; city: string | null; status: string }[];
+  }>({
+    queryKey: ["/api/admin/activity/recent"],
+    enabled: activeTab === "overview",
   });
 
   const createEventMutation = useMutation({
@@ -878,6 +887,9 @@ export default function AdminDashboard() {
     </button>
   );
 
+  if (statsLoading) return <ContentSkeleton variant="card" count={6} />;
+  if (statsError) return <ErrorState onRetry={() => refetchStats()} />;
+
   return (
     <div className={`min-h-screen flex ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
       <aside className={`w-64 border-r fixed h-full flex flex-col ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
@@ -1054,21 +1066,119 @@ export default function AdminDashboard() {
                   <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Quick Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={handleExportUsers}>
+                    <Download className="w-4 h-4" /> Export Users CSV
+                  </Button>
                   <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("events")}>
                     <Calendar className="w-4 h-4" /> Create Event
                   </Button>
                   <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("venues")}>
                     <Plus className="w-4 h-4" /> Add New Venue
                   </Button>
-                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("advertising")}>
-                    <Megaphone className="w-4 h-4" /> Create Ad Placement
-                  </Button>
-                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("content")}>
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("brands")}>
                     <Wine className="w-4 h-4" /> Add Tequila
                   </Button>
                 </CardContent>
               </Card>
             </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Review Activity (30 Days)</CardTitle>
+                    <BarChart3 className={`w-5 h-5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const days = growthData || [];
+                    const maxCount = Math.max(...days.map(d => Number(d.count) || 0), 1);
+                    if (days.length === 0) {
+                      return (
+                        <div className={`h-48 flex items-center justify-center ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
+                          No review activity data yet
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="h-48 flex items-end gap-1 px-1">
+                        {days.map((d, i) => {
+                          const count = Number(d.count) || 0;
+                          const dateStr = new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                          return (
+                            <div key={i} className="flex-1 flex flex-col items-center gap-1 group relative">
+                              <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap z-10">
+                                {dateStr}: {count} reviews
+                              </div>
+                              <div
+                                className="w-full bg-[#e05841] rounded-t-sm min-h-[4px] transition-all hover:bg-[#c94a36]"
+                                style={{ height: `${Math.max((count / maxCount) * 160, 4)}px` }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Recent Activity</CardTitle>
+                    <Activity className={`w-5 h-5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3 max-h-48 overflow-y-auto">
+                    {activityData?.recentReviews?.length ? (
+                      activityData.recentReviews.map((review) => (
+                        <div key={review.id} className={`flex items-start gap-3 p-2 rounded-lg ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}>
+                          <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center shrink-0">
+                            <Star className="w-4 h-4 text-[#e05841]" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className={`text-sm font-medium truncate ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                              {review.username || 'User'} reviewed {review.tequilaName || 'a tequila'}
+                            </p>
+                            <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                              {review.title ? `"${review.title}" · ` : ''}Rating: {review.totalRating}/5 · {new Date(review.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className={`text-center py-6 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
+                        No recent activity
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {activityData?.recentEvents?.length ? (
+              <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
+                <CardHeader>
+                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Upcoming Events</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-5 gap-3">
+                    {activityData.recentEvents.map((event) => (
+                      <div key={event.id} className={`p-3 rounded-lg border ${darkMode ? 'border-gray-600 bg-gray-700/50' : 'border-gray-100 bg-gray-50'}`}>
+                        <p className={`text-sm font-medium truncate ${darkMode ? 'text-white' : 'text-gray-900'}`}>{event.title}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-[10px]">{event.eventType}</Badge>
+                          {event.city && <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{event.city}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
           </div>
         )}
 
@@ -1431,7 +1541,7 @@ export default function AdminDashboard() {
                           <TableCell>
                             <div className="flex items-center gap-3">
                               {event.coverImage ? (
-                                <img src={event.coverImage} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                                <img loading="lazy" src={event.coverImage} alt="" className="w-12 h-12 rounded-lg object-cover" />
                               ) : (
                                 <div className="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center">
                                   <Calendar className="w-6 h-6 text-gray-400" />

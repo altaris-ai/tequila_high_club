@@ -365,6 +365,18 @@ export const tequilaReviews = pgTable("tequila_reviews", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const reviewHelpfulVotes = pgTable("review_helpful_votes", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").references(() => tequilaReviews.id).notNull(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  isHelpful: boolean("is_helpful").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userReviewUnique: unique().on(table.userId, table.reviewId),
+}));
+
+export type ReviewHelpfulVote = typeof reviewHelpfulVotes.$inferSelect;
+
 // User likes for tequilas
 export const tequilaLikes = pgTable("tequila_likes", {
   id: serial("id").primaryKey(),
@@ -372,7 +384,6 @@ export const tequilaLikes = pgTable("tequila_likes", {
   tequilaId: integer("tequila_id").references(() => tequilas.id).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
-  // Ensure a user can only like a tequila once
   userTequilaUnique: unique().on(table.userId, table.tequilaId),
 }));
 
@@ -697,6 +708,7 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   imageUrl: text("image_url"),
   isRead: boolean("is_read").default(false).notNull(),
+  readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { useAppUser } from "@/hooks/use-app-user";
 import { Trophy, Flame, Star, Target, Map, Award, Zap, Shield, Crown, ChevronRight, Lock, Check, Clock, Gift, Ticket, GraduationCap, Wine, MessageCircle, Share2, Heart, Users, Camera, BookOpen, CreditCard, Calendar, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
@@ -138,7 +140,7 @@ interface PassportStamp {
 export default function Gamification() {
   const { userId } = useAppUser();
 
-  const { data: stats, isLoading: statsLoading } = useQuery<GamificationStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery<GamificationStats>({
     queryKey: [`/api/user/${userId}/gamification`],
     enabled: !!userId,
   });
@@ -161,6 +163,10 @@ export default function Gamification() {
     enabled: !!userId,
   });
 
+  const { data: rewardTiers } = useQuery<{ xpRequired: number; type: string; name: string; description: string; icon: string }[]>({
+    queryKey: ['/api/gamification/reward-tiers'],
+  });
+
   const getTimeRemaining = (endDate: string) => {
     const end = new Date(endDate);
     const now = new Date();
@@ -180,23 +186,24 @@ export default function Gamification() {
     return 'Beginner';
   };
 
-  if (statsLoading) {
-    return (
-      <MobileLayout>
-        <div className="flex items-center justify-center min-h-screen bg-white">
-          <div className="w-8 h-8 border-2 border-gray-200 border-t-brand-red rounded-full animate-spin" />
-        </div>
-      </MobileLayout>
-    );
-  }
-
   const [activeTab, setActiveTab] = useState<'rewards' | 'earn' | 'challenges' | 'leaderboard'>('rewards');
+
+  if (statsLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
+  if (statsError) return <MobileLayout><ErrorState onRetry={() => refetchStats()} /></MobileLayout>;
   const currentLevel = stats?.level || 1;
   const progressPercent = stats?.progressPercentage || 0;
   const totalXp = stats?.xp || 0;
 
-  const unlockedRewardsCount = XP_REWARDS.filter(r => totalXp >= r.xpRequired).length;
-  const nextReward = XP_REWARDS.find(r => totalXp < r.xpRequired);
+  const rewards = rewardTiers || [];
+  const unlockedRewardsCount = rewards.filter(r => totalXp >= r.xpRequired).length;
+  const nextReward = rewards.find(r => totalXp < r.xpRequired);
+
+  const iconMap: Record<string, any> = {
+    'book-open': BookOpen, 'award': Award, 'message-circle': MessageCircle,
+    'ticket': Ticket, 'wine': Wine, 'graduation-cap': GraduationCap,
+    'calendar': Calendar, 'crown': Crown, 'map': Map, 'gift': Gift, 'star': Star,
+  };
+  const getIcon = (name: string) => iconMap[name] || Gift;
 
   return (
     <MobileLayout>
@@ -306,7 +313,7 @@ export default function Gamification() {
                   <div className="bg-gradient-to-r from-brand-red to-orange-500 rounded-2xl p-4 text-white">
                     <div className="flex items-center gap-3">
                       <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center">
-                        <nextReward.icon className="w-7 h-7 text-white" />
+                        {(() => { const NextIcon = getIcon(nextReward.icon); return <NextIcon className="w-7 h-7 text-white" />; })()}
                       </div>
                       <div className="flex-1">
                         <p className="text-xs text-white/80 mb-0.5">Next Reward</p>
@@ -336,9 +343,10 @@ export default function Gamification() {
               <section className="px-5 pb-5">
                 <h2 className="text-base font-bold text-gray-900 mb-4">XP Reward Tiers</h2>
                 <div className="space-y-3">
-                  {XP_REWARDS.map((reward, index) => {
+                  {rewards.map((reward, index) => {
                     const isUnlocked = totalXp >= reward.xpRequired;
                     const progressToThis = Math.min((totalXp / reward.xpRequired) * 100, 100);
+                    const RewardIcon = getIcon(reward.icon);
                     return (
                       <motion.div
                         key={index}
@@ -353,7 +361,7 @@ export default function Gamification() {
                           <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                             isUnlocked ? 'bg-green-100' : 'bg-gray-100'
                           }`}>
-                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : <reward.icon className="w-6 h-6 text-[#e05841]" />}
+                            {isUnlocked ? <Check className="w-6 h-6 text-green-600" /> : <RewardIcon className="w-6 h-6 text-[#e05841]" />}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">

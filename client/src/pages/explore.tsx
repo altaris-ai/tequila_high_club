@@ -331,7 +331,7 @@ export default function ExplorePage() {
                           whileTap={{ scale: 0.98 }}
                         >
                           {post.imageUrl ? (
-                            <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                            <img loading="lazy" src={post.imageUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center p-4">
                               <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>
@@ -409,7 +409,7 @@ export default function ExplorePage() {
                         whileTap={{ scale: 0.98 }}
                       >
                         {post.imageUrl ? (
-                          <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                          <img loading="lazy" src={post.imageUrl} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center p-4">
                             <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>

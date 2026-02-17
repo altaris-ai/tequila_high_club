@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -84,13 +86,22 @@ export default function SendShot() {
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('menu');
   const { toast } = useToast();
 
-  const featuredCarousel = [
-    { name: "Finns Beach Club", city: "Bali, Indonesia", image: finnsBeachClubImg },
-    { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
-    { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: uluCliffhouseImg },
-    { name: "Agave", city: "Tokyo, Japan", image: "/featured-venue-4.png" },
-    { name: "La Cantina Premium", city: "Los Angeles, USA", image: "/featured-venue-5.png" },
-  ];
+  const featuredCarousel = useMemo(() => {
+    if (venues.length > 0) {
+      return venues.slice(0, 5).map((v, i) => ({
+        name: v.name,
+        city: v.city ? `${v.city}${v.country ? `, ${v.country}` : ''}` : 'Featured Venue',
+        image: v.imageUrl || `/featured-venue-${i + 1}.png`,
+      }));
+    }
+    return [
+      { name: "Finns Beach Club", city: "Bali, Indonesia", image: "/featured-venue-1.png" },
+      { name: "Tabu", city: "Bali, Indonesia", image: "/featured-venue-2.png" },
+      { name: "Ulu Cliffhouse", city: "Bali, Indonesia", image: "/featured-venue-3.png" },
+      { name: "Agave", city: "Tokyo, Japan", image: "/featured-venue-4.png" },
+      { name: "La Cantina Premium", city: "Los Angeles, USA", image: "/featured-venue-5.png" },
+    ];
+  }, [venues]);
 
   useEffect(() => {
     if (navigator.geolocation) {
@@ -122,15 +133,15 @@ export default function SendShot() {
     };
   }, [recipientSearch]);
 
-  const { data: venues = [], isLoading } = useQuery<Venue[]>({
+  const { data: venues = [], isLoading, isError: venuesError, refetch: refetchVenues } = useQuery<Venue[]>({
     queryKey: ["/api/venues"],
   });
 
   const { data: venueMenu = [] } = useQuery<VenueMenuItem[]>({
-    queryKey: ["/api/venue", selectedVenue?.id, "menu"],
+    queryKey: ["/api/venues", selectedVenue?.id, "menu"],
     queryFn: async () => {
       if (!selectedVenue) return [];
-      const res = await fetch(`/api/venue/${selectedVenue.id}/menu`);
+      const res = await fetch(`/api/venues/${selectedVenue.id}/menu`);
       if (!res.ok) return [];
       return res.json();
     },
@@ -368,6 +379,9 @@ export default function SendShot() {
   };
 
   const currentStepIndex = checkoutStep === 'menu' ? 0 : checkoutStep === 'review' ? 1 : 2;
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={3} /></MobileLayout>;
+  if (venuesError) return <MobileLayout><ErrorState onRetry={() => refetchVenues()} /></MobileLayout>;
 
   return (
     <MobileLayout>

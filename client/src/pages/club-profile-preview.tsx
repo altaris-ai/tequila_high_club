@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,7 +73,7 @@ export default function ClubProfilePreview() {
   const { user: appUser, userId } = useAppUser();
   
   // Fetch user profile extended data from backend
-  const { data: userProfileData } = useQuery<UserProfileData | null>({
+  const { data: userProfileData, isLoading: profileDataLoading, isError: profileDataError, refetch: refetchProfileData } = useQuery<UserProfileData | null>({
     queryKey: ['/api/profile', userId, 'data'],
     queryFn: async () => {
       const res = await fetch(`/api/profile/${userId}/data`);
@@ -123,6 +125,9 @@ export default function ClubProfilePreview() {
       document.body.style.overflow = 'unset';
     };
   }, [fullscreenPost]);
+
+  if (profileDataLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
+  if (profileDataError) return <MobileLayout><ErrorState onRetry={() => refetchProfileData()} /></MobileLayout>;
 
   const hasActiveStory = userProfileData?.hasActiveStory ?? true;
   const isVerified = userProfileData?.isVerified ?? true;

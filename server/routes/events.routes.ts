@@ -3,7 +3,7 @@ import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser } from "../routes";
-import { events, eventRsvps, eventActivity } from "@shared/schema";
+import { events, eventRsvps, eventActivity, users } from "@shared/schema";
 import { eq, desc, gte, and, sql, count } from "drizzle-orm";
 
 export function registerEventsRoutes(app: Express) {
@@ -132,6 +132,26 @@ export function registerEventsRoutes(app: Express) {
     } catch (error) {
       console.error("Error creating RSVP:", error);
       res.status(500).json({ error: "Failed to RSVP" });
+    }
+  });
+
+  // Get attendees for an event (with user info)
+  app.get("/api/events/:id/attendees", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const attendees = await db.select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatar: users.avatar,
+      })
+      .from(eventRsvps)
+      .innerJoin(users, eq(eventRsvps.userId, users.id))
+      .where(eq(eventRsvps.eventId, eventId))
+      .limit(20);
+      res.json(attendees);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch attendees" });
     }
   });
 

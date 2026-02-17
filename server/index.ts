@@ -2,6 +2,8 @@ import express, { type Request, Response, NextFunction } from "express";
 import path from "path";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import compression from "compression";
+import cors from "cors";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
@@ -28,7 +30,14 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 app.use(securityHeaders);
+app.use(cors({
+  origin: process.env.REPLIT_DOMAINS?.split(',').map(d => `https://${d}`) || ['http://localhost:5000'],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+}));
 app.use(cookieParser());
+app.use(compression());
 
 // Initialize Stripe schema and sync data
 async function initStripe() {
@@ -137,8 +146,10 @@ const mediaPath = path.resolve(import.meta.dirname, "..", "media");
 app.use("/media", express.static(mediaPath));
 
 app.use((req, res, next) => {
+  const requestId = Math.random().toString(36).substring(2, 10);
   const start = Date.now();
   const path = req.path;
+  (req as any).requestId = requestId;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
 
   const originalResJson = res.json;
@@ -150,13 +161,13 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      let logLine = `[${requestId}] ${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
+      if (logLine.length > 120) {
+        logLine = logLine.slice(0, 119) + "…";
       }
 
       log(logLine);

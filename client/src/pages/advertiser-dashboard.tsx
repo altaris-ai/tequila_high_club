@@ -7,13 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 
 export default function AdvertiserDashboard() {
   const [advertiserId] = useState(1); // Would come from auth
   
-  const { data: campaigns = [] } = useQuery({
+  const { data: campaigns = [], isLoading, isError, refetch } = useQuery({
     queryKey: [`/api/advertisers/${advertiserId}/campaigns`],
   });
+
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="card" count={4} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   const totalSpent = campaigns.reduce((sum, campaign) => sum + (campaign.spent || 0), 0);
   const totalImpressions = campaigns.reduce((sum, campaign) => sum + (campaign.impressions || 0), 0);

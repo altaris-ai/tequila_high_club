@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MobileLayout from "@/components/mobile-layout";
-import { Play, Pause, SkipBack, SkipForward, ChevronLeft, Maximize, Volume2, Lock, BookOpen } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, ChevronLeft, Maximize, Volume2, Lock, BookOpen, Crown } from "lucide-react";
+import { useAppUser } from "@/hooks/use-app-user";
 import tequilaTerroir from "@assets/role-of-terroir-on-tequila-taste_1751596468720.jpg";
 
 interface Masterclass {
@@ -23,6 +24,9 @@ export default function MasterclassPlayer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const lastSavedProgress = useRef(0);
+  const queryClient = useQueryClient();
+  const { user } = useAppUser();
 
   const { data: masterclass, isLoading, isError } = useQuery<Masterclass>({
     queryKey: ["/api/masterclasses", id],
@@ -34,6 +38,32 @@ export default function MasterclassPlayer() {
     enabled: !!id,
   });
 
+  const isTierLocked = masterclass?.tier && masterclass.tier !== 'free' && user?.subscriptionTier === 'free';
+
+  const progressMutation = useMutation({
+    mutationFn: async ({ progress, completed }: { progress: number; completed: boolean }) => {
+      const res = await fetch(`/api/masterclasses/${id}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ progress, completed }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/masterclasses/progress/all"] });
+    },
+  });
+
+  const saveProgress = useCallback((currentSec: number, totalSec: number) => {
+    if (!user || !id || totalSec <= 0) return;
+    const pct = Math.round((currentSec / totalSec) * 100);
+    if (Math.abs(pct - lastSavedProgress.current) >= 5 || pct >= 100) {
+      lastSavedProgress.current = pct;
+      progressMutation.mutate({ progress: Math.min(pct, 100), completed: pct >= 95 });
+    }
+  }, [user, id, progressMutation]);
+
   useEffect(() => {
     if (masterclass) {
       document.title = `${masterclass.title} | Tequila High Club Masterclass`;
@@ -44,7 +74,12 @@ export default function MasterclassPlayer() {
     const video = videoRef.current;
     if (!video) return;
 
-    const updateTime = () => setCurrentTime(video.currentTime);
+    const updateTime = () => {
+      setCurrentTime(video.currentTime);
+      if (video.duration > 0) {
+        saveProgress(video.currentTime, video.duration);
+      }
+    };
     const updateDuration = () => setDuration(video.duration);
 
     video.addEventListener('timeupdate', updateTime);
@@ -54,7 +89,7 @@ export default function MasterclassPlayer() {
       video.removeEventListener('timeupdate', updateTime);
       video.removeEventListener('loadedmetadata', updateDuration);
     };
-  }, []);
+  }, [saveProgress]);
 
   const togglePlayPause = () => {
     const video = videoRef.current;
@@ -118,6 +153,49 @@ export default function MasterclassPlayer() {
 
   const totalDuration = parseDurationToSeconds(masterclass.duration);
   const isPremium = masterclass.tier !== "free";
+
+  if (isTierLocked) {
+    return (
+      <MobileLayout hideHeader hideBottomNav>
+        <div className="min-h-screen bg-gray-50 flex flex-col">
+          <div className="relative">
+            <img 
+              src={masterclass.imageUrl || tequilaTerroir}
+              alt={masterclass.title}
+              className="w-full aspect-video object-cover"
+            />
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+              <Lock className="w-16 h-16 text-white/80" />
+            </div>
+            <Link href="/my-masterclasses">
+              <button className="absolute top-4 left-4 p-2 rounded-full bg-black/50 text-white">
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            </Link>
+          </div>
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <Crown className="w-12 h-12 text-amber-500 mb-4" />
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Premium Content</h2>
+            <p className="text-gray-600 mb-2">{masterclass.title}</p>
+            <p className="text-gray-500 text-sm mb-6">
+              This masterclass requires a <span className="font-semibold capitalize">{masterclass.tier}</span> membership. 
+              Upgrade your plan to access exclusive content from top instructors.
+            </p>
+            <Link href="/membership">
+              <button className="bg-brand-red hover:bg-brand-red-dark text-white px-8 py-3 rounded-full font-semibold transition-colors">
+                Upgrade Now
+              </button>
+            </Link>
+            <Link href="/my-masterclasses">
+              <button className="mt-3 text-gray-500 text-sm hover:text-gray-700">
+                Browse Free Masterclasses
+              </button>
+            </Link>
+          </div>
+        </div>
+      </MobileLayout>
+    );
+  }
 
   return (
     <MobileLayout hideHeader hideBottomNav>

@@ -1,10 +1,12 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
-import { Calendar, MapPin, Users, Clock, ArrowLeft, Share2, Bell, Ticket, User, MessageCircle, Camera, Upload, ChevronRight } from "lucide-react";
+import { Calendar, CalendarPlus, MapPin, Users, Clock, ArrowLeft, Share2, Bell, Ticket, User, MessageCircle, Camera, Upload, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePlatform } from "@/lib/platform";
 import MobileLayout from "@/components/mobile-layout";
 import DesktopLayout from "@/components/desktop-layout";
+import { ErrorState } from "@/components/error-state";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -71,7 +73,7 @@ function EventDetailMobile() {
   const { toast } = useToast();
   const { userId } = useAppUser();
 
-  const { data: event, isLoading } = useQuery<Event>({
+  const { data: event, isLoading, isError, refetch } = useQuery<Event>({
     queryKey: ["/api/events", id],
     queryFn: async () => {
       const res = await fetch(`/api/events/${id}`);
@@ -115,11 +117,40 @@ function EventDetailMobile() {
     },
   });
 
+  const { data: attendees = [] } = useQuery<any[]>({
+    queryKey: ['/api/events', id, 'attendees'],
+    queryFn: () => fetch(`/api/events/${id}/attendees`).then(r => r.json()),
+    enabled: !!event,
+  });
+
+  const downloadICS = (evt: Event) => {
+    const fmtDate = (d: string) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      `DTSTART:${fmtDate(evt.eventDate)}`,
+      `DTEND:${fmtDate(new Date(new Date(evt.eventDate).getTime() + 3600000 * 3).toISOString())}`,
+      `SUMMARY:${evt.title}`,
+      `DESCRIPTION:${evt.description?.replace(/\n/g, '\\n') || ''}`,
+      `LOCATION:${evt.venueName || ''}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${evt.title.replace(/\s+/g, '-')}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/events/${id}`;
     const shareData = {
       title: event?.title || "Tequila High Club Event",
-      text: `Join me at ${event?.title}! Download Tequila High Club to RSVP and get on the guest list.`,
+      text: `Check out ${event?.title} on Tequila High Club!`,
       url: shareUrl,
     };
 
@@ -142,19 +173,8 @@ function EventDetailMobile() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <MobileLayout>
-        <div className="bg-black min-h-screen animate-pulse">
-          <div className="h-96 bg-gray-900" />
-          <div className="p-6 space-y-4">
-            <div className="h-8 bg-gray-800 rounded w-3/4" />
-            <div className="h-4 bg-gray-800 rounded w-1/2" />
-          </div>
-        </div>
-      </MobileLayout>
-    );
-  }
+  if (isLoading) return <MobileLayout><ContentSkeleton variant="detail" count={1} /></MobileLayout>;
+  if (isError) return <MobileLayout><ErrorState onRetry={() => refetch()} /></MobileLayout>;
 
   if (!event) {
     return (
@@ -202,6 +222,12 @@ function EventDetailMobile() {
                 </button>
               </Link>
               <div className="flex gap-2">
+                <button 
+                  onClick={() => event && downloadICS(event)}
+                  className="w-10 h-10 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white"
+                >
+                  <CalendarPlus className="w-5 h-5" />
+                </button>
                 <button 
                   onClick={handleShare}
                   className="w-10 h-10 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white"
@@ -252,7 +278,7 @@ function EventDetailMobile() {
               <p className="text-white font-bold">{event.hostName}</p>
             </div>
             {event.hostAvatar ? (
-              <img src={event.hostAvatar} alt={event.hostName} className="w-10 h-10 rounded-full ml-auto" />
+              <img loading="lazy" src={event.hostAvatar} alt={event.hostName} className="w-10 h-10 rounded-full ml-auto" />
             ) : (
               <div className="w-10 h-10 rounded-full bg-brand-red flex items-center justify-center text-white font-bold ml-auto">
                 {event.hostName[0]}
@@ -305,15 +331,15 @@ function EventDetailMobile() {
             </div>
             
             <div className="flex -space-x-3">
-              {approvedGuests.slice(0, 6).map((guest, i) => (
+              {(attendees.length > 0 ? attendees : approvedGuests).slice(0, 6).map((guest: any, i: number) => (
                 <div 
                   key={guest.id}
                   className="w-12 h-12 rounded-full border-2 border-black bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center text-white font-bold"
                 >
                   {guest.avatar ? (
-                    <img src={guest.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                    <img loading="lazy" src={guest.avatar} alt={guest.displayName || guest.username || ''} className="w-full h-full rounded-full object-cover" />
                   ) : (
-                    String.fromCharCode(65 + i)
+                    (guest.displayName || guest.username || '')[0]?.toUpperCase() || String.fromCharCode(65 + i)
                   )}
                 </div>
               ))}
@@ -323,6 +349,23 @@ function EventDetailMobile() {
                 </div>
               )}
             </div>
+
+            {attendees.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {attendees.slice(0, 5).map((attendee: any) => (
+                  <div key={attendee.id} className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center text-white text-sm font-bold overflow-hidden">
+                      {attendee.avatar ? (
+                        <img loading="lazy" src={attendee.avatar} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        (attendee.displayName || attendee.username || '?')[0]?.toUpperCase()
+                      )}
+                    </div>
+                    <span className="text-gray-300 text-sm">{attendee.displayName || attendee.username}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {!isPast && (
@@ -389,13 +432,19 @@ function EventDetailDesktop() {
   const { toast } = useToast();
   const { userId } = useAppUser();
 
-  const { data: event, isLoading } = useQuery<Event>({
+  const { data: event, isLoading, isError, refetch } = useQuery<Event>({
     queryKey: ["/api/events", id],
     queryFn: async () => {
       const res = await fetch(`/api/events/${id}`);
       if (!res.ok) throw new Error('Failed to fetch event');
       return res.json();
     },
+  });
+
+  const { data: attendees = [] } = useQuery<any[]>({
+    queryKey: ['/api/events', id, 'attendees'],
+    queryFn: () => fetch(`/api/events/${id}/attendees`).then(r => r.json()),
+    enabled: !!event,
   });
 
   const rsvpMutation = useMutation({
@@ -411,11 +460,34 @@ function EventDetailDesktop() {
     },
   });
 
+  const downloadICS = (evt: Event) => {
+    const fmtDate = (d: string) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      `DTSTART:${fmtDate(evt.eventDate)}`,
+      `DTEND:${fmtDate(new Date(new Date(evt.eventDate).getTime() + 3600000 * 3).toISOString())}`,
+      `SUMMARY:${evt.title}`,
+      `DESCRIPTION:${evt.description?.replace(/\n/g, '\\n') || ''}`,
+      `LOCATION:${evt.venueName || ''}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${evt.title.replace(/\s+/g, '-')}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/events/${id}`;
     const shareData = {
       title: event?.title || "Tequila High Club Event",
-      text: `Join me at ${event?.title}! Download Tequila High Club to RSVP and get on the guest list.`,
+      text: `Check out ${event?.title} on Tequila High Club!`,
       url: shareUrl,
     };
 
@@ -438,19 +510,8 @@ function EventDetailDesktop() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <DesktopLayout>
-        <div className="max-w-4xl mx-auto px-6 py-12">
-          <div className="animate-pulse">
-            <div className="h-96 bg-gray-200 rounded-2xl mb-8" />
-            <div className="h-8 bg-gray-200 rounded w-1/2 mb-4" />
-            <div className="h-4 bg-gray-200 rounded w-1/3" />
-          </div>
-        </div>
-      </DesktopLayout>
-    );
-  }
+  if (isLoading) return <DesktopLayout><ContentSkeleton variant="detail" count={1} /></DesktopLayout>;
+  if (isError) return <DesktopLayout><ErrorState onRetry={() => refetch()} /></DesktopLayout>;
 
   if (!event) {
     return (
@@ -565,6 +626,13 @@ function EventDetailDesktop() {
                 </Button>
               )}
               <Button 
+                onClick={() => downloadICS(event)}
+                variant="outline"
+                className="py-6 px-6"
+              >
+                <CalendarPlus className="w-5 h-5" />
+              </Button>
+              <Button 
                 onClick={handleShare}
                 variant="outline"
                 className="py-6 px-6"
@@ -603,6 +671,26 @@ function EventDetailDesktop() {
             </div>
           )}
         </div>
+
+        {attendees.length > 0 && (
+          <div className="mt-8 border-t pt-8">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Attendees ({attendees.length})</h2>
+            <div className="flex flex-wrap gap-4">
+              {attendees.map((attendee: any) => (
+                <div key={attendee.id} className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center text-white font-bold overflow-hidden">
+                    {attendee.avatar ? (
+                      <img loading="lazy" src={attendee.avatar} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      (attendee.displayName || attendee.username || '?')[0]?.toUpperCase()
+                    )}
+                  </div>
+                  <span className="text-gray-900 font-medium">{attendee.displayName || attendee.username}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </DesktopLayout>
   );
