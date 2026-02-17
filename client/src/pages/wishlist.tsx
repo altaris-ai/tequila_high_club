@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Heart, Star, Trash2, Loader2 } from "lucide-react";
+import { Heart, Star, Trash2, Loader2, AlertCircle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAppUser } from "@/hooks/use-app-user";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -24,7 +24,7 @@ interface WishlistItem {
 export default function Wishlist() {
   const { userId } = useAppUser();
 
-  const { data: wishlistItems = [], isLoading } = useQuery<WishlistItem[]>({
+  const { data: wishlistItems = [], isLoading, isError } = useQuery<WishlistItem[]>({
     queryKey: ["/api/wishlists"],
     enabled: !!userId,
   });
@@ -50,6 +50,20 @@ export default function Wishlist() {
             </div>
           </section>
         </main>
+      </MobileLayout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <MobileLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center p-6">
+            <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">Something went wrong</h2>
+            <p className="text-gray-500 text-sm">Please try again later</p>
+          </div>
+        </div>
       </MobileLayout>
     );
   }

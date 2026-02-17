@@ -62,6 +62,36 @@ The application is a mobile-first web application with a distinct frontend and b
 - **Encryption Utilities**: AES-256-GCM for data at rest.
 - **HMAC Signing**: For critical operations.
 
+### Backend Route Architecture (Refactored)
+Routes are split into domain-specific modules under `server/routes/`:
+- `community.routes.ts` - Community posts, comments, likes, saves, reactions
+- `stories.routes.ts` - Stories, polls, quizzes, sliders, highlights, close-friends
+- `shots.routes.ts` - Shot gift purchase, redemption, forwarding, refunds
+- `events.routes.ts` - Event listing, RSVP, activity
+- `scan.routes.ts` - Bottle scanning with Google Vision API
+- `gamification.routes.ts` - XP, achievements, challenges, leaderboard, passport
+- `admin.routes.ts` - Admin dashboard, user/venue/content management
+- `venue.routes.ts` - Venue dashboard, menu management, payouts
+- `advertiser.routes.ts` - Campaign management, metrics, sponsored content
+- Core routes remain in `server/routes.ts` (users, tequilas, brands, distilleries, masterclasses, profile)
+
+### Auth Coverage
+- `isAuthenticated` middleware applied to all user-mutating API routes (60+ routes)
+- Public read endpoints remain open (catalog, events listing, community feed)
+- Admin routes require `authMiddleware` + `adminMiddleware`
+- Stricter rate limiting on auth routes (login: 5/min, register: 3/min)
+
+## Recent Changes (Feb 2026)
+- Replaced all mock/hardcoded data with real API endpoints across all pages
+- Added server-side pagination for brands and distilleries
+- Split 7,945-line routes.ts monolith into 9 domain-specific route modules
+- Added isAuthenticated to 53+ previously unprotected routes
+- Profile achievements now fetch real progress from /api/user/:userId/achievements
+- Membership page uses real member count from /api/membership/stats
+- Added error states and loading skeletons to collection, wishlist, and explore pages
+- Removed demo/simulation buttons from advertiser campaign detail
+- Added individual masterclass endpoint /api/masterclasses/:id
+
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
 - **ORM & Migrations**: `drizzle-orm`, `drizzle-kit`

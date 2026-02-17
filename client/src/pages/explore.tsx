@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart, Loader2, Navigation, ArrowLeft } from "lucide-react";
+import { Search, TrendingUp, MapPin, Hash, Flame, Users, Star, ChevronRight, Heart, Loader2, Navigation, ArrowLeft, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { hapticFeedback } from "@/lib/haptics";
@@ -46,7 +46,7 @@ export default function ExplorePage() {
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const { toast } = useToast();
 
-  const { data: trendingPosts = [] } = useQuery<TrendingPost[]>({
+  const { data: trendingPosts = [], isLoading: isLoadingPosts, isError: isErrorPosts } = useQuery<TrendingPost[]>({
     queryKey: ["/api/community/posts/trending"],
     queryFn: async () => {
       const res = await fetch("/api/community/posts?sortBy=trending&limit=20");
@@ -55,7 +55,7 @@ export default function ExplorePage() {
     },
   });
 
-  const { data: trendingTequilas = [] } = useQuery<TrendingTequila[]>({
+  const { data: trendingTequilas = [], isLoading: isLoadingTequilas, isError: isErrorTequilas } = useQuery<TrendingTequila[]>({
     queryKey: ["/api/tequilas/trending"],
     queryFn: async () => {
       const res = await fetch("/api/tequilas?sort=rating&limit=10");
@@ -63,11 +63,8 @@ export default function ExplorePage() {
     },
   });
 
-  const { data: trendingTags = [] } = useQuery<string[]>({
+  const { data: trendingTags = [], isLoading: isLoadingTags, isError: isErrorTags } = useQuery<string[]>({
     queryKey: ["/api/tags/trending"],
-    queryFn: async () => {
-      return ["tequila", "mezcal", "agave", "cocktails", "shots", "cheers", "bar", "nightlife", "fiesta", "reposado"];
-    },
   });
 
   const categories = [
@@ -227,96 +224,132 @@ export default function ExplorePage() {
             exit={{ opacity: 0 }}
             className="p-4 space-y-6"
           >
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-[#e05841]" />
-                  Hot Tequilas This Week
-                </h2>
-                <Link href="/tequilas" className="text-[#e05841] text-sm">See all</Link>
+            {isErrorTequilas || isErrorPosts || isErrorTags ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Something went wrong</h2>
+                  <p className="text-gray-500 dark:text-gray-400 text-sm">Please try again later</p>
+                </div>
               </div>
-              <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
-                {trendingTequilas.slice(0, 6).map((tequila, idx) => (
-                  <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
-                    <motion.div 
-                      className="flex-shrink-0 w-32 bg-gray-50 dark:bg-gray-800 rounded-xl p-3 relative"
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      {idx < 3 && (
-                        <div className="absolute -top-2 -left-2 w-6 h-6 bg-[#e05841] rounded-full flex items-center justify-center text-white text-xs font-bold">
-                          {idx + 1}
-                        </div>
-                      )}
-                      <div className="w-20 h-24 mx-auto mb-2">
-                        <img 
-                          src={tequila.imageUrl || "https://images.unsplash.com/photo-1546171753-97d7676e4602?w=200"} 
-                          alt={tequila.name}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                      <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{tequila.name}</p>
-                      <p className="text-xs text-gray-500 truncate">{tequila.brand}</p>
-                      <div className="flex items-center gap-1 mt-1">
-                        <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
-                        <span className="text-xs text-gray-600 dark:text-gray-400">{tequila.rating?.toFixed(1) || '4.5'}</span>
-                      </div>
-                    </motion.div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <Hash className="w-5 h-5 text-[#e05841]" />
-                  Trending Tags
-                </h2>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {trendingTags.map((tag) => (
-                  <button
-                    key={tag}
-                    onClick={() => setSearchQuery(`#${tag}`)}
-                    className="bg-[#e05841]/10 text-[#e05841] px-4 py-2 rounded-full text-sm font-medium hover:bg-[#e05841]/20 transition-colors"
-                  >
-                    #{tag}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-[#e05841]" />
-                  Trending Posts
-                </h2>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {filteredPosts.slice(0, 8).map((post) => (
-                  <motion.div
-                    key={post.id}
-                    className="relative aspect-square rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800"
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    {post.imageUrl ? (
-                      <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center p-4">
-                        <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>
-                      </div>
-                    )}
-                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
-                      <div className="flex items-center gap-2 text-white text-xs">
-                        <Heart className="w-4 h-4 fill-white" />
-                        <span>{post.likes}</span>
-                      </div>
+            ) : (
+              <>
+                <section>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                      <Flame className="w-5 h-5 text-[#e05841]" />
+                      Hot Tequilas This Week
+                    </h2>
+                    <Link href="/tequilas" className="text-[#e05841] text-sm">See all</Link>
+                  </div>
+                  {isLoadingTequilas ? (
+                    <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
+                      {[...Array(6)].map((_, idx) => (
+                        <div key={idx} className="flex-shrink-0 w-32 bg-gray-100 dark:bg-gray-800 rounded-xl p-3 animate-pulse" />
+                      ))}
                     </div>
-                  </motion.div>
-                ))}
-              </div>
-            </section>
+                  ) : (
+                    <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
+                      {trendingTequilas.slice(0, 6).map((tequila, idx) => (
+                        <Link key={tequila.id} href={`/tequila/${tequila.id}`}>
+                          <motion.div 
+                            className="flex-shrink-0 w-32 bg-gray-50 dark:bg-gray-800 rounded-xl p-3 relative"
+                            whileTap={{ scale: 0.95 }}
+                          >
+                            {idx < 3 && (
+                              <div className="absolute -top-2 -left-2 w-6 h-6 bg-[#e05841] rounded-full flex items-center justify-center text-white text-xs font-bold">
+                                {idx + 1}
+                              </div>
+                            )}
+                            <div className="w-20 h-24 mx-auto mb-2">
+                              <img 
+                                src={tequila.imageUrl || "https://images.unsplash.com/photo-1546171753-97d7676e4602?w=200"} 
+                                alt={tequila.name}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                            <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{tequila.name}</p>
+                            <p className="text-xs text-gray-500 truncate">{tequila.brand}</p>
+                            <div className="flex items-center gap-1 mt-1">
+                              <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
+                              <span className="text-xs text-gray-600 dark:text-gray-400">{tequila.rating?.toFixed(1) || '4.5'}</span>
+                            </div>
+                          </motion.div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                      <Hash className="w-5 h-5 text-[#e05841]" />
+                      Trending Tags
+                    </h2>
+                  </div>
+                  {isLoadingTags ? (
+                    <div className="flex flex-wrap gap-2">
+                      {[...Array(5)].map((_, idx) => (
+                        <div key={idx} className="h-9 w-24 bg-gray-100 dark:bg-gray-800 rounded-full animate-pulse" />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {trendingTags.map((tag) => (
+                        <button
+                          key={tag}
+                          onClick={() => setSearchQuery(`#${tag}`)}
+                          className="bg-[#e05841]/10 text-[#e05841] px-4 py-2 rounded-full text-sm font-medium hover:bg-[#e05841]/20 transition-colors"
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-[#e05841]" />
+                      Trending Posts
+                    </h2>
+                  </div>
+                  {isLoadingPosts ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      {[...Array(8)].map((_, idx) => (
+                        <div key={idx} className="aspect-square rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      {filteredPosts.slice(0, 8).map((post) => (
+                        <motion.div
+                          key={post.id}
+                          className="relative aspect-square rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800"
+                          whileTap={{ scale: 0.98 }}
+                        >
+                          {post.imageUrl ? (
+                            <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center p-4">
+                              <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-4">{post.content}</p>
+                            </div>
+                          )}
+                          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
+                            <div className="flex items-center gap-2 text-white text-xs">
+                              <Heart className="w-4 h-4 fill-white" />
+                              <span>{post.likes}</span>
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
           </motion.div>
         )}
 

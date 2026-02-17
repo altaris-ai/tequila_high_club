@@ -1,5 +1,5 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Star, Trash2, Loader2 } from "lucide-react";
+import { Star, Trash2, Loader2, AlertCircle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAppUser } from "@/hooks/use-app-user";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -25,7 +25,7 @@ interface CollectionItem {
 export default function Collection() {
   const { userId } = useAppUser();
 
-  const { data: collectionItems = [], isLoading } = useQuery<CollectionItem[]>({
+  const { data: collectionItems = [], isLoading, isError } = useQuery<CollectionItem[]>({
     queryKey: ["/api/user-collections"],
     enabled: !!userId,
   });
@@ -51,6 +51,20 @@ export default function Collection() {
             </div>
           </section>
         </main>
+      </MobileLayout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <MobileLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center p-6">
+            <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">Something went wrong</h2>
+            <p className="text-gray-500 text-sm">Please try again later</p>
+          </div>
+        </div>
       </MobileLayout>
     );
   }

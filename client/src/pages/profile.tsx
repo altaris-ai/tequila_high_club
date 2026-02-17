@@ -1,18 +1,27 @@
 import MobileLayout from "@/components/mobile-layout";
-import { Crown, Wine, Heart, GraduationCap, HelpCircle, ChevronRight, Flame, Trophy, Target, Settings, Calendar, Award, Star, Lock, Gift } from "lucide-react";
+import { Crown, Wine, Heart, GraduationCap, HelpCircle, ChevronRight, Flame, Trophy, Target, Settings, Calendar, Award, Star, Lock, Gift, CheckCircle } from "lucide-react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useAppUser } from "@/hooks/use-app-user";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const ACHIEVEMENT_GOALS = [
-  { id: 'top_reviewer', name: 'Top Reviewer', icon: Star, description: 'Write 50+ reviews' },
-  { id: '100_bottles', name: '100 Bottles', icon: Wine, description: 'Scan 100 bottles' },
-  { id: '30_day_streak', name: '30 Day Streak', icon: Flame, description: 'Login 30 days in a row' },
-  { id: 'ambassador', name: 'Ambassador', icon: Award, description: 'Refer 10 friends' },
-  { id: 'connoisseur', name: 'Connoisseur', icon: Trophy, description: 'Try 20 different brands' },
-  { id: 'master_taster', name: 'Master Taster', icon: Target, description: 'Complete all masterclasses' },
-];
+interface AchievementWithProgress {
+  id: number;
+  name: string;
+  description: string;
+  icon: string;
+  xpReward: number;
+  requirement: number;
+  progress: number;
+  unlockedAt: string | null;
+  isUnlocked: boolean;
+}
+
+const ACHIEVEMENT_ICON_MAP: Record<string, any> = {
+  star: Star, wine: Wine, flame: Flame, award: Award, trophy: Trophy, target: Target,
+  crown: Crown, heart: Heart, gift: Gift, calendar: Calendar, graduation: GraduationCap,
+};
 
 export default function Profile() {
   const { user: appUser, isLoading } = useAppUser();
@@ -23,6 +32,17 @@ export default function Profile() {
   const level = appUser?.level || 1;
   const xp = appUser?.xp || 0;
   const streak = appUser?.streakDays || 0;
+  const userId = appUser?.id;
+
+  const { data: achievements } = useQuery<AchievementWithProgress[]>({
+    queryKey: ["/api/user", userId, "achievements"],
+    queryFn: async () => {
+      const res = await fetch(`/api/user/${userId}/achievements`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId,
+  });
 
   return (
     <MobileLayout>
@@ -90,30 +110,49 @@ export default function Profile() {
         {/* Achievements Section */}
         <section className="px-4 py-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Achievement Goals</h2>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Achievements</h2>
             <Link href="/gamification">
               <span className="text-sm text-brand-red font-medium">View XP</span>
             </Link>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {ACHIEVEMENT_GOALS.map((achievement) => {
-              const IconComponent = achievement.icon;
+            {(achievements && achievements.length > 0 ? achievements.slice(0, 6) : []).map((achievement) => {
+              const IconComponent = ACHIEVEMENT_ICON_MAP[achievement.icon?.toLowerCase()] || Trophy;
+              const progressPercent = achievement.requirement > 0 ? Math.min(100, (achievement.progress / achievement.requirement) * 100) : 0;
               return (
                 <motion.div
                   key={achievement.id}
-                  className="relative p-3 rounded-xl text-center bg-gray-100 dark:bg-gray-800/50"
+                  className={`relative p-3 rounded-xl text-center ${achievement.isUnlocked ? 'bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700' : 'bg-gray-100 dark:bg-gray-800/50'}`}
                   whileTap={{ scale: 0.95 }}
                 >
-                  <div className="w-12 h-12 mx-auto rounded-full flex items-center justify-center mb-2 bg-gray-200 dark:bg-gray-700">
-                    <IconComponent className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+                  {achievement.isUnlocked && (
+                    <div className="absolute -top-1 -right-1">
+                      <CheckCircle className="w-4 h-4 text-green-500" />
+                    </div>
+                  )}
+                  <div className={`w-12 h-12 mx-auto rounded-full flex items-center justify-center mb-2 ${achievement.isUnlocked ? 'bg-amber-200 dark:bg-amber-800' : 'bg-gray-200 dark:bg-gray-700'}`}>
+                    <IconComponent className={`w-6 h-6 ${achievement.isUnlocked ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}`} />
                   </div>
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <p className={`text-xs font-medium ${achievement.isUnlocked ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'}`}>
                     {achievement.name}
                   </p>
-                  <p className="text-[10px] text-gray-400 mt-1">{achievement.description}</p>
+                  {!achievement.isUnlocked && achievement.requirement > 0 && (
+                    <div className="mt-1.5 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1">
+                      <div className="bg-brand-red h-1 rounded-full transition-all" style={{ width: `${progressPercent}%` }} />
+                    </div>
+                  )}
+                  {achievement.isUnlocked && (
+                    <p className="text-[10px] text-green-600 dark:text-green-400 mt-1 font-medium">Unlocked!</p>
+                  )}
                 </motion.div>
               );
             })}
+            {(!achievements || achievements.length === 0) && !isLoading && (
+              <div className="col-span-3 text-center py-6">
+                <Trophy className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="text-sm text-gray-400">Start earning achievements by exploring tequilas</p>
+              </div>
+            )}
           </div>
         </section>
 
