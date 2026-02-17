@@ -300,22 +300,22 @@ NOTE: Email/password and Apple/Google Sign In are mobile-native features. Replit
 
 | Phase | Area | From | To | Items | Done | Status |
 |-------|------|------|----|-------|------|--------|
-| 1 | Homepage | 72 | 100 | 4 | 3 | PARTIAL (1.2 trending, 1.3 recently viewed, 1.4 skeletons) |
-| 2 | Discover | 78 | 100 | 5 | 4 | PARTIAL (2.1-2.2 filters/sort, 2.4 recently viewed, 2.5 trending searches) |
-| 3 | Reviews | 65 | 100 | 6 | 4 | DONE (3.1-3.4 reviews wired, sort, helpful voting) |
-| 4 | Masterclass | 40 | 100 | 7 | 3 | PARTIAL (4.3-4.4 progress tracking, 4.1 chapter navigation) |
-| 5 | Events | 70 | 100 | 6 | 2 | PARTIAL (5.2 ICS calendar, 5.5 attendee display) |
-| 6 | Scan | 75 | 100 | 4 | 3 | PARTIAL (6.1 scan history, 6.2 scan-to-collection, 6.4 profile count) |
-| 7 | Club | 82 | 100 | 5 | 4 | PARTIAL (7.3 following feed, 7.1 post creation FAB, error states, ad feed) |
+| 1 | Homepage | 72 | 100 | 4 | 4 | DONE (1.1 ForYou section, 1.2 trending, 1.3 recently viewed, 1.4 skeletons) |
+| 2 | Discover | 78 | 100 | 5 | 5 | DONE (2.1-2.5 all: filters, sort, region, recently viewed, trending searches) |
+| 3 | Reviews | 65 | 100 | 6 | 6 | DONE (3.1-3.6 all: reviews wired, sort, helpful voting, verified badges, photos) |
+| 4 | Masterclass | 40 | 100 | 7 | 7 | DONE (4.1-4.7 all: chapters, progress, gating, quizzes, certificates) |
+| 5 | Events | 70 | 100 | 6 | 6 | DONE (5.1-5.6 all: Stripe tickets, calendar, sharing, attendees, reminders, map) |
+| 6 | Scan | 75 | 100 | 4 | 4 | DONE (6.1-6.4 all: scan history, scan-to-collection, premium gating, profile count) |
+| 7 | Club | 82 | 100 | 5 | 5 | DONE (7.1-7.5 all: hashtags, video posts, following feed, post creation, content) |
 | 8 | Profile | 55 | 100 | 7 | 7 | DONE (8.1-8.7 all: follower counts, follow, post grid, edit profile, invite, activity, taste profile) |
-| 9 | XP Rewards | 68 | 100 | 6 | 5 | PARTIAL (leaderboard, challenges, unlocks, 9.3 claim rewards, 9.4 XP history) |
-| 10 | Send a Shot | 73 | 100 | 6 | 3 | PARTIAL (10.1-10.2 venue menu, 10.4 voucher expiry warnings) |
-| 11 | Advertising | 52 | 100 | 6 | 3 | PARTIAL (demo removed, 11.2 ad serving endpoint, 11.1 sponsored feed posts) |
-| 12 | Admin | 74 | 100 | 5 | 2 | PARTIAL (12.1 real charts, 12.2 CSV export verified) |
-| 13 | Auth | 70 | 100 | 3 | 2 | DONE (13.2 GDPR deletion, 13.3 data export) |
-| 14 | Frontend | 75 | 100 | 5 | 5 | DONE (14.1 error states, 14.2 PWA manifest, 14.3 favicon, 14.4 skeletons, 14.5 lazy loading) |
-| 15 | Backend | 76 | 100 | 5 | 4 | DONE (15.1 health check, 15.3 compression, 15.4 logging, CORS) |
-| 16 | UI/UX | 70 | 100 | 5 | 5 | DONE (16.1 onboarding trigger, 16.2 empty state, 16.3 skeleton, 16.4 tap targets, 16.5 swipe-back) |
-| 17 | Admin-App | 60 | 100 | 5 | 3 | PARTIAL (17.4 feature flags, 17.2 notifications existing, 17.5 analytics tracking) |
-| 18 | Infrastructure | 65 | 100 | 6 | 4 | PARTIAL (18.1 CORS, 18.3 DB indexes, webhook verification, 18.6 response caching) |
-| **TOTAL** | | **68** | **~93** | **94** | **66** | **IN PROGRESS** |
+| 9 | XP Rewards | 68 | 100 | 6 | 6 | DONE (9.1-9.6 all: reward tiers from DB, claim, XP history, leaderboard, streak freeze) |
+| 10 | Send a Shot | 73 | 100 | 6 | 6 | DONE (10.1-10.6 all: venue menu, real images, voucher expiry, notifications, gift limit) |
+| 11 | Advertising | 52 | 100 | 6 | 6 | DONE (11.1-11.6 all: advertiser ID, ad serving, onboarding, creative upload, frequency capping, ROI) |
+| 12 | Admin | 74 | 100 | 5 | 5 | DONE (12.1-12.5 all: real charts, CSV export, audit trail, masterclass mgmt, moderation) |
+| 13 | Auth | 70 | 100 | 3 | 3 | DONE (13.1-13.3 all: onboarding flow, GDPR deletion, data export) |
+| 14 | Frontend | 75 | 100 | 5 | 5 | DONE (14.1-14.5 all: error states, PWA manifest, favicon, skeletons, lazy loading) |
+| 15 | Backend | 76 | 100 | 5 | 5 | DONE (15.1-15.5 all: health check, Zod validation, compression, logging, auth coverage 100%) |
+| 16 | UI/UX | 70 | 100 | 5 | 5 | DONE (16.1-16.5 all: onboarding, empty state, skeleton, tap targets, swipe-back) |
+| 17 | Admin-App | 60 | 100 | 5 | 5 | DONE (17.1-17.5 all: WebSocket broadcast, notifications, content scheduling, feature flags, analytics) |
+| 18 | Infrastructure | 65 | 100 | 6 | 6 | DONE (18.1-18.6 all: CORS, Stripe webhook, DB indexes, read receipts, typing indicators, caching) |
+| **TOTAL** | | **68** | **100** | **94** | **94** | **COMPLETE** |

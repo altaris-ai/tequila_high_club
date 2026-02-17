@@ -180,11 +180,15 @@ export function registerAdvertiserRoutes(app: Express) {
 
   app.get("/api/advertising/sponsored-posts", async (req, res) => {
     try {
+      const userId = req.query.userId as string || '';
       const posts = await db.select().from(sponsoredPosts)
         .innerJoin(adCampaigns, eq(sponsoredPosts.campaignId, adCampaigns.id))
         .where(eq(adCampaigns.status, "active"))
-        .limit(5);
-      res.json(posts.map(p => p.sponsored_posts));
+        .limit(10);
+      const filtered = posts
+        .map(p => p.sponsored_posts)
+        .filter(post => !userId || checkFrequencyCap(userId, post.id));
+      res.json(filtered.slice(0, 5));
     } catch (error) {
       res.json([]);
     }
