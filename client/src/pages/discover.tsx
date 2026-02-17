@@ -603,19 +603,6 @@ function MobileDiscover() {
           )}
         </section>
 
-        {!searchQuery && (
-          <div className="px-4 py-3">
-            <h4 className="text-sm font-semibold text-gray-500 mb-2">Trending Searches</h4>
-            <div className="flex flex-wrap gap-2">
-              {trendingSearches.map(term => (
-                <button key={term} onClick={() => { setSearchQuery(term); setDebouncedSearch(term); }}
-                  className="px-3 py-1.5 bg-gray-100 rounded-full text-sm text-gray-700 hover:bg-gray-200 transition-colors">
-                  {term}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {showFilter && (
           <section className="px-4 pb-4">
