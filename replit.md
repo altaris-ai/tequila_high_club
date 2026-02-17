@@ -89,6 +89,8 @@ IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before 
 - **No sign-in walls on user pages** during development. Pages like My Shots, Wishlist, Collection should show empty content (not a "Sign In Required" blocker) when no user is logged in. Venue Dashboard is the exception (admin-level).
 - **Discover page** has NO trending searches section — keep it simple, just the search bar for finding brands.
 - **Club page action bar** has 3 rectangular buttons in this order: **Explore - Send a Shot - Message**. Located below stories/header, above For You/Following tabs. Send a Shot is red (#e05841), others are gray. NO floating buttons on the club page.
+- **Homepage Featured Tequilas**: NO "See All" or "View All" buttons. Users scroll left/right to browse. Keep focus on the tequilas.
+- **Homepage Top 10 Tequilas**: NO "See All" or "View All" buttons. Keep focus on the top 10 list.
 
 ### Key Design Decisions
 - **Brand color**: `#e05841` (red) used for primary actions, CTAs, and accent elements
