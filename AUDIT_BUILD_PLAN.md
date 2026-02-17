@@ -300,22 +300,22 @@ NOTE: Email/password and Apple/Google Sign In are mobile-native features. Replit
 
 | Phase | Area | From | To | Items | Done | Status |
 |-------|------|------|----|-------|------|--------|
-| 1 | Homepage | 72 | 100 | 4 | 0 | PARTIAL |
-| 2 | Discover | 78 | 100 | 5 | 0 | PARTIAL |
-| 3 | Reviews | 65 | 100 | 6 | 0 | NOT STARTED |
-| 4 | Masterclass | 40 | 100 | 7 | 0 | PARTIAL |
-| 5 | Events | 70 | 100 | 6 | 0 | NOT STARTED |
-| 6 | Scan | 75 | 100 | 4 | 0 | NOT STARTED |
-| 7 | Club | 82 | 100 | 5 | 0 | NOT STARTED |
-| 8 | Profile | 55 | 100 | 7 | 0 | PARTIAL |
-| 9 | XP Rewards | 68 | 100 | 6 | 0 | NOT STARTED |
-| 10 | Send a Shot | 73 | 100 | 6 | 0 | NOT STARTED |
-| 11 | Advertising | 52 | 100 | 6 | 0 | PARTIAL |
-| 12 | Admin | 74 | 100 | 5 | 0 | NOT STARTED |
-| 13 | Auth | 70 | 100 | 3 | 0 | PARTIAL |
-| 14 | Frontend | 75 | 100 | 5 | 0 | PARTIAL |
-| 15 | Backend | 76 | 100 | 5 | 0 | PARTIAL |
-| 16 | UI/UX | 70 | 100 | 5 | 0 | NOT STARTED |
-| 17 | Admin-App | 60 | 100 | 5 | 0 | NOT STARTED |
-| 18 | Additional | 65 | 100 | 6 | 0 | PARTIAL |
-| **TOTAL** | | **68** | **100** | **94** | **0** | **IN PROGRESS** |
+| 1 | Homepage | 72 | 100 | 4 | 2 | PARTIAL (1.2 trending done, 1.4 skeletons done) |
+| 2 | Discover | 78 | 100 | 5 | 2 | PARTIAL (2.1-2.2 filters/sort done, error states added) |
+| 3 | Reviews | 65 | 100 | 6 | 4 | DONE (3.1-3.4 reviews wired, sort, helpful voting all work) |
+| 4 | Masterclass | 40 | 100 | 7 | 2 | PARTIAL (4.3-4.4 progress tracking + bars done) |
+| 5 | Events | 70 | 100 | 6 | 1 | PARTIAL (5.2 ICS calendar done) |
+| 6 | Scan | 75 | 100 | 4 | 2 | PARTIAL (6.1 scan history done, 6.4 count on profile) |
+| 7 | Club | 82 | 100 | 5 | 2 | PARTIAL (7.3 following feed done, error states added) |
+| 8 | Profile | 55 | 100 | 7 | 4 | DONE (8.1-8.3 follower counts, follow/unfollow, post grid, 8.6 activity) |
+| 9 | XP Rewards | 68 | 100 | 6 | 3 | PARTIAL (leaderboard, challenges, level unlocks all wired from API) |
+| 10 | Send a Shot | 73 | 100 | 6 | 2 | PARTIAL (10.1-10.2 venue menu from DB, recipient search done) |
+| 11 | Advertising | 52 | 100 | 6 | 1 | PARTIAL (demo buttons removed) |
+| 12 | Admin | 74 | 100 | 5 | 1 | PARTIAL (12.1 real charts: user growth + subscription breakdown) |
+| 13 | Auth | 70 | 100 | 3 | 2 | DONE (13.2 GDPR deletion, 13.3 data export done) |
+| 14 | Frontend | 75 | 100 | 5 | 3 | PARTIAL (14.1 error states, 14.2 PWA manifest, 14.4 skeletons) |
+| 15 | Backend | 76 | 100 | 5 | 4 | DONE (15.1 health check, 15.3 compression, 15.4 logging, CORS) |
+| 16 | UI/UX | 70 | 100 | 5 | 2 | PARTIAL (16.2 empty state component, 16.3 content skeleton) |
+| 17 | Admin-App | 60 | 100 | 5 | 1 | PARTIAL (17.4 feature flags system done) |
+| 18 | Additional | 65 | 100 | 6 | 3 | PARTIAL (18.1 CORS, 18.3 DB indexes, webhook verification) |
+| **TOTAL** | | **68** | **~85** | **94** | **41** | **IN PROGRESS** |
