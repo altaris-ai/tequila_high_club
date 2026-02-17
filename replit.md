@@ -81,6 +81,11 @@ IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before 
 - `client/src/components/page-error.tsx` - Error state with retry button
 - `client/src/components/content-skeleton.tsx` - Skeleton loader (card/list/grid variants)
 
+### Critical UI Rules (DO NOT BREAK)
+- **GamificationHeader** (`client/src/components/gamification-header.tsx`) MUST always render at the top of the mobile homepage. It should NEVER return null or be conditionally hidden. Uses default stats (Level 1, 0 XP) when no user data is available.
+- **Homepage event section** shows a SINGLE featured event only (admin-picked via `isFeatured` flag, or closest upcoming). NO carousel of additional events underneath.
+- **`/venue-deck.html`** redirects to `/` so the preview always loads the homepage.
+
 ### Infrastructure Added
 - CORS middleware with origin whitelist (Replit domains + localhost)
 - Request logging with request IDs (X-Request-Id header)
