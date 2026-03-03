@@ -107,6 +107,64 @@ IMPORTANT: Always read AUDIT_BUILD_PLAN.md at the start of every session before 
 - Feature flags endpoint (/api/feature-flags)
 - Response compression middleware
 
+## Live Shopping Feature (TikTok Shop / WhatNot Style)
+
+### Strategy Overview
+Live commerce inside the Club feature for retailers, bottleshops, distributors, and affiliates to sell products via live video. Proven 10-15x higher conversion than static listings.
+
+### Architecture
+- **Location**: Inside Club page with "Live Now" section above For You/Following tabs
+- **Active lives**: Red-bordered circular avatars (like Instagram Live)
+- **Full-screen vertical video**: TikTok-style with product carousel at bottom
+
+### 4-Phase Build Plan
+
+#### Phase 1: Marketplace Infrastructure (CURRENT)
+- Seller registration with admin approval workflow
+- Seller profiles (business name, type, description, verification)
+- Product catalog linked to tequila database
+- Live stream scheduling with product attachment
+- Seller dashboard (manage products, schedule lives, view stats)
+- Live Shopping section on Club page (upcoming/scheduled lives)
+- Live stream detail page with product listing
+- Admin seller approval management
+
+#### Phase 2: Live Video Streaming
+- Integrate live video provider (Mux, Agora, or Amazon IVS)
+- Real-time chat with reactions (fire, agave, shot glass emojis)
+- Viewer count, join/leave tracking
+- Stream recording for VOD/replay
+- Go-live flow from seller dashboard
+
+#### Phase 3: Purchase Flow
+- One-tap buy with Stripe Connect (marketplace payments)
+- Platform commission: 8-12% per sale
+- Flash deal countdown timers during lives
+- Cart that persists across lives
+- Order tracking and shipping notifications
+- Seller fulfillment dashboard and payout tracking
+
+#### Phase 4: Discovery & Analytics
+- "Live Now" push notifications when followed sellers go live
+- Replay/VOD library for past streams
+- Seller analytics (viewers, sales, revenue, conversion rates)
+- Featured live placement (paid promotion for sellers)
+- Recommendation engine for live shopping content
+- Seller subscription tiers (unlimited lives, analytics)
+
+### Revenue Model
+- Platform commission: 8-12% per sale
+- Featured live placement: paid promotion
+- Seller subscription tiers
+- Self-reinforcing: more sellers → more content → more buyers → more sellers
+
+### DB Tables
+- `live_shopping_sellers`: Seller profiles with approval status
+- `live_shopping_products`: Product catalog per seller
+- `live_stream_products`: Products attached to specific live streams
+- `live_shopping_orders`: Order tracking
+- Existing: `live_streams`, `live_stream_viewers`, `live_stream_chat`
+
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
 - **ORM & Migrations**: `drizzle-orm`, `drizzle-kit`

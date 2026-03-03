@@ -3634,5 +3634,60 @@ export const insertCommentLikeSchema = createInsertSchema(commentLikes).omit({ i
 export type InsertCommentLike = z.infer<typeof insertCommentLikeSchema>;
 export type CommentLike = typeof commentLikes.$inferSelect;
 
+// ============================================
+// LIVE SHOPPING - MARKETPLACE INFRASTRUCTURE
+// ============================================
+
+export const liveShoppingSellers = pgTable("live_shopping_sellers", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  businessName: text("business_name").notNull(),
+  businessType: text("business_type").notNull(),
+  description: text("description"),
+  logoUrl: text("logo_url"),
+  websiteUrl: text("website_url"),
+  status: text("status").notNull().default("pending"),
+  adminNotes: text("admin_notes"),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const liveShoppingProducts = pgTable("live_shopping_products", {
+  id: serial("id").primaryKey(),
+  sellerId: integer("seller_id").notNull().references(() => liveShoppingSellers.id),
+  tequilaId: integer("tequila_id").references(() => tequilas.id),
+  name: text("name").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  price: real("price").notNull(),
+  compareAtPrice: real("compare_at_price"),
+  stock: integer("stock").default(0),
+  category: text("category"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const liveStreamProducts = pgTable("live_stream_products", {
+  id: serial("id").primaryKey(),
+  streamId: integer("stream_id").notNull().references(() => liveStreams.id),
+  productId: integer("product_id").notNull().references(() => liveShoppingProducts.id),
+  displayOrder: integer("display_order").default(0),
+  specialPrice: real("special_price"),
+  isFlashDeal: boolean("is_flash_deal").default(false),
+  flashDealEndsAt: timestamp("flash_deal_ends_at"),
+});
+
+export const insertLiveShoppingSellerSchema = createInsertSchema(liveShoppingSellers).omit({ id: true, createdAt: true, verifiedAt: true });
+export type InsertLiveShoppingSeller = z.infer<typeof insertLiveShoppingSellerSchema>;
+export type LiveShoppingSeller = typeof liveShoppingSellers.$inferSelect;
+
+export const insertLiveShoppingProductSchema = createInsertSchema(liveShoppingProducts).omit({ id: true, createdAt: true });
+export type InsertLiveShoppingProduct = z.infer<typeof insertLiveShoppingProductSchema>;
+export type LiveShoppingProduct = typeof liveShoppingProducts.$inferSelect;
+
+export const insertLiveStreamProductSchema = createInsertSchema(liveStreamProducts).omit({ id: true });
+export type InsertLiveStreamProduct = z.infer<typeof insertLiveStreamProductSchema>;
+export type LiveStreamProduct = typeof liveStreamProducts.$inferSelect;
+
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";

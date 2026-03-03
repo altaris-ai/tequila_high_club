@@ -22,6 +22,7 @@ import { registerGamificationRoutes } from "./routes/gamification.routes";
 import { registerAdminRoutes } from "./routes/admin.routes";
 import { registerVenueRoutes } from "./routes/venue.routes";
 import { registerAdvertiserRoutes } from "./routes/advertiser.routes";
+import { registerLiveShoppingRoutes } from "./routes/live-shopping.routes";
 
 const responseCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL = 60000;
@@ -215,6 +216,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerAdminRoutes(app);
   registerVenueRoutes(app);
   registerAdvertiserRoutes(app);
+  registerLiveShoppingRoutes(app);
   
   // Check username availability
   app.get("/api/check-username", async (req, res) => {

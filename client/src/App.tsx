@@ -72,6 +72,8 @@ import AffiliateDashboard from "@/pages/affiliate-dashboard";
 import CommunityGuidelines from "@/pages/community-guidelines";
 import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancelled from "@/pages/checkout-cancelled";
+import LiveStreamDetail from "@/pages/live-stream-detail";
+import SellerDashboard from "@/pages/seller-dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -127,6 +129,8 @@ function Router() {
       <Route path="/community-guidelines" component={CommunityGuidelines} />
       <Route path="/checkout/success" component={CheckoutSuccess} />
       <Route path="/checkout/cancelled" component={CheckoutCancelled} />
+      <Route path="/live/:id" component={LiveStreamDetail} />
+      <Route path="/seller-dashboard" component={SellerDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

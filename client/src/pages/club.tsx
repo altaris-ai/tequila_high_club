@@ -20,6 +20,7 @@ import FeedTabs from "@/components/feed-tabs";
 import PostOptionsModal from "@/components/post-options-modal";
 import EditPostModal from "@/components/edit-post-modal";
 import LikesModal from "@/components/likes-modal";
+import LiveStreamsSection from "@/components/live-streams-section";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAppUser } from "@/hooks/use-app-user";
 import { usePostActions } from "@/hooks/use-post-actions";
@@ -188,6 +189,8 @@ export default function Community() {
                 Message
               </button>
             </div>
+
+            <LiveStreamsSection />
 
             {/* Pull-to-refresh indicator */}
             <motion.div

@@ -1,0 +1,774 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import MobileLayout from "@/components/mobile-layout";
+import {
+  ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
+  Loader2, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign,
+  Eye, Calendar, ShoppingBag, X
+} from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import type { LiveShoppingSeller, LiveShoppingProduct } from "@shared/schema";
+
+interface SellerStats {
+  totalProducts: number;
+  scheduledStreams: number;
+  totalViews: number;
+}
+
+interface StreamWithProducts {
+  id: number;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  status: string;
+  scheduledAt: string | null;
+  viewerCount: number;
+  products: { id: number; productId: number; productName: string; specialPrice: number | null; isFlashDeal: boolean }[];
+}
+
+function StatusBanner({ status }: { status: string }) {
+  if (status === "approved") {
+    return (
+      <div className="mx-4 mt-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-3 flex items-center gap-3">
+        <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-medium text-green-800 dark:text-green-200">Seller Account Approved</p>
+          <p className="text-xs text-green-600 dark:text-green-400">You can manage products and schedule live streams.</p>
+        </div>
+      </div>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <div className="mx-4 mt-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 flex items-center gap-3">
+        <Clock className="w-5 h-5 text-yellow-600 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">Application Pending</p>
+          <p className="text-xs text-yellow-600 dark:text-yellow-400">Your seller application is being reviewed by our team.</p>
+        </div>
+      </div>
+    );
+  }
+  if (status === "rejected") {
+    return (
+      <div className="mx-4 mt-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 flex items-center gap-3">
+        <XCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-medium text-red-800 dark:text-red-200">Application Rejected</p>
+          <p className="text-xs text-red-600 dark:text-red-400">Your application was not approved. Please contact support for more details.</p>
+        </div>
+      </div>
+    );
+  }
+  if (status === "suspended") {
+    return (
+      <div className="mx-4 mt-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3 flex items-center gap-3">
+        <AlertCircle className="w-5 h-5 text-gray-500 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Account Suspended</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Your seller account has been suspended. Contact support.</p>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
+function RegistrationForm({ onSuccess }: { onSuccess: () => void }) {
+  const { toast } = useToast();
+  const [form, setForm] = useState({
+    businessName: "",
+    businessType: "retailer",
+    description: "",
+    websiteUrl: "",
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/live-shopping/sellers/register", form),
+    onSuccess: () => {
+      toast({ title: "Application Submitted", description: "Your seller application is being reviewed." });
+      onSuccess();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <div className="p-4">
+      <Card className="dark:bg-gray-800 dark:border-gray-700">
+        <CardContent className="p-5">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-full bg-[#e05841]/10 flex items-center justify-center">
+              <Store className="w-5 h-5 text-[#e05841]" />
+            </div>
+            <div>
+              <h2 className="font-bold text-gray-900 dark:text-white">Become a Seller</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Register to sell products on live streams</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Business Name</label>
+              <Input
+                placeholder="Your business name"
+                value={form.businessName}
+                onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                className="dark:bg-gray-700 dark:border-gray-600"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Business Type</label>
+              <Select value={form.businessType} onValueChange={(v) => setForm({ ...form, businessType: v })}>
+                <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="retailer">Retailer</SelectItem>
+                  <SelectItem value="bottleshop">Bottle Shop</SelectItem>
+                  <SelectItem value="distributor">Distributor</SelectItem>
+                  <SelectItem value="affiliate">Affiliate</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Description</label>
+              <Textarea
+                placeholder="Tell us about your business..."
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="dark:bg-gray-700 dark:border-gray-600"
+                rows={3}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Website URL</label>
+              <Input
+                placeholder="https://yourbusiness.com"
+                value={form.websiteUrl}
+                onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })}
+                className="dark:bg-gray-700 dark:border-gray-600"
+              />
+            </div>
+
+            <Button
+              onClick={() => registerMutation.mutate()}
+              disabled={!form.businessName.trim() || registerMutation.isPending}
+              className="w-full bg-[#e05841] hover:bg-[#c94a36]"
+            >
+              {registerMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Submit Application
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ProductModal({
+  product,
+  sellerId,
+  onClose,
+}: {
+  product: LiveShoppingProduct | null;
+  sellerId: number;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const isEdit = !!product;
+
+  const [form, setForm] = useState({
+    name: product?.name || "",
+    description: product?.description || "",
+    imageUrl: product?.imageUrl || "",
+    price: product?.price?.toString() || "",
+    compareAtPrice: product?.compareAtPrice?.toString() || "",
+    stock: product?.stock?.toString() || "0",
+    category: product?.category || "tequila",
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
+        sellerId,
+        name: form.name,
+        description: form.description || undefined,
+        imageUrl: form.imageUrl || undefined,
+        price: parseFloat(form.price),
+        compareAtPrice: form.compareAtPrice ? parseFloat(form.compareAtPrice) : undefined,
+        stock: parseInt(form.stock) || 0,
+        category: form.category,
+      };
+      if (isEdit) {
+        return apiRequest("PATCH", `/api/live-shopping/products/${product!.id}`, payload);
+      }
+      return apiRequest("POST", "/api/live-shopping/products", payload);
+    },
+    onSuccess: () => {
+      toast({ title: isEdit ? "Product Updated" : "Product Added" });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers", sellerId, "products"] });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
+      <div className="bg-white dark:bg-gray-800 w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
+          <h3 className="font-bold text-gray-900 dark:text-white">{isEdit ? "Edit Product" : "Add Product"}</h3>
+          <button onClick={onClose} className="p-1">
+            <X className="w-5 h-5 text-gray-500" />
+          </button>
+        </div>
+        <div className="p-4 space-y-4">
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Product Name</label>
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Description</label>
+            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Image URL</label>
+            <Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Price ($)</label>
+              <Input type="number" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Compare At</label>
+              <Input type="number" step="0.01" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} placeholder="Optional" className="dark:bg-gray-700 dark:border-gray-600" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Stock</label>
+              <Input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Category</label>
+              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+                <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tequila">Tequila</SelectItem>
+                  <SelectItem value="mezcal">Mezcal</SelectItem>
+                  <SelectItem value="accessories">Accessories</SelectItem>
+                  <SelectItem value="bundle">Bundle</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <Button
+            onClick={() => saveMutation.mutate()}
+            disabled={!form.name.trim() || !form.price || saveMutation.isPending}
+            className="w-full bg-[#e05841] hover:bg-[#c94a36]"
+          >
+            {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            {isEdit ? "Save Changes" : "Add Product"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StreamModal({
+  sellerId,
+  products,
+  onClose,
+}: {
+  sellerId: number;
+  products: LiveShoppingProduct[];
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    scheduledAt: "",
+    category: "tequila_tasting",
+    selectedProductIds: [] as number[],
+  });
+
+  const scheduleMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/live-shopping/streams", {
+        title: form.title,
+        description: form.description || undefined,
+        scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : undefined,
+        category: form.category,
+      });
+      const stream = await res.json();
+      for (const productId of form.selectedProductIds) {
+        await apiRequest("POST", `/api/live-shopping/streams/${stream.id}/products`, {
+          productId,
+          displayOrder: form.selectedProductIds.indexOf(productId),
+        });
+      }
+      return stream;
+    },
+    onSuccess: () => {
+      toast({ title: "Stream Scheduled", description: "Your live stream has been scheduled." });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const toggleProduct = (id: number) => {
+    setForm((prev) => ({
+      ...prev,
+      selectedProductIds: prev.selectedProductIds.includes(id)
+        ? prev.selectedProductIds.filter((p) => p !== id)
+        : [...prev.selectedProductIds, id],
+    }));
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
+      <div className="bg-white dark:bg-gray-800 w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
+          <h3 className="font-bold text-gray-900 dark:text-white">Schedule Live Stream</h3>
+          <button onClick={onClose} className="p-1">
+            <X className="w-5 h-5 text-gray-500" />
+          </button>
+        </div>
+        <div className="p-4 space-y-4">
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Stream Title</label>
+            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Description</label>
+            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Scheduled Date & Time</label>
+            <Input type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Category</label>
+            <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+              <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tequila_tasting">Tequila Tasting</SelectItem>
+                <SelectItem value="masterclass">Masterclass</SelectItem>
+                <SelectItem value="q_and_a">Q&A</SelectItem>
+                <SelectItem value="behind_scenes">Behind the Scenes</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {products.length > 0 && (
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Attach Products</label>
+              <div className="space-y-2 max-h-40 overflow-y-auto">
+                {products.filter((p) => p.isActive).map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => toggleProduct(p.id)}
+                    className={`w-full flex items-center gap-3 p-2 rounded-lg border text-left transition-colors ${
+                      form.selectedProductIds.includes(p.id)
+                        ? "border-[#e05841] bg-[#e05841]/5"
+                        : "border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    }`}
+                  >
+                    {p.imageUrl ? (
+                      <img src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded object-cover" />
+                    ) : (
+                      <div className="w-8 h-8 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
+                        <Package className="w-4 h-4 text-gray-400" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{p.name}</p>
+                      <p className="text-xs text-gray-500">${p.price.toFixed(2)}</p>
+                    </div>
+                    {form.selectedProductIds.includes(p.id) && (
+                      <CheckCircle2 className="w-4 h-4 text-[#e05841] flex-shrink-0" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <Button
+            onClick={() => scheduleMutation.mutate()}
+            disabled={!form.title.trim() || scheduleMutation.isPending}
+            className="w-full bg-[#e05841] hover:bg-[#c94a36]"
+          >
+            {scheduleMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Schedule Stream
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function SellerDashboard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { user: authUser, isLoading: authLoading } = useAuth();
+
+  const [showProductModal, setShowProductModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<LiveShoppingProduct | null>(null);
+  const [showStreamModal, setShowStreamModal] = useState(false);
+
+  const { data: seller, isLoading: sellerLoading, error: sellerError } = useQuery<LiveShoppingSeller>({
+    queryKey: ["/api/live-shopping/sellers/me"],
+    enabled: !!authUser,
+    retry: false,
+  });
+
+  const { data: stats, isLoading: statsLoading } = useQuery<SellerStats>({
+    queryKey: ["/api/live-shopping/sellers/me/stats"],
+    enabled: !!seller && seller.status === "approved",
+  });
+
+  const { data: products = [], isLoading: productsLoading } = useQuery<LiveShoppingProduct[]>({
+    queryKey: ["/api/live-shopping/sellers", seller?.id, "products"],
+    enabled: !!seller && seller.status === "approved",
+  });
+
+  const { data: streams = [], isLoading: streamsLoading } = useQuery<StreamWithProducts[]>({
+    queryKey: ["/api/live-shopping/sellers/me/streams"],
+    enabled: !!seller && seller.status === "approved",
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/live-shopping/products/${id}`),
+    onSuccess: () => {
+      toast({ title: "Product Deleted" });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers", seller?.id, "products"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete product", variant: "destructive" });
+    },
+  });
+
+  if (authLoading) {
+    return (
+      <MobileLayout>
+        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-[#e05841]" />
+        </main>
+      </MobileLayout>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <MobileLayout>
+        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center p-4">
+          <Card className="max-w-md w-full">
+            <CardContent className="pt-8 pb-8 text-center">
+              <Store className="w-12 h-12 text-[#e05841] mx-auto mb-4" />
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Sign In Required</h2>
+              <p className="text-gray-500 text-sm mb-6">Please sign in to access the seller dashboard.</p>
+              <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => window.location.href = '/api/login'}>
+                Sign In
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+      </MobileLayout>
+    );
+  }
+
+  const isNotSeller = !sellerLoading && (sellerError || !seller);
+  const isApproved = seller?.status === "approved";
+
+  return (
+    <MobileLayout>
+      <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
+        <section className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+          <div className="flex items-center justify-between p-4">
+            <Link href="/profile">
+              <button className="p-2 -ml-2">
+                <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+              </button>
+            </Link>
+            <h1 className="font-bold text-gray-900 dark:text-white text-lg">Seller Dashboard</h1>
+            <div className="w-9" />
+          </div>
+        </section>
+
+        {sellerLoading ? (
+          <div className="flex justify-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-[#e05841]" />
+          </div>
+        ) : isNotSeller ? (
+          <RegistrationForm onSuccess={() => queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me"] })} />
+        ) : (
+          <>
+            <StatusBanner status={seller!.status} />
+
+            {isApproved && (
+              <>
+                <section className="p-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
+                      <CardContent className="p-3 text-center">
+                        <div className="w-8 h-8 rounded-full bg-[#e05841]/10 flex items-center justify-center mx-auto mb-1">
+                          <Package className="w-4 h-4 text-[#e05841]" />
+                        </div>
+                        <p className="text-xl font-bold text-gray-900 dark:text-white">
+                          {statsLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : (stats?.totalProducts ?? 0)}
+                        </p>
+                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Products</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
+                      <CardContent className="p-3 text-center">
+                        <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mx-auto mb-1">
+                          <Video className="w-4 h-4 text-blue-600" />
+                        </div>
+                        <p className="text-xl font-bold text-gray-900 dark:text-white">
+                          {statsLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : (stats?.scheduledStreams ?? 0)}
+                        </p>
+                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Streams</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
+                      <CardContent className="p-3 text-center">
+                        <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-1">
+                          <Eye className="w-4 h-4 text-green-600" />
+                        </div>
+                        <p className="text-xl font-bold text-gray-900 dark:text-white">
+                          {statsLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : (stats?.totalViews ?? 0)}
+                        </p>
+                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Views</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </section>
+
+                <section className="bg-white dark:bg-gray-800">
+                  <Tabs defaultValue="products">
+                    <TabsList className="w-full grid grid-cols-2 rounded-none border-b dark:border-gray-700">
+                      <TabsTrigger value="products">Products</TabsTrigger>
+                      <TabsTrigger value="streams">Streams</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="products" className="p-4">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-semibold text-gray-900 dark:text-white">My Products</h3>
+                        <Button
+                          size="sm"
+                          onClick={() => { setEditingProduct(null); setShowProductModal(true); }}
+                          className="bg-[#e05841] hover:bg-[#c94a36] h-8 px-3 text-xs"
+                        >
+                          <Plus className="w-3 h-3 mr-1" /> Add
+                        </Button>
+                      </div>
+
+                      {productsLoading ? (
+                        <div className="flex justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-[#e05841]" />
+                        </div>
+                      ) : products.length === 0 ? (
+                        <div className="text-center py-8">
+                          <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center mx-auto mb-3">
+                            <Package className="w-7 h-7 text-gray-400" />
+                          </div>
+                          <p className="text-gray-500 dark:text-gray-400 font-medium text-sm">No products yet</p>
+                          <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">Add products to feature in your live streams</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {products.map((product) => (
+                            <Card key={product.id} className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-center gap-3">
+                                  {product.imageUrl ? (
+                                    <img src={product.imageUrl} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
+                                  ) : (
+                                    <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-600 flex items-center justify-center">
+                                      <Package className="w-5 h-5 text-gray-400" />
+                                    </div>
+                                  )}
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{product.name}</p>
+                                      {!product.isActive && <Badge variant="outline" className="text-[10px]">Inactive</Badge>}
+                                    </div>
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                      <span className="text-sm font-semibold text-[#e05841]">${product.price.toFixed(2)}</span>
+                                      {product.compareAtPrice && (
+                                        <span className="text-xs text-gray-400 line-through">${product.compareAtPrice.toFixed(2)}</span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Stock: {product.stock ?? 0} · {product.category}</p>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={() => { setEditingProduct(product); setShowProductModal(true); }}
+                                      className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-lg"
+                                    >
+                                      <Edit2 className="w-4 h-4 text-gray-500" />
+                                    </button>
+                                    <button
+                                      onClick={() => deleteProductMutation.mutate(product.id)}
+                                      className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                                    >
+                                      <Trash2 className="w-4 h-4 text-red-500" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="streams" className="p-4">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-semibold text-gray-900 dark:text-white">Scheduled Streams</h3>
+                        <Button
+                          size="sm"
+                          onClick={() => setShowStreamModal(true)}
+                          className="bg-[#e05841] hover:bg-[#c94a36] h-8 px-3 text-xs"
+                        >
+                          <Plus className="w-3 h-3 mr-1" /> Schedule
+                        </Button>
+                      </div>
+
+                      {streamsLoading ? (
+                        <div className="flex justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-[#e05841]" />
+                        </div>
+                      ) : streams.length === 0 ? (
+                        <div className="text-center py-8">
+                          <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center mx-auto mb-3">
+                            <Video className="w-7 h-7 text-gray-400" />
+                          </div>
+                          <p className="text-gray-500 dark:text-gray-400 font-medium text-sm">No scheduled streams</p>
+                          <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">Schedule a live stream to sell your products</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {streams.map((stream) => (
+                            <Card key={stream.id} className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-start justify-between mb-2">
+                                  <div className="flex-1 min-w-0">
+                                    <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{stream.title}</p>
+                                    {stream.scheduledAt && (
+                                      <div className="flex items-center gap-1 mt-1">
+                                        <Calendar className="w-3 h-3 text-gray-400" />
+                                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                                          {new Date(stream.scheduledAt).toLocaleDateString(undefined, {
+                                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+                                          })}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <Badge
+                                    className={
+                                      stream.status === "live"
+                                        ? "bg-red-100 text-red-700 border-red-200"
+                                        : stream.status === "scheduled"
+                                        ? "bg-blue-100 text-blue-700 border-blue-200"
+                                        : "bg-gray-100 text-gray-500 border-gray-200"
+                                    }
+                                  >
+                                    {stream.status}
+                                  </Badge>
+                                </div>
+                                {stream.products && stream.products.length > 0 && (
+                                  <div className="flex items-center gap-1 mt-2">
+                                    <ShoppingBag className="w-3 h-3 text-gray-400" />
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                      {stream.products.length} product{stream.products.length !== 1 ? "s" : ""} attached
+                                    </span>
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-1 mt-1">
+                                  <Eye className="w-3 h-3 text-gray-400" />
+                                  <span className="text-xs text-gray-500 dark:text-gray-400">{stream.viewerCount} views</span>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+                  </Tabs>
+                </section>
+              </>
+            )}
+
+            {!isApproved && seller && (
+              <div className="p-4">
+                <Card className="dark:bg-gray-800 dark:border-gray-700">
+                  <CardContent className="p-5 text-center">
+                    <Store className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+                    <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
+                      {seller.businessName}
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 capitalize mb-1">{seller.businessType}</p>
+                    {seller.description && (
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">{seller.description}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </>
+        )}
+
+        {showProductModal && seller && (
+          <ProductModal
+            product={editingProduct}
+            sellerId={seller.id}
+            onClose={() => { setShowProductModal(false); setEditingProduct(null); }}
+          />
+        )}
+
+        {showStreamModal && seller && (
+          <StreamModal
+            sellerId={seller.id}
+            products={products}
+            onClose={() => setShowStreamModal(false)}
+          />
+        )}
+      </main>
+    </MobileLayout>
+  );
+}
