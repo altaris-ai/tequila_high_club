@@ -6,7 +6,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, messages } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, messages, liveStreams, liveStreamViewers, liveStreamChat } from "@shared/schema";
 import { eq, desc, gte, lt, and, not, sql, inArray, count } from "drizzle-orm";
 import { z } from "zod";
 import { users, venues, profileSetupSchema } from "@shared/schema";
@@ -110,6 +110,23 @@ export async function checkDbRateLimit(key: string, maxRequests: number, windowM
 
 // WebSocket clients map: userId -> WebSocket
 const wsClients = new Map<number, WebSocket>();
+
+// Live stream viewers map: streamId -> Set<userId>
+const streamViewers = new Map<number, Set<number>>();
+
+function broadcastToStream(streamId: number, data: object, excludeUserId?: number) {
+  const viewers = streamViewers.get(streamId);
+  if (!viewers) return;
+  const message = JSON.stringify(data);
+  viewers.forEach((viewerId) => {
+    if (viewerId !== excludeUserId) {
+      const client = wsClients.get(viewerId);
+      if (client && client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    }
+  });
+}
 
 // Broadcast to specific user
 function sendToUser(userId: number, data: object) {
@@ -3548,6 +3565,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }, userId);
             }
             break;
+            
+          case 'live_join':
+            if (userId && data.streamId) {
+              const sid = data.streamId;
+              if (!streamViewers.has(sid)) streamViewers.set(sid, new Set());
+              streamViewers.get(sid)!.add(userId);
+              const currentCount = streamViewers.get(sid)!.size;
+              try {
+                await db.insert(liveStreamViewers).values({ streamId: sid, userId });
+                await db.update(liveStreams).set({
+                  viewerCount: currentCount,
+                  peakViewers: sql`GREATEST(${liveStreams.peakViewers}, ${currentCount})`,
+                }).where(eq(liveStreams.id, sid));
+              } catch {}
+              const [joiner] = await db.select({ username: users.username, avatar: users.avatar }).from(users).where(eq(users.id, userId)).limit(1);
+              broadcastToStream(sid, {
+                type: 'live_join',
+                userId,
+                username: joiner?.username || 'Guest',
+                avatar: joiner?.avatar,
+                viewerCount: currentCount,
+                streamId: sid,
+              });
+            }
+            break;
+            
+          case 'live_leave':
+            if (userId && data.streamId) {
+              const sid = data.streamId;
+              const viewers = streamViewers.get(sid);
+              if (viewers && viewers.has(userId)) {
+                viewers.delete(userId);
+                const currentCount = viewers.size;
+                try {
+                  await db.update(liveStreamViewers)
+                    .set({ leftAt: new Date(), watchTime: sql`EXTRACT(EPOCH FROM (NOW() - ${liveStreamViewers.joinedAt}))::int` })
+                    .where(and(eq(liveStreamViewers.streamId, sid), eq(liveStreamViewers.userId, userId)));
+                  await db.update(liveStreams).set({ viewerCount: currentCount }).where(eq(liveStreams.id, sid));
+                } catch {}
+                broadcastToStream(sid, {
+                  type: 'live_leave',
+                  userId,
+                  viewerCount: currentCount,
+                  streamId: sid,
+                });
+                if (currentCount === 0) streamViewers.delete(sid);
+              }
+            }
+            break;
+            
+          case 'live_chat':
+            if (userId && data.streamId && data.message) {
+              const sid = data.streamId;
+              try {
+                const [chatMsg] = await db.insert(liveStreamChat).values({
+                  streamId: sid,
+                  userId,
+                  message: data.message,
+                  giftAmount: data.giftAmount || null,
+                }).returning();
+                const [sender] = await db.select({ username: users.username, avatar: users.avatar }).from(users).where(eq(users.id, userId)).limit(1);
+                broadcastToStream(sid, {
+                  type: 'live_chat',
+                  id: chatMsg.id,
+                  streamId: sid,
+                  userId,
+                  username: sender?.username || 'Guest',
+                  avatar: sender?.avatar,
+                  message: data.message,
+                  giftAmount: data.giftAmount || null,
+                  createdAt: chatMsg.createdAt,
+                });
+              } catch (err) {
+                console.error('Live chat error:', err);
+              }
+            }
+            break;
+            
+          case 'live_reaction':
+            if (userId && data.streamId && data.emoji) {
+              const sid = data.streamId;
+              broadcastToStream(sid, {
+                type: 'live_reaction',
+                userId,
+                emoji: data.emoji,
+                streamId: sid,
+              });
+            }
+            break;
         }
       } catch (error) {
         console.error('WebSocket message error:', error);
@@ -3557,6 +3663,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     ws.on('close', async () => {
       if (userId) {
         wsClients.delete(userId);
+        // Clean up stream viewers
+        for (const [sid, viewers] of streamViewers.entries()) {
+          if (viewers.has(userId)) {
+            viewers.delete(userId);
+            const currentCount = viewers.size;
+            try {
+              await db.update(liveStreamViewers)
+                .set({ leftAt: new Date() })
+                .where(and(eq(liveStreamViewers.streamId, sid), eq(liveStreamViewers.userId, userId)));
+              await db.update(liveStreams).set({ viewerCount: currentCount }).where(eq(liveStreams.id, sid));
+            } catch {}
+            broadcastToStream(sid, { type: 'live_leave', userId, viewerCount: currentCount, streamId: sid });
+            if (currentCount === 0) streamViewers.delete(sid);
+          }
+        }
         // Update user presence to offline
         await db.update(userPresence)
           .set({ isOnline: false, lastSeen: new Date(), typingInConversation: null })

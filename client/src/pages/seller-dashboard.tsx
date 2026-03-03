@@ -4,7 +4,7 @@ import MobileLayout from "@/components/mobile-layout";
 import {
   ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
   Loader2, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign,
-  Eye, Calendar, ShoppingBag, X
+  Eye, Calendar, ShoppingBag, X, Copy, Radio, Square, Users
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,11 @@ interface StreamWithProducts {
   thumbnailUrl: string | null;
   status: string;
   scheduledAt: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
   viewerCount: number;
+  peakViewers: number;
+  streamKey: string;
   products: { id: number; productId: number; productName: string; specialPrice: number | null; isFlashDeal: boolean }[];
 }
 
@@ -439,6 +443,160 @@ function StreamModal({
   );
 }
 
+function StreamCard({
+  stream,
+  onGoLive,
+  onEndStream,
+  isGoingLive,
+  isEnding,
+}: {
+  stream: StreamWithProducts;
+  onGoLive: () => void;
+  onEndStream: () => void;
+  isGoingLive: boolean;
+  isEnding: boolean;
+}) {
+  const { toast } = useToast();
+  const [showStreamKey, setShowStreamKey] = useState(false);
+
+  const copyStreamKey = () => {
+    navigator.clipboard.writeText(stream.streamKey);
+    toast({ title: "Copied", description: "Stream key copied to clipboard" });
+  };
+
+  const statusBadge = () => {
+    if (stream.status === "live") {
+      return (
+        <Badge className="bg-red-500 text-white border-red-500 animate-pulse gap-1">
+          <Radio className="w-3 h-3" />
+          LIVE
+        </Badge>
+      );
+    }
+    if (stream.status === "scheduled") {
+      return (
+        <Badge className="bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-600 dark:text-gray-300 dark:border-gray-500">
+          Scheduled
+        </Badge>
+      );
+    }
+    return (
+      <Badge className="bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-600 dark:text-gray-400 dark:border-gray-500">
+        Ended
+      </Badge>
+    );
+  };
+
+  return (
+    <Card className="dark:bg-gray-700 dark:border-gray-600">
+      <CardContent className="p-3">
+        <div className="flex items-start justify-between mb-2">
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{stream.title}</p>
+            {stream.scheduledAt && (
+              <div className="flex items-center gap-1 mt-1">
+                <Calendar className="w-3 h-3 text-gray-400" />
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {new Date(stream.scheduledAt).toLocaleDateString(undefined, {
+                    month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+          {statusBadge()}
+        </div>
+
+        {stream.products && stream.products.length > 0 && (
+          <div className="flex items-center gap-1 mt-2">
+            <ShoppingBag className="w-3 h-3 text-gray-400" />
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {stream.products.length} product{stream.products.length !== 1 ? "s" : ""} attached
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 mt-1">
+          <div className="flex items-center gap-1">
+            <Eye className="w-3 h-3 text-gray-400" />
+            <span className="text-xs text-gray-500 dark:text-gray-400">{stream.viewerCount} views</span>
+          </div>
+          {stream.status === "live" && (
+            <div className="flex items-center gap-1">
+              <Users className="w-3 h-3 text-red-500" />
+              <span className="text-xs font-medium text-red-600 dark:text-red-400">{stream.viewerCount} watching</span>
+            </div>
+          )}
+          {stream.status === "ended" && stream.peakViewers > 0 && (
+            <div className="flex items-center gap-1">
+              <Users className="w-3 h-3 text-gray-400" />
+              <span className="text-xs text-gray-500 dark:text-gray-400">Peak: {stream.peakViewers}</span>
+            </div>
+          )}
+        </div>
+
+        {(stream.status === "scheduled" || stream.status === "live") && (
+          <div className="mt-3 pt-3 border-t dark:border-gray-600">
+            <div className="mb-2">
+              <button
+                onClick={() => setShowStreamKey(!showStreamKey)}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+              >
+                <Copy className="w-3 h-3" />
+                {showStreamKey ? "Hide Stream Key" : "Show Stream Key"}
+              </button>
+              {showStreamKey && (
+                <div className="mt-1 flex items-center gap-2">
+                  <code className="text-[10px] bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded font-mono text-gray-700 dark:text-gray-300 flex-1 truncate">
+                    {stream.streamKey}
+                  </code>
+                  <button
+                    onClick={copyStreamKey}
+                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded"
+                    title="Copy stream key"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-gray-500" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {stream.status === "scheduled" && (
+              <Button
+                onClick={onGoLive}
+                disabled={isGoingLive}
+                className="w-full bg-red-600 hover:bg-red-700 text-white h-9 text-sm font-semibold gap-2"
+              >
+                {isGoingLive ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Radio className="w-4 h-4" />
+                )}
+                Go Live
+              </Button>
+            )}
+            {stream.status === "live" && (
+              <Button
+                onClick={onEndStream}
+                disabled={isEnding}
+                variant="outline"
+                className="w-full border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 h-9 text-sm font-semibold gap-2"
+              >
+                {isEnding ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Square className="w-4 h-4" />
+                )}
+                End Stream
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function SellerDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -477,6 +635,30 @@ export default function SellerDashboard() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete product", variant: "destructive" });
+    },
+  });
+
+  const goLiveMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/live-streams/${id}/start`),
+    onSuccess: () => {
+      toast({ title: "You're Live!", description: "Your stream is now broadcasting." });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to start stream", variant: "destructive" });
+    },
+  });
+
+  const endStreamMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/live-streams/${id}/end`),
+    onSuccess: () => {
+      toast({ title: "Stream Ended", description: "Your live stream has been stopped." });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to end stream", variant: "destructive" });
     },
   });
 
@@ -658,7 +840,7 @@ export default function SellerDashboard() {
 
                     <TabsContent value="streams" className="p-4">
                       <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-semibold text-gray-900 dark:text-white">Scheduled Streams</h3>
+                        <h3 className="font-semibold text-gray-900 dark:text-white">Streams</h3>
                         <Button
                           size="sm"
                           onClick={() => setShowStreamModal(true)}
@@ -683,48 +865,14 @@ export default function SellerDashboard() {
                       ) : (
                         <div className="space-y-3">
                           {streams.map((stream) => (
-                            <Card key={stream.id} className="dark:bg-gray-700 dark:border-gray-600">
-                              <CardContent className="p-3">
-                                <div className="flex items-start justify-between mb-2">
-                                  <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{stream.title}</p>
-                                    {stream.scheduledAt && (
-                                      <div className="flex items-center gap-1 mt-1">
-                                        <Calendar className="w-3 h-3 text-gray-400" />
-                                        <span className="text-xs text-gray-500 dark:text-gray-400">
-                                          {new Date(stream.scheduledAt).toLocaleDateString(undefined, {
-                                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-                                          })}
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                  <Badge
-                                    className={
-                                      stream.status === "live"
-                                        ? "bg-red-100 text-red-700 border-red-200"
-                                        : stream.status === "scheduled"
-                                        ? "bg-blue-100 text-blue-700 border-blue-200"
-                                        : "bg-gray-100 text-gray-500 border-gray-200"
-                                    }
-                                  >
-                                    {stream.status}
-                                  </Badge>
-                                </div>
-                                {stream.products && stream.products.length > 0 && (
-                                  <div className="flex items-center gap-1 mt-2">
-                                    <ShoppingBag className="w-3 h-3 text-gray-400" />
-                                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                                      {stream.products.length} product{stream.products.length !== 1 ? "s" : ""} attached
-                                    </span>
-                                  </div>
-                                )}
-                                <div className="flex items-center gap-1 mt-1">
-                                  <Eye className="w-3 h-3 text-gray-400" />
-                                  <span className="text-xs text-gray-500 dark:text-gray-400">{stream.viewerCount} views</span>
-                                </div>
-                              </CardContent>
-                            </Card>
+                            <StreamCard
+                              key={stream.id}
+                              stream={stream}
+                              onGoLive={() => goLiveMutation.mutate(stream.id)}
+                              onEndStream={() => endStreamMutation.mutate(stream.id)}
+                              isGoingLive={goLiveMutation.isPending && goLiveMutation.variables === stream.id}
+                              isEnding={endStreamMutation.isPending && endStreamMutation.variables === stream.id}
+                            />
                           ))}
                         </div>
                       )}

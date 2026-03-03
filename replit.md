@@ -119,7 +119,7 @@ Live commerce inside the Club feature for retailers, bottleshops, distributors, 
 
 ### 4-Phase Build Plan
 
-#### Phase 1: Marketplace Infrastructure (CURRENT)
+#### Phase 1: Marketplace Infrastructure (COMPLETE)
 - Seller registration with admin approval workflow
 - Seller profiles (business name, type, description, verification)
 - Product catalog linked to tequila database
@@ -129,12 +129,21 @@ Live commerce inside the Club feature for retailers, bottleshops, distributors, 
 - Live stream detail page with product listing
 - Admin seller approval management
 
-#### Phase 2: Live Video Streaming
-- Integrate live video provider (Mux, Agora, or Amazon IVS)
-- Real-time chat with reactions (fire, agave, shot glass emojis)
-- Viewer count, join/leave tracking
-- Stream recording for VOD/replay
-- Go-live flow from seller dashboard
+#### Phase 2: Live Video Streaming (COMPLETE)
+- WebSocket handlers for live_join, live_leave, live_chat, live_reaction in `server/routes.ts`
+- In-memory `streamViewers` Map + `broadcastToStream()` for real-time viewer tracking
+- Chat persisted to `live_stream_chat` table, viewers to `live_stream_viewers` table
+- `peakViewers` tracked via SQL GREATEST on each join
+- `useLiveStream` hook (`client/src/hooks/use-live-stream.ts`) — WebSocket connection, auto-reconnect, reaction queue, chat auto-scroll
+- Full-screen TikTok-style live viewer (dark bg, seller overlay, chat overlay, floating emoji reactions, product carousel)
+- Reaction bar: fire 🔥, agave 🌵, shot glass 🥃, heart ❤️, clap 👏
+- Seller Go-Live flow: "Go Live" button (POST /api/live-streams/:id/start), "End Stream" button (POST /api/live-streams/:id/end)
+- Stream key display with copy-to-clipboard for external streaming software
+- Stream status badges (scheduled=gray, live=red pulse, ended=gray)
+- Connection status indicator (green dot = connected, yellow pulse = reconnecting)
+- Guest chat disabled ("Sign in to chat" placeholder)
+- Double-leave guard prevents negative viewer counts
+- Video provider integration deferred (gradient animation placeholder for MVP)
 
 #### Phase 3: Purchase Flow
 - One-tap buy with Stripe Connect (marketplace payments)
