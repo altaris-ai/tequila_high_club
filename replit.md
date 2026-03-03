@@ -145,13 +145,22 @@ Live commerce inside the Club feature for retailers, bottleshops, distributors, 
 - Double-leave guard prevents negative viewer counts
 - Video provider integration deferred (gradient animation placeholder for MVP)
 
-#### Phase 3: Purchase Flow
-- One-tap buy with Stripe Connect (marketplace payments)
-- Platform commission: 8-12% per sale
-- Flash deal countdown timers during lives
-- Cart that persists across lives
-- Order tracking and shipping notifications
-- Seller fulfillment dashboard and payout tracking
+#### Phase 3: Purchase Flow (COMPLETE)
+- Stripe Connect onboarding for sellers (Express accounts) with dashboard links
+- Cart API: persistent DB-backed cart with add/update/remove/clear
+- Checkout: Stripe Checkout sessions with 10% platform fee via `application_fee_amount` + `transfer_data.destination`
+- Flash deal pricing: checkout sources `specialPrice` from `live_stream_products`, persists on order items
+- Flash deal countdown timers on live viewer product cards
+- "Add to Cart" buttons on live product cards with product detail modal
+- Slide-up cart drawer with quantity controls, subtotal, and Stripe Checkout redirect
+- Cart badge in live viewer header showing item count
+- Order tracking page (`/my-orders`) with status badges, items, tracking links
+- Webhook: `checkout.session.completed` confirms payment, populates shipping from Stripe, decrements stock (not at checkout — after confirmed payment)
+- Idempotent webhook: checks order status before update
+- Seller fulfillment dashboard: Orders tab with "Mark Shipped" (tracking input) and "Mark Delivered"
+- Stripe Connect banner on seller dashboard when not onboarded
+- DB tables: `live_shopping_orders`, `live_shopping_order_items`, `live_shopping_cart`, `live_shopping_cart_items`
+- `stripeConnectAccountId` and `stripeConnectOnboarded` fields on `live_shopping_sellers`
 
 #### Phase 4: Discovery & Analytics
 - "Live Now" push notifications when followed sellers go live

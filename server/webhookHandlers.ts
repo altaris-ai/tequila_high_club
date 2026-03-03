@@ -1,8 +1,8 @@
 // Stripe Webhook Handlers for Tequila High Club
 import { getStripeSync } from './stripeClient';
 import { db } from './db';
-import { users, stripeWebhookEvents, paymentAuditLog, shotGifts } from '@shared/schema';
-import { eq, sql } from 'drizzle-orm';
+import { users, stripeWebhookEvents, paymentAuditLog, shotGifts, liveShoppingOrders, liveShoppingOrderItems, liveShoppingProducts } from '@shared/schema';
+import { eq, and, sql } from 'drizzle-orm';
 
 export class WebhookHandlers {
   static async processWebhook(payload: Buffer, signature: string): Promise<void> {
@@ -129,6 +129,12 @@ export class WebhookHandlers {
       `);
     }
     
+    // Handle live shopping order payment confirmation
+    if (session.metadata?.type === 'live_shopping') {
+      await WebhookHandlers.handleLiveShoppingCheckout(session, stripeEventId);
+      return;
+    }
+
     // Handle shot gift payment confirmation
     const shotGiftId = session.metadata?.shotGiftId;
     if (shotGiftId) {
@@ -212,6 +218,66 @@ export class WebhookHandlers {
         console.error('Email sending error (non-blocking):', emailErr);
       }
     }
+  }
+
+  private static async handleLiveShoppingCheckout(session: any, stripeEventId: string): Promise<void> {
+    const orderId = session.metadata?.orderId ? parseInt(session.metadata.orderId) : null;
+    const buyerId = session.metadata?.buyerId ? parseInt(session.metadata.buyerId) : null;
+
+    if (!orderId) {
+      console.error('Live shopping checkout webhook missing orderId in metadata');
+      return;
+    }
+
+    const [existingOrder] = await db.select({ status: liveShoppingOrders.status })
+      .from(liveShoppingOrders).where(eq(liveShoppingOrders.id, orderId)).limit(1);
+    if (!existingOrder || existingOrder.status !== 'pending') {
+      console.log(`Live shopping order ${orderId} already processed (status: ${existingOrder?.status})`);
+      return;
+    }
+
+    const shippingDetails = session.shipping_details || session.customer_details;
+    const shippingAddress = shippingDetails?.address;
+
+    await db.update(liveShoppingOrders)
+      .set({
+        status: 'paid',
+        stripePaymentIntentId: session.payment_intent || null,
+        paidAt: new Date(),
+        updatedAt: new Date(),
+        ...(shippingDetails?.name ? { shippingName: shippingDetails.name } : {}),
+        ...(shippingAddress?.line1 ? { shippingAddress: [shippingAddress.line1, shippingAddress.line2].filter(Boolean).join(', ') } : {}),
+        ...(shippingAddress?.city ? { shippingCity: shippingAddress.city } : {}),
+        ...(shippingAddress?.state ? { shippingState: shippingAddress.state } : {}),
+        ...(shippingAddress?.postal_code ? { shippingZip: shippingAddress.postal_code } : {}),
+        ...(shippingAddress?.country ? { shippingCountry: shippingAddress.country } : {}),
+      })
+      .where(and(eq(liveShoppingOrders.id, orderId), eq(liveShoppingOrders.status, 'pending')));
+
+    const orderItems = await db.select().from(liveShoppingOrderItems)
+      .where(eq(liveShoppingOrderItems.orderId, orderId));
+
+    for (const item of orderItems) {
+      await db.update(liveShoppingProducts)
+        .set({ stock: sql`GREATEST(0, ${liveShoppingProducts.stock} - ${item.quantity})` })
+        .where(eq(liveShoppingProducts.id, item.productId));
+    }
+
+    await db.insert(paymentAuditLog).values({
+      eventType: 'live_shopping_payment_confirmed',
+      userId: buyerId,
+      stripeEventId,
+      amount: session.amount_total ? (session.amount_total / 100).toFixed(2) : null,
+      status: 'success',
+      metadata: {
+        sessionId: session.id,
+        paymentIntent: session.payment_intent,
+        orderId,
+        type: 'live_shopping',
+      },
+    });
+
+    console.log(`Live shopping order ${orderId} payment confirmed via webhook`);
   }
 
   private static async handleInvoicePaid(invoice: any): Promise<void> {

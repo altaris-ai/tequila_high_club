@@ -3648,6 +3648,8 @@ export const liveShoppingSellers = pgTable("live_shopping_sellers", {
   websiteUrl: text("website_url"),
   status: text("status").notNull().default("pending"),
   adminNotes: text("admin_notes"),
+  stripeConnectAccountId: text("stripe_connect_account_id"),
+  stripeConnectOnboarded: boolean("stripe_connect_onboarded").default(false),
   verifiedAt: timestamp("verified_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -3677,6 +3679,60 @@ export const liveStreamProducts = pgTable("live_stream_products", {
   flashDealEndsAt: timestamp("flash_deal_ends_at"),
 });
 
+export const liveShoppingOrders = pgTable("live_shopping_orders", {
+  id: serial("id").primaryKey(),
+  buyerId: integer("buyer_id").notNull().references(() => users.id),
+  sellerId: integer("seller_id").notNull().references(() => liveShoppingSellers.id),
+  streamId: integer("stream_id").references(() => liveStreams.id),
+  status: text("status").notNull().default("pending"),
+  totalAmount: real("total_amount").notNull(),
+  platformFee: real("platform_fee").notNull(),
+  sellerPayout: real("seller_payout").notNull(),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+  shippingName: text("shipping_name"),
+  shippingAddress: text("shipping_address"),
+  shippingCity: text("shipping_city"),
+  shippingState: text("shipping_state"),
+  shippingZip: text("shipping_zip"),
+  shippingCountry: text("shipping_country"),
+  trackingNumber: text("tracking_number"),
+  trackingUrl: text("tracking_url"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  paidAt: timestamp("paid_at"),
+  shippedAt: timestamp("shipped_at"),
+  deliveredAt: timestamp("delivered_at"),
+});
+
+export const liveShoppingOrderItems = pgTable("live_shopping_order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => liveShoppingOrders.id),
+  productId: integer("product_id").notNull().references(() => liveShoppingProducts.id),
+  productName: text("product_name").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  unitPrice: real("unit_price").notNull(),
+  totalPrice: real("total_price").notNull(),
+  specialPrice: real("special_price"),
+});
+
+export const liveShoppingCart = pgTable("live_shopping_cart", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const liveShoppingCartItems = pgTable("live_shopping_cart_items", {
+  id: serial("id").primaryKey(),
+  cartId: integer("cart_id").notNull().references(() => liveShoppingCart.id),
+  productId: integer("product_id").notNull().references(() => liveShoppingProducts.id),
+  streamId: integer("stream_id").references(() => liveStreams.id),
+  quantity: integer("quantity").notNull().default(1),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+
 export const insertLiveShoppingSellerSchema = createInsertSchema(liveShoppingSellers).omit({ id: true, createdAt: true, verifiedAt: true });
 export type InsertLiveShoppingSeller = z.infer<typeof insertLiveShoppingSellerSchema>;
 export type LiveShoppingSeller = typeof liveShoppingSellers.$inferSelect;
@@ -3688,6 +3744,22 @@ export type LiveShoppingProduct = typeof liveShoppingProducts.$inferSelect;
 export const insertLiveStreamProductSchema = createInsertSchema(liveStreamProducts).omit({ id: true });
 export type InsertLiveStreamProduct = z.infer<typeof insertLiveStreamProductSchema>;
 export type LiveStreamProduct = typeof liveStreamProducts.$inferSelect;
+
+export const insertLiveShoppingOrderSchema = createInsertSchema(liveShoppingOrders).omit({ id: true, createdAt: true, updatedAt: true, paidAt: true, shippedAt: true, deliveredAt: true });
+export type InsertLiveShoppingOrder = z.infer<typeof insertLiveShoppingOrderSchema>;
+export type LiveShoppingOrder = typeof liveShoppingOrders.$inferSelect;
+
+export const insertLiveShoppingOrderItemSchema = createInsertSchema(liveShoppingOrderItems).omit({ id: true });
+export type InsertLiveShoppingOrderItem = z.infer<typeof insertLiveShoppingOrderItemSchema>;
+export type LiveShoppingOrderItem = typeof liveShoppingOrderItems.$inferSelect;
+
+export const insertLiveShoppingCartSchema = createInsertSchema(liveShoppingCart).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertLiveShoppingCart = z.infer<typeof insertLiveShoppingCartSchema>;
+export type LiveShoppingCart = typeof liveShoppingCart.$inferSelect;
+
+export const insertLiveShoppingCartItemSchema = createInsertSchema(liveShoppingCartItems).omit({ id: true, addedAt: true });
+export type InsertLiveShoppingCartItem = z.infer<typeof insertLiveShoppingCartItemSchema>;
+export type LiveShoppingCartItem = typeof liveShoppingCartItems.$inferSelect;
 
 // Re-export auth models for Replit Auth integration
 export * from "./models/auth";

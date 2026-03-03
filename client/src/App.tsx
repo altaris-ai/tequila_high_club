@@ -74,6 +74,7 @@ import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancelled from "@/pages/checkout-cancelled";
 import LiveStreamDetail from "@/pages/live-stream-detail";
 import SellerDashboard from "@/pages/seller-dashboard";
+import MyOrders from "@/pages/my-orders";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -131,6 +132,7 @@ function Router() {
       <Route path="/checkout/cancelled" component={CheckoutCancelled} />
       <Route path="/live/:id" component={LiveStreamDetail} />
       <Route path="/seller-dashboard" component={SellerDashboard} />
+      <Route path="/my-orders" component={MyOrders} />
       <Route component={NotFound} />
     </Switch>
   );

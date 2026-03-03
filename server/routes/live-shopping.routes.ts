@@ -2,10 +2,12 @@ import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { getDbUser } from "../routes";
-import { liveShoppingSellers, liveShoppingProducts, liveStreamProducts, liveStreams, users } from "@shared/schema";
-import { eq, desc, and, sql, count } from "drizzle-orm";
+import { liveShoppingSellers, liveShoppingProducts, liveStreamProducts, liveStreams, users, liveShoppingCart, liveShoppingCartItems, liveShoppingOrders, liveShoppingOrderItems } from "@shared/schema";
+import { eq, desc, and, sql, count, inArray } from "drizzle-orm";
 import { z } from "zod";
 import crypto from "crypto";
+import { getUncachableStripeClient } from "../stripeClient";
+import { stripeService } from "../stripeService";
 
 const registerSellerSchema = z.object({
   businessName: z.string().min(1).max(200),
@@ -58,6 +60,16 @@ const attachProductSchema = z.object({
 const updateSellerStatusSchema = z.object({
   status: z.enum(["pending", "approved", "rejected", "suspended"]),
   adminNotes: z.string().max(1000).optional(),
+});
+
+const addCartItemSchema = z.object({
+  productId: z.number().int().positive(),
+  quantity: z.number().int().min(1).default(1),
+  streamId: z.number().int().positive().nullable().optional(),
+});
+
+const updateCartItemSchema = z.object({
+  quantity: z.number().int().min(1),
 });
 
 async function getApprovedSeller(userId: number) {
@@ -644,6 +656,665 @@ export function registerLiveShoppingRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching seller stats:", error);
       res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  app.post("/api/live-shopping/sellers/connect-onboarding", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+      if (seller.status !== "approved") return res.status(403).json({ error: "Seller must be approved before connecting to Stripe" });
+
+      const [user] = await db.select().from(users).where(eq(users.id, dbUser.id)).limit(1);
+      const email = user?.email || `seller-${seller.id}@tequilahighclub.com`;
+
+      let connectAccountId = seller.stripeConnectAccountId;
+
+      if (!connectAccountId) {
+        const account = await stripeService.createConnectAccount(email, seller.id, seller.businessName);
+        connectAccountId = account.id;
+
+        await db.update(liveShoppingSellers)
+          .set({ stripeConnectAccountId: connectAccountId })
+          .where(eq(liveShoppingSellers.id, seller.id));
+      }
+
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const accountLink = await stripeService.createAccountLink(
+        connectAccountId,
+        `${baseUrl}/seller-dashboard?refresh=true`,
+        `${baseUrl}/seller-dashboard?onboarding=complete`
+      );
+
+      res.json({ url: accountLink.url, accountId: connectAccountId });
+    } catch (error) {
+      console.error("Error creating Connect onboarding:", error);
+      res.status(500).json({ error: "Failed to create Stripe Connect onboarding" });
+    }
+  });
+
+  app.get("/api/live-shopping/sellers/connect-status", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+
+      if (!seller.stripeConnectAccountId) {
+        return res.json({
+          connected: false,
+          onboarded: false,
+          accountId: null,
+          chargesEnabled: false,
+          payoutsEnabled: false,
+        });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const account = await stripe.accounts.retrieve(seller.stripeConnectAccountId);
+
+      const isOnboarded = !!(account.charges_enabled && account.payouts_enabled);
+
+      if (isOnboarded && !seller.stripeConnectOnboarded) {
+        await db.update(liveShoppingSellers)
+          .set({ stripeConnectOnboarded: true })
+          .where(eq(liveShoppingSellers.id, seller.id));
+      }
+
+      res.json({
+        connected: true,
+        onboarded: isOnboarded,
+        accountId: seller.stripeConnectAccountId,
+        chargesEnabled: account.charges_enabled || false,
+        payoutsEnabled: account.payouts_enabled || false,
+      });
+    } catch (error) {
+      console.error("Error checking Connect status:", error);
+      res.status(500).json({ error: "Failed to check Stripe Connect status" });
+    }
+  });
+
+  app.post("/api/live-shopping/sellers/connect-dashboard", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+
+      if (!seller.stripeConnectAccountId) {
+        return res.status(400).json({ error: "Stripe Connect account not set up yet" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const loginLink = await stripe.accounts.createLoginLink(seller.stripeConnectAccountId);
+
+      res.json({ url: loginLink.url });
+    } catch (error) {
+      console.error("Error creating Connect dashboard link:", error);
+      res.status(500).json({ error: "Failed to create Stripe dashboard link" });
+    }
+  });
+
+  app.get("/api/live-shopping/sellers/me/orders", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+
+      const orders = await db.select({
+        id: liveShoppingOrders.id,
+        buyerId: liveShoppingOrders.buyerId,
+        sellerId: liveShoppingOrders.sellerId,
+        streamId: liveShoppingOrders.streamId,
+        status: liveShoppingOrders.status,
+        totalAmount: liveShoppingOrders.totalAmount,
+        platformFee: liveShoppingOrders.platformFee,
+        sellerPayout: liveShoppingOrders.sellerPayout,
+        trackingNumber: liveShoppingOrders.trackingNumber,
+        trackingUrl: liveShoppingOrders.trackingUrl,
+        notes: liveShoppingOrders.notes,
+        createdAt: liveShoppingOrders.createdAt,
+        paidAt: liveShoppingOrders.paidAt,
+        shippedAt: liveShoppingOrders.shippedAt,
+        deliveredAt: liveShoppingOrders.deliveredAt,
+        buyerUsername: users.username,
+        buyerDisplayName: users.displayName,
+        buyerAvatar: users.avatar,
+      })
+        .from(liveShoppingOrders)
+        .innerJoin(users, eq(users.id, liveShoppingOrders.buyerId))
+        .where(eq(liveShoppingOrders.sellerId, seller.id))
+        .orderBy(desc(liveShoppingOrders.createdAt));
+
+      const ordersWithItems = await Promise.all(orders.map(async (order) => {
+        const items = await db.select().from(liveShoppingOrderItems)
+          .where(eq(liveShoppingOrderItems.orderId, order.id));
+        return { ...order, items };
+      }));
+
+      res.json(ordersWithItems);
+    } catch (error) {
+      console.error("Error fetching seller orders:", error);
+      res.status(500).json({ error: "Failed to fetch orders" });
+    }
+  });
+
+  const shipOrderSchema = z.object({
+    trackingNumber: z.string().min(1).max(200),
+    trackingUrl: z.string().max(500).optional(),
+  });
+
+  app.patch("/api/live-shopping/sellers/me/orders/:id/ship", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ error: "Invalid order ID" });
+
+      const [order] = await db.select().from(liveShoppingOrders)
+        .where(and(eq(liveShoppingOrders.id, orderId), eq(liveShoppingOrders.sellerId, seller.id)))
+        .limit(1);
+      if (!order) return res.status(404).json({ error: "Order not found" });
+
+      if (order.status !== 'paid') {
+        return res.status(400).json({ error: "Order must be in 'paid' status to ship" });
+      }
+
+      const parsed = shipOrderSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
+
+      const [updated] = await db.update(liveShoppingOrders)
+        .set({
+          status: 'shipped',
+          trackingNumber: parsed.data.trackingNumber,
+          trackingUrl: parsed.data.trackingUrl || null,
+          shippedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(liveShoppingOrders.id, orderId))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error shipping order:", error);
+      res.status(500).json({ error: "Failed to mark order as shipped" });
+    }
+  });
+
+  app.patch("/api/live-shopping/sellers/me/orders/:id/deliver", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.userId, dbUser.id)).limit(1);
+      if (!seller) return res.status(404).json({ error: "Seller profile not found" });
+
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ error: "Invalid order ID" });
+
+      const [order] = await db.select().from(liveShoppingOrders)
+        .where(and(eq(liveShoppingOrders.id, orderId), eq(liveShoppingOrders.sellerId, seller.id)))
+        .limit(1);
+      if (!order) return res.status(404).json({ error: "Order not found" });
+
+      if (order.status !== 'shipped') {
+        return res.status(400).json({ error: "Order must be in 'shipped' status to mark as delivered" });
+      }
+
+      const [updated] = await db.update(liveShoppingOrders)
+        .set({
+          status: 'delivered',
+          deliveredAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(liveShoppingOrders.id, orderId))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error delivering order:", error);
+      res.status(500).json({ error: "Failed to mark order as delivered" });
+    }
+  });
+
+  async function getOrCreateCart(userId: number) {
+    const [existing] = await db.select().from(liveShoppingCart)
+      .where(eq(liveShoppingCart.userId, userId)).limit(1);
+    if (existing) return existing;
+    const [cart] = await db.insert(liveShoppingCart).values({ userId }).returning();
+    return cart;
+  }
+
+  app.get("/api/live-shopping/cart", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const cart = await getOrCreateCart(dbUser.id);
+
+      const items = await db.select({
+        id: liveShoppingCartItems.id,
+        cartId: liveShoppingCartItems.cartId,
+        productId: liveShoppingCartItems.productId,
+        streamId: liveShoppingCartItems.streamId,
+        quantity: liveShoppingCartItems.quantity,
+        addedAt: liveShoppingCartItems.addedAt,
+        productName: liveShoppingProducts.name,
+        productDescription: liveShoppingProducts.description,
+        productImageUrl: liveShoppingProducts.imageUrl,
+        productPrice: liveShoppingProducts.price,
+        productCompareAtPrice: liveShoppingProducts.compareAtPrice,
+        productStock: liveShoppingProducts.stock,
+        productCategory: liveShoppingProducts.category,
+        sellerId: liveShoppingProducts.sellerId,
+      })
+        .from(liveShoppingCartItems)
+        .innerJoin(liveShoppingProducts, eq(liveShoppingProducts.id, liveShoppingCartItems.productId))
+        .where(eq(liveShoppingCartItems.cartId, cart.id))
+        .orderBy(desc(liveShoppingCartItems.addedAt));
+
+      res.json({ cart, items });
+    } catch (error) {
+      console.error("Error fetching cart:", error);
+      res.status(500).json({ error: "Failed to fetch cart" });
+    }
+  });
+
+  app.post("/api/live-shopping/cart/items", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const parsed = addCartItemSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
+
+      const [product] = await db.select().from(liveShoppingProducts)
+        .where(and(eq(liveShoppingProducts.id, parsed.data.productId), eq(liveShoppingProducts.isActive, true)))
+        .limit(1);
+      if (!product) return res.status(404).json({ error: "Product not found or inactive" });
+
+      if (product.stock !== null && product.stock < parsed.data.quantity) {
+        return res.status(400).json({ error: "Insufficient stock" });
+      }
+
+      const cart = await getOrCreateCart(dbUser.id);
+
+      const [existingItem] = await db.select().from(liveShoppingCartItems)
+        .where(and(eq(liveShoppingCartItems.cartId, cart.id), eq(liveShoppingCartItems.productId, parsed.data.productId)))
+        .limit(1);
+
+      if (existingItem) {
+        const newQuantity = existingItem.quantity + parsed.data.quantity;
+        if (product.stock !== null && product.stock < newQuantity) {
+          return res.status(400).json({ error: "Insufficient stock" });
+        }
+        const [updated] = await db.update(liveShoppingCartItems)
+          .set({ quantity: newQuantity })
+          .where(eq(liveShoppingCartItems.id, existingItem.id))
+          .returning();
+        await db.update(liveShoppingCart).set({ updatedAt: new Date() }).where(eq(liveShoppingCart.id, cart.id));
+        return res.json(updated);
+      }
+
+      const [item] = await db.insert(liveShoppingCartItems).values({
+        cartId: cart.id,
+        productId: parsed.data.productId,
+        quantity: parsed.data.quantity,
+        streamId: parsed.data.streamId || null,
+      }).returning();
+
+      await db.update(liveShoppingCart).set({ updatedAt: new Date() }).where(eq(liveShoppingCart.id, cart.id));
+
+      res.json(item);
+    } catch (error) {
+      console.error("Error adding cart item:", error);
+      res.status(500).json({ error: "Failed to add item to cart" });
+    }
+  });
+
+  app.patch("/api/live-shopping/cart/items/:id", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const itemId = parseInt(req.params.id);
+      if (isNaN(itemId)) return res.status(400).json({ error: "Invalid item ID" });
+
+      const parsed = updateCartItemSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
+
+      const cart = await getOrCreateCart(dbUser.id);
+
+      const [existingItem] = await db.select().from(liveShoppingCartItems)
+        .where(and(eq(liveShoppingCartItems.id, itemId), eq(liveShoppingCartItems.cartId, cart.id)))
+        .limit(1);
+      if (!existingItem) return res.status(404).json({ error: "Cart item not found" });
+
+      const [product] = await db.select().from(liveShoppingProducts)
+        .where(eq(liveShoppingProducts.id, existingItem.productId)).limit(1);
+      if (product && product.stock !== null && product.stock < parsed.data.quantity) {
+        return res.status(400).json({ error: "Insufficient stock" });
+      }
+
+      const [updated] = await db.update(liveShoppingCartItems)
+        .set({ quantity: parsed.data.quantity })
+        .where(eq(liveShoppingCartItems.id, itemId))
+        .returning();
+
+      await db.update(liveShoppingCart).set({ updatedAt: new Date() }).where(eq(liveShoppingCart.id, cart.id));
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating cart item:", error);
+      res.status(500).json({ error: "Failed to update cart item" });
+    }
+  });
+
+  app.delete("/api/live-shopping/cart/items/:id", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const itemId = parseInt(req.params.id);
+      if (isNaN(itemId)) return res.status(400).json({ error: "Invalid item ID" });
+
+      const cart = await getOrCreateCart(dbUser.id);
+
+      const [existingItem] = await db.select().from(liveShoppingCartItems)
+        .where(and(eq(liveShoppingCartItems.id, itemId), eq(liveShoppingCartItems.cartId, cart.id)))
+        .limit(1);
+      if (!existingItem) return res.status(404).json({ error: "Cart item not found" });
+
+      await db.delete(liveShoppingCartItems).where(eq(liveShoppingCartItems.id, itemId));
+      await db.update(liveShoppingCart).set({ updatedAt: new Date() }).where(eq(liveShoppingCart.id, cart.id));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing cart item:", error);
+      res.status(500).json({ error: "Failed to remove cart item" });
+    }
+  });
+
+  app.delete("/api/live-shopping/cart", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const [cart] = await db.select().from(liveShoppingCart)
+        .where(eq(liveShoppingCart.userId, dbUser.id)).limit(1);
+      if (!cart) return res.json({ success: true });
+
+      await db.delete(liveShoppingCartItems).where(eq(liveShoppingCartItems.cartId, cart.id));
+      await db.update(liveShoppingCart).set({ updatedAt: new Date() }).where(eq(liveShoppingCart.id, cart.id));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error clearing cart:", error);
+      res.status(500).json({ error: "Failed to clear cart" });
+    }
+  });
+
+  app.post("/api/live-shopping/checkout", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const cart = await getOrCreateCart(dbUser.id);
+
+      const cartItems = await db.select({
+        id: liveShoppingCartItems.id,
+        productId: liveShoppingCartItems.productId,
+        streamId: liveShoppingCartItems.streamId,
+        quantity: liveShoppingCartItems.quantity,
+        productName: liveShoppingProducts.name,
+        productPrice: liveShoppingProducts.price,
+        productStock: liveShoppingProducts.stock,
+        sellerId: liveShoppingProducts.sellerId,
+        productImageUrl: liveShoppingProducts.imageUrl,
+      })
+        .from(liveShoppingCartItems)
+        .innerJoin(liveShoppingProducts, eq(liveShoppingProducts.id, liveShoppingCartItems.productId))
+        .where(eq(liveShoppingCartItems.cartId, cart.id));
+
+      if (cartItems.length === 0) return res.status(400).json({ error: "Cart is empty" });
+
+      const sellerIds = [...new Set(cartItems.map(i => i.sellerId))];
+      if (sellerIds.length > 1) {
+        return res.status(400).json({ error: "Cart contains items from multiple sellers. Please checkout items from one seller at a time." });
+      }
+
+      const sellerId = sellerIds[0];
+      const [seller] = await db.select().from(liveShoppingSellers)
+        .where(eq(liveShoppingSellers.id, sellerId)).limit(1);
+      if (!seller) return res.status(400).json({ error: "Seller not found" });
+
+      for (const item of cartItems) {
+        if (item.productStock !== null && item.productStock < item.quantity) {
+          return res.status(400).json({ error: `Insufficient stock for "${item.productName}"` });
+        }
+      }
+
+      const itemsWithPricing = await Promise.all(cartItems.map(async (item) => {
+        let effectivePrice = item.productPrice;
+        let specialPrice: number | null = null;
+        if (item.streamId) {
+          const [streamProduct] = await db.select({
+            specialPrice: liveStreamProducts.specialPrice,
+            isFlashDeal: liveStreamProducts.isFlashDeal,
+            flashDealEndsAt: liveStreamProducts.flashDealEndsAt,
+          }).from(liveStreamProducts)
+            .where(and(
+              eq(liveStreamProducts.streamId, item.streamId),
+              eq(liveStreamProducts.productId, item.productId)
+            )).limit(1);
+          if (streamProduct?.specialPrice) {
+            const isFlashActive = !streamProduct.flashDealEndsAt || new Date(streamProduct.flashDealEndsAt) > new Date();
+            if (isFlashActive) {
+              effectivePrice = streamProduct.specialPrice;
+              specialPrice = streamProduct.specialPrice;
+            }
+          }
+        }
+        return { ...item, effectivePrice, specialPrice };
+      }));
+
+      const totalAmount = itemsWithPricing.reduce((sum, item) => sum + (item.effectivePrice * item.quantity), 0);
+      const platformFee = Math.round(totalAmount * 0.10 * 100) / 100;
+      const sellerPayout = Math.round((totalAmount - platformFee) * 100) / 100;
+
+      const streamId = cartItems.find(i => i.streamId)?.streamId || null;
+
+      const [order] = await db.insert(liveShoppingOrders).values({
+        buyerId: dbUser.id,
+        sellerId: seller.id,
+        streamId,
+        status: "pending",
+        totalAmount,
+        platformFee,
+        sellerPayout,
+      }).returning();
+
+      await Promise.all(itemsWithPricing.map(item =>
+        db.insert(liveShoppingOrderItems).values({
+          orderId: order.id,
+          productId: item.productId,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.effectivePrice,
+          totalPrice: item.effectivePrice * item.quantity,
+          specialPrice: item.specialPrice,
+        })
+      ));
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+
+      const sessionConfig: any = {
+        payment_method_types: ["card"],
+        line_items: itemsWithPricing.map(item => ({
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: item.productName,
+              ...(item.productImageUrl ? { images: [item.productImageUrl] } : {}),
+            },
+            unit_amount: Math.round(item.effectivePrice * 100),
+          },
+          quantity: item.quantity,
+        })),
+        mode: "payment",
+        success_url: `${baseUrl}/checkout-success?session_id={CHECKOUT_SESSION_ID}&type=live_shopping`,
+        cancel_url: `${baseUrl}/checkout-cancelled?type=live_shopping`,
+        metadata: {
+          type: "live_shopping",
+          orderId: String(order.id),
+          sellerId: String(seller.id),
+          buyerId: String(dbUser.id),
+        },
+        shipping_address_collection: {
+          allowed_countries: ["US"],
+        },
+      };
+
+      if (seller.stripeConnectAccountId && seller.stripeConnectOnboarded) {
+        sessionConfig.payment_intent_data = {
+          application_fee_amount: Math.round(platformFee * 100),
+          transfer_data: {
+            destination: seller.stripeConnectAccountId,
+          },
+        };
+      }
+
+      const session = await stripe.checkout.sessions.create(sessionConfig);
+
+      await db.update(liveShoppingOrders)
+        .set({ stripeCheckoutSessionId: session.id })
+        .where(eq(liveShoppingOrders.id, order.id));
+
+      await db.delete(liveShoppingCartItems).where(eq(liveShoppingCartItems.cartId, cart.id));
+
+      res.json({ url: session.url, sessionId: session.id, orderId: order.id });
+    } catch (error) {
+      console.error("Error creating checkout:", error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  app.get("/api/live-shopping/orders", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const rawOrders = await db.select({
+        id: liveShoppingOrders.id,
+        buyerId: liveShoppingOrders.buyerId,
+        sellerId: liveShoppingOrders.sellerId,
+        streamId: liveShoppingOrders.streamId,
+        status: liveShoppingOrders.status,
+        totalAmount: liveShoppingOrders.totalAmount,
+        platformFee: liveShoppingOrders.platformFee,
+        sellerPayout: liveShoppingOrders.sellerPayout,
+        trackingNumber: liveShoppingOrders.trackingNumber,
+        trackingUrl: liveShoppingOrders.trackingUrl,
+        notes: liveShoppingOrders.notes,
+        createdAt: liveShoppingOrders.createdAt,
+        paidAt: liveShoppingOrders.paidAt,
+        shippedAt: liveShoppingOrders.shippedAt,
+        deliveredAt: liveShoppingOrders.deliveredAt,
+        sellerBusinessName: liveShoppingSellers.businessName,
+        sellerLogoUrl: liveShoppingSellers.logoUrl,
+      })
+        .from(liveShoppingOrders)
+        .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.id, liveShoppingOrders.sellerId))
+        .where(eq(liveShoppingOrders.buyerId, dbUser.id))
+        .orderBy(desc(liveShoppingOrders.createdAt));
+
+      const orderIds = rawOrders.map(o => o.id);
+      let allItems: any[] = [];
+      if (orderIds.length > 0) {
+        allItems = await db.select().from(liveShoppingOrderItems)
+          .where(inArray(liveShoppingOrderItems.orderId, orderIds));
+      }
+
+      const orders = rawOrders.map(order => ({
+        ...order,
+        items: allItems.filter(item => item.orderId === order.id),
+      }));
+
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ error: "Failed to fetch orders" });
+    }
+  });
+
+  app.get("/api/live-shopping/orders/:id", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ error: "Invalid order ID" });
+
+      const [order] = await db.select({
+        id: liveShoppingOrders.id,
+        buyerId: liveShoppingOrders.buyerId,
+        sellerId: liveShoppingOrders.sellerId,
+        streamId: liveShoppingOrders.streamId,
+        status: liveShoppingOrders.status,
+        totalAmount: liveShoppingOrders.totalAmount,
+        platformFee: liveShoppingOrders.platformFee,
+        sellerPayout: liveShoppingOrders.sellerPayout,
+        stripePaymentIntentId: liveShoppingOrders.stripePaymentIntentId,
+        shippingName: liveShoppingOrders.shippingName,
+        shippingAddress: liveShoppingOrders.shippingAddress,
+        shippingCity: liveShoppingOrders.shippingCity,
+        shippingState: liveShoppingOrders.shippingState,
+        shippingZip: liveShoppingOrders.shippingZip,
+        shippingCountry: liveShoppingOrders.shippingCountry,
+        trackingNumber: liveShoppingOrders.trackingNumber,
+        trackingUrl: liveShoppingOrders.trackingUrl,
+        notes: liveShoppingOrders.notes,
+        createdAt: liveShoppingOrders.createdAt,
+        updatedAt: liveShoppingOrders.updatedAt,
+        paidAt: liveShoppingOrders.paidAt,
+        shippedAt: liveShoppingOrders.shippedAt,
+        deliveredAt: liveShoppingOrders.deliveredAt,
+        sellerBusinessName: liveShoppingSellers.businessName,
+        sellerLogoUrl: liveShoppingSellers.logoUrl,
+        sellerBusinessType: liveShoppingSellers.businessType,
+      })
+        .from(liveShoppingOrders)
+        .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.id, liveShoppingOrders.sellerId))
+        .where(and(eq(liveShoppingOrders.id, orderId), eq(liveShoppingOrders.buyerId, dbUser.id)))
+        .limit(1);
+
+      if (!order) return res.status(404).json({ error: "Order not found" });
+
+      const items = await db.select().from(liveShoppingOrderItems)
+        .where(eq(liveShoppingOrderItems.orderId, orderId));
+
+      res.json({ ...order, items });
+    } catch (error) {
+      console.error("Error fetching order detail:", error);
+      res.status(500).json({ error: "Failed to fetch order" });
     }
   });
 }

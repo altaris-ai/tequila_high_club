@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
-import { ArrowLeft, Clock, Calendar, ShoppingBag, Bell, BellOff, ExternalLink, Tag, Users, Star, Share2, X, Send, Eye, Trophy, MessageCircle } from "lucide-react";
+import { ArrowLeft, Clock, Calendar, ShoppingBag, Bell, BellOff, ExternalLink, Tag, Users, Star, Share2, X, Send, Eye, Trophy, MessageCircle, Plus, Zap, ShoppingCart } from "lucide-react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import MobileLayout from "@/components/mobile-layout";
@@ -14,6 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { hapticFeedback } from "@/lib/haptics";
 import { useLiveStream, type FloatingReaction as LiveFloatingReaction } from "@/hooks/use-live-stream";
 import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { CartBadge, LiveShoppingCartDrawer, useCart } from "@/components/live-shopping-cart";
 
 type RawStreamProduct = {
   id: number;
@@ -27,19 +29,23 @@ type RawStreamProduct = {
   productStock?: number;
   specialPrice?: number;
   isFlashDeal?: boolean;
+  flashDealEndsAt?: string;
   displayOrder?: number;
 };
 
 type StreamProduct = {
   id: number;
+  productId: number;
   name: string;
   description?: string;
   imageUrl?: string;
   price: number;
   compareAtPrice?: number;
   category?: string;
+  stock?: number;
   specialPrice?: number;
   isFlashDeal?: boolean;
+  flashDealEndsAt?: string;
   displayOrder?: number;
 };
 
@@ -136,14 +142,17 @@ function mapRawToStreamDetail(raw: RawStreamDetail): StreamDetail {
     } : undefined,
     products: raw.products?.map((p) => ({
       id: p.id,
+      productId: p.productId,
       name: p.productName,
       description: p.productDescription,
       imageUrl: p.productImageUrl,
       price: p.productPrice,
       compareAtPrice: p.productCompareAtPrice,
       category: p.productCategory,
+      stock: p.productStock,
       specialPrice: p.specialPrice,
       isFlashDeal: p.isFlashDeal,
+      flashDealEndsAt: p.flashDealEndsAt,
       displayOrder: p.displayOrder,
     })),
   };
@@ -194,14 +203,178 @@ function formatDuration(startStr?: string, endStr?: string) {
   return `${minutes}m`;
 }
 
-function LiveProductCard({ product }: { product: StreamProduct }) {
+function FlashDealCountdown({ endsAt }: { endsAt: string }) {
+  const [timeLeft, setTimeLeft] = useState("");
+
+  useEffect(() => {
+    const update = () => {
+      const end = new Date(endsAt).getTime();
+      const now = Date.now();
+      const diff = end - now;
+      if (diff <= 0) {
+        setTimeLeft("Ended");
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setTimeLeft(h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`);
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [endsAt]);
+
+  if (timeLeft === "Ended") return null;
+
+  return (
+    <div className="flex items-center gap-1 bg-red-600/90 px-1.5 py-0.5 rounded-full mt-1">
+      <Zap className="w-2.5 h-2.5 text-yellow-300" />
+      <span className="text-white text-[9px] font-bold">{timeLeft}</span>
+    </div>
+  );
+}
+
+function ProductQuickDetailModal({
+  product,
+  streamId,
+  open,
+  onClose,
+}: {
+  product: StreamProduct;
+  streamId: number;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const { user } = useAuth();
   const effectivePrice = product.specialPrice ?? product.price;
   const hasDiscount = product.compareAtPrice && product.compareAtPrice > effectivePrice;
+  const discountPct = hasDiscount
+    ? Math.round(((product.compareAtPrice! - effectivePrice) / product.compareAtPrice!) * 100)
+    : 0;
+
+  const addToCart = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/live-shopping/cart/items", {
+        productId: product.productId,
+        quantity: 1,
+        streamId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/cart"] });
+      hapticFeedback("medium");
+      toast({ title: "Added to cart!", description: product.name });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add", description: error.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 z-[70] bg-black/60"
+          />
+          <motion.div
+            initial={{ y: "100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0 }}
+            transition={{ type: "spring", damping: 30, stiffness: 300 }}
+            className="fixed bottom-0 left-0 right-0 z-[71] bg-white dark:bg-gray-950 rounded-t-2xl p-4 max-h-[70vh] overflow-y-auto"
+          >
+            <div className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4" />
+            <div className="flex gap-4">
+              <div className="w-24 h-24 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
+                {product.imageUrl ? (
+                  <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <ShoppingBag className="w-8 h-8 text-gray-300 dark:text-gray-600" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-bold text-lg dark:text-white">{product.name}</h3>
+                {product.category && (
+                  <Badge variant="outline" className="text-[10px] mt-1">{product.category}</Badge>
+                )}
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-xl font-bold text-[#e05841]">{formatPrice(effectivePrice)}</span>
+                  {hasDiscount && (
+                    <>
+                      <span className="text-sm text-gray-400 line-through">{formatPrice(product.compareAtPrice!)}</span>
+                      <Badge variant="secondary" className="text-[10px]">-{discountPct}%</Badge>
+                    </>
+                  )}
+                </div>
+                {product.isFlashDeal && product.flashDealEndsAt && (
+                  <FlashDealCountdown endsAt={product.flashDealEndsAt} />
+                )}
+              </div>
+            </div>
+            {product.description && (
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-4 leading-relaxed">{product.description}</p>
+            )}
+            {product.stock !== undefined && product.stock !== null && product.stock <= 5 && product.stock > 0 && (
+              <p className="text-xs text-orange-500 font-medium mt-2">Only {product.stock} left in stock</p>
+            )}
+            <Button
+              onClick={() => {
+                if (!user) {
+                  toast({ title: "Sign in required", description: "Please sign in to add items to your cart." });
+                  return;
+                }
+                addToCart.mutate();
+              }}
+              disabled={addToCart.isPending || (product.stock !== undefined && product.stock !== null && product.stock <= 0)}
+              className="w-full mt-4 bg-[#e05841] hover:bg-[#c94a36] text-white h-12 text-base font-semibold"
+            >
+              {addToCart.isPending ? "Adding..." : product.stock !== undefined && product.stock !== null && product.stock <= 0 ? "Out of Stock" : "Add to Cart"}
+            </Button>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function LiveProductCard({ product, streamId, onTap }: { product: StreamProduct; streamId: number; onTap: () => void }) {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const effectivePrice = product.specialPrice ?? product.price;
+  const hasDiscount = product.compareAtPrice && product.compareAtPrice > effectivePrice;
+
+  const addToCart = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/live-shopping/cart/items", {
+        productId: product.productId,
+        quantity: 1,
+        streamId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/cart"] });
+      hapticFeedback("medium");
+      toast({ title: "Added to cart!", description: product.name });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add", description: error.message, variant: "destructive" });
+    },
+  });
 
   return (
     <div className="flex-shrink-0 w-32 snap-start">
       <div className="bg-white/10 backdrop-blur-md rounded-xl overflow-hidden border border-white/20">
-        <div className="w-32 h-24 bg-black/30">
+        <div className="w-32 h-24 bg-black/30 relative cursor-pointer" onClick={onTap}>
           {product.imageUrl ? (
             <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
           ) : (
@@ -209,18 +382,40 @@ function LiveProductCard({ product }: { product: StreamProduct }) {
               <ShoppingBag className="w-6 h-6 text-white/40" />
             </div>
           )}
+          {product.isFlashDeal && (
+            <div className="absolute top-1 left-1 flex items-center gap-0.5 bg-red-600/90 px-1.5 py-0.5 rounded-full">
+              <Zap className="w-2.5 h-2.5 text-yellow-300" />
+              <span className="text-white text-[8px] font-bold">FLASH</span>
+            </div>
+          )}
         </div>
         <div className="p-2">
-          <p className="text-white text-xs font-medium truncate">{product.name}</p>
+          <p className="text-white text-xs font-medium truncate cursor-pointer" onClick={onTap}>{product.name}</p>
           <div className="flex items-center gap-1 mt-1">
             <span className="text-[#e05841] text-xs font-bold">{formatPrice(effectivePrice)}</span>
             {hasDiscount && (
               <span className="text-white/40 text-[10px] line-through">{formatPrice(product.compareAtPrice!)}</span>
             )}
           </div>
-          {product.isFlashDeal && (
-            <Badge className="bg-[#e05841] text-white text-[8px] mt-1 px-1 py-0">Flash Deal</Badge>
+          {product.isFlashDeal && product.flashDealEndsAt && (
+            <FlashDealCountdown endsAt={product.flashDealEndsAt} />
           )}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!user) {
+                toast({ title: "Sign in required", description: "Please sign in to add items to your cart." });
+                return;
+              }
+              addToCart.mutate();
+            }}
+            disabled={addToCart.isPending}
+            className="w-full mt-1.5 bg-[#e05841] hover:bg-[#c94a36] text-white text-[10px] font-bold py-1.5 rounded-lg flex items-center justify-center gap-1 disabled:opacity-50"
+          >
+            <Plus className="w-3 h-3" />
+            {addToCart.isPending ? "..." : "Add"}
+          </motion.button>
         </div>
       </div>
     </div>
@@ -295,8 +490,11 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
   const { user } = useAuth();
   const [chatInput, setChatInput] = useState("");
   const [showProducts, setShowProducts] = useState(true);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<StreamProduct | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const products = stream.products || [];
+  const { itemCount } = useCart();
 
   const {
     isConnected,
@@ -393,6 +591,9 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
             <Eye className="w-3.5 h-3.5 text-white/80" />
             <span className="text-white text-xs font-medium">{viewerCount.toLocaleString()}</span>
           </div>
+          {itemCount > 0 && (
+            <CartBadge onClick={() => setCartOpen(true)} />
+          )}
           <button
             onClick={handleClose}
             className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center"
@@ -446,7 +647,7 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
               {products
                 .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
                 .map((product) => (
-                  <LiveProductCard key={product.id} product={product} />
+                  <LiveProductCard key={product.id} product={product} streamId={stream.id} onTap={() => setSelectedProduct(product)} />
                 ))}
             </div>
           </div>
@@ -469,6 +670,17 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
             className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center border border-white/10 ml-auto"
           >
             <ShoppingBag className={`w-4 h-4 ${showProducts ? "text-[#e05841]" : "text-white/60"}`} />
+          </button>
+          <button
+            onClick={() => setCartOpen(true)}
+            className="relative w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center border border-white/10"
+          >
+            <ShoppingCart className="w-4 h-4 text-white/60" />
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#e05841] text-white text-[8px] font-bold rounded-full flex items-center justify-center">
+                {itemCount}
+              </span>
+            )}
           </button>
         </div>
 
@@ -494,6 +706,17 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
           </div>
         </div>
       </div>
+
+      <LiveShoppingCartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+
+      {selectedProduct && (
+        <ProductQuickDetailModal
+          product={selectedProduct}
+          streamId={stream.id}
+          open={!!selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+        />
+      )}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import MobileLayout from "@/components/mobile-layout";
 import {
   ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
   Loader2, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign,
-  Eye, Calendar, ShoppingBag, X, Copy, Radio, Square, Users
+  Eye, Calendar, ShoppingBag, X, Copy, Radio, Square, Users,
+  Truck, ExternalLink, CreditCard
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import type { LiveShoppingSeller, LiveShoppingProduct } from "@shared/schema";
+import type { LiveShoppingSeller, LiveShoppingProduct, LiveShoppingOrder, LiveShoppingOrderItem } from "@shared/schema";
+
+interface SellerOrder extends LiveShoppingOrder {
+  items: LiveShoppingOrderItem[];
+  buyerName?: string;
+}
 
 interface SellerStats {
   totalProducts: number;
@@ -597,6 +603,143 @@ function StreamCard({
   );
 }
 
+function SellerOrderCard({
+  order,
+  onShip,
+  onDeliver,
+  isShipping,
+  isDelivering,
+}: {
+  order: SellerOrder;
+  onShip: (id: number, trackingNumber: string, trackingUrl: string) => void;
+  onDeliver: (id: number) => void;
+  isShipping: boolean;
+  isDelivering: boolean;
+}) {
+  const [showShipForm, setShowShipForm] = useState(false);
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+
+  const orderStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400">Pending</Badge>;
+      case "paid":
+        return <Badge className="bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400">Paid</Badge>;
+      case "shipped":
+        return <Badge className="bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400">Shipped</Badge>;
+      case "delivered":
+        return <Badge className="bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400">Delivered</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  return (
+    <Card className="dark:bg-gray-700 dark:border-gray-600">
+      <CardContent className="p-3">
+        <div className="flex items-center justify-between mb-2">
+          <div>
+            <p className="text-sm font-medium text-gray-900 dark:text-white">Order #{order.id}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {order.createdAt ? new Date(order.createdAt).toLocaleDateString(undefined, {
+                month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+              }) : ""}
+            </p>
+          </div>
+          {orderStatusBadge(order.status)}
+        </div>
+
+        {order.buyerName && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Buyer: {order.buyerName}</p>
+        )}
+
+        <div className="space-y-1 mb-2">
+          {order.items?.map((item) => (
+            <div key={item.id} className="flex items-center justify-between text-xs">
+              <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.productName} × {item.quantity}</span>
+              <span className="text-gray-900 dark:text-white font-medium ml-2">${item.totalPrice.toFixed(2)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between border-t dark:border-gray-600 pt-2">
+          <div className="text-xs text-gray-500 dark:text-gray-400">
+            Your payout: <span className="font-medium text-green-600">${order.sellerPayout.toFixed(2)}</span>
+          </div>
+          <p className="text-sm font-bold text-gray-900 dark:text-white">${order.totalAmount.toFixed(2)}</p>
+        </div>
+
+        {order.status === "paid" && (
+          <div className="mt-3 pt-2 border-t dark:border-gray-600">
+            {!showShipForm ? (
+              <Button
+                size="sm"
+                className="w-full bg-purple-600 hover:bg-purple-700 text-white h-8 text-xs gap-1"
+                onClick={() => setShowShipForm(true)}
+              >
+                <Truck className="w-3 h-3" /> Mark as Shipped
+              </Button>
+            ) : (
+              <div className="space-y-2">
+                <Input
+                  placeholder="Tracking number"
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  className="h-8 text-xs dark:bg-gray-600 dark:border-gray-500"
+                />
+                <Input
+                  placeholder="Tracking URL (optional)"
+                  value={trackingUrl}
+                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  className="h-8 text-xs dark:bg-gray-600 dark:border-gray-500"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 h-8 text-xs"
+                    onClick={() => setShowShipForm(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-purple-600 hover:bg-purple-700 text-white h-8 text-xs"
+                    disabled={!trackingNumber.trim() || isShipping}
+                    onClick={() => onShip(order.id, trackingNumber, trackingUrl)}
+                  >
+                    {isShipping ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm Ship"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {order.status === "shipped" && (
+          <div className="mt-3 pt-2 border-t dark:border-gray-600">
+            {order.trackingNumber && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                Tracking: #{order.trackingNumber}
+              </p>
+            )}
+            <Button
+              size="sm"
+              className="w-full bg-green-600 hover:bg-green-700 text-white h-8 text-xs gap-1"
+              disabled={isDelivering}
+              onClick={() => onDeliver(order.id)}
+            >
+              {isDelivering ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+              Mark as Delivered
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function SellerDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -625,6 +768,61 @@ export default function SellerDashboard() {
   const { data: streams = [], isLoading: streamsLoading } = useQuery<StreamWithProducts[]>({
     queryKey: ["/api/live-shopping/sellers/me/streams"],
     enabled: !!seller && seller.status === "approved",
+  });
+
+  const { data: sellerOrders = [], isLoading: sellerOrdersLoading } = useQuery<SellerOrder[]>({
+    queryKey: ["/api/live-shopping/sellers/me/orders"],
+    enabled: !!seller && seller.status === "approved",
+  });
+
+  const connectOnboardingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/live-shopping/sellers/connect-onboarding");
+      return res.json();
+    },
+    onSuccess: (data: { url: string }) => {
+      if (data.url) window.location.href = data.url;
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const stripeDashboardMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/live-shopping/sellers/connect-dashboard");
+      return res.json();
+    },
+    onSuccess: (data: { url: string }) => {
+      if (data.url) window.open(data.url, "_blank");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const shipOrderMutation = useMutation({
+    mutationFn: ({ id, trackingNumber, trackingUrl }: { id: number; trackingNumber: string; trackingUrl: string }) =>
+      apiRequest("PATCH", `/api/live-shopping/sellers/me/orders/${id}/ship`, { trackingNumber, trackingUrl: trackingUrl || undefined }),
+    onSuccess: () => {
+      toast({ title: "Order Shipped", description: "Order marked as shipped." });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/orders"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deliverOrderMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest("PATCH", `/api/live-shopping/sellers/me/orders/${id}/deliver`),
+    onSuccess: () => {
+      toast({ title: "Order Delivered", description: "Order marked as delivered." });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/orders"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteProductMutation = useMutation({
@@ -759,10 +957,47 @@ export default function SellerDashboard() {
                   </div>
                 </section>
 
+                {!seller!.stripeConnectOnboarded && (
+                  <div className="mx-4 mt-4 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-xl p-3">
+                    <div className="flex items-center gap-3">
+                      <CreditCard className="w-5 h-5 text-orange-600 flex-shrink-0" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-orange-800 dark:text-orange-200">Set Up Payments</p>
+                        <p className="text-xs text-orange-600 dark:text-orange-400">Connect your Stripe account to receive payouts from sales.</p>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="mt-2 w-full bg-orange-600 hover:bg-orange-700 text-white h-8 text-xs"
+                      onClick={() => connectOnboardingMutation.mutate()}
+                      disabled={connectOnboardingMutation.isPending}
+                    >
+                      {connectOnboardingMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+                      Connect Stripe Account
+                    </Button>
+                  </div>
+                )}
+
+                {seller!.stripeConnectOnboarded && (
+                  <div className="mx-4 mt-4 flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 h-8 text-xs gap-1"
+                      onClick={() => stripeDashboardMutation.mutate()}
+                      disabled={stripeDashboardMutation.isPending}
+                    >
+                      {stripeDashboardMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <ExternalLink className="w-3 h-3" />}
+                      Stripe Dashboard
+                    </Button>
+                  </div>
+                )}
+
                 <section className="bg-white dark:bg-gray-800">
                   <Tabs defaultValue="products">
-                    <TabsList className="w-full grid grid-cols-2 rounded-none border-b dark:border-gray-700">
+                    <TabsList className="w-full grid grid-cols-3 rounded-none border-b dark:border-gray-700">
                       <TabsTrigger value="products">Products</TabsTrigger>
+                      <TabsTrigger value="orders">Orders</TabsTrigger>
                       <TabsTrigger value="streams">Streams</TabsTrigger>
                     </TabsList>
 
@@ -833,6 +1068,39 @@ export default function SellerDashboard() {
                                 </div>
                               </CardContent>
                             </Card>
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="orders" className="p-4">
+                      <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Incoming Orders</h3>
+
+                      {sellerOrdersLoading ? (
+                        <div className="flex justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-[#e05841]" />
+                        </div>
+                      ) : sellerOrders.length === 0 ? (
+                        <div className="text-center py-8">
+                          <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center mx-auto mb-3">
+                            <ShoppingBag className="w-7 h-7 text-gray-400" />
+                          </div>
+                          <p className="text-gray-500 dark:text-gray-400 font-medium text-sm">No orders yet</p>
+                          <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">Orders from your live streams will appear here</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {sellerOrders.map((order) => (
+                            <SellerOrderCard
+                              key={order.id}
+                              order={order}
+                              onShip={(id, trackingNumber, trackingUrl) =>
+                                shipOrderMutation.mutate({ id, trackingNumber, trackingUrl })
+                              }
+                              onDeliver={(id) => deliverOrderMutation.mutate(id)}
+                              isShipping={shipOrderMutation.isPending}
+                              isDelivering={deliverOrderMutation.isPending}
+                            />
                           ))}
                         </div>
                       )}
