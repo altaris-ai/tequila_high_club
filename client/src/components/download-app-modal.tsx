@@ -13,7 +13,7 @@ export function DownloadAppModal({ open, onClose, feature }: DownloadAppModalPro
   const featureText = feature ? `Access ${feature} and more` : 'Get the full Tequila High Club experience';
   
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open={false} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="sm:max-w-md mx-4">
         <DialogHeader className="text-center">
           <div className="mx-auto w-16 h-16 bg-gradient-to-br from-brand-red to-orange-500 rounded-2xl flex items-center justify-center mb-4">

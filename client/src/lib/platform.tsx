@@ -24,16 +24,7 @@ export function getAppOnlyRoutes() {
 }
 
 export function isRouteAllowedOnWeb(path: string): boolean {
-  if (WEB_ONLY_ROUTES.includes(path)) return true;
-  if (path.startsWith('/discover/')) return true;
-  if (path.startsWith('/masterclasses/')) return true;
-  if (path.startsWith('/tequila/')) return true;
-  if (path.startsWith('/brand/')) return true;
-  if (path.startsWith('/club-news/')) return true;
-  if (path.startsWith('/shot-voucher/')) return true;
-  if (path === '/my-shots') return true;
-  if (path === '/profile') return true;
-  return false;
+  return true;
 }
 
 function detectPlatform(): PlatformType {

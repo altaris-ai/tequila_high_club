@@ -61,6 +61,7 @@ type RawStreamDetail = {
   viewerCount: number;
   peakViewers?: number;
   category?: string;
+  replayUrl?: string;
   sellerId?: number;
   sellerBusinessName?: string;
   sellerBusinessType?: string;
@@ -85,6 +86,7 @@ type StreamDetail = {
   viewerCount: number;
   peakViewers?: number;
   category?: string;
+  replayUrl?: string;
   hostUsername?: string;
   hostDisplayName?: string;
   hostAvatar?: string;
@@ -128,6 +130,7 @@ function mapRawToStreamDetail(raw: RawStreamDetail): StreamDetail {
     viewerCount: raw.viewerCount,
     peakViewers: raw.peakViewers,
     category: raw.category,
+    replayUrl: raw.replayUrl,
     hostUsername: raw.hostUsername,
     hostDisplayName: raw.hostDisplayName,
     hostAvatar: raw.hostAvatar,
@@ -724,6 +727,7 @@ function LiveStreamViewer({ stream }: { stream: StreamDetail }) {
 function EndedStreamView({ stream }: { stream: StreamDetail }) {
   const products = stream.products || [];
   const duration = formatDuration(stream.startedAt, stream.endedAt);
+  const hasReplay = !!stream.replayUrl;
 
   return (
     <MobileLayout>
@@ -742,24 +746,36 @@ function EndedStreamView({ stream }: { stream: StreamDetail }) {
             </div>
           </div>
 
-          <div className="relative">
-            <img
-              src={stream.thumbnailUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=800"}
-              alt={stream.title}
-              className="w-full h-48 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/30 flex items-center justify-center">
-              <div className="text-center">
-                <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-2">
-                  <div className="w-0 h-0 border-l-[18px] border-l-white border-t-[12px] border-t-transparent border-b-[12px] border-b-transparent ml-1" />
-                </div>
-                <p className="text-white/80 text-sm">Replay coming soon</p>
-              </div>
+          {hasReplay ? (
+            <div className="relative bg-black">
+              <video
+                src={stream.replayUrl}
+                controls
+                poster={stream.thumbnailUrl || undefined}
+                className="w-full aspect-video object-contain"
+                preload="metadata"
+              />
             </div>
-            <Badge className="absolute top-3 left-3 bg-gray-600 text-white text-xs">
-              Ended
-            </Badge>
-          </div>
+          ) : (
+            <div className="relative">
+              <img
+                src={stream.thumbnailUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=800"}
+                alt={stream.title}
+                className="w-full h-48 object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/30 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-2">
+                    <div className="w-0 h-0 border-l-[18px] border-l-white border-t-[12px] border-t-transparent border-b-[12px] border-b-transparent ml-1" />
+                  </div>
+                  <p className="text-white/80 text-sm">Replay coming soon</p>
+                </div>
+              </div>
+              <Badge className="absolute top-3 left-3 bg-gray-600 text-white text-xs">
+                Ended
+              </Badge>
+            </div>
+          )}
 
           <div className="p-4 space-y-4">
             <div>

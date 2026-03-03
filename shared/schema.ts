@@ -1907,6 +1907,7 @@ export const liveStreams = pgTable("live_streams", {
   peakViewers: integer("peak_viewers").default(0),
   requiredTier: text("required_tier").default("premium"), // premium, pro
   replayUrl: text("replay_url"),
+  isFeatured: boolean("is_featured").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

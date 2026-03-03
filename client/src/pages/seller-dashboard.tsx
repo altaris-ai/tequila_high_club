@@ -5,8 +5,9 @@ import {
   ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
   Loader2, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign,
   Eye, Calendar, ShoppingBag, X, Copy, Radio, Square, Users,
-  Truck, ExternalLink, CreditCard
+  Truck, ExternalLink, CreditCard, TrendingUp, Percent, ShoppingCart
 } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,44 @@ interface SellerStats {
   totalProducts: number;
   scheduledStreams: number;
   totalViews: number;
+}
+
+interface AnalyticsData {
+  period: string;
+  summary: {
+    totalStreams: number;
+    totalViewers: number;
+    avgViewersPerStream: number;
+    peakViewers: number;
+    totalOrders: number;
+    totalRevenue: number;
+    totalPlatformFees: number;
+    netSellerRevenue: number;
+    conversionRate: number;
+  };
+  revenueByStream: {
+    streamId: number;
+    title: string;
+    status: string;
+    viewers: number;
+    orders: number;
+    revenue: number;
+    startedAt: string | null;
+    endedAt: string | null;
+    createdAt: string | null;
+  }[];
+  topProducts: {
+    productId: number;
+    productName: string;
+    unitsSold: number;
+    revenue: number;
+  }[];
+  viewerTrend: {
+    date: string;
+    viewers: number;
+    orders: number;
+    revenue: number;
+  }[];
 }
 
 interface StreamWithProducts {
@@ -748,6 +787,7 @@ export default function SellerDashboard() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<LiveShoppingProduct | null>(null);
   const [showStreamModal, setShowStreamModal] = useState(false);
+  const [analyticsPeriod, setAnalyticsPeriod] = useState("30d");
 
   const { data: seller, isLoading: sellerLoading, error: sellerError } = useQuery<LiveShoppingSeller>({
     queryKey: ["/api/live-shopping/sellers/me"],
@@ -772,6 +812,16 @@ export default function SellerDashboard() {
 
   const { data: sellerOrders = [], isLoading: sellerOrdersLoading } = useQuery<SellerOrder[]>({
     queryKey: ["/api/live-shopping/sellers/me/orders"],
+    enabled: !!seller && seller.status === "approved",
+  });
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<AnalyticsData>({
+    queryKey: ["/api/live-shopping/sellers/me/analytics", analyticsPeriod],
+    queryFn: async () => {
+      const res = await fetch(`/api/live-shopping/sellers/me/analytics?period=${analyticsPeriod}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch analytics");
+      return res.json();
+    },
     enabled: !!seller && seller.status === "approved",
   });
 
@@ -995,10 +1045,11 @@ export default function SellerDashboard() {
 
                 <section className="bg-white dark:bg-gray-800">
                   <Tabs defaultValue="products">
-                    <TabsList className="w-full grid grid-cols-3 rounded-none border-b dark:border-gray-700">
+                    <TabsList className="w-full grid grid-cols-4 rounded-none border-b dark:border-gray-700">
                       <TabsTrigger value="products">Products</TabsTrigger>
                       <TabsTrigger value="orders">Orders</TabsTrigger>
                       <TabsTrigger value="streams">Streams</TabsTrigger>
+                      <TabsTrigger value="analytics">Analytics</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="products" className="p-4">
@@ -1142,6 +1193,190 @@ export default function SellerDashboard() {
                               isEnding={endStreamMutation.isPending && endStreamMutation.variables === stream.id}
                             />
                           ))}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="analytics" className="p-4">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-semibold text-gray-900 dark:text-white">Analytics</h3>
+                        <Select value={analyticsPeriod} onValueChange={setAnalyticsPeriod}>
+                          <SelectTrigger className="w-[120px] h-8 text-xs dark:bg-gray-700 dark:border-gray-600">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="7d">7 Days</SelectItem>
+                            <SelectItem value="30d">30 Days</SelectItem>
+                            <SelectItem value="90d">90 Days</SelectItem>
+                            <SelectItem value="all">All Time</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {analyticsLoading ? (
+                        <div className="flex justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-[#e05841]" />
+                        </div>
+                      ) : !analytics ? (
+                        <div className="text-center py-8">
+                          <BarChart3 className="w-10 h-10 text-gray-400 mx-auto mb-2" />
+                          <p className="text-gray-500 dark:text-gray-400 text-sm">No analytics data available</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-5">
+                          <div className="grid grid-cols-2 gap-3">
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <div className="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                                    <DollarSign className="w-3.5 h-3.5 text-green-600" />
+                                  </div>
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400">Total Revenue</span>
+                                </div>
+                                <p className="text-lg font-bold text-gray-900 dark:text-white">${analytics.summary.totalRevenue.toFixed(2)}</p>
+                                <p className="text-[10px] text-gray-400">Net: ${analytics.summary.netSellerRevenue.toFixed(2)}</p>
+                              </CardContent>
+                            </Card>
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                                    <ShoppingCart className="w-3.5 h-3.5 text-blue-600" />
+                                  </div>
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400">Total Orders</span>
+                                </div>
+                                <p className="text-lg font-bold text-gray-900 dark:text-white">{analytics.summary.totalOrders}</p>
+                                <p className="text-[10px] text-gray-400">{analytics.summary.totalStreams} streams</p>
+                              </CardContent>
+                            </Card>
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <div className="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                    <Percent className="w-3.5 h-3.5 text-purple-600" />
+                                  </div>
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400">Conversion</span>
+                                </div>
+                                <p className="text-lg font-bold text-gray-900 dark:text-white">{analytics.summary.conversionRate}%</p>
+                                <p className="text-[10px] text-gray-400">Orders / viewers</p>
+                              </CardContent>
+                            </Card>
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <div className="w-7 h-7 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                                    <TrendingUp className="w-3.5 h-3.5 text-orange-600" />
+                                  </div>
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400">Avg Order</span>
+                                </div>
+                                <p className="text-lg font-bold text-gray-900 dark:text-white">
+                                  ${analytics.summary.totalOrders > 0 ? (analytics.summary.totalRevenue / analytics.summary.totalOrders).toFixed(2) : "0.00"}
+                                </p>
+                                <p className="text-[10px] text-gray-400">Peak: {analytics.summary.peakViewers} viewers</p>
+                              </CardContent>
+                            </Card>
+                          </div>
+
+                          <Card className="dark:bg-gray-700 dark:border-gray-600">
+                            <CardContent className="p-3">
+                              <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Revenue Trend</h4>
+                              {analytics.viewerTrend.length > 0 ? (
+                                <ResponsiveContainer width="100%" height={200}>
+                                  <BarChart data={analytics.viewerTrend}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} />
+                                    <XAxis
+                                      dataKey="date"
+                                      tick={{ fontSize: 10 }}
+                                      tickFormatter={(v) => {
+                                        const d = new Date(v + "T00:00:00");
+                                        return `${d.getMonth() + 1}/${d.getDate()}`;
+                                      }}
+                                      interval={analyticsPeriod === "7d" ? 0 : analyticsPeriod === "90d" ? 13 : 4}
+                                    />
+                                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `$${v}`} width={50} />
+                                    <Tooltip
+                                      formatter={(value: number, name: string) => {
+                                        if (name === "revenue") return [`$${value.toFixed(2)}`, "Revenue"];
+                                        if (name === "orders") return [value, "Orders"];
+                                        return [value, name];
+                                      }}
+                                      labelFormatter={(label) => {
+                                        const d = new Date(label + "T00:00:00");
+                                        return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                                      }}
+                                      contentStyle={{ fontSize: 12, borderRadius: 8, background: "#1f2937", border: "1px solid #374151", color: "#fff" }}
+                                    />
+                                    <Bar dataKey="revenue" fill="#e05841" radius={[4, 4, 0, 0]} />
+                                  </BarChart>
+                                </ResponsiveContainer>
+                              ) : (
+                                <p className="text-center text-sm text-gray-400 py-8">No data for this period</p>
+                              )}
+                            </CardContent>
+                          </Card>
+
+                          {analytics.topProducts.length > 0 && (
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Top Products</h4>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-xs">
+                                    <thead>
+                                      <tr className="border-b dark:border-gray-600">
+                                        <th className="text-left py-2 text-gray-500 dark:text-gray-400 font-medium">Product</th>
+                                        <th className="text-right py-2 text-gray-500 dark:text-gray-400 font-medium">Sold</th>
+                                        <th className="text-right py-2 text-gray-500 dark:text-gray-400 font-medium">Revenue</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {analytics.topProducts.map((p) => (
+                                        <tr key={p.productId} className="border-b dark:border-gray-600 last:border-0">
+                                          <td className="py-2 text-gray-900 dark:text-white truncate max-w-[150px]">{p.productName}</td>
+                                          <td className="py-2 text-right text-gray-700 dark:text-gray-300">{p.unitsSold}</td>
+                                          <td className="py-2 text-right text-green-600 font-medium">${p.revenue.toFixed(2)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          )}
+
+                          {analytics.revenueByStream.length > 0 && (
+                            <Card className="dark:bg-gray-700 dark:border-gray-600">
+                              <CardContent className="p-3">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Stream Performance</h4>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-xs">
+                                    <thead>
+                                      <tr className="border-b dark:border-gray-600">
+                                        <th className="text-left py-2 text-gray-500 dark:text-gray-400 font-medium">Stream</th>
+                                        <th className="text-right py-2 text-gray-500 dark:text-gray-400 font-medium">Viewers</th>
+                                        <th className="text-right py-2 text-gray-500 dark:text-gray-400 font-medium">Orders</th>
+                                        <th className="text-right py-2 text-gray-500 dark:text-gray-400 font-medium">Revenue</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {analytics.revenueByStream.map((s) => (
+                                        <tr key={s.streamId} className="border-b dark:border-gray-600 last:border-0">
+                                          <td className="py-2 text-gray-900 dark:text-white truncate max-w-[120px]">
+                                            <div className="flex items-center gap-1">
+                                              {s.status === "live" && <Radio className="w-3 h-3 text-red-500 flex-shrink-0" />}
+                                              <span className="truncate">{s.title}</span>
+                                            </div>
+                                          </td>
+                                          <td className="py-2 text-right text-gray-700 dark:text-gray-300">{s.viewers}</td>
+                                          <td className="py-2 text-right text-gray-700 dark:text-gray-300">{s.orders}</td>
+                                          <td className="py-2 text-right text-green-600 font-medium">${s.revenue.toFixed(2)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          )}
                         </div>
                       )}
                     </TabsContent>

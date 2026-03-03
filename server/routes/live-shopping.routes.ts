@@ -2,8 +2,8 @@ import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { getDbUser } from "../routes";
-import { liveShoppingSellers, liveShoppingProducts, liveStreamProducts, liveStreams, users, liveShoppingCart, liveShoppingCartItems, liveShoppingOrders, liveShoppingOrderItems } from "@shared/schema";
-import { eq, desc, and, sql, count, inArray } from "drizzle-orm";
+import { liveShoppingSellers, liveShoppingProducts, liveStreamProducts, liveStreams, users, liveShoppingCart, liveShoppingCartItems, liveShoppingOrders, liveShoppingOrderItems, liveStreamViewers, userFollows } from "@shared/schema";
+import { eq, desc, and, sql, count, inArray, sum, gte, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import crypto from "crypto";
 import { getUncachableStripeClient } from "../stripeClient";
@@ -1265,6 +1265,167 @@ export function registerLiveShoppingRoutes(app: Express) {
     }
   });
 
+  app.get("/api/live-shopping/sellers/me/analytics", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const seller = await getApprovedSeller(dbUser.id);
+      if (!seller) return res.status(403).json({ error: "Approved seller profile required" });
+
+      const period = (req.query.period as string) || "30d";
+      let dateFilter: Date | null = null;
+      const now = new Date();
+      if (period === "7d") {
+        dateFilter = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (period === "30d") {
+        dateFilter = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (period === "90d") {
+        dateFilter = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      }
+
+      const streamConditions = dateFilter
+        ? and(eq(liveStreams.userId, dbUser.id), gte(liveStreams.createdAt, dateFilter))
+        : eq(liveStreams.userId, dbUser.id);
+
+      const sellerStreams = await db.select({
+        id: liveStreams.id,
+        title: liveStreams.title,
+        status: liveStreams.status,
+        viewerCount: liveStreams.viewerCount,
+        peakViewers: liveStreams.peakViewers,
+        startedAt: liveStreams.startedAt,
+        endedAt: liveStreams.endedAt,
+        createdAt: liveStreams.createdAt,
+      }).from(liveStreams).where(streamConditions).orderBy(desc(liveStreams.createdAt));
+
+      const totalStreams = sellerStreams.length;
+      const totalViewers = sellerStreams.reduce((sum, s) => sum + (s.peakViewers || 0), 0);
+      const avgViewers = totalStreams > 0 ? Math.round(totalViewers / totalStreams) : 0;
+      const peakViewersMax = sellerStreams.reduce((max, s) => Math.max(max, s.peakViewers || 0), 0);
+
+      const orderConditions = dateFilter
+        ? and(eq(liveShoppingOrders.sellerId, seller.id), gte(liveShoppingOrders.createdAt, dateFilter))
+        : eq(liveShoppingOrders.sellerId, seller.id);
+
+      const orders = await db.select({
+        id: liveShoppingOrders.id,
+        streamId: liveShoppingOrders.streamId,
+        totalAmount: liveShoppingOrders.totalAmount,
+        platformFee: liveShoppingOrders.platformFee,
+        sellerPayout: liveShoppingOrders.sellerPayout,
+        status: liveShoppingOrders.status,
+        createdAt: liveShoppingOrders.createdAt,
+      }).from(liveShoppingOrders).where(orderConditions);
+
+      const paidOrders = orders.filter(o => o.status !== "cancelled" && o.status !== "refunded");
+      const totalOrders = paidOrders.length;
+      const totalRevenue = paidOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      const totalPlatformFees = paidOrders.reduce((sum, o) => sum + (o.platformFee || 0), 0);
+      const netSellerRevenue = paidOrders.reduce((sum, o) => sum + (o.sellerPayout || 0), 0);
+
+      const streamIds = sellerStreams.map(s => s.id);
+      let uniqueViewerCount = totalViewers;
+      if (streamIds.length > 0) {
+        const viewerConditions = [inArray(liveStreamViewers.streamId, streamIds)];
+        if (dateFilter) {
+          viewerConditions.push(gte(liveStreamViewers.joinedAt, dateFilter));
+        }
+        const [viewerResult] = await db.select({
+          uniqueViewers: sql<number>`COUNT(DISTINCT ${liveStreamViewers.userId})`,
+        }).from(liveStreamViewers).where(and(...viewerConditions));
+        uniqueViewerCount = viewerResult?.uniqueViewers || totalViewers || 1;
+      }
+
+      const conversionRate = uniqueViewerCount > 0
+        ? Math.round((totalOrders / uniqueViewerCount) * 10000) / 100
+        : 0;
+
+      const revenueByStream = sellerStreams.map(stream => {
+        const streamOrders = paidOrders.filter(o => o.streamId === stream.id);
+        const revenue = streamOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+        const orderCount = streamOrders.length;
+        return {
+          streamId: stream.id,
+          title: stream.title,
+          status: stream.status,
+          viewers: stream.peakViewers || 0,
+          orders: orderCount,
+          revenue: Math.round(revenue * 100) / 100,
+          startedAt: stream.startedAt,
+          endedAt: stream.endedAt,
+          createdAt: stream.createdAt,
+        };
+      });
+
+      const orderIds = paidOrders.map(o => o.id);
+      let topProducts: { productId: number; productName: string; unitsSold: number; revenue: number }[] = [];
+      if (orderIds.length > 0) {
+        const productSales = await db.select({
+          productId: liveShoppingOrderItems.productId,
+          productName: liveShoppingOrderItems.productName,
+          unitsSold: sql<number>`COALESCE(SUM(${liveShoppingOrderItems.quantity}), 0)`,
+          revenue: sql<number>`COALESCE(SUM(${liveShoppingOrderItems.totalPrice}), 0)`,
+        }).from(liveShoppingOrderItems)
+          .where(inArray(liveShoppingOrderItems.orderId, orderIds))
+          .groupBy(liveShoppingOrderItems.productId, liveShoppingOrderItems.productName)
+          .orderBy(sql`SUM(${liveShoppingOrderItems.quantity}) DESC`)
+          .limit(10);
+
+        topProducts = productSales.map(p => ({
+          productId: p.productId,
+          productName: p.productName,
+          unitsSold: Number(p.unitsSold),
+          revenue: Math.round(Number(p.revenue) * 100) / 100,
+        }));
+      }
+
+      const days = period === "7d" ? 7 : period === "90d" ? 90 : 30;
+      const viewerTrend: { date: string; viewers: number; orders: number; revenue: number }[] = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const dayDate = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+        const dayStr = dayDate.toISOString().split("T")[0];
+        const dayStreams = sellerStreams.filter(s => {
+          const streamDate = s.createdAt ? new Date(s.createdAt).toISOString().split("T")[0] : null;
+          return streamDate === dayStr;
+        });
+        const dayViewers = dayStreams.reduce((sum, s) => sum + (s.peakViewers || 0), 0);
+        const dayOrders = paidOrders.filter(o => {
+          const orderDate = o.createdAt ? new Date(o.createdAt).toISOString().split("T")[0] : null;
+          return orderDate === dayStr;
+        });
+        const dayRevenue = dayOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+        viewerTrend.push({
+          date: dayStr,
+          viewers: dayViewers,
+          orders: dayOrders.length,
+          revenue: Math.round(dayRevenue * 100) / 100,
+        });
+      }
+
+      res.json({
+        period,
+        summary: {
+          totalStreams,
+          totalViewers,
+          avgViewersPerStream: avgViewers,
+          peakViewers: peakViewersMax,
+          totalOrders,
+          totalRevenue: Math.round(totalRevenue * 100) / 100,
+          totalPlatformFees: Math.round(totalPlatformFees * 100) / 100,
+          netSellerRevenue: Math.round(netSellerRevenue * 100) / 100,
+          conversionRate,
+        },
+        revenueByStream,
+        topProducts,
+        viewerTrend,
+      });
+    } catch (error) {
+      console.error("Error fetching seller analytics:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
+  });
+
   app.get("/api/live-shopping/orders/:id", isAuthenticated, async (req, res) => {
     try {
       const dbUser = await getDbUser(req);
@@ -1315,6 +1476,208 @@ export function registerLiveShoppingRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching order detail:", error);
       res.status(500).json({ error: "Failed to fetch order" });
+    }
+  });
+
+  app.get("/api/live-streams/replays", async (_req, res) => {
+    try {
+      const streams = await db.select({
+        id: liveStreams.id,
+        userId: liveStreams.userId,
+        title: liveStreams.title,
+        description: liveStreams.description,
+        thumbnailUrl: liveStreams.thumbnailUrl,
+        status: liveStreams.status,
+        category: liveStreams.category,
+        scheduledAt: liveStreams.scheduledAt,
+        startedAt: liveStreams.startedAt,
+        endedAt: liveStreams.endedAt,
+        viewerCount: liveStreams.viewerCount,
+        peakViewers: liveStreams.peakViewers,
+        replayUrl: liveStreams.replayUrl,
+        isFeatured: liveStreams.isFeatured,
+        createdAt: liveStreams.createdAt,
+        sellerBusinessName: liveShoppingSellers.businessName,
+        sellerLogoUrl: liveShoppingSellers.logoUrl,
+        sellerId: liveShoppingSellers.id,
+        hostUsername: users.username,
+        hostDisplayName: users.displayName,
+        hostAvatar: users.avatar,
+      })
+        .from(liveStreams)
+        .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+        .innerJoin(users, eq(users.id, liveStreams.userId))
+        .where(and(eq(liveStreams.status, "ended"), isNotNull(liveStreams.replayUrl)))
+        .orderBy(desc(liveStreams.endedAt))
+        .limit(50);
+
+      const streamsWithProductCount = await Promise.all(streams.map(async (s) => {
+        const [result] = await db.select({ count: count() }).from(liveStreamProducts)
+          .where(eq(liveStreamProducts.streamId, s.id));
+        return { ...s, productCount: result?.count || 0 };
+      }));
+
+      res.json(streamsWithProductCount);
+    } catch (error) {
+      console.error("Error fetching replays:", error);
+      res.status(500).json({ error: "Failed to fetch replays" });
+    }
+  });
+
+  app.get("/api/live-streams/recommended", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+
+      const followedUserIds = await db.select({ followingId: userFollows.followingId })
+        .from(userFollows)
+        .where(eq(userFollows.followerId, dbUser.id));
+      const followedIds = followedUserIds.map(f => f.followingId);
+
+      const watchedCategories = await db.select({ category: liveStreams.category })
+        .from(liveStreamViewers)
+        .innerJoin(liveStreams, eq(liveStreams.id, liveStreamViewers.streamId))
+        .where(eq(liveStreamViewers.userId, dbUser.id))
+        .groupBy(liveStreams.category);
+      const categories = watchedCategories.map(c => c.category).filter(Boolean) as string[];
+
+      const selectFields = {
+        id: liveStreams.id,
+        userId: liveStreams.userId,
+        title: liveStreams.title,
+        description: liveStreams.description,
+        thumbnailUrl: liveStreams.thumbnailUrl,
+        status: liveStreams.status,
+        category: liveStreams.category,
+        scheduledAt: liveStreams.scheduledAt,
+        startedAt: liveStreams.startedAt,
+        endedAt: liveStreams.endedAt,
+        viewerCount: liveStreams.viewerCount,
+        peakViewers: liveStreams.peakViewers,
+        replayUrl: liveStreams.replayUrl,
+        isFeatured: liveStreams.isFeatured,
+        createdAt: liveStreams.createdAt,
+        sellerBusinessName: liveShoppingSellers.businessName,
+        sellerLogoUrl: liveShoppingSellers.logoUrl,
+        sellerId: liveShoppingSellers.id,
+        hostUsername: users.username,
+        hostDisplayName: users.displayName,
+        hostAvatar: users.avatar,
+      };
+
+      const recommended: any[] = [];
+      const seenIds = new Set<number>();
+
+      if (followedIds.length > 0) {
+        const followedStreams = await db.select(selectFields)
+          .from(liveStreams)
+          .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+          .innerJoin(users, eq(users.id, liveStreams.userId))
+          .where(and(
+            inArray(liveStreams.userId, followedIds),
+            sql`${liveStreams.status} IN ('scheduled', 'live', 'ended')`
+          ))
+          .orderBy(desc(liveStreams.createdAt))
+          .limit(10);
+        for (const s of followedStreams) {
+          if (!seenIds.has(s.id)) { seenIds.add(s.id); recommended.push({ ...s, reason: "followed" }); }
+        }
+      }
+
+      if (categories.length > 0) {
+        const categoryStreams = await db.select(selectFields)
+          .from(liveStreams)
+          .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+          .innerJoin(users, eq(users.id, liveStreams.userId))
+          .where(and(
+            inArray(liveStreams.category, categories),
+            sql`${liveStreams.status} IN ('scheduled', 'live', 'ended')`
+          ))
+          .orderBy(desc(liveStreams.createdAt))
+          .limit(10);
+        for (const s of categoryStreams) {
+          if (!seenIds.has(s.id)) { seenIds.add(s.id); recommended.push({ ...s, reason: "category" }); }
+        }
+      }
+
+      const popularStreams = await db.select(selectFields)
+        .from(liveStreams)
+        .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+        .innerJoin(users, eq(users.id, liveStreams.userId))
+        .where(sql`${liveStreams.status} IN ('scheduled', 'live', 'ended')`)
+        .orderBy(desc(liveStreams.peakViewers))
+        .limit(10);
+      for (const s of popularStreams) {
+        if (!seenIds.has(s.id)) { seenIds.add(s.id); recommended.push({ ...s, reason: "popular" }); }
+      }
+
+      if (recommended.length < 20) {
+        const newestStreams = await db.select(selectFields)
+          .from(liveStreams)
+          .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+          .innerJoin(users, eq(users.id, liveStreams.userId))
+          .where(sql`${liveStreams.status} IN ('scheduled', 'live', 'ended')`)
+          .orderBy(desc(liveStreams.createdAt))
+          .limit(20);
+        for (const s of newestStreams) {
+          if (!seenIds.has(s.id)) { seenIds.add(s.id); recommended.push({ ...s, reason: "newest" }); }
+        }
+      }
+
+      const withProductCount = await Promise.all(recommended.slice(0, 20).map(async (s) => {
+        const [result] = await db.select({ count: count() }).from(liveStreamProducts)
+          .where(eq(liveStreamProducts.streamId, s.id));
+        return { ...s, productCount: result?.count || 0 };
+      }));
+
+      res.json(withProductCount);
+    } catch (error) {
+      console.error("Error fetching recommended streams:", error);
+      res.status(500).json({ error: "Failed to fetch recommended streams" });
+    }
+  });
+
+  app.get("/api/live-streams/featured", async (_req, res) => {
+    try {
+      const streams = await db.select({
+        id: liveStreams.id,
+        userId: liveStreams.userId,
+        title: liveStreams.title,
+        description: liveStreams.description,
+        thumbnailUrl: liveStreams.thumbnailUrl,
+        status: liveStreams.status,
+        category: liveStreams.category,
+        scheduledAt: liveStreams.scheduledAt,
+        startedAt: liveStreams.startedAt,
+        endedAt: liveStreams.endedAt,
+        viewerCount: liveStreams.viewerCount,
+        peakViewers: liveStreams.peakViewers,
+        replayUrl: liveStreams.replayUrl,
+        isFeatured: liveStreams.isFeatured,
+        createdAt: liveStreams.createdAt,
+        sellerBusinessName: liveShoppingSellers.businessName,
+        sellerLogoUrl: liveShoppingSellers.logoUrl,
+        sellerId: liveShoppingSellers.id,
+        hostUsername: users.username,
+        hostDisplayName: users.displayName,
+        hostAvatar: users.avatar,
+      })
+        .from(liveStreams)
+        .innerJoin(liveShoppingSellers, eq(liveShoppingSellers.userId, liveStreams.userId))
+        .innerJoin(users, eq(users.id, liveStreams.userId))
+        .where(and(eq(liveStreams.isFeatured, true), sql`${liveStreams.status} IN ('scheduled', 'live')`))
+        .orderBy(liveStreams.scheduledAt);
+
+      const streamsWithProductCount = await Promise.all(streams.map(async (s) => {
+        const [result] = await db.select({ count: count() }).from(liveStreamProducts)
+          .where(eq(liveStreamProducts.streamId, s.id));
+        return { ...s, productCount: result?.count || 0 };
+      }));
+
+      res.json(streamsWithProductCount);
+    } catch (error) {
+      console.error("Error fetching featured streams:", error);
+      res.status(500).json({ error: "Failed to fetch featured streams" });
     }
   });
 }

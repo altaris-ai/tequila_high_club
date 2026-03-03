@@ -6,7 +6,7 @@ import { saveMediaFile } from "./media";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, messages, liveStreams, liveStreamViewers, liveStreamChat } from "@shared/schema";
+import { partnershipInquiries, brands, userPresence, messageReactions, notifications, events, eventRsvps, eventActivity, distilleries, contentReports, analyticsEvents, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, userBlocks, commentLikes, postLikes, postComments, communityPosts, savedPosts, postReactions, storyHighlights, storyHighlightItems, stories, userProfiles, userWishlists, userCollections, tequilas, userAppSettings, messages, liveStreams, liveStreamViewers, liveStreamChat, userFollows, inAppNotifications, liveShoppingSellers } from "@shared/schema";
 import { eq, desc, gte, lt, and, not, sql, inArray, count } from "drizzle-orm";
 import { z } from "zod";
 import { users, venues, profileSetupSchema } from "@shared/schema";
@@ -2322,6 +2322,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const stream = await storage.startLiveStream(id);
       res.json(stream);
+
+      try {
+        const [sellerRecord] = await db.select({
+          sellerId: liveShoppingSellers.id,
+          userId: liveShoppingSellers.userId,
+          businessName: liveShoppingSellers.businessName,
+        }).from(liveShoppingSellers)
+          .where(eq(liveShoppingSellers.userId, (stream as any).userId))
+          .limit(1);
+
+        if (sellerRecord) {
+          const followers = await db.select({ followerId: userFollows.followerId })
+            .from(userFollows)
+            .where(eq(userFollows.followingId, sellerRecord.userId));
+
+          for (const f of followers) {
+            try {
+              await db.insert(inAppNotifications).values({
+                userId: f.followerId,
+                type: "live_now",
+                title: `${sellerRecord.businessName} is LIVE!`,
+                body: (stream as any).title || "Tune in now to watch and shop",
+                data: { streamId: id, sellerId: sellerRecord.sellerId, businessName: sellerRecord.businessName },
+              });
+              sendToUser(f.followerId, {
+                type: "notification",
+                notificationType: "live_now",
+                title: `${sellerRecord.businessName} is LIVE!`,
+                body: (stream as any).title || "Tune in now",
+                streamId: id,
+              });
+            } catch {}
+          }
+        }
+      } catch (notifErr) {
+        console.error("Error sending live notifications:", notifErr);
+      }
     } catch (error) {
       console.error("Error starting live stream:", error);
       res.status(500).json({ error: "Failed to start live stream" });

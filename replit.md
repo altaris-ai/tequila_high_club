@@ -162,13 +162,16 @@ Live commerce inside the Club feature for retailers, bottleshops, distributors, 
 - DB tables: `live_shopping_orders`, `live_shopping_order_items`, `live_shopping_cart`, `live_shopping_cart_items`
 - `stripeConnectAccountId` and `stripeConnectOnboarded` fields on `live_shopping_sellers`
 
-#### Phase 4: Discovery & Analytics
-- "Live Now" push notifications when followed sellers go live
-- Replay/VOD library for past streams
-- Seller analytics (viewers, sales, revenue, conversion rates)
-- Featured live placement (paid promotion for sellers)
-- Recommendation engine for live shopping content
-- Seller subscription tiers (unlimited lives, analytics)
+#### Phase 4: Discovery & Analytics (COMPLETE)
+- "Live Now" notifications: go-live endpoint notifies followers via `inAppNotifications` table + WebSocket `sendToUser()`
+- Replay/VOD library: `GET /api/live-streams/replays` returns ended streams with replayUrl, seller info, product count
+- Recommendation engine: `GET /api/live-streams/recommended` uses followed sellers, watched categories, popularity, and newest as fallback
+- Featured live placement: `GET /api/live-streams/featured` returns `isFeatured` streams (paid promotion)
+- `isFeatured` boolean field added to `live_streams` table
+- Seller analytics: `GET /api/live-shopping/sellers/me/analytics?period=7d|30d|90d|all` with summary, revenue by stream, top products, viewer trend, conversion rate
+- Frontend: Replays, Recommended for You, Featured sections on Club page; replay video player on ended stream detail
+- Frontend: Analytics tab on seller dashboard with revenue chart (recharts), key metrics, top products table, stream performance table, period selector
+- Download App modal and route guard disabled for development/testing
 
 ### Revenue Model
 - Platform commission: 8-12% per sale
