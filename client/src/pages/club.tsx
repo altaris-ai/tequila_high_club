@@ -190,7 +190,7 @@ export default function Community() {
               </button>
             </div>
 
-            <LiveStreamsSection />
+            <LiveStreamsSection showGoLive />
 
             {/* Pull-to-refresh indicator */}
             <motion.div

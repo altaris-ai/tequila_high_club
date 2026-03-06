@@ -105,7 +105,7 @@ function formatReplayDuration(startStr?: string, endStr?: string) {
   return `${minutes}m`;
 }
 
-export default function LiveStreamsSection({ userTier = "free" }: { userTier?: string }) {
+export default function LiveStreamsSection({ userTier = "free", showGoLive = false }: { userTier?: string; showGoLive?: boolean }) {
   const { user: appUser } = useAppUser();
   const [, navigate] = useLocation();
 
@@ -116,7 +116,7 @@ export default function LiveStreamsSection({ userTier = "free" }: { userTier?: s
       if (!res.ok) return null;
       return res.json();
     },
-    enabled: !!appUser,
+    enabled: !!appUser && showGoLive,
   });
 
   const { data: liveStreams = [] } = useQuery<LiveStream[]>({
@@ -177,44 +177,50 @@ export default function LiveStreamsSection({ userTier = "free" }: { userTier?: s
   const hasAnyContent = hasLive || hasShopping || hasReplays || hasRecommended || hasFeatured;
   const isApprovedSeller = sellerProfile?.status === "approved";
 
+  if (!showGoLive && !hasAnyContent) {
+    return null;
+  }
+
   return (
     <section className="mb-4">
-      <div className="px-4 py-3 bg-gradient-to-r from-[#e05841] to-orange-500 mx-4 rounded-xl mb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <Video className="w-5 h-5 text-white" />
+      {showGoLive && (
+        <div className="px-4 py-3 bg-gradient-to-r from-[#e05841] to-orange-500 mx-4 rounded-xl mb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                <Video className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h2 className="text-white font-bold text-base">Live Shopping</h2>
+                <p className="text-white/80 text-xs">
+                  {isApprovedSeller ? "Go live and sell to your audience" : "Shop live with exclusive deals"}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-white font-bold text-base">Live Shopping</h2>
-              <p className="text-white/80 text-xs">
-                {isApprovedSeller ? "Go live and sell to your audience" : "Shop live with exclusive deals"}
-              </p>
-            </div>
+            {isApprovedSeller ? (
+              <Button
+                size="sm"
+                className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
+                onClick={() => navigate("/seller-dashboard")}
+              >
+                <Radio className="w-4 h-4 mr-1.5" />
+                Go Live
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
+                onClick={() => navigate("/seller-dashboard")}
+              >
+                <Store className="w-4 h-4 mr-1.5" />
+                Start Selling
+              </Button>
+            )}
           </div>
-          {isApprovedSeller ? (
-            <Button
-              size="sm"
-              className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
-              onClick={() => navigate("/seller-dashboard")}
-            >
-              <Radio className="w-4 h-4 mr-1.5" />
-              Go Live
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
-              onClick={() => navigate("/seller-dashboard")}
-            >
-              <Store className="w-4 h-4 mr-1.5" />
-              Start Selling
-            </Button>
-          )}
         </div>
-      </div>
+      )}
 
-      {!hasAnyContent && (
+      {showGoLive && !hasAnyContent && (
         <div className="mx-4 mb-4 p-6 bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 text-center">
           <div className="w-16 h-16 bg-gradient-to-br from-[#e05841]/10 to-orange-500/10 rounded-full flex items-center justify-center mx-auto mb-3">
             <ShoppingBag className="w-8 h-8 text-[#e05841]" />
