@@ -2,7 +2,7 @@ import { memo } from "react";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
 
-export type FeedTabType = 'for_you' | 'following' | 'live_shop';
+export type FeedTabType = 'explore' | 'for_you' | 'following' | 'live_shop';
 
 interface FeedTabsProps {
   activeTab: FeedTabType;
@@ -10,6 +10,7 @@ interface FeedTabsProps {
 }
 
 const tabs: { id: FeedTabType; label: string }[] = [
+  { id: 'explore', label: 'Explore' },
   { id: 'for_you', label: 'For You' },
   { id: 'following', label: 'Following' },
   { id: 'live_shop', label: 'Live Shop' },

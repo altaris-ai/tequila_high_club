@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback, Fragment } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Gift, Users, Plus, X, Megaphone, Compass, MessageCircle } from "lucide-react";
-import { Link } from "wouter";
+import { Loader2, Users, Plus, X } from "lucide-react";
+import { useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
 import CreatePostModal from "@/components/create-post-modal";
@@ -73,6 +73,7 @@ function SponsoredPostCard({ post }: { post: any }) {
 export default function Community() {
   const { user: appUser, userId } = useAppUser();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const actions = usePostActions();
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -169,29 +170,11 @@ export default function Community() {
               onCreatePost={() => { hapticFeedback('medium'); setIsCreateModalOpen(true); }}
             />
 
-            <div className="flex items-center justify-center gap-3 px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-              <Link href="/explore">
-                <button className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-md text-sm font-semibold active:scale-95 transition-transform min-h-[44px]">
-                  <Compass className="w-4 h-4" />
-                  Explore
-                </button>
-              </Link>
-              <Link href="/send-shot">
-                <button className="flex items-center gap-1.5 px-4 py-2.5 bg-[#e05841] text-white rounded-md text-sm font-semibold shadow-sm active:scale-95 transition-transform min-h-[44px]">
-                  <Gift className="w-4 h-4" />
-                  Send a Shot
-                </button>
-              </Link>
-              <button
-                onClick={() => { hapticFeedback('light'); toast({ title: 'Messages', description: 'Coming soon!' }); }}
-                className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-md text-sm font-semibold active:scale-95 transition-transform min-h-[44px]"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Message
-              </button>
-            </div>
-
             <FeedTabs activeTab={clubTab} onTabChange={(tab) => {
+              if (tab === 'explore') {
+                navigate('/explore');
+                return;
+              }
               setClubTab(tab);
               if (tab === 'for_you' || tab === 'following') {
                 feed.setFeedType(tab);
