@@ -16,7 +16,7 @@ import ShareSheetModal from "@/components/share-sheet-modal";
 import EmptyState from "@/components/empty-state";
 import PostCard, { type CommunityPostWithUser } from "@/components/post-card";
 import FeedHeader from "@/components/feed-header";
-import FeedTabs from "@/components/feed-tabs";
+import FeedTabs, { type FeedTabType } from "@/components/feed-tabs";
 import PostOptionsModal from "@/components/post-options-modal";
 import EditPostModal from "@/components/edit-post-modal";
 import LikesModal from "@/components/likes-modal";
@@ -87,6 +87,7 @@ export default function Community() {
   const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const [showNewPost, setShowNewPost] = useState(false);
   const [newPostContent, setNewPostContent] = useState("");
+  const [clubTab, setClubTab] = useState<FeedTabType>('for_you');
 
   const feed = useFeed<CommunityPostWithUser>();
   const { trackImpression } = useImpressionTracker();
@@ -190,32 +191,38 @@ export default function Community() {
               </button>
             </div>
 
-            <LiveStreamsSection showGoLive />
+            <FeedTabs activeTab={clubTab} onTabChange={(tab) => {
+              setClubTab(tab);
+              if (tab === 'for_you' || tab === 'following') {
+                feed.setFeedType(tab);
+              }
+            }} />
 
-            {/* Pull-to-refresh indicator */}
-            <motion.div
-              className="flex justify-center items-center overflow-hidden bg-white dark:bg-gray-900"
-              style={{ height: pullToRefresh.pullDistance }}
-              animate={{ height: pullToRefresh.pullDistance }}
-              aria-live="polite"
-              aria-label={pullToRefresh.isRefreshing ? 'Refreshing feed' : ''}
-            >
-              {pullToRefresh.pullDistance > 0 && (
+            {clubTab === 'live_shop' ? (
+              <LiveStreamsSection showGoLive />
+            ) : (
+              <>
                 <motion.div
-                  className={`w-6 h-6 border-2 border-[#e05841] border-t-transparent rounded-full ${pullToRefresh.isRefreshing ? 'animate-spin' : ''}`}
-                  style={{ rotate: pullToRefresh.pullDistance * 3, opacity: Math.min(pullToRefresh.pullDistance / 60, 1) }}
-                  aria-hidden="true"
-                />
-              )}
-            </motion.div>
+                  className="flex justify-center items-center overflow-hidden bg-white dark:bg-gray-900"
+                  style={{ height: pullToRefresh.pullDistance }}
+                  animate={{ height: pullToRefresh.pullDistance }}
+                  aria-live="polite"
+                  aria-label={pullToRefresh.isRefreshing ? 'Refreshing feed' : ''}
+                >
+                  {pullToRefresh.pullDistance > 0 && (
+                    <motion.div
+                      className={`w-6 h-6 border-2 border-[#e05841] border-t-transparent rounded-full ${pullToRefresh.isRefreshing ? 'animate-spin' : ''}`}
+                      style={{ rotate: pullToRefresh.pullDistance * 3, opacity: Math.min(pullToRefresh.pullDistance / 60, 1) }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </motion.div>
 
-            <FeedTabs activeTab={feed.feedType} onTabChange={feed.setFeedType} />
-
-            <section
-              {...pullToRefresh.touchHandlers}
-              className="space-y-0"
-              role="feed"
-              aria-label={feed.feedType === 'for_you' ? 'For You feed' : 'Following feed'}
+                <section
+                  {...pullToRefresh.touchHandlers}
+                  className="space-y-0"
+                  role="feed"
+                  aria-label={feed.feedType === 'for_you' ? 'For You feed' : 'Following feed'}
               aria-busy={feed.isLoading}
             >
               {feed.isLoading ? (
@@ -269,7 +276,9 @@ export default function Community() {
                   action={{ label: "Create a Post", href: "/club" }}
                 />
               )}
-            </section>
+                </section>
+              </>
+            )}
           </main>
         </PageTransition>
 

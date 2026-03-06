@@ -182,62 +182,35 @@ export default function LiveStreamsSection({ userTier = "free", showGoLive = fal
   }
 
   return (
-    <section className="mb-4">
+    <section className="pt-2">
       {showGoLive && (
-        <div className="px-4 py-3 bg-gradient-to-r from-[#e05841] to-orange-500 mx-4 rounded-xl mb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                <Video className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h2 className="text-white font-bold text-base">Live Shopping</h2>
-                <p className="text-white/80 text-xs">
-                  {isApprovedSeller ? "Go live and sell to your audience" : "Shop live with exclusive deals"}
-                </p>
-              </div>
-            </div>
+        <div className="flex items-center justify-between px-4 mb-3">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {hasAnyContent ? "Watch live, shop exclusive deals" : "Be the first to go live and sell"}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-[#e05841] text-[#e05841] hover:bg-[#e05841]/5 min-h-[44px] px-4 font-semibold"
+            onClick={() => navigate("/seller-dashboard")}
+          >
             {isApprovedSeller ? (
-              <Button
-                size="sm"
-                className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
-                onClick={() => navigate("/seller-dashboard")}
-              >
-                <Radio className="w-4 h-4 mr-1.5" />
-                Go Live
-              </Button>
+              <><Radio className="w-4 h-4 mr-1.5" />Go Live</>
             ) : (
-              <Button
-                size="sm"
-                className="bg-white text-[#e05841] hover:bg-white/90 font-bold shadow-lg min-h-[44px] px-4"
-                onClick={() => navigate("/seller-dashboard")}
-              >
-                <Store className="w-4 h-4 mr-1.5" />
-                Start Selling
-              </Button>
+              <><Store className="w-4 h-4 mr-1.5" />Start Selling</>
             )}
-          </div>
+          </Button>
         </div>
       )}
 
       {showGoLive && !hasAnyContent && (
-        <div className="mx-4 mb-4 p-6 bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 text-center">
-          <div className="w-16 h-16 bg-gradient-to-br from-[#e05841]/10 to-orange-500/10 rounded-full flex items-center justify-center mx-auto mb-3">
-            <ShoppingBag className="w-8 h-8 text-[#e05841]" />
+        <div className="px-4 pb-4">
+          <div className="flex flex-col items-center py-12 text-center">
+            <div className="w-14 h-14 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-3">
+              <Video className="w-7 h-7 text-gray-400 dark:text-gray-500" />
+            </div>
+            <p className="text-sm text-gray-400 dark:text-gray-500">No one is live right now</p>
           </div>
-          <h3 className="font-semibold text-gray-900 dark:text-white mb-1">No Live Streams Yet</h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            Be the first to go live! Sell tequila, share tastings, and connect with the community in real-time.
-          </p>
-          <Button
-            variant="outline"
-            className="border-[#e05841] text-[#e05841] hover:bg-[#e05841]/5 min-h-[44px]"
-            onClick={() => navigate("/seller-dashboard")}
-          >
-            <Store className="w-4 h-4 mr-2" />
-            Become a Seller
-            <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
         </div>
       )}
 

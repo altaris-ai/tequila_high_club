@@ -2,10 +2,18 @@ import { memo } from "react";
 import { motion } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
 
+export type FeedTabType = 'for_you' | 'following' | 'live_shop';
+
 interface FeedTabsProps {
-  activeTab: 'for_you' | 'following';
-  onTabChange: (tab: 'for_you' | 'following') => void;
+  activeTab: FeedTabType;
+  onTabChange: (tab: FeedTabType) => void;
 }
+
+const tabs: { id: FeedTabType; label: string }[] = [
+  { id: 'for_you', label: 'For You' },
+  { id: 'following', label: 'Following' },
+  { id: 'live_shop', label: 'Live Shop' },
+];
 
 function FeedTabs({ activeTab, onTabChange }: FeedTabsProps) {
   return (
@@ -15,44 +23,27 @@ function FeedTabs({ activeTab, onTabChange }: FeedTabsProps) {
       aria-label="Feed filter"
     >
       <div className="flex">
-        <button
-          onClick={() => { onTabChange('for_you'); hapticFeedback('light'); }}
-          className={`flex-1 py-3 text-center font-semibold text-sm transition-all relative ${
-            activeTab === 'for_you'
-              ? 'text-gray-900 dark:text-white'
-              : 'text-gray-400 dark:text-gray-500'
-          }`}
-          role="tab"
-          aria-selected={activeTab === 'for_you'}
-          aria-controls="feed-for-you"
-        >
-          For You
-          {activeTab === 'for_you' && (
-            <motion.div
-              layoutId="feedTab"
-              className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#e05841]"
-            />
-          )}
-        </button>
-        <button
-          onClick={() => { onTabChange('following'); hapticFeedback('light'); }}
-          className={`flex-1 py-3 text-center font-semibold text-sm transition-all relative ${
-            activeTab === 'following'
-              ? 'text-gray-900 dark:text-white'
-              : 'text-gray-400 dark:text-gray-500'
-          }`}
-          role="tab"
-          aria-selected={activeTab === 'following'}
-          aria-controls="feed-following"
-        >
-          Following
-          {activeTab === 'following' && (
-            <motion.div
-              layoutId="feedTab"
-              className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#e05841]"
-            />
-          )}
-        </button>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => { onTabChange(tab.id); hapticFeedback('light'); }}
+            className={`flex-1 py-3 text-center font-semibold text-sm transition-all relative ${
+              activeTab === tab.id
+                ? 'text-gray-900 dark:text-white'
+                : 'text-gray-400 dark:text-gray-500'
+            }`}
+            role="tab"
+            aria-selected={activeTab === tab.id}
+          >
+            {tab.label}
+            {activeTab === tab.id && (
+              <motion.div
+                layoutId="feedTab"
+                className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#e05841]"
+              />
+            )}
+          </button>
+        ))}
       </div>
     </div>
   );
