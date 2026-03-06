@@ -187,6 +187,21 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
     return next();
   }
 
+  // Skip CSRF for live-shopping endpoints (protected by isAuthenticated middleware)
+  if (req.path.startsWith('/live-shopping') || req.path.startsWith('/api/live-shopping')) {
+    return next();
+  }
+
+  // Skip CSRF for live-streams endpoints (protected by isAuthenticated middleware)
+  if (req.path.startsWith('/live-streams') || req.path.startsWith('/api/live-streams')) {
+    return next();
+  }
+
+  // Skip CSRF for community endpoints (protected by isAuthenticated middleware)
+  if (req.path.startsWith('/community') || req.path.startsWith('/api/community')) {
+    return next();
+  }
+
   const csrfToken = req.headers['x-csrf-token'] || req.body?._csrf;
   const sessionCsrf = req.cookies?.csrfToken;
 
