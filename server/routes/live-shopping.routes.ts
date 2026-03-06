@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { getDbUser } from "../routes";
+import { storage } from "../storage";
 import { liveShoppingSellers, liveShoppingProducts, liveStreamProducts, liveStreams, users, liveShoppingCart, liveShoppingCartItems, liveShoppingOrders, liveShoppingOrderItems, liveStreamViewers, userFollows } from "@shared/schema";
 import { eq, desc, and, sql, count, inArray, sum, gte, isNotNull } from "drizzle-orm";
 import { z } from "zod";
@@ -82,8 +83,26 @@ async function getApprovedSeller(userId: number) {
 export function registerLiveShoppingRoutes(app: Express) {
   app.post("/api/live-shopping/sellers/register", isAuthenticated, async (req, res) => {
     try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      let dbUser = await getDbUser(req);
+      if (!dbUser) {
+        const user = req.user as any;
+        const authId = user?.claims?.sub;
+        if (!authId) return res.status(401).json({ error: "Authentication required" });
+
+        const username = user.claims?.username || user.claims?.name || `user_${Date.now()}`;
+        const displayName = user.claims?.name || user.claims?.first_name || username;
+        const email = user.claims?.email || null;
+        const avatar = user.claims?.profile_image || user.claims?.picture || null;
+
+        const newUser = await storage.createUserFromAuth({
+          username: username.toLowerCase().replace(/\s+/g, '_'),
+          displayName,
+          email,
+          authId,
+          avatar,
+        });
+        dbUser = { id: newUser.id, username: newUser.username };
+      }
 
       const parsed = registerSellerSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
