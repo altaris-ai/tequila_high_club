@@ -923,17 +923,38 @@ export default function SellerDashboard() {
   if (!authUser) {
     return (
       <MobileLayout>
-        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center p-4">
-          <Card className="max-w-md w-full">
-            <CardContent className="pt-8 pb-8 text-center">
-              <Store className="w-12 h-12 text-[#e05841] mx-auto mb-4" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Sign In Required</h2>
-              <p className="text-gray-500 text-sm mb-6">Please sign in to access the seller dashboard.</p>
-              <Button className="bg-[#e05841] hover:bg-[#c94a36]" onClick={() => window.location.href = '/api/login'}>
-                Sign In
-              </Button>
-            </CardContent>
-          </Card>
+        <main className="pb-20 bg-gray-50 dark:bg-gray-900 min-h-screen">
+          <section className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between p-4">
+              <h1 className="font-bold text-gray-900 dark:text-white text-lg">Seller Dashboard</h1>
+            </div>
+          </section>
+          <div className="p-4">
+            <Card className="max-w-md w-full mx-auto">
+              <CardContent className="pt-8 pb-8 text-center">
+                <Store className="w-12 h-12 text-[#e05841] mx-auto mb-4" />
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Become a Seller</h2>
+                <p className="text-gray-500 text-sm mb-4">Start selling tequila through live streams. Set up your seller profile, add products, and go live to connect with buyers.</p>
+                <div className="space-y-3 text-left mb-6">
+                  <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <Video className="w-5 h-5 text-[#e05841] flex-shrink-0" />
+                    <span className="text-sm text-gray-700 dark:text-gray-300">Go live and sell to your audience</span>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <ShoppingBag className="w-5 h-5 text-[#e05841] flex-shrink-0" />
+                    <span className="text-sm text-gray-700 dark:text-gray-300">List products with flash deals</span>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <TrendingUp className="w-5 h-5 text-[#e05841] flex-shrink-0" />
+                    <span className="text-sm text-gray-700 dark:text-gray-300">Track sales and analytics</span>
+                  </div>
+                </div>
+                <Button className="bg-[#e05841] hover:bg-[#c94a36] w-full min-h-[44px]" onClick={() => window.location.href = '/api/login'}>
+                  Get Started
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </main>
       </MobileLayout>
     );
