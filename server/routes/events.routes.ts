@@ -53,6 +53,7 @@ export function registerEventsRoutes(app: Express) {
   app.get("/api/events/:id", async (req, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ error: "Invalid ID" });
       const [event] = await db.select().from(events).where(eq(events.id, eventId));
       if (!event) {
         return res.status(404).json({ error: "Event not found" });
@@ -68,6 +69,7 @@ export function registerEventsRoutes(app: Express) {
   app.get("/api/events/:id/rsvps", async (req, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ error: "Invalid ID" });
       const rsvps = await db.select().from(eventRsvps).where(eq(eventRsvps.eventId, eventId));
       res.json(rsvps);
     } catch (error) {
@@ -99,6 +101,7 @@ export function registerEventsRoutes(app: Express) {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ error: "Invalid ID" });
       const userId = dbUser.id;
       const { note } = req.body;
       
@@ -139,6 +142,7 @@ export function registerEventsRoutes(app: Express) {
   app.get("/api/events/:id/activity", async (req, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ error: "Invalid ID" });
       const activity = await db.select()
         .from(eventActivity)
         .where(eq(eventActivity.eventId, eventId))

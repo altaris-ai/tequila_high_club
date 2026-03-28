@@ -22,7 +22,7 @@ import {
   affiliateApiKeys,
   users
 } from "@shared/schema";
-import { eq, desc, and, gte, lte, sql, count, sum } from "drizzle-orm";
+import { eq, desc, and, gte, lte, sql, count, sum, inArray } from "drizzle-orm";
 import crypto from "crypto";
 import { z } from "zod";
 
@@ -1237,12 +1237,14 @@ router.get("/leaderboard", async (req: Request, res: Response) => {
       .limit(20);
     
     const userIds = topAffiliates.map(a => a.userId);
-    const userDetails = await db
-      .select({ id: users.id, username: users.username, avatar: users.avatar })
-      .from(users)
-      .where(sql`${users.id} = ANY(${userIds})`);
-    
-    const userMap = new Map(userDetails.map(u => [u.id, u]));
+    let userMap = new Map<number, { id: number; username: string | null; avatar: string | null }>();
+    if (userIds.length > 0) {
+      const userDetails = await db
+        .select({ id: users.id, username: users.username, avatar: users.avatar })
+        .from(users)
+        .where(inArray(users.id, userIds));
+      userMap = new Map(userDetails.map(u => [u.id, u]));
+    }
     
     const leaderboard = topAffiliates.map((a, i) => {
       const user = userMap.get(a.userId);
@@ -1297,7 +1299,7 @@ router.get("/network", async (req: Request, res: Response) => {
     
     const userIds = subAffiliates.map(a => a.userId);
     const userDetails = userIds.length > 0 
-      ? await db.select({ id: users.id, username: users.username }).from(users).where(sql`${users.id} = ANY(${userIds})`)
+      ? await db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, userIds))
       : [];
     
     const userMap = new Map(userDetails.map(u => [u.id, u]));

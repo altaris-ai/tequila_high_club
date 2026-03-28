@@ -592,6 +592,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/tequilas/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const tequila = await storage.getTequila(id);
       if (!tequila) {
         return res.status(404).json({ message: "Tequila not found" });
@@ -692,6 +693,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/brands/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const brand = await storage.getBrand(id);
       if (!brand) {
         return res.status(404).json({ message: "Brand not found" });
@@ -706,6 +708,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/brands/:id/tequilas", async (req, res) => {
     try {
       const brandId = parseInt(req.params.id);
+      if (isNaN(brandId)) return res.status(400).json({ message: "Invalid ID" });
       const tequilas = await storage.getTequilasByBrand(brandId);
       res.json(tequilas);
     } catch (error) {
@@ -792,6 +795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/user/:id", async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: "Invalid ID" });
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
@@ -849,6 +853,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/distilleries/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const distillery = await storage.getDistillery(id);
       if (!distillery) {
         return res.status(404).json({ message: "Distillery not found" });
@@ -863,6 +868,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/distilleries/:id/brands", async (req, res) => {
     try {
       const distilleryId = parseInt(req.params.id);
+      if (isNaN(distilleryId)) return res.status(400).json({ message: "Invalid ID" });
       const brands = await storage.getBrandsByDistillery(distilleryId);
       res.json(brands);
     } catch (error) {
@@ -926,6 +932,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/masterclasses/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const all = await storage.getMasterclasses();
       const found = all.find((m: any) => m.id === id);
       if (!found) return res.status(404).json({ message: "Masterclass not found" });
@@ -1026,6 +1033,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/tequilas/:id/reviews", async (req, res) => {
     try {
       const tequilaId = parseInt(req.params.id);
+      if (isNaN(tequilaId)) return res.status(400).json({ error: "Invalid ID" });
       const sort = (req.query.sort as string) || 'newest';
       
       let reviews;
@@ -1651,6 +1659,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/users/:id/payment-methods", async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: "Invalid ID" });
       const methods = await storage.getUserPaymentMethods(userId);
       res.json(methods);
     } catch (error) {
@@ -2268,6 +2277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/live-streams/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
       const stream = await storage.getLiveStream(id);
       if (!stream) {
         return res.status(404).json({ error: "Live stream not found" });
@@ -2391,6 +2401,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/live-streams/:id/chat", async (req, res) => {
     try {
       const streamId = parseInt(req.params.id);
+      if (isNaN(streamId)) return res.status(400).json({ error: "Invalid ID" });
       const limit = parseInt(req.query.limit as string) || 100;
       const messages = await storage.getLiveStreamChat(streamId, limit);
       res.json(messages);

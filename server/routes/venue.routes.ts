@@ -36,6 +36,7 @@ export function registerVenueRoutes(app: Express) {
   app.get("/api/venues/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
       const venue = await storage.getVenue(id);
       if (!venue) {
         return res.status(404).json({ error: "Venue not found" });
@@ -50,6 +51,7 @@ export function registerVenueRoutes(app: Express) {
   app.get("/api/venues/:id/menu", async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) return res.status(400).json({ error: "Invalid ID" });
       const menuItems = await storage.getVenueMenuItems(venueId);
       res.json(menuItems);
     } catch (error) {

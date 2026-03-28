@@ -105,6 +105,9 @@ export function registerStoriesRoutes(app: Express) {
   app.get("/api/stories/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid story ID" });
+      }
       const story = await storage.getStory(id);
       if (!story) {
         return res.status(404).json({ error: "Story not found" });

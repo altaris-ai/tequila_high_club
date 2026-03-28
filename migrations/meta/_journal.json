@@ -8,6 +8,13 @@
       "when": 1769754553532,
       "tag": "0000_wise_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1774706796295,
+      "tag": "0001_good_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }
