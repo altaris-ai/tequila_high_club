@@ -441,11 +441,11 @@ export default function ScanResults() {
                   >
                     <div className="flex items-start gap-4">
                       <img 
-                        src={scanResult.primaryMatch.brand.imageUrl || "/api/placeholder/200/200"}
+                        src={scanResult.primaryMatch.brand.imageUrl || "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200"}
                         alt={scanResult.primaryMatch.brand.name}
                         className="w-20 h-28 object-cover rounded-lg bg-gray-100"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = "/api/placeholder/200/200";
+                          (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
                         }}
                       />
                       <div className="flex-1">

@@ -383,6 +383,13 @@ export function registerCommunityRoutes(app: Express) {
       }
       let imageUrl = req.body.imageUrl || null;
       
+      if (imageUrl && imageUrl.startsWith('blob:')) {
+        imageUrl = null;
+      }
+      if (imageUrl && imageUrl.startsWith('data:')) {
+        imageUrl = await saveMediaFile(imageUrl, 'image');
+      }
+      
       const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '');
       
       let content = req.body.content;
@@ -395,11 +402,6 @@ export function registerCommunityRoutes(app: Express) {
         if (content.length > 2000) {
           return res.status(400).json({ error: "Post content must be 2000 characters or less" });
         }
-      }
-
-      // If the imageUrl is base64 data, save it as a proper file
-      if (imageUrl && imageUrl.startsWith('data:')) {
-        imageUrl = await saveMediaFile(imageUrl, 'image');
       }
 
       const publishAt = req.body.publishAt ? new Date(req.body.publishAt) : null;
@@ -427,8 +429,10 @@ export function registerCommunityRoutes(app: Express) {
     try {
       const { postId, mediaType, mediaUrl, aspectRatio, orderIndex, width, height } = req.body;
       
-      // If the mediaUrl is base64 data, save it as a proper file
       let finalMediaUrl = mediaUrl;
+      if (mediaUrl && mediaUrl.startsWith('blob:')) {
+        return res.status(400).json({ message: "Invalid media URL. Please upload the file first." });
+      }
       if (mediaUrl && mediaUrl.startsWith('data:')) {
         finalMediaUrl = await saveMediaFile(mediaUrl, mediaType);
       }

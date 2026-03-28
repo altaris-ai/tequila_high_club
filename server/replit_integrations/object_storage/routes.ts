@@ -36,6 +36,15 @@ export function registerObjectStorageRoutes(app: Express): void {
    * IMPORTANT: The client should NOT send the file to this endpoint.
    * Send JSON metadata only, then upload the file directly to uploadURL.
    */
+  const ALLOWED_IMAGE_TYPES = new Set([
+    'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif',
+  ]);
+  const ALLOWED_VIDEO_TYPES = new Set([
+    'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo',
+  ]);
+  const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+  const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+
   app.post("/api/uploads/request-url", isAuthenticated, async (req, res) => {
     try {
       const { name, size, contentType } = req.body;
@@ -44,6 +53,25 @@ export function registerObjectStorageRoutes(app: Express): void {
         return res.status(400).json({
           error: "Missing required field: name",
         });
+      }
+
+      const normalizedType = (contentType || 'application/octet-stream').toLowerCase();
+      const isImage = ALLOWED_IMAGE_TYPES.has(normalizedType);
+      const isVideo = ALLOWED_VIDEO_TYPES.has(normalizedType);
+
+      if (!isImage && !isVideo) {
+        return res.status(400).json({
+          error: `File type not allowed: ${normalizedType}. Allowed: images (JPEG, PNG, GIF, WebP, HEIC) and videos (MP4, WebM, MOV).`,
+        });
+      }
+
+      if (size) {
+        const maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+        if (size > maxSize) {
+          return res.status(400).json({
+            error: `File too large (${Math.round(size / 1024 / 1024)}MB). Max: ${Math.round(maxSize / 1024 / 1024)}MB for ${isVideo ? 'videos' : 'images'}.`,
+          });
+        }
       }
 
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();

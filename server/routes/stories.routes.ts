@@ -124,6 +124,11 @@ export function registerStoriesRoutes(app: Express) {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const { mediaUrl, mediaType, duration, caption, location, musicTrack, stickers, filters } = req.body;
+      
+      if (!mediaUrl || mediaUrl.startsWith('blob:')) {
+        return res.status(400).json({ error: "Valid media URL required. Upload the file first." });
+      }
+      
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 24);
       

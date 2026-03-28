@@ -198,9 +198,10 @@ export function ProfileEditor({ isOpen, onClose }: ProfileEditorProps) {
                   >
                     {data.avatar ? (
                       <img
-                        src={data.avatar.startsWith('/objects/') ? data.avatar : data.avatar}
+                        src={data.avatar}
                         alt="Avatar"
                         className="w-full h-full object-cover"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                     ) : (
                       <div className="w-full h-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">

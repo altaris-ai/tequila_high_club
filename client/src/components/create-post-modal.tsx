@@ -135,22 +135,10 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
     mutationFn: async (data: { content: string; mediaItems: MediaItem[]; location: string; musicTrack: string; musicArtist: string; tags: string[]; latitude?: number; longitude?: number }) => {
       if (!userId) throw new Error('You must be logged in to create a post');
 
-      const postResponse = await apiRequest('POST', '/api/community/posts', {
-        userId,
-        content: data.content,
-        imageUrl: data.mediaItems.length > 0 ? data.mediaItems[0].preview : null,
-        location: data.location || null,
-        latitude: data.latitude || null,
-        longitude: data.longitude || null,
-        musicTrack: data.musicTrack || null,
-        musicArtist: data.musicArtist || null,
-        tags: data.tags.length > 0 ? data.tags : null,
-      });
-
-      const post = await postResponse.json();
+      let firstMediaObjectPath: string | null = null;
 
       if (data.mediaItems.length > 0) {
-        const uploadPromises = data.mediaItems.map(async (mediaItem, index) => {
+        const uploadResults = await Promise.all(data.mediaItems.map(async (mediaItem, index) => {
           const optimizedFile = await optimizeMediaFile(mediaItem.file, mediaItem.type);
 
           const urlResponse = await fetch('/api/uploads/request-url', {
@@ -173,6 +161,26 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           });
           if (!putResponse.ok) throw new Error(`Failed to upload media ${index + 1}`);
 
+          return { objectPath, mediaItem, index };
+        }));
+
+        firstMediaObjectPath = uploadResults[0]?.objectPath || null;
+
+        const postResponse = await apiRequest('POST', '/api/community/posts', {
+          userId,
+          content: data.content,
+          imageUrl: firstMediaObjectPath,
+          location: data.location || null,
+          latitude: data.latitude || null,
+          longitude: data.longitude || null,
+          musicTrack: data.musicTrack || null,
+          musicArtist: data.musicArtist || null,
+          tags: data.tags.length > 0 ? data.tags : null,
+        });
+
+        const post = await postResponse.json();
+
+        await Promise.all(uploadResults.map(async ({ objectPath, mediaItem, index }) => {
           const mediaResponse = await fetch('/api/community/posts/media', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -187,11 +195,24 @@ export default function CreatePostModal({ isOpen, onClose }: CreatePostModalProp
           });
           if (!mediaResponse.ok) throw new Error(`Failed to save media ${index + 1}`);
           return mediaResponse.json();
-        });
+        }));
 
-        await Promise.all(uploadPromises);
+        return post;
       }
 
+      const postResponse = await apiRequest('POST', '/api/community/posts', {
+        userId,
+        content: data.content,
+        imageUrl: null,
+        location: data.location || null,
+        latitude: data.latitude || null,
+        longitude: data.longitude || null,
+        musicTrack: data.musicTrack || null,
+        musicArtist: data.musicArtist || null,
+        tags: data.tags.length > 0 ? data.tags : null,
+      });
+
+      const post = await postResponse.json();
       return post;
     },
     onSuccess: () => {
