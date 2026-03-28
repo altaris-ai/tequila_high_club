@@ -331,8 +331,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, dbUser.id)).limit(1);
       const [postCountResult] = await db.select({ count: count() }).from(communityPosts).where(eq(communityPosts.userId, dbUser.id));
-      const [followerResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM follows WHERE following_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
-      const [followingResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM follows WHERE follower_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+      const [followerResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM user_follows WHERE following_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+      const [followingResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM user_follows WHERE follower_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
 
       res.json({
         ...fullUser,
@@ -1219,21 +1219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/read-all", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      
-      await db.update(notifications)
-        .set({ isRead: true })
-        .where(eq(notifications.userId, dbUser.id));
-      
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error marking all notifications as read:", error);
-      res.status(500).json({ error: "Failed to mark all as read" });
-    }
-  });
+  // Duplicate registration removed — /api/notifications/read-all is already registered above (line ~516)
 
   app.get("/api/notifications/unread-count", isAuthenticated, async (req, res) => {
     try {
@@ -3498,7 +3484,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
   (global as any).broadcastUpdate = broadcastUpdate;
   
+  const heartbeatInterval = setInterval(() => {
+    wss.clients.forEach((ws) => {
+      if ((ws as any).isAlive === false) {
+        return ws.terminate();
+      }
+      (ws as any).isAlive = false;
+      ws.ping();
+    });
+  }, 30000);
+
+  wss.on('close', () => {
+    clearInterval(heartbeatInterval);
+  });
+
   wss.on('connection', (ws, req) => {
+    (ws as any).isAlive = true;
+    ws.on('pong', () => { (ws as any).isAlive = true; });
     let userId: number | null = null;
     
     ws.on('message', async (message) => {

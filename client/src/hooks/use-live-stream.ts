@@ -97,6 +97,7 @@ export function useLiveStream({ streamId, userId, username, avatar }: UseLiveStr
           }
 
           case 'live_reaction': {
+            if (data.userId === userId) break;
             const reaction: FloatingReaction = {
               id: `${data.userId}-${Date.now()}-${reactionIdRef.current++}`,
               emoji: data.emoji,

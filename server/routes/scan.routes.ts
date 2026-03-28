@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { isAuthenticated } from "../replit_integrations/auth";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser } from "../routes";
@@ -265,7 +266,7 @@ Respond ONLY with valid JSON in this exact format:
   });
 
   // Scan feedback endpoint - collect user corrections to improve matching
-  app.post("/api/scan/feedback", async (req, res) => {
+  app.post("/api/scan/feedback", isAuthenticated, async (req, res) => {
     try {
       const { scanId, brandId, tequilaId, isCorrect, confidence, detectedBrand, actualBrandId } = req.body;
       

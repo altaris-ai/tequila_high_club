@@ -37,7 +37,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin Overview Stats
-  app.get("/api/admin/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/stats", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const stats = await storage.getAdminStats();
       res.json(stats);
@@ -209,7 +209,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get profile dashboard stats
-  app.get("/api/admin/profiles/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/profiles/stats", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const stats = await storage.getProfileDashboardStats();
       res.json(stats);
@@ -220,7 +220,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get profile analytics by date range
-  app.get("/api/admin/profiles/analytics", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/profiles/analytics", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
       const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
@@ -237,7 +237,7 @@ export function registerAdminRoutes(app: Express) {
   // ==========================================
 
   // Admin - All Users with pagination and filters
-  app.get("/api/admin/users", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/users", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 20;
@@ -273,7 +273,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - All Transactions
-  app.get("/api/admin/transactions", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/transactions", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 20;
@@ -287,7 +287,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - All Venues with management options
-  app.get("/api/admin/venues", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/venues", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 20;
@@ -301,7 +301,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Create/Update Venue
-  app.post("/api/admin/venues", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/venues", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const venue = await storage.createVenue(req.body);
       res.json(venue);
@@ -311,7 +311,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/venues/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/venues/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const venue = await storage.updateVenue(id, req.body);
@@ -323,7 +323,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Ad Placements
-  app.get("/api/admin/ad-placements", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/ad-placements", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const placements = await storage.getAdPlacements();
       res.json(placements);
@@ -333,7 +333,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/ad-placements", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/ad-placements", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const placement = await storage.createAdPlacement(req.body);
       res.json(placement);
@@ -343,7 +343,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/ad-placements/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/ad-placements/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const placement = await storage.updateAdPlacement(id, req.body);
@@ -355,7 +355,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Ad Slot Bookings
-  app.get("/api/admin/ad-bookings", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/ad-bookings", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const status = req.query.status as string;
       const bookings = await storage.getAdSlotBookings(status);
@@ -366,7 +366,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/ad-bookings", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/ad-bookings", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const booking = await storage.createAdSlotBooking(req.body);
       res.json(booking);
@@ -376,7 +376,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/ad-bookings/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/ad-bookings/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const booking = await storage.updateAdSlotBooking(id, req.body);
@@ -388,7 +388,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Payouts Management
-  app.get("/api/admin/payouts", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/payouts", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const status = req.query.status as string;
       const payouts = await storage.getVenuePayouts(undefined, status);
@@ -399,7 +399,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/payouts", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/payouts", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const payout = await storage.createVenuePayout(req.body);
       res.json(payout);
@@ -409,7 +409,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/payouts/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/payouts/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const payout = await storage.updateVenuePayout(id, req.body);
@@ -640,7 +640,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - App Metrics
-  app.get("/api/admin/metrics", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/metrics", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const days = parseInt(req.query.days as string) || 30;
       const metrics = await storage.getAppMetrics(days);
@@ -653,7 +653,7 @@ export function registerAdminRoutes(app: Express) {
 
   // Admin - Content Management (Tequilas)
   // Shot analytics for admin
-  app.get("/api/admin/shot-analytics", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/shot-analytics", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const analytics = await storage.getShotAnalytics();
       res.json(analytics);
@@ -663,7 +663,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/tequilas", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/tequilas", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const tequila = await storage.createTequila(req.body);
       res.json(tequila);
@@ -673,7 +673,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/tequilas/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/tequilas/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const tequila = await storage.updateTequila(id, req.body);
@@ -684,7 +684,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.delete("/api/admin/tequilas/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/admin/tequilas/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteTequila(id);
@@ -696,7 +696,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Brand Management
-  app.post("/api/admin/brands", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/brands", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const brand = await storage.createBrand(req.body);
       res.json(brand);
@@ -706,7 +706,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/brands/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/brands/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const brand = await storage.updateBrand(id, req.body);
@@ -717,7 +717,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.delete("/api/admin/brands/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/admin/brands/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await db.delete(brands).where(eq(brands.id, id));
@@ -729,7 +729,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Distillery Management
-  app.post("/api/admin/distilleries", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/distilleries", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const distilleryData = {
         nom: req.body.nom,
@@ -750,7 +750,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/distilleries/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/distilleries/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const updateData: any = {};
@@ -776,7 +776,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/payments/analytics", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/payments/analytics", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const { stripeService } = await import('./stripeService');
       const [revenue, subscriptions] = await Promise.all([
@@ -792,7 +792,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get recent payment intents
-  app.get("/api/admin/payments/recent", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/payments/recent", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const { stripeService } = await import('./stripeService');
       const payments = await stripeService.getPaymentIntents(50);
@@ -803,7 +803,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/subscriptions/analytics", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/subscriptions/analytics", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const { iapService } = await import('./iapService');
       const analytics = await iapService.getSubscriptionAnalytics();
@@ -815,7 +815,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get all subscriptions
-  app.get("/api/admin/subscriptions", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/subscriptions", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const result = await db.execute(sql`
         SELECT 
@@ -836,7 +836,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get B2B payments (brands & venues)
-  app.get("/api/admin/b2b-payments", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/b2b-payments", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const result = await db.execute(sql`
         SELECT * FROM b2b_payments
@@ -851,7 +851,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get venue payouts
-  app.get("/api/admin/venue-payouts", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/venue-payouts", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const result = await db.execute(sql`
         SELECT 
@@ -870,7 +870,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Admin - Get comprehensive payment dashboard stats
-  app.get("/api/admin/payments/dashboard", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/payments/dashboard", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       // Get subscription stats by platform
       const subsByPlatform = await db.execute(sql`
@@ -927,7 +927,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/events", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/events", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const eventData = {
         title: req.body.title,
@@ -963,7 +963,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.patch("/api/admin/events/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/admin/events/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const updateData: any = {};
@@ -998,7 +998,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.delete("/api/admin/events/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/admin/events/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await db.delete(events).where(eq(events.id, id));
@@ -1009,7 +1009,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/shot-revenue-trend", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/shot-revenue-trend", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const result = await db.execute(sql`
         SELECT DATE(created_at) as day,
@@ -1047,7 +1047,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/shots/:id/refund", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/shots/:id/refund", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const shot = await storage.getShotGift(id);
@@ -1215,7 +1215,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/events", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/events", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const [newEvent] = await db.insert(events).values(req.body).returning();
       res.json(newEvent);
@@ -1226,7 +1226,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Seed sample events (for demo)
-  app.post("/api/admin/seed-events", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/seed-events", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const sampleEvents = [
         {
@@ -1353,7 +1353,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/audit-logs", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/audit-logs", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const logs = await db.select().from(auditLogs)
         .orderBy(desc(auditLogs.createdAt))
@@ -1364,7 +1364,7 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/audit-logs", isAuthenticated, async (req, res) => {
+  app.post("/api/admin/audit-logs", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const userId = (req as any).userId;
       const { action, entityType, entityId, metadata } = req.body;

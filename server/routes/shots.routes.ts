@@ -247,8 +247,8 @@ export function registerShotsRoutes(app: Express) {
           }))
         );
         
-        const Stripe = (await import('stripe')).default;
-        const stripe = new Stripe(stripeSecretKey);
+        const { getUncachableStripeClient } = await import('../stripeClient');
+        const stripe = await getUncachableStripeClient();
         
         const lineItems: any[] = items.map((item: any) => ({
           price_data: {

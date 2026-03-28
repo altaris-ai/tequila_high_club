@@ -81,7 +81,7 @@ export function registerVenueRoutes(app: Express) {
     }
   });
 
-  app.get("/api/venues/:id/analytics", async (req, res) => {
+  app.get("/api/venues/:id/analytics", isAuthenticated, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
       const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;

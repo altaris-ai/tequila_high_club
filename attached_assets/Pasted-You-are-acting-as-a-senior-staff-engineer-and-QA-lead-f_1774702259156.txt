@@ -1,0 +1,55 @@
+You are acting as a senior staff engineer and QA lead for Tequila High Club.
+
+Your job is to perform a full production-readiness audit of the entire codebase and then implement fixes. Do not give me a vague summary. I want you to inspect the real code, the real routes, the real pages, the real API handlers, the real schema, and the real integrations.
+
+App context:
+- Frontend: React 18, TypeScript, Vite, Wouter, TanStack Query, Tailwind, shadcn/ui
+- Backend: Node.js, Express, TypeScript, Drizzle ORM, PostgreSQL/Neon
+- Auth: Replit Auth (OIDC), Passport, refresh/session handling
+- Realtime: WebSockets for messages, notifications, live shopping, viewer count, typing indicators
+- Payments: Stripe + Stripe Connect
+- Storage: Replit Object Storage
+- AI: Claude, OpenAI, Google Vision
+- Large feature set across tequilas, brands, NOM lookup, scan, social, messaging, gamification, masterclasses, send-a-shot, venues, events, live shopping, advertiser tools, affiliate, notifications, subscriptions, analytics, admin
+
+Your tasks:
+1. Crawl the app and backend codebase and create a REAL audit of:
+   - all pages
+   - all route handlers
+   - all shared types/interfaces
+   - all DB table dependencies
+   - all external integrations
+2. Identify:
+   - broken imports
+   - dead links
+   - routes that exist in frontend but not backend
+   - backend endpoints that are unused
+   - pages that render but do not load real data
+   - missing loading/error/empty states
+   - forms that submit but do not persist correctly
+   - auth-protected flows that are not enforced properly
+   - admin pages that are not fully wired to backend data
+   - inconsistent type usage
+   - nullable data crashes
+   - missing env var guards
+   - broken websocket subscriptions
+   - Stripe or storage flows that are incomplete
+3. Then fix all critical and medium-priority issues directly in code.
+4. Create a file called PRODUCTION_AUDIT.md containing:
+   - issue
+   - affected file(s)
+   - severity
+   - root cause
+   - fix implemented
+   - remaining risk
+5. Create a second file called LAUNCH_GAP_REPORT.md with only the remaining unresolved blockers, if any.
+6. Prioritize launch-critical functionality over nonessential cosmetic work.
+
+Rules:
+- Do not remove major features.
+- Do not replace working architecture.
+- Preserve design system and brand styling.
+- Keep the app mobile-first.
+- Prefer fixing and wiring existing components rather than rebuilding from scratch.
+- After changes, run typecheck/build and resolve all compile errors.
+- After changes, provide a concise summary of what was fixed and what still needs manual review.

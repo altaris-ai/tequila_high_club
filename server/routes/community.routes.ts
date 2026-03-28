@@ -124,8 +124,9 @@ export function registerCommunityRoutes(app: Express) {
   app.post("/api/community/posts/:postId/like", isAuthenticated, async (req, res) => {
     try {
       const postId = parseInt(req.params.postId);
-      // For now, assume current user ID is 1 (would come from authentication)
-      const currentUserId = 1;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       const result = await storage.togglePostLike(currentUserId, postId);
       res.json(result);
     } catch (error) {
@@ -214,7 +215,9 @@ export function registerCommunityRoutes(app: Express) {
   app.post("/api/community/posts/:postId/save", isAuthenticated, async (req, res) => {
     try {
       const postId = parseInt(req.params.postId);
-      const currentUserId = 1; // Would come from authentication
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       const result = await storage.toggleSavedPost(currentUserId, postId);
       res.json(result);
     } catch (error) {
@@ -226,7 +229,9 @@ export function registerCommunityRoutes(app: Express) {
   // Get user's saved posts
   app.get("/api/community/saved", isAuthenticated, async (req, res) => {
     try {
-      const currentUserId = 1; // Would come from authentication
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       const savedPostIds = await storage.getSavedPosts(currentUserId);
       res.json({ savedPostIds });
     } catch (error) {
@@ -238,7 +243,9 @@ export function registerCommunityRoutes(app: Express) {
   // Get user's saved posts with full post data
   app.get("/api/community/saved/posts", isAuthenticated, async (req, res) => {
     try {
-      const currentUserId = 1; // Would come from authentication
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       const savedPostIds = await storage.getSavedPosts(currentUserId);
       
       if (savedPostIds.length === 0) {
@@ -272,7 +279,9 @@ export function registerCommunityRoutes(app: Express) {
   // Get user's liked posts with full post data
   app.get("/api/community/liked/posts", isAuthenticated, async (req, res) => {
     try {
-      const currentUserId = 1; // Would come from authentication
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       const likedPostIds = await storage.getLikedPosts(currentUserId);
       
       if (likedPostIds.length === 0) {
@@ -567,7 +576,9 @@ export function registerCommunityRoutes(app: Express) {
       if (!reason) {
         return res.status(400).json({ message: "Report reason is required" });
       }
-      const currentUserId = 1; // Would come from authentication
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "Authentication required" });
+      const currentUserId = dbUser.id;
       
       // Get post to find the author
       const post = await storage.getCommunityPost(postId);
