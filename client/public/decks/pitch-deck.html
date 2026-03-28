@@ -532,6 +532,119 @@
       font-weight: 600;
     }
     
+    /* ===== LIVE SHOPPING SLIDE ===== */
+    .live-shopping-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      flex: 1;
+    }
+
+    .live-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .live-stat-card {
+      background: var(--dark-3);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .live-stat-card .stat-value {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .live-stat-card .stat-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .live-features-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .live-feature-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 20px;
+      background: var(--dark-3);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .live-feature-item .lf-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .live-feature-item .lf-icon svg {
+      width: 20px;
+      height: 20px;
+      color: white;
+    }
+
+    .live-feature-item h4 { font-size: 15px; margin-bottom: 3px; }
+    .live-feature-item p { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+
+    .live-revenue-strip {
+      margin-top: 20px;
+      padding: 20px 24px;
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.12), rgba(212, 165, 116, 0.04));
+      border: 1px solid rgba(212, 165, 116, 0.25);
+      border-radius: 14px;
+    }
+
+    .live-revenue-strip h4 {
+      color: var(--gold);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .lr-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lr-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .lr-item span:first-child { color: var(--text-secondary); }
+    .lr-item span:last-child { font-weight: 600; }
+
+    @media print {
+      .live-shopping-content { gap: 28px !important; }
+      .live-stat-card { padding: 16px !important; }
+      .live-stat-card .stat-value { font-size: 28px !important; }
+      .live-feature-item { padding: 10px 14px !important; }
+      .live-feature-item .lf-icon { width: 32px !important; height: 32px !important; }
+      .live-features-list { gap: 8px !important; }
+      .live-stat-grid { gap: 10px !important; }
+    }
+
+    @media (max-width: 1024px) {
+      .live-shopping-content { grid-template-columns: 1fr; }
+    }
+
     /* ===== TRACTION SLIDE ===== */
     .traction-content {
       display: grid;
@@ -1557,7 +1670,7 @@
     
     <!-- SLIDE 2: Executive Summary -->
     <div class="slide">
-      <span class="slide-number">02 / 15</span>
+      <span class="slide-number">02 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -1565,7 +1678,7 @@
         <h2>Executive Summary</h2>
       </div>
       <h3 style="max-width: 800px; line-height: 1.6; color: var(--text-secondary); font-weight: 400; margin-bottom: 48px;">
-        We're building the <span class="brand-gradient" style="font-weight: 700;">Vivino for Tequila</span> — a mobile-first platform combining discovery, education, social community, and commerce for the fastest-growing spirits category.
+        We're building the <span class="brand-gradient" style="font-weight: 700;">Vivino for Tequila</span> — a mobile-first platform combining discovery, education, social community, live shopping, and commerce for the fastest-growing spirits category.
       </h3>
       <div class="exec-grid">
         <div class="exec-card">
@@ -1589,7 +1702,7 @@
     
     <!-- SLIDE 3: Problem -->
     <div class="slide">
-      <span class="slide-number">03 / 15</span>
+      <span class="slide-number">03 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
@@ -1648,7 +1761,7 @@
     
     <!-- SLIDE 4: Before / After (Stan-inspired) -->
     <div class="slide">
-      <span class="slide-number">04 / 15</span>
+      <span class="slide-number">04 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -1717,8 +1830,8 @@
           <div class="gain-item">
             <div class="gain-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
             <div>
-              <div>Brands connect directly with enthusiasts</div>
-              <div class="detail">Advertising, analytics, and consumer insights</div>
+              <div>Live Shopping for shops & distributors</div>
+              <div class="detail">Go live, demo bottles, sell direct — 10x conversion</div>
             </div>
           </div>
         </div>
@@ -1727,7 +1840,7 @@
     
     <!-- SLIDE 5: Solution -->
     <div class="slide">
-      <span class="slide-number">05 / 15</span>
+      <span class="slide-number">05 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
@@ -1764,6 +1877,10 @@
             </div>
             <div class="solution-feature">
               <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
+              <span>Live Shopping — sellers go live, demo bottles, and sell direct to viewers</span>
+            </div>
+            <div class="solution-feature">
+              <div class="check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
               <span>Complete NOM distillery database with production methods</span>
             </div>
           </div>
@@ -1787,7 +1904,7 @@
     
     <!-- SLIDE 6: Product -->
     <div class="slide">
-      <span class="slide-number">06 / 15</span>
+      <span class="slide-number">06 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
@@ -1837,18 +1954,101 @@
         </div>
         <div class="product-card">
           <div class="icon-wrap">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
           </div>
-          <h4>NOM Database</h4>
-          <p>150+ distilleries mapped with production methods, locations, and brand connections.</p>
-          <span class="badge">Data</span>
+          <h4>Live Shopping</h4>
+          <p>TikTok-style live selling for distributors, liquor stores, and brands. Real-time commerce with 10x conversion.</p>
+          <span class="badge">Commerce</span>
         </div>
       </div>
     </div>
     
-    <!-- SLIDE 7: Traction -->
+    <!-- SLIDE 7: Live Shopping -->
     <div class="slide">
-      <span class="slide-number">07 / 15</span>
+      <span class="slide-number">07 / 16</span>
+      <div class="slide-header">
+        <div class="slide-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        </div>
+        <h2>Live Shopping</h2>
+      </div>
+      <h3 style="max-width: 900px; line-height: 1.5; color: var(--text-secondary); font-weight: 400; margin-bottom: 36px;">
+        <span class="brand-gradient" style="font-weight: 700;">TikTok Shop meets tequila.</span> We're bringing the $600B live commerce revolution to the spirits industry — giving every distributor, local liquor store, and brand a direct video sales channel to passionate buyers.
+      </h3>
+      <div class="live-shopping-content">
+        <div>
+          <div class="live-stat-grid">
+            <div class="live-stat-card">
+              <div class="stat-value brand-gradient">$600B</div>
+              <div class="stat-desc">Global live commerce market by 2027</div>
+            </div>
+            <div class="live-stat-card">
+              <div class="stat-value brand-gradient">37%</div>
+              <div class="stat-desc">YoY growth rate in live shopping</div>
+            </div>
+            <div class="live-stat-card">
+              <div class="stat-value brand-gradient">10x</div>
+              <div class="stat-desc">Higher conversion vs traditional e-commerce</div>
+            </div>
+            <div class="live-stat-card">
+              <div class="stat-value brand-gradient">0</div>
+              <div class="stat-desc">Spirits platforms with live shopping today</div>
+            </div>
+          </div>
+          <div class="live-revenue-strip">
+            <h4>Revenue Model</h4>
+            <div class="lr-items">
+              <div class="lr-item"><span>Platform commission per sale</span><span>10%</span></div>
+              <div class="lr-item"><span>Featured live placement</span><span>$50–$500/stream</span></div>
+              <div class="lr-item"><span>Seller subscription tiers</span><span>$29–$199/mo</span></div>
+              <div class="lr-item"><span>Flash deal promotion fees</span><span>Per campaign</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="live-features-list">
+          <div class="live-feature-item">
+            <div class="lf-icon" style="background: linear-gradient(135deg, var(--brand), var(--brand-dark));">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            </div>
+            <div>
+              <h4>Full-Screen Vertical Video</h4>
+              <p>TikTok-style live viewer with real-time chat, reactions, and product carousel overlay. Sellers demo bottles, run tastings, and close sales live.</p>
+            </div>
+          </div>
+          <div class="live-feature-item">
+            <div class="lf-icon" style="background: linear-gradient(135deg, #22c55e, #16a34a);">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/></svg>
+            </div>
+            <div>
+              <h4>One-Tap Purchase Flow</h4>
+              <p>In-stream product cards with flash deal pricing. Stripe-powered checkout with order tracking and seller fulfillment dashboard.</p>
+            </div>
+          </div>
+          <div class="live-feature-item">
+            <div class="lf-icon" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            </div>
+            <div>
+              <h4>Distributor & Retailer Channel</h4>
+              <p>Local liquor stores and distributors go live to showcase inventory, run tastings, and sell directly — reaching thousands of engaged tequila buyers they could never access before.</p>
+            </div>
+          </div>
+          <div class="live-feature-item">
+            <div class="lf-icon" style="background: linear-gradient(135deg, var(--gold), var(--gold-light));">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            </div>
+            <div>
+              <h4>Seller Analytics & Discovery</h4>
+              <p>Revenue dashboards, viewer trends, top products, VOD replay library, and recommendation engine to maximize seller success.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SLIDE 8: Traction -->
+    <div class="slide">
+      <span class="slide-number">08 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -1907,6 +2107,10 @@
             </div>
             <div class="validation-item">
               <div class="bullet"></div>
+              <p><strong>Live Shopping built</strong> — full-stack TikTok-style commerce with Stripe payments, seller dashboards, analytics, and VOD replay library</p>
+            </div>
+            <div class="validation-item">
+              <div class="bullet"></div>
               <p><strong>Affiliate program</strong> with 15-30% commission structure built and ready</p>
             </div>
           </div>
@@ -1914,9 +2118,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 8: Market -->
+    <!-- SLIDE 9: Market -->
     <div class="slide">
-      <span class="slide-number">08 / 15</span>
+      <span class="slide-number">09 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1959,9 +2163,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 9: Business Model -->
+    <!-- SLIDE 10: Business Model -->
     <div class="slide">
-      <span class="slide-number">09 / 15</span>
+      <span class="slide-number">10 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -2004,13 +2208,13 @@
         </div>
         <div class="revenue-card">
           <div class="revenue-header">
-            <h4>D2C Commerce</h4>
-            <span class="revenue-percent">10%</span>
+            <h4>Live Shopping</h4>
+            <span class="revenue-percent">15%</span>
           </div>
-          <p>In-app tequila shop with curated collections, brand partnerships, and direct-to-consumer sales.</p>
-          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 10%"></div></div>
+          <p>10% platform commission on every live sale. Sellers pay for featured placement and subscription tiers. $600B market, 10x higher conversion than static e-commerce.</p>
+          <div class="revenue-bar"><div class="revenue-bar-fill" style="width: 15%"></div></div>
           <div class="revenue-details">
-            <div class="revenue-detail"><span>Avg order value</span><span>$65+</span></div>
+            <div class="revenue-detail"><span>Take rate</span><span>10% per sale</span></div>
           </div>
         </div>
         <div class="revenue-card">
@@ -2038,9 +2242,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 10: Financials -->
+    <!-- SLIDE 11: Financials -->
     <div class="slide">
-      <span class="slide-number">10 / 15</span>
+      <span class="slide-number">11 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
@@ -2125,9 +2329,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 11: Competition -->
+    <!-- SLIDE 12: Competition -->
     <div class="slide">
-      <span class="slide-number">11 / 15</span>
+      <span class="slide-number">12 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -2140,7 +2344,7 @@
             <span>Platform</span>
             <span>AI Scan</span>
             <span>Social</span>
-            <span>Commerce</span>
+            <span>Live Shopping</span>
             <span>Creator Payouts</span>
             <span>Tequila Focus</span>
           </div>
@@ -2156,7 +2360,7 @@
             <div class="company">Vivino (Wine)</div>
             <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check partial"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg></div></div>
-            <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
           </div>
@@ -2164,7 +2368,7 @@
             <div class="company">Distiller (Whiskey)</div>
             <div class="matrix-cell"><div class="matrix-check yes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
-            <div class="matrix-cell"><div class="matrix-check partial"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg></div></div>
+            <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
             <div class="matrix-cell"><div class="matrix-check no"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div></div>
           </div>
@@ -2192,7 +2396,7 @@
           </div>
           <div class="advantage-card">
             <h4>Full Stack Product</h4>
-            <p>Only platform combining AI scanning, social features, commerce, creator payouts, and education.</p>
+            <p>Only platform combining AI scanning, social features, live shopping commerce, creator payouts, and education.</p>
           </div>
           <div class="advantage-card">
             <h4>Data Moat</h4>
@@ -2206,9 +2410,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 12: Team & Founder-Market Fit -->
+    <!-- SLIDE 13: Team & Founder-Market Fit -->
     <div class="slide">
-      <span class="slide-number">12 / 15</span>
+      <span class="slide-number">13 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -2272,9 +2476,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 13: The Ask -->
+    <!-- SLIDE 14: The Ask -->
     <div class="slide ask-slide">
-      <span class="slide-number">13 / 15</span>
+      <span class="slide-number">14 / 16</span>
       <div class="ask-headline">Seed Round</div>
       <div class="ask-amount brand-gradient">$2M</div>
       <div class="ask-terms">
@@ -2297,9 +2501,9 @@
       </div>
     </div>
     
-    <!-- SLIDE 14: Use of Proceeds (Stan-inspired) -->
+    <!-- SLIDE 15: Use of Proceeds (Stan-inspired) -->
     <div class="slide">
-      <span class="slide-number">14 / 15</span>
+      <span class="slide-number">15 / 16</span>
       <div class="slide-header">
         <div class="slide-icon">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
@@ -2331,7 +2535,7 @@
       </div>
     </div>
     
-    <!-- SLIDE 15: Vision & Mission -->
+    <!-- SLIDE 16: Vision & Mission -->
     <div class="slide vision-slide">
       <div class="vision-logo">
         <img src="/thc-logo.png" alt="Tequila High Club">
