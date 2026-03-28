@@ -109,7 +109,7 @@ export async function checkDbRateLimit(key: string, maxRequests: number, windowM
 }
 
 // WebSocket clients map: userId -> WebSocket
-const wsClients = new Map<number, WebSocket>();
+const wsClients = new Map<number, Set<WebSocket>>();
 
 // Live stream viewers map: streamId -> Set<userId>
 const streamViewers = new Map<number, Set<number>>();
@@ -120,21 +120,63 @@ function broadcastToStream(streamId: number, data: object, excludeUserId?: numbe
   const message = JSON.stringify(data);
   viewers.forEach((viewerId) => {
     if (viewerId !== excludeUserId) {
-      const client = wsClients.get(viewerId);
-      if (client && client.readyState === WebSocket.OPEN) {
-        client.send(message);
-      }
+      sendToUser(viewerId, data);
     }
   });
 }
 
-// Broadcast to specific user
 function sendToUser(userId: number, data: object) {
-  const client = wsClients.get(userId);
-  if (client && client.readyState === WebSocket.OPEN) {
-    client.send(JSON.stringify(data));
+  const sockets = wsClients.get(userId);
+  if (!sockets) return;
+  const message = JSON.stringify(data);
+  for (const client of sockets) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message);
+    }
   }
 }
+
+async function pushNotification(targetUserId: number, notifData: { type: string; actorId?: number; postId?: number; content?: string }) {
+  try {
+    const [notif] = await db.insert(notifications).values({
+      userId: targetUserId,
+      type: notifData.type,
+      actorId: notifData.actorId,
+      postId: notifData.postId,
+      content: notifData.content,
+    }).returning();
+
+    let fromUsername: string | undefined;
+    let fromAvatar: string | undefined;
+    if (notifData.actorId) {
+      const [actor] = await db.select({ username: users.username, avatar: users.avatar }).from(users).where(eq(users.id, notifData.actorId)).limit(1);
+      if (actor) {
+        fromUsername = actor.username;
+        fromAvatar = actor.avatar ?? undefined;
+      }
+    }
+
+    sendToUser(targetUserId, {
+      type: 'notification',
+      id: notif.id,
+      notifType: notifData.type,
+      actorId: notifData.actorId,
+      postId: notifData.postId,
+      content: notifData.content,
+      fromUsername,
+      fromAvatar,
+      createdAt: notif.createdAt,
+    });
+
+    return notif;
+  } catch (err) {
+    console.error('pushNotification error:', err);
+    return null;
+  }
+}
+
+(global as any).pushNotification = pushNotification;
+(global as any).sendToUser = sendToUser;
 
 // Broadcast to all users in a conversation
 async function broadcastToConversation(conversationId: number, data: object, excludeUserId?: number) {
@@ -2719,8 +2761,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/users/:userId/follow", isAuthenticated, async (req, res) => {
     try {
       const followingId = parseInt(req.params.userId);
-      const { followerId } = req.body;
-      const follow = await storage.followUser(followerId, followingId);
+      if (isNaN(followingId)) return res.status(400).json({ error: "Invalid user ID" });
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const follow = await storage.followUser(dbUser.id, followingId);
+      if (follow && dbUser.id !== followingId) {
+        await pushNotification(followingId, {
+          type: 'follow',
+          actorId: dbUser.id,
+          content: 'started following you',
+        });
+      }
       res.json(follow);
     } catch (error) {
       console.error("Error following user:", error);
@@ -3518,9 +3569,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   function broadcastUpdate(type: string, data: any) {
     const message = JSON.stringify({ type, data, timestamp: Date.now() });
-    wsClients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message);
+    wsClients.forEach((sockets) => {
+      for (const client of sockets) {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(message);
+        }
       }
     });
   }
@@ -3551,18 +3604,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         switch (data.type) {
           case 'auth':
-            // Authenticate user and store connection
             userId = data.userId;
             if (userId) {
-              wsClients.set(userId, ws);
-              // Update user presence to online
-              await db.insert(userPresence)
-                .values({ userId, isOnline: true, lastSeen: new Date() })
-                .onConflictDoUpdate({
-                  target: userPresence.userId,
-                  set: { isOnline: true, lastSeen: new Date() }
-                });
+              if (!wsClients.has(userId)) wsClients.set(userId, new Set());
+              wsClients.get(userId)!.add(ws);
+              try {
+                await db.insert(userPresence)
+                  .values({ userId, isOnline: true, lastSeen: new Date() })
+                  .onConflictDoUpdate({
+                    target: userPresence.userId,
+                    set: { isOnline: true, lastSeen: new Date() }
+                  });
+              } catch {}
               ws.send(JSON.stringify({ type: 'auth_success', userId }));
+
+              try {
+                const followers = await storage.getFollowers(userId);
+                for (const f of followers) {
+                  sendToUser(f.id, { type: 'presence_update', userId, isOnline: true });
+                }
+              } catch {}
             }
             break;
             
@@ -3600,7 +3661,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             break;
             
           case 'message':
-            // Send message and broadcast to conversation
             if (userId && data.conversationId && data.content) {
               const newMessage = await storage.sendMessage({
                 conversationId: data.conversationId,
@@ -3613,6 +3673,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 message: newMessage,
                 conversationId: data.conversationId
               });
+
+              const participants = await storage.getConversationParticipants(data.conversationId);
+              for (const p of participants) {
+                if (p.userId !== userId) {
+                  const unread = await storage.getUnreadMessageCount(p.userId);
+                  sendToUser(p.userId, { type: 'unread_count', count: unread });
+                }
+              }
             }
             break;
             
@@ -3743,8 +3811,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     ws.on('close', async () => {
       if (userId) {
-        wsClients.delete(userId);
-        // Clean up stream viewers
+        const sockets = wsClients.get(userId);
+        if (sockets) {
+          sockets.delete(ws);
+          if (sockets.size === 0) wsClients.delete(userId);
+        }
+        const isStillOnline = wsClients.has(userId);
         for (const [sid, viewers] of streamViewers.entries()) {
           if (viewers.has(userId)) {
             viewers.delete(userId);
@@ -3759,10 +3831,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (currentCount === 0) streamViewers.delete(sid);
           }
         }
-        // Update user presence to offline
-        await db.update(userPresence)
-          .set({ isOnline: false, lastSeen: new Date(), typingInConversation: null })
-          .where(eq(userPresence.userId, userId));
+        if (!isStillOnline) {
+          try {
+            await db.update(userPresence)
+              .set({ isOnline: false, lastSeen: new Date(), typingInConversation: null })
+              .where(eq(userPresence.userId, userId));
+            const followers = await storage.getFollowers(userId);
+            for (const f of followers) {
+              sendToUser(f.id, { type: 'presence_update', userId, isOnline: false, lastSeen: new Date().toISOString() });
+            }
+          } catch {}
+        }
       }
     });
   });

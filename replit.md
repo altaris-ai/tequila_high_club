@@ -31,6 +31,15 @@ Tequila High Club is a mobile-first web application for tequila enthusiasts, off
 - **Authentication**: Replit OIDC (OpenID Connect) via `openid-client` and Passport.js. Sessions stored in PostgreSQL via `connect-pg-simple` (7-day TTL). `isAuthenticated` middleware checks token expiry and auto-refreshes via OIDC refresh_token. `adminMiddleware` for admin routes. Two-tier user model: `auth_users` (Replit identity) and `users` (app profile, linked via `authId`).
 - **Auth Flow**: Anonymous visitors can browse public pages. Protected routes show a "Sign in required" prompt via `RouteGuard`. After OIDC login, first-time users go through OnboardingFlow then ProfileSetupModal for username creation. `useAuth` hook provides auth state, `useAppUser` provides app profile state.
 
+### Realtime / WebSocket
+- **Protocol**: Single WebSocket server at `/ws` path using the `ws` library, sharing the HTTP server with Express.
+- **Connection registry**: `wsClients = Map<userId, Set<WebSocket>>` — supports multi-tab sessions; only marks user offline when all sockets close.
+- **Stream viewers**: `streamViewers = Map<streamId, Set<userId>>` — cleaned up on disconnect.
+- **Client hooks**: `useWebSocket` (DMs, typing, presence, notifications) and `useLiveStream` (stream room events) — both use callback refs (no stale closures), exponential backoff reconnection (1s→30s), and `intentionalCloseRef` to prevent reconnect on unmount.
+- **Server helpers**: `sendToUser()`, `broadcastToStream()`, `broadcastToConversation()`, `broadcastUpdate()`, `pushNotification()` (inserts notification into DB + pushes via WS).
+- **Event types**: auth, message/new_message, typing, read/read_receipt, reaction, unread_count, presence_update, notification, live_join, live_leave, live_chat, live_reaction, live_viewer_count.
+- **Full audit**: See `REALTIME_AUDIT.md` for complete event documentation, payload contracts, and bug fix log.
+
 ### Data
 - **Database**: PostgreSQL (Neon serverless compatible)
 - **ORM**: Drizzle ORM for type-safe operations and migrations. The schema includes over 130 tables.

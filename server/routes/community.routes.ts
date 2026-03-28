@@ -58,13 +58,15 @@ export function registerCommunityRoutes(app: Express) {
 
       const [post] = await db.select().from(communityPosts).where(eq(communityPosts.id, postId)).limit(1);
       if (post && post.userId !== dbUser.id) {
-        await db.insert(notifications).values({
-          userId: post.userId,
-          type: 'like',
-          actorId: dbUser.id,
-          postId,
-          content: 'liked your post',
-        });
+        const pushNotification = (global as any).pushNotification;
+        if (pushNotification) {
+          await pushNotification(post.userId, {
+            type: 'like',
+            actorId: dbUser.id,
+            postId,
+            content: 'liked your post',
+          });
+        }
       }
       res.json({ liked: true, postId });
     } catch (error) {

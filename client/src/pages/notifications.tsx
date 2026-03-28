@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Heart, MessageCircle, UserPlus, Star, Gift, Repeat2, Bell, Settings, Check, Loader2, Wifi, WifiOff } from "lucide-react";
@@ -9,6 +9,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAppUser } from "@/hooks/use-app-user";
+import { useWebSocket } from "@/hooks/use-websocket";
 
 type NotificationItem = {
   id: number;
@@ -31,62 +32,28 @@ type NotificationFilter = 'all' | 'likes' | 'comments' | 'follows' | 'mentions';
 export default function Notifications() {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<NotificationFilter>('all');
-  const [wsConnected, setWsConnected] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
   const { toast } = useToast();
   const { userId } = useAppUser();
 
-  useEffect(() => {
-    if (!userId) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws?userId=${userId}`;
-    
-    const connectWebSocket = () => {
-      try {
-        const ws = new WebSocket(wsUrl);
-        wsRef.current = ws;
-        
-        ws.onopen = () => {
-          setWsConnected(true);
-        };
-        
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            if (data.type === 'notification') {
-              queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
-              hapticFeedback('medium');
-              toast({
-                title: "New notification",
-                description: data.data?.content || "You have a new notification",
-              });
-            }
-          } catch {
-            // Ignore parse errors
-          }
-        };
-        
-        ws.onclose = () => {
-          setWsConnected(false);
-          setTimeout(connectWebSocket, 3000);
-        };
-        
-        ws.onerror = () => {
-          setWsConnected(false);
-        };
-      } catch {
-        setWsConnected(false);
-      }
-    };
-    
-    connectWebSocket();
-    
-    return () => {
-      if (wsRef.current) {
-        wsRef.current.close();
-      }
-    };
-  }, [toast, userId]);
+  const handleWsMessage = useCallback((data: any) => {
+    if (data.type === 'notification') {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      hapticFeedback('medium');
+      toast({
+        title: "New notification",
+        description: data.content || "You have a new notification",
+      });
+    }
+    if (data.type === 'unread_count') {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    }
+  }, [toast]);
+
+  const { isConnected: wsConnected } = useWebSocket({
+    userId: userId ?? 0,
+    onMessage: handleWsMessage,
+    enabled: !!userId,
+  });
 
   const { data: notifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ["/api/notifications", filter],

@@ -24,11 +24,17 @@ interface UseLiveStreamOptions {
   userId: number;
   username: string;
   avatar?: string;
+  enabled?: boolean;
 }
 
-export function useLiveStream({ streamId, userId, username, avatar }: UseLiveStreamOptions) {
+const MAX_RECONNECT_DELAY = 15000;
+const BASE_RECONNECT_DELAY = 1000;
+
+export function useLiveStream({ streamId, userId, username, avatar, enabled = true }: UseLiveStreamOptions) {
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const intentionalCloseRef = useRef(false);
   const chatContainerRef = useRef<HTMLDivElement | null>(null);
   const reactionIdRef = useRef(0);
 
@@ -53,111 +59,126 @@ export function useLiveStream({ streamId, userId, username, avatar }: UseLiveStr
     }
   }, []);
 
+  const clearReconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+  }, []);
+
   const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return;
+    if (!enabled || !streamId || !userId) return;
+    if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) return;
+
+    intentionalCloseRef.current = false;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
-    const socket = new WebSocket(wsUrl);
 
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ type: 'auth', userId }));
+    try {
+      const socket = new WebSocket(wsUrl);
 
-      socket.send(JSON.stringify({
-        type: 'live_join',
-        streamId,
-        userId,
-        username,
-        avatar,
-      }));
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ type: 'auth', userId }));
+        socket.send(JSON.stringify({
+          type: 'live_join',
+          streamId,
+          userId,
+          username,
+          avatar,
+        }));
+        setIsConnected(true);
+        reconnectAttemptRef.current = 0;
+      };
 
-      setIsConnected(true);
-    };
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
 
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        switch (data.type) {
-          case 'live_chat': {
-            const msg: LiveChatMessage = {
-              id: data.id,
-              streamId: data.streamId,
-              userId: data.userId,
-              username: data.username,
-              avatar: data.avatar,
-              message: data.message,
-              isPinned: data.isPinned,
-              giftAmount: data.giftAmount,
-              createdAt: data.createdAt || new Date().toISOString(),
-            };
-            setMessages(prev => [...prev.slice(-200), msg]);
-            setTimeout(autoScroll, 50);
-            break;
-          }
-
-          case 'live_reaction': {
-            if (data.userId === userId) break;
-            const reaction: FloatingReaction = {
-              id: `${data.userId}-${Date.now()}-${reactionIdRef.current++}`,
-              emoji: data.emoji,
-              x: 20 + Math.random() * 60,
-              startTime: Date.now(),
-            };
-            setReactions(prev => [...prev.slice(-30), reaction]);
-            break;
-          }
-
-          case 'live_join': {
-            if (data.viewerCount !== undefined) {
-              setViewerCount(data.viewerCount);
+          switch (data.type) {
+            case 'live_chat': {
+              const msg: LiveChatMessage = {
+                id: data.id,
+                streamId: data.streamId,
+                userId: data.userId,
+                username: data.username,
+                avatar: data.avatar,
+                message: data.message,
+                isPinned: data.isPinned,
+                giftAmount: data.giftAmount,
+                createdAt: data.createdAt || new Date().toISOString(),
+              };
+              setMessages(prev => [...prev.slice(-200), msg]);
+              setTimeout(autoScroll, 50);
+              break;
             }
-            break;
-          }
 
-          case 'live_leave': {
-            if (data.viewerCount !== undefined) {
-              setViewerCount(data.viewerCount);
+            case 'live_reaction': {
+              if (data.userId === userId) break;
+              const reaction: FloatingReaction = {
+                id: `${data.userId}-${Date.now()}-${reactionIdRef.current++}`,
+                emoji: data.emoji,
+                x: 20 + Math.random() * 60,
+                startTime: Date.now(),
+              };
+              setReactions(prev => [...prev.slice(-30), reaction]);
+              break;
             }
-            break;
-          }
 
-          case 'live_viewer_count': {
-            setViewerCount(data.viewerCount);
-            break;
+            case 'live_join':
+            case 'live_leave':
+            case 'live_viewer_count': {
+              if (data.viewerCount !== undefined) {
+                setViewerCount(data.viewerCount);
+              }
+              break;
+            }
           }
+        } catch (error) {
+          console.error('Live stream WebSocket parse error:', error);
         }
-      } catch (error) {
-        console.error('Live stream WebSocket parse error:', error);
-      }
-    };
+      };
 
-    socket.onclose = () => {
+      socket.onclose = () => {
+        wsRef.current = null;
+        setIsConnected(false);
+
+        if (!intentionalCloseRef.current && enabled) {
+          const delay = Math.min(
+            BASE_RECONNECT_DELAY * Math.pow(2, reconnectAttemptRef.current),
+            MAX_RECONNECT_DELAY
+          );
+          reconnectAttemptRef.current++;
+          reconnectTimeoutRef.current = setTimeout(connect, delay);
+        }
+      };
+
+      socket.onerror = () => {};
+
+      wsRef.current = socket;
+    } catch {
       setIsConnected(false);
-      reconnectTimeoutRef.current = setTimeout(connect, 3000);
-    };
-
-    socket.onerror = (error) => {
-      console.error('Live stream WebSocket error:', error);
-    };
-
-    wsRef.current = socket;
-  }, [streamId, userId, username, avatar, autoScroll]);
+    }
+  }, [streamId, userId, username, avatar, autoScroll, enabled]);
 
   const disconnect = useCallback(() => {
-    if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
+    intentionalCloseRef.current = true;
+    clearReconnect();
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      try {
+        wsRef.current.send(JSON.stringify({
+          type: 'live_leave',
+          streamId,
+          userId,
+        }));
+      } catch {}
     }
     if (wsRef.current) {
-      wsRef.current.send(JSON.stringify({
-        type: 'live_leave',
-        streamId,
-        userId,
-      }));
       wsRef.current.close();
       wsRef.current = null;
     }
-  }, [streamId, userId]);
+    setIsConnected(false);
+  }, [streamId, userId, clearReconnect]);
 
   const sendChat = useCallback((message: string) => {
     if (wsRef.current?.readyState === WebSocket.OPEN && message.trim()) {
@@ -192,9 +213,11 @@ export function useLiveStream({ streamId, userId, username, avatar }: UseLiveStr
   }, [streamId, userId]);
 
   useEffect(() => {
-    connect();
+    if (enabled) {
+      connect();
+    }
     return () => disconnect();
-  }, [connect, disconnect]);
+  }, [streamId, userId, enabled]);
 
   return {
     isConnected,

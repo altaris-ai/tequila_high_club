@@ -373,6 +373,7 @@ export interface IStorage {
   getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]>;
   sendMessage(message: InsertMessage): Promise<Message>;
   markMessagesAsRead(conversationId: number, userId: number): Promise<void>;
+  getUnreadMessageCount(userId: number): Promise<number>;
 
   // Advertising
   createAdvertiser(advertiser: InsertAdvertiser): Promise<Advertiser>;
@@ -1230,6 +1231,7 @@ export class MemStorage implements IStorage {
   async getMessages(conversationId: number, userId: number): Promise<(Message & { sender: User })[]> { return []; }
   async sendMessage(message: InsertMessage): Promise<Message> { throw new Error("Not implemented"); }
   async markMessagesAsRead(conversationId: number, userId: number): Promise<void> {}
+  async getUnreadMessageCount(userId: number): Promise<number> { return 0; }
   
   // Stub implementations for new interface methods
   async followUser(followerId: number, followingId: number): Promise<any> { throw new Error("Not implemented"); }
@@ -2287,7 +2289,23 @@ export class DatabaseStorage implements IStorage {
       );
   }
 
-  // Advertising implementations
+  async getUnreadMessageCount(userId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(messages)
+      .innerJoin(conversationParticipants, and(
+        eq(messages.conversationId, conversationParticipants.conversationId),
+        eq(conversationParticipants.userId, userId)
+      ))
+      .where(
+        and(
+          sql`${messages.senderId} != ${userId}`,
+          sql`(${conversationParticipants.lastReadAt} IS NULL OR ${messages.createdAt} > ${conversationParticipants.lastReadAt})`
+        )
+      );
+    return Number(result[0]?.count || 0);
+  }
+
   async createAdvertiser(advertiser: InsertAdvertiser): Promise<Advertiser> {
     const [newAdvertiser] = await db
       .insert(advertisers)
