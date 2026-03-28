@@ -1725,10 +1725,16 @@ export class DatabaseStorage implements IStorage {
       .from(communityPosts)
       .where(eq(communityPosts.userId, user.id));
     
-    // Use deterministic values based on user ID for consistent mock data
-    // Later: replace with actual follows table queries
-    const baseFollowers = (user.id * 37) % 500 + 50;
-    const baseFollowing = (user.id * 23) % 200 + 20;
+    const [followerResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(userFollows)
+      .where(eq(userFollows.followingId, user.id));
+    const [followingResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(userFollows)
+      .where(eq(userFollows.followerId, user.id));
+
+    const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
     
     return {
       id: user.id,
@@ -1737,11 +1743,11 @@ export class DatabaseStorage implements IStorage {
       level: user.level,
       xp: user.xp,
       subscriptionTier: user.subscriptionTier,
-      bio: undefined, // Add bio field to users table later
+      bio: profile?.bio || undefined,
       postCount: postCountResult[0]?.count || 0,
-      followerCount: baseFollowers,
-      followingCount: baseFollowing,
-      isFollowing: false, // Would check follows table
+      followerCount: followerResult?.count || 0,
+      followingCount: followingResult?.count || 0,
+      isFollowing: false,
     };
   }
 
@@ -1780,8 +1786,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async toggleFollow(followerId: number, targetUsername: string): Promise<{ following: boolean }> {
-    // For now, just return a toggle response since we don't have a follows table yet
-    // Would implement proper follow/unfollow logic with a follows table
+    const [targetUser] = await db.select({ id: users.id }).from(users).where(eq(users.username, targetUsername)).limit(1);
+    if (!targetUser) throw new Error("User not found");
+    if (targetUser.id === followerId) throw new Error("Cannot follow yourself");
+
+    const [existing] = await db.select().from(userFollows)
+      .where(and(eq(userFollows.followerId, followerId), eq(userFollows.followingId, targetUser.id)))
+      .limit(1);
+
+    if (existing) {
+      await db.delete(userFollows)
+        .where(and(eq(userFollows.followerId, followerId), eq(userFollows.followingId, targetUser.id)));
+      return { following: false };
+    }
+
+    await db.insert(userFollows).values({ followerId, followingId: targetUser.id });
     return { following: true };
   }
 

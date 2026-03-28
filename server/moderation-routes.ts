@@ -18,8 +18,10 @@ import OpenAI from "openai";
 
 const router = Router();
 
-// Initialize OpenAI for moderation
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+// Initialize OpenAI for moderation (may be null if key not configured)
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
 // Validation schemas
 const reportContentSchema = z.object({
@@ -38,6 +40,9 @@ async function moderateText(text: string): Promise<{
   categories: string[];
   scores: Record<string, number>;
 }> {
+  if (!openai) {
+    return { flagged: false, categories: [], scores: {} };
+  }
   try {
     const moderation = await openai.moderations.create({
       input: text,

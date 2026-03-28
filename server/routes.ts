@@ -395,12 +395,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const [updatedUser] = await db.select().from(users).where(eq(users.id, dbUser.id));
       const [updatedProfile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, dbUser.id)).limit(1);
+      const [postCountResult] = await db.select({ count: count() }).from(communityPosts).where(eq(communityPosts.userId, dbUser.id));
+      const [followerResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM user_follows WHERE following_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+      const [followingResult] = await db.execute(sql`SELECT COUNT(*) as cnt FROM user_follows WHERE follower_id = ${dbUser.id}`).then(r => r.rows).catch(() => [{ cnt: 0 }]);
+
       res.json({
         ...updatedUser,
         bio: updatedProfile?.bio || null,
         location: updatedProfile?.location || null,
         website: updatedProfile?.website || null,
         favoriteTequila: updatedProfile?.favoriteTequila || null,
+        isVerified: updatedProfile?.isVerified || false,
+        category: updatedProfile?.category || "Tequila Enthusiast",
+        postCount: postCountResult?.count || 0,
+        followerCount: Number(followerResult?.cnt) || 0,
+        followingCount: Number(followingResult?.cnt) || 0,
       });
     } catch (error) {
       console.error("Error updating profile:", error);
@@ -490,22 +499,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const results = await db.select({
+      const filter = req.query.type as string;
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+
+      let query = db.select({
         id: notifications.id,
+        userId: notifications.userId,
         type: notifications.type,
         actorId: notifications.actorId,
         postId: notifications.postId,
         content: notifications.content,
         isRead: notifications.isRead,
         createdAt: notifications.createdAt,
-        actorUsername: users.username,
-        actorAvatar: users.avatar,
+        fromUsername: users.username,
+        fromAvatar: users.avatar,
       }).from(notifications)
         .leftJoin(users, eq(notifications.actorId, users.id))
         .where(eq(notifications.userId, dbUser.id))
         .orderBy(desc(notifications.createdAt))
-        .limit(50);
-      res.json(results);
+        .limit(limit);
+
+      const results = await query;
+      
+      const filtered = filter && filter !== 'all'
+        ? results.filter(n => {
+            if (filter === 'likes') return n.type === 'like';
+            if (filter === 'comments') return n.type === 'comment';
+            if (filter === 'follows') return n.type === 'follow';
+            if (filter === 'mentions') return n.type === 'mention';
+            return true;
+          })
+        : results;
+
+      res.json(filtered);
     } catch (error) {
       console.error("Error fetching notifications:", error);
       res.status(500).json({ error: "Failed to fetch notifications" });
@@ -986,17 +1012,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Like a community post
 
   // Create tequila review/rating
+  const reviewSchema = z.object({
+    aromaRating: z.number().min(1).max(10),
+    flavorRating: z.number().min(1).max(10),
+    finishRating: z.number().min(1).max(10),
+    recommendRating: z.number().min(1).max(10),
+    valueRating: z.number().min(1).max(10),
+    totalRating: z.number().min(5).max(50),
+    title: z.string().max(200).nullable().optional(),
+    content: z.string().max(2000).nullable().optional(),
+  });
+
   app.post("/api/tequilas/:id/reviews", isAuthenticated, async (req, res) => {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const tequilaId = parseInt(req.params.id);
+      if (isNaN(tequilaId)) return res.status(400).json({ error: "Invalid tequila ID" });
+
+      const parsed = reviewSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid review data", details: parsed.error.errors });
+      }
       
       const userId = dbUser.id;
       const reviewData = {
         userId,
         tequilaId,
-        ...req.body
+        ...parsed.data
       };
 
       const review = await storage.createTequilaReview(reviewData);
@@ -1152,36 +1195,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================
   // NOTIFICATIONS ROUTES  
   // ============================================
-  app.get("/api/notifications", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const userId = dbUser.id;
-      const type = req.query.type as string;
-      const limit = parseInt(req.query.limit as string) || 50;
-      
-      const userNotifications = await db.select()
-        .from(notifications)
-        .where(eq(notifications.userId, userId))
-        .orderBy(notifications.createdAt)
-        .limit(limit);
-      
-      const filteredNotifications = type && type !== 'all'
-        ? userNotifications.filter(n => {
-            if (type === 'likes') return n.type === 'like';
-            if (type === 'comments') return n.type === 'comment';
-            if (type === 'follows') return n.type === 'follow';
-            if (type === 'mentions') return n.type === 'mention';
-            return true;
-          })
-        : userNotifications;
-      
-      res.json(filteredNotifications);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
-      res.status(500).json({ error: "Failed to fetch notifications" });
-    }
-  });
+  // Duplicate GET /api/notifications removed — canonical handler is above (line ~498) with fromUsername/fromAvatar joins
 
   app.post("/api/notifications", isAuthenticated, async (req, res) => {
     try {
@@ -1699,9 +1713,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/feed/personalized", async (req, res) => {
     try {
       const feedUser = await getDbUser(req);
-      const userId = feedUser?.id || (req.query.userId ? parseInt(req.query.userId as string) : 1);
-      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      const userId = feedUser?.id || 0;
+      const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 10, 1), 50);
+      const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
       const feedType = (req.query.feedType as 'for_you' | 'following') || 'for_you';
       
       const result = await storage.getPersonalizedFeed(userId, { limit, offset, feedType });
@@ -1725,13 +1739,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Track engagement - update interest scores
+  const engagementTrackSchema = z.object({
+    action: z.string().min(1).max(50),
+    targetType: z.string().min(1).max(50),
+    targetId: z.coerce.number().int().finite(),
+    metadata: z.record(z.any()).optional(),
+  });
+
   app.post("/api/engagement/track", isAuthenticated, async (req, res) => {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const { action, targetType, targetId, metadata } = req.body;
+      const parsed = engagementTrackSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid tracking data" });
+      const { action, targetType, targetId, metadata } = parsed.data;
       
-      // Record the interaction
       await storage.recordInteraction({
         userId: dbUser.id,
         targetType,
@@ -1763,11 +1785,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Record negative feedback (not interested, hide, etc.)
+  const negativeFeedbackSchema = z.object({
+    targetType: z.string().min(1).max(50),
+    targetId: z.number(),
+    feedbackType: z.string().min(1).max(50),
+    reason: z.string().max(500).optional(),
+  });
+
   app.post("/api/feedback/negative", isAuthenticated, async (req, res) => {
     try {
       const dbUser = await getDbUser(req);
       if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const { targetType, targetId, feedbackType, reason } = req.body;
+      const parsed = negativeFeedbackSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid feedback data" });
+      const { targetType, targetId, feedbackType, reason } = parsed.data;
       const feedback = await storage.recordNegativeFeedback({
         userId: dbUser.id,
         targetType,

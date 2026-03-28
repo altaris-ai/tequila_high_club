@@ -14,6 +14,27 @@ import { csrfProtection, requireRole, authMiddleware } from './middleware/auth.m
 
 const app = express();
 
+const requiredEnvVars = ['DATABASE_URL'];
+const optionalEnvVars = [
+  { name: 'STRIPE_SECRET_KEY', service: 'Stripe payments' },
+  { name: 'OPENAI_API_KEY', service: 'AI bottle scanning (OpenAI)' },
+  { name: 'ANTHROPIC_API_KEY', service: 'AI bottle scanning (Claude)' },
+  { name: 'GOOGLE_API_KEY', service: 'Google Maps/Vision' },
+];
+
+for (const envVar of requiredEnvVars) {
+  if (!process.env[envVar]) {
+    console.error(`FATAL: Required environment variable ${envVar} is not set. Exiting.`);
+    process.exit(1);
+  }
+}
+
+const missingOptional = optionalEnvVars.filter(v => !process.env[v.name]);
+if (missingOptional.length > 0) {
+  console.warn('Optional services not configured (app will run with reduced functionality):');
+  missingOptional.forEach(v => console.warn(`  - ${v.service} (${v.name} not set)`));
+}
+
 app.use(compression());
 
 app.get('/venue-deck.html', (_req, res) => res.redirect('/'));

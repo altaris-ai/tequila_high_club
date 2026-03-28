@@ -7,9 +7,9 @@ import { sql } from "drizzle-orm";
 // Primary: Claude claude-sonnet-4-20250514 for semantic understanding
 // Fallback: Google Cloud Vision OCR for text detection
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
+const anthropic = process.env.ANTHROPIC_API_KEY
+  ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  : null;
 
 export interface ClaudeVisionResult {
   success: boolean;
@@ -47,6 +47,18 @@ export interface HybridScanResult {
 }
 
 export async function analyzeBottleWithClaude(base64Image: string): Promise<ClaudeVisionResult> {
+  if (!anthropic) {
+    return {
+      success: false,
+      brand: null,
+      product: null,
+      type: null,
+      nom: null,
+      confidence: 0,
+      description: 'Claude Vision not configured (ANTHROPIC_API_KEY not set)',
+      rawResponse: '',
+    };
+  }
   try {
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-20250514",
