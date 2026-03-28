@@ -3133,9 +3133,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // NOTIFICATION ROUTES
   // ============================================
 
-  app.get("/api/notifications/:userId", async (req, res) => {
+  app.get("/api/notifications/:userId", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ error: "Invalid user ID" });
+      if (!dbUser || dbUser.id !== userId) return res.status(403).json({ error: "Access denied" });
       const notifications = await storage.getUserNotifications(userId);
       res.json(notifications);
     } catch (error) {
@@ -3143,9 +3146,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/notifications/:userId/unread-count", async (req, res) => {
+  app.get("/api/notifications/:userId/unread-count", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ error: "Invalid user ID" });
+      if (!dbUser || dbUser.id !== userId) return res.status(403).json({ error: "Access denied" });
       const count = await storage.getUnreadNotificationCount(userId);
       res.json({ count });
     } catch (error) {
@@ -3155,7 +3161,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/notifications/:id/read-v2", isAuthenticated, async (req, res) => {
     try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid notification ID" });
+      const notif = await db.select({ userId: notifications.userId }).from(notifications).where(eq(notifications.id, id)).limit(1);
+      if (notif.length === 0) return res.status(404).json({ error: "Notification not found" });
+      if (notif[0].userId !== dbUser.id) return res.status(403).json({ error: "Access denied" });
       await storage.markNotificationRead(id);
       res.json({ success: true });
     } catch (error) {

@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
+import { adminMiddleware } from "../middleware/auth.middleware";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser, checkDbRateLimit } from "../routes";
@@ -302,20 +303,6 @@ export function registerShotsRoutes(app: Express) {
           metadata: { venueId, recipientId, itemCount: items.length, sessionId: session.id },
         });
         
-        if (recipientId) {
-          try {
-            await db.insert(notifications).values({
-              userId: recipientId,
-              type: 'shot_received',
-              content: `You received a tequila shot gift!`,
-              actorId: senderId,
-              isRead: false,
-            });
-          } catch (e) {
-            console.error("Failed to create notification:", e);
-          }
-        }
-        
         res.json({ checkoutUrl: session.url, shotGiftId: shotGift.id, redemptionCode });
       } else {
         // NO STRIPE KEY: Demo/dev mode - create as 'pending_payment', NOT 'paid'
@@ -351,20 +338,6 @@ export function registerShotsRoutes(app: Express) {
             description: item.description || null,
           }))
         );
-        
-        if (recipientId) {
-          try {
-            await db.insert(notifications).values({
-              userId: recipientId,
-              type: 'shot_received',
-              content: `You received a tequila shot gift!`,
-              actorId: senderId,
-              isRead: false,
-            });
-          } catch (e) {
-            console.error("Failed to create notification:", e);
-          }
-        }
         
         res.json({
           shotGift,
@@ -723,7 +696,7 @@ export function registerShotsRoutes(app: Express) {
     }
   });
 
-  app.post("/api/shots/cleanup-abandoned", async (_req, res) => {
+  app.post("/api/shots/cleanup-abandoned", isAuthenticated, adminMiddleware, async (_req, res) => {
     try {
       const result = await db.execute(sql`
         DELETE FROM shot_gifts
@@ -743,7 +716,7 @@ export function registerShotsRoutes(app: Express) {
   });
 
   // Auto-expire pending shots and return stats
-  app.post("/api/shots/expire-check", async (_req, res) => {
+  app.post("/api/shots/expire-check", isAuthenticated, adminMiddleware, async (_req, res) => {
     try {
       const result = await db.execute(sql`
         UPDATE shot_gifts

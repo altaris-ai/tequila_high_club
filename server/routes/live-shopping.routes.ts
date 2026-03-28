@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { isAuthenticated } from "../replit_integrations/auth";
+import { adminMiddleware } from "../middleware/auth.middleware";
 import { db } from "../db";
 import { getDbUser } from "../routes";
 import { storage } from "../storage";
@@ -1114,6 +1115,18 @@ export function registerLiveShoppingRoutes(app: Express) {
 
       if (cartItems.length === 0) return res.status(400).json({ error: "Cart is empty" });
 
+      const recentPending = await db.select({ id: liveShoppingOrders.id })
+        .from(liveShoppingOrders)
+        .where(and(
+          eq(liveShoppingOrders.buyerId, dbUser.id),
+          eq(liveShoppingOrders.status, "pending"),
+          sql`${liveShoppingOrders.createdAt} > NOW() - INTERVAL '5 minutes'`
+        ))
+        .limit(1);
+      if (recentPending.length > 0) {
+        return res.status(409).json({ error: "A checkout is already in progress. Please wait a moment or check your orders." });
+      }
+
       const sellerIds = [...new Set(cartItems.map(i => i.sellerId))];
       if (sellerIds.length > 1) {
         return res.status(400).json({ error: "Cart contains items from multiple sellers. Please checkout items from one seller at a time." });
@@ -1199,8 +1212,8 @@ export function registerLiveShoppingRoutes(app: Express) {
           quantity: item.quantity,
         })),
         mode: "payment",
-        success_url: `${baseUrl}/checkout-success?session_id={CHECKOUT_SESSION_ID}&type=live_shopping`,
-        cancel_url: `${baseUrl}/checkout-cancelled?type=live_shopping`,
+        success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}&type=live_shopping&order_id=${order.id}`,
+        cancel_url: `${baseUrl}/checkout/cancelled?type=live_shopping&order_id=${order.id}`,
         metadata: {
           type: "live_shopping",
           orderId: String(order.id),
@@ -1226,8 +1239,6 @@ export function registerLiveShoppingRoutes(app: Express) {
       await db.update(liveShoppingOrders)
         .set({ stripeCheckoutSessionId: session.id })
         .where(eq(liveShoppingOrders.id, order.id));
-
-      await db.delete(liveShoppingCartItems).where(eq(liveShoppingCartItems.cartId, cart.id));
 
       res.json({ url: session.url, sessionId: session.id, orderId: order.id });
     } catch (error) {
@@ -1697,6 +1708,22 @@ export function registerLiveShoppingRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching featured streams:", error);
       res.status(500).json({ error: "Failed to fetch featured streams" });
+    }
+  });
+
+  app.post("/api/live-shopping/cleanup-stale-orders", isAuthenticated, adminMiddleware, async (_req, res) => {
+    try {
+      const result = await db.execute(sql`
+        UPDATE live_shopping_orders
+        SET status = 'cancelled', updated_at = NOW()
+        WHERE status = 'pending'
+          AND created_at < NOW() - INTERVAL '2 hours'
+        RETURNING id
+      `);
+      res.json({ cleaned: result.rows.length });
+    } catch (error) {
+      console.error("Error cleaning stale orders:", error);
+      res.status(500).json({ error: "Failed to cleanup stale orders" });
     }
   });
 }

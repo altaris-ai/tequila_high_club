@@ -1,8 +1,8 @@
 // Stripe Webhook Handlers for Tequila High Club
 import { getStripeSync } from './stripeClient';
 import { db } from './db';
-import { users, stripeWebhookEvents, paymentAuditLog, shotGifts, liveShoppingOrders, liveShoppingOrderItems, liveShoppingProducts } from '@shared/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { users, stripeWebhookEvents, paymentAuditLog, shotGifts, liveShoppingOrders, liveShoppingOrderItems, liveShoppingProducts, liveShoppingCart, liveShoppingCartItems } from '@shared/schema';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 
 export class WebhookHandlers {
   static async processWebhook(payload: Buffer, signature: string): Promise<void> {
@@ -27,49 +27,48 @@ export class WebhookHandlers {
   }
 
   private static async handleCustomEvent(event: any): Promise<void> {
-    try {
-      const existing = await db.select().from(stripeWebhookEvents).where(eq(stripeWebhookEvents.eventId, event.id)).limit(1);
-      if (existing.length > 0) {
-        console.log(`Duplicate webhook event skipped: ${event.id}`);
-        return;
-      }
-
-      switch (event.type) {
-        case 'customer.subscription.created':
-        case 'customer.subscription.updated':
-          await WebhookHandlers.handleSubscriptionUpdate(event.data.object);
-          break;
-        case 'customer.subscription.deleted':
-          await WebhookHandlers.handleSubscriptionCanceled(event.data.object);
-          break;
-        case 'checkout.session.completed':
-          await WebhookHandlers.handleCheckoutCompleted(event.data.object, event.id);
-          break;
-        case 'invoice.paid':
-          await WebhookHandlers.handleInvoicePaid(event.data.object);
-          break;
-        case 'invoice.payment_failed':
-          await WebhookHandlers.handlePaymentFailed(event.data.object, event.id);
-          break;
-        case 'charge.dispute.created':
-          await WebhookHandlers.handleDisputeCreated(event.data.object, event.id);
-          break;
-        case 'charge.dispute.closed':
-          await WebhookHandlers.handleDisputeClosed(event.data.object, event.id);
-          break;
-        case 'charge.refunded':
-          await WebhookHandlers.handleChargeRefunded(event.data.object, event.id);
-          break;
-      }
-
-      await db.insert(stripeWebhookEvents).values({
-        eventId: event.id,
-        eventType: event.type,
-      });
-    } catch (error) {
-      console.error('Webhook idempotency/processing error:', error);
-      throw error;
+    const existing = await db.select({ eventId: stripeWebhookEvents.eventId })
+      .from(stripeWebhookEvents)
+      .where(eq(stripeWebhookEvents.eventId, event.id))
+      .limit(1);
+    if (existing.length > 0) {
+      console.log(`Duplicate webhook event skipped: ${event.id}`);
+      return;
     }
+
+    switch (event.type) {
+      case 'customer.subscription.created':
+      case 'customer.subscription.updated':
+        await WebhookHandlers.handleSubscriptionUpdate(event.data.object);
+        break;
+      case 'customer.subscription.deleted':
+        await WebhookHandlers.handleSubscriptionCanceled(event.data.object);
+        break;
+      case 'checkout.session.completed':
+        await WebhookHandlers.handleCheckoutCompleted(event.data.object, event.id);
+        break;
+      case 'invoice.paid':
+        await WebhookHandlers.handleInvoicePaid(event.data.object);
+        break;
+      case 'invoice.payment_failed':
+        await WebhookHandlers.handlePaymentFailed(event.data.object, event.id);
+        break;
+      case 'charge.dispute.created':
+        await WebhookHandlers.handleDisputeCreated(event.data.object, event.id);
+        break;
+      case 'charge.dispute.closed':
+        await WebhookHandlers.handleDisputeClosed(event.data.object, event.id);
+        break;
+      case 'charge.refunded':
+        await WebhookHandlers.handleChargeRefunded(event.data.object, event.id);
+        break;
+    }
+
+    await db.execute(
+      sql`INSERT INTO stripe_webhook_events (event_id, event_type)
+          VALUES (${event.id}, ${event.type})
+          ON CONFLICT (event_id) DO NOTHING`
+    );
   }
 
   private static async handleSubscriptionUpdate(subscription: any): Promise<void> {
@@ -276,6 +275,18 @@ export class WebhookHandlers {
         type: 'live_shopping',
       },
     });
+
+    if (buyerId) {
+      try {
+        const [cart] = await db.select().from(liveShoppingCart)
+          .where(eq(liveShoppingCart.userId, buyerId)).limit(1);
+        if (cart) {
+          await db.delete(liveShoppingCartItems).where(eq(liveShoppingCartItems.cartId, cart.id));
+        }
+      } catch (cartErr) {
+        console.error('Cart cleanup after payment (non-blocking):', cartErr);
+      }
+    }
 
     console.log(`Live shopping order ${orderId} payment confirmed via webhook`);
   }
