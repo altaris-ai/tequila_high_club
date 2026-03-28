@@ -8,7 +8,8 @@ import {
   ArrowUp, ArrowDown, RefreshCw, Download, MoreVertical, Factory,
   Image, Clock, Ticket, Globe, Smartphone, Bell, Shield, FileText,
   Target, Moon, Sun, Command, Keyboard, Sparkles, Film, Play,
-  ThumbsUp, MessageCircle, Share2, Timer, Zap, Heart, Bookmark, Flag
+  ThumbsUp, MessageCircle, Share2, Timer, Zap, Heart, Bookmark, Flag,
+  Camera, Radio, GraduationCap, AlertTriangle, Video
 } from "lucide-react";
 import { ActivityFeed } from "@/components/admin/activity-feed";
 import { AnalyticsCharts } from "@/components/admin/analytics-charts";
@@ -76,6 +77,15 @@ interface AdminStats {
   monthlyRevenue: number;
   totalAdRevenue: number;
   monthlyAdRevenue: number;
+  totalPosts: number;
+  totalEvents: number;
+  totalMasterclasses: number;
+  totalLiveStreams: number;
+  activeLiveStreams: number;
+  totalAffiliates: number;
+  pendingReports: number;
+  totalScans: number;
+  totalDistilleries: number;
 }
 
 interface ProfileDashboardStats {
@@ -1059,49 +1069,103 @@ export default function AdminDashboard() {
               <StatCard 
                 title="Total Users" 
                 value={formatNumber(stats?.totalUsers || 0)} 
-                change={12.5}
                 icon={Users} 
                 color="bg-blue-500" 
               />
               <StatCard 
-                title="Active Venues" 
-                value={stats?.activeVenues || 0} 
-                change={8.2}
-                icon={Building2} 
-                color="bg-green-500" 
-              />
-              <StatCard 
                 title="Monthly Revenue" 
                 value={formatCurrency(stats?.monthlyRevenue || 0)} 
-                change={23.1}
                 icon={DollarSign} 
                 color="bg-[#e05841]" 
               />
               <StatCard 
+                title="Active Venues" 
+                value={stats?.activeVenues || 0} 
+                icon={Building2} 
+                color="bg-green-500" 
+              />
+              <StatCard 
                 title="Transactions" 
                 value={formatNumber(stats?.totalTransactions || 0)} 
-                change={15.3}
                 icon={ShoppingCart} 
                 color="bg-purple-500" 
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard 
+                title="Tequilas" 
+                value={formatNumber(stats?.totalTequilas || 0)} 
+                icon={Wine} 
+                color="bg-amber-500" 
+              />
+              <StatCard 
+                title="Community Posts" 
+                value={formatNumber(stats?.totalPosts || 0)} 
+                icon={MessageCircle} 
+                color="bg-indigo-500" 
+              />
+              <StatCard 
+                title="Bottle Scans" 
+                value={formatNumber(stats?.totalScans || 0)} 
+                icon={Camera} 
+                color="bg-teal-500" 
+              />
+              <StatCard 
+                title="Pending Reports" 
+                value={stats?.pendingReports || 0} 
+                icon={AlertTriangle} 
+                color={`${(stats?.pendingReports || 0) > 0 ? 'bg-red-500' : 'bg-gray-400'}`} 
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard 
+                title="Events" 
+                value={stats?.totalEvents || 0} 
+                icon={Calendar} 
+                color="bg-pink-500" 
+              />
+              <StatCard 
+                title="Masterclasses" 
+                value={stats?.totalMasterclasses || 0} 
+                icon={GraduationCap} 
+                color="bg-violet-500" 
+              />
+              <StatCard 
+                title="Live Streams" 
+                value={`${stats?.activeLiveStreams || 0} live / ${stats?.totalLiveStreams || 0}`} 
+                icon={Video} 
+                color={`${(stats?.activeLiveStreams || 0) > 0 ? 'bg-red-500' : 'bg-gray-500'}`} 
+              />
+              <StatCard 
+                title="Affiliates" 
+                value={stats?.totalAffiliates || 0} 
+                icon={Target} 
+                color="bg-cyan-500" 
               />
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
                 <CardHeader>
-                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Content Stats</CardTitle>
+                  <CardTitle className={`text-lg ${darkMode ? 'text-white' : ''}`}>Content Database</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Tequilas</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Tequilas</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatNumber(stats?.totalTequilas || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Brands</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Brands</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatNumber(stats?.totalBrands || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Venues</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Distilleries</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.totalDistilleries || 0}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Venues</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.totalVenues || 0}</span>
                   </div>
                 </CardContent>
@@ -1113,16 +1177,20 @@ export default function AdminDashboard() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Shot Revenue</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Total Revenue</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.totalRevenue || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Monthly Revenue</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.monthlyRevenue || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Ad Revenue</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.totalAdRevenue || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Pending Transactions</span>
-                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.pendingTransactions || 0}</span>
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Pending</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats?.pendingTransactions || 0} orders</span>
                   </div>
                 </CardContent>
               </Card>
@@ -1136,13 +1204,13 @@ export default function AdminDashboard() {
                     <Calendar className="w-4 h-4" /> Create Event
                   </Button>
                   <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("venues")}>
-                    <Plus className="w-4 h-4" /> Add New Venue
+                    <Plus className="w-4 h-4" /> Add Venue
                   </Button>
-                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("advertising")}>
-                    <Megaphone className="w-4 h-4" /> Create Ad Placement
+                  <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("moderation")}>
+                    <Shield className="w-4 h-4" /> Review Reports
                   </Button>
                   <Button className={`w-full justify-start gap-2 ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : ''}`} variant="outline" onClick={() => setActiveTab("content")}>
-                    <Wine className="w-4 h-4" /> Add Tequila
+                    <Wine className="w-4 h-4" /> Manage Content
                   </Button>
                 </CardContent>
               </Card>
@@ -1154,8 +1222,8 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">User Management</h2>
-                <p className="text-gray-500">Manage all registered users</p>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>User Management</h2>
+                <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>Manage all registered users</p>
               </div>
               <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={handleExportUsers}>
                 <Download className="w-4 h-4" /> Export Users
@@ -1261,7 +1329,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Events Management</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Events Management</h2>
                 <p className="text-gray-500">Create and manage events, parties, and masterclasses</p>
               </div>
               <Dialog open={showAddEventDialog} onOpenChange={setShowAddEventDialog}>
@@ -1716,7 +1784,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Venue Management</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Venue Management</h2>
                 <p className="text-gray-500">Manage partner venues and payouts</p>
               </div>
               <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddVenueDialog(true)}>
@@ -1805,7 +1873,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Distilleries (NOM Registry)</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Distilleries (NOM Registry)</h2>
                 <p className="text-gray-500">View and manage distillery information</p>
               </div>
               <div className="flex gap-2">
@@ -1882,7 +1950,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Payment System</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Payment System</h2>
                 <p className="text-gray-500">Subscriptions, B2B payments, and venue payouts</p>
               </div>
               <div className="flex gap-2">
@@ -2238,7 +2306,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Transactions</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Transactions</h2>
                 <p className="text-gray-500">All shot purchases and redemptions</p>
               </div>
               <Button variant="outline" className="gap-2" onClick={handleExportTransactions}>
@@ -2251,7 +2319,7 @@ export default function AdminDashboard() {
                 <Card>
                   <CardContent className="p-4">
                     <p className="text-xs text-gray-500">Total Revenue</p>
-                    <p className="text-2xl font-bold text-gray-900">{formatCurrency(shotAnalytics.totalRevenue)}</p>
+                    <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{formatCurrency(shotAnalytics.totalRevenue)}</p>
                     <p className="text-xs text-gray-400 mt-1">{shotAnalytics.totalOrders} orders</p>
                   </CardContent>
                 </Card>
@@ -2427,7 +2495,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Advertising Management</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Advertising Management</h2>
                 <p className="text-gray-500">Manage ad placements and campaigns</p>
               </div>
               <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => setShowAddPlacementDialog(true)}>
@@ -2566,7 +2634,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Brand Management</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Brand Management</h2>
                 <p className="text-gray-500">Manage tequilas and brands</p>
               </div>
             </div>
@@ -2694,7 +2762,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">User Profiles Analytics</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>User Profiles Analytics</h2>
                 <p className="text-gray-500">Profile engagement, customization, and feature usage</p>
               </div>
               <Select defaultValue="30">
@@ -2945,7 +3013,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Analytics</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Analytics</h2>
                 <p className="text-gray-500">App performance and user insights</p>
               </div>
               <Select defaultValue="30">
@@ -3027,7 +3095,7 @@ export default function AdminDashboard() {
         {activeTab === "affiliates" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Affiliate Program</h2>
+              <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Affiliate Program</h2>
               <p className="text-gray-500">Manage affiliate accounts, payouts, and performance</p>
             </div>
             <AffiliateManagement />
@@ -3039,7 +3107,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Algorithm Settings</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Algorithm Settings</h2>
                 <p className="text-gray-500">Configure personalization and recommendation weights</p>
               </div>
               <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
@@ -3153,7 +3221,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Feed Analytics</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Feed Analytics</h2>
                 <p className="text-gray-500">Engagement metrics, watch time, and content performance</p>
               </div>
               <div className="flex gap-2">
@@ -3330,7 +3398,7 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Stories Management</h2>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Stories Management</h2>
                 <p className="text-gray-500">Scheduled stories, interactive stickers, and Add Yours chains</p>
               </div>
               <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
@@ -3530,7 +3598,7 @@ export default function AdminDashboard() {
         {activeTab === "settings" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
+              <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Settings</h2>
               <p className="text-gray-500">Configure platform settings</p>
             </div>
 

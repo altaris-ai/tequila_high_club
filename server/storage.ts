@@ -246,7 +246,10 @@ import {
   type ContentPurchase,
   type InsertContentPurchase,
   type UserFollow,
-  type InsertUserFollow
+  type InsertUserFollow,
+  contentReports,
+  affiliates,
+  events
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -575,6 +578,15 @@ export interface IStorage {
     monthlyRevenue: number;
     totalAdRevenue: number;
     monthlyAdRevenue: number;
+    totalPosts: number;
+    totalEvents: number;
+    totalMasterclasses: number;
+    totalLiveStreams: number;
+    activeLiveStreams: number;
+    totalAffiliates: number;
+    pendingReports: number;
+    totalScans: number;
+    totalDistilleries: number;
   }>;
   getAdminUsers(page: number, limit: number, search?: string, tier?: string): Promise<{ users: User[]; total: number }>;
   getAdminTransactions(page: number, limit: number, status?: string): Promise<{ transactions: ShotGift[]; total: number }>;
@@ -5004,6 +5016,15 @@ export class DatabaseStorage implements IStorage {
     monthlyRevenue: number;
     totalAdRevenue: number;
     monthlyAdRevenue: number;
+    totalPosts: number;
+    totalEvents: number;
+    totalMasterclasses: number;
+    totalLiveStreams: number;
+    activeLiveStreams: number;
+    totalAffiliates: number;
+    pendingReports: number;
+    totalScans: number;
+    totalDistilleries: number;
   }> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -5017,6 +5038,15 @@ export class DatabaseStorage implements IStorage {
       activeVenuesResult,
       totalTransactionsResult,
       pendingTransactionsResult,
+      totalPostsResult,
+      totalEventsResult,
+      totalMasterclassesResult,
+      totalLiveStreamsResult,
+      activeLiveStreamsResult,
+      totalAffiliatesResult,
+      pendingReportsResult,
+      totalScansResult,
+      totalDistilleriesResult,
     ] = await Promise.all([
       db.select({ count: sql<number>`count(*)` }).from(users),
       db.select({ count: sql<number>`count(*)` }).from(tequilas),
@@ -5025,9 +5055,17 @@ export class DatabaseStorage implements IStorage {
       db.select({ count: sql<number>`count(*)` }).from(venues).where(eq(venues.isActive, true)),
       db.select({ count: sql<number>`count(*)` }).from(shotGifts),
       db.select({ count: sql<number>`count(*)` }).from(shotGifts).where(eq(shotGifts.status, 'pending')),
+      db.select({ count: sql<number>`count(*)` }).from(communityPosts),
+      db.select({ count: sql<number>`count(*)` }).from(events),
+      db.select({ count: sql<number>`count(*)` }).from(masterclasses),
+      db.select({ count: sql<number>`count(*)` }).from(liveStreams),
+      db.select({ count: sql<number>`count(*)` }).from(liveStreams).where(eq(liveStreams.status, 'live')),
+      db.select({ count: sql<number>`count(*)` }).from(affiliates),
+      db.select({ count: sql<number>`count(*)` }).from(contentReports).where(eq(contentReports.status, 'pending')),
+      db.select({ count: sql<number>`count(*)` }).from(scanHistory),
+      db.select({ count: sql<number>`count(*)` }).from(distilleries),
     ]);
 
-    // Calculate revenue from shot gifts
     const revenueResult = await db.select({
       total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
     }).from(shotGifts).where(eq(shotGifts.status, 'redeemed'));
@@ -5043,7 +5081,7 @@ export class DatabaseStorage implements IStorage {
 
     return {
       totalUsers: totalUsersResult[0]?.count || 0,
-      newUsersToday: 0, // Would need createdAt on users
+      newUsersToday: 0,
       totalTequilas: totalTequilasResult[0]?.count || 0,
       totalBrands: totalBrandsResult[0]?.count || 0,
       totalVenues: totalVenuesResult[0]?.count || 0,
@@ -5054,6 +5092,15 @@ export class DatabaseStorage implements IStorage {
       monthlyRevenue: parseFloat(monthlyRevenueResult[0]?.total || '0'),
       totalAdRevenue: 0,
       monthlyAdRevenue: 0,
+      totalPosts: totalPostsResult[0]?.count || 0,
+      totalEvents: totalEventsResult[0]?.count || 0,
+      totalMasterclasses: totalMasterclassesResult[0]?.count || 0,
+      totalLiveStreams: totalLiveStreamsResult[0]?.count || 0,
+      activeLiveStreams: activeLiveStreamsResult[0]?.count || 0,
+      totalAffiliates: totalAffiliatesResult[0]?.count || 0,
+      pendingReports: pendingReportsResult[0]?.count || 0,
+      totalScans: totalScansResult[0]?.count || 0,
+      totalDistilleries: totalDistilleriesResult[0]?.count || 0,
     };
   }
 

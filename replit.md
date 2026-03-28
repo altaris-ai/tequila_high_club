@@ -36,6 +36,9 @@ Tequila High Club is a mobile-first web application for tequila enthusiasts, off
 ### UI/UX Decisions
 The application emphasizes a mobile-first responsive design. Key design decisions include using `#e05841` (red) as the primary brand color, rendering hashtags inline, implementing frequency capping for ads, and supporting a masterclass tier hierarchy. Critical UI rules include the persistent `GamificationHeader` on the homepage, a single featured event section, no sign-in walls on most user pages during development, specific tab order for the Club page, and no "See All" buttons for featured tequila lists.
 
+### Admin Dashboard
+The admin dashboard (`/admin`) provides a comprehensive management portal with 20+ sections including: Overview (12 KPI cards across 3 rows), User Management, Events, Venues, Distilleries, Payments, Transactions, Advertising, Brands, Profiles, Analytics, Moderation, Affiliates, Algorithm Settings, Feed Analytics, Stories, Behavioral Data, Team & Roles, Business Intelligence, Compliance, Audit Trail, Content Management, and Settings. The backend `getAdminStats()` returns 21 real-time metrics from the database including users, tequilas, brands, venues, transactions, revenue, posts, events, masterclasses, live streams, affiliates, pending reports, scans, and distilleries. All sections support dark mode.
+
 ### Feature Specifications
 The application supports features such as tequila reviews, venue menu management, user scan history, follower/following relationships, XP leaderboards, content tagging, event RSVP tracking, and detailed user profiles.
 
