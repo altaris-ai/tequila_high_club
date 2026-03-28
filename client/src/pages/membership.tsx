@@ -533,9 +533,9 @@ export default function Membership() {
             <p className="text-gray-400 dark:text-gray-500 text-xs">
               Prices in USD. Subscriptions managed through your app store.
             </p>
-            <button className="text-brand-red font-medium text-sm mt-3">
+            <a href="/terms" className="text-brand-red font-medium text-sm mt-3 block">
               View Terms & Conditions
-            </button>
+            </a>
           </div>
         </section>
       </main>

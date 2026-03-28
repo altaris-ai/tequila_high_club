@@ -67,10 +67,17 @@ This feature integrates live commerce into the Club section, allowing retailers 
 - `/api/brands/paginated` provides full server-side pagination with search, sort, and region filters
 - Other list endpoints (venues, events, masterclasses) return full datasets (small enough to not require pagination)
 
+### Legal Pages
+- **Terms of Service**: `/terms` — 14 sections covering eligibility (21+), purchases, live shopping, AI scanning, liability
+- **Privacy Policy**: `/privacy` — 13 sections covering data collection, AI processing, Stripe, GDPR rights
+- **Community Guidelines**: `/community-guidelines` — fetched from API, includes strike system
+
 ### QA Status
-- **Launch Readiness**: 92/100 — All blockers and majors fixed
+- **Launch Readiness**: 94/100 — All blockers and majors fixed
+- **Go-Live Reports**: `GO_LIVE_CHECKLIST.md`, `MANUAL_CTO_REVIEW_CHECKLIST.md`
 - **Audit Reports**: `QA_BUG_BASH_REPORT.md`, `FINAL_LAUNCH_READINESS_SCORE.md`, `STORAGE_AND_SCAN_AUDIT.md`
 - **8-persona e2e tests**: All passing (visitor, social, commerce, content, events, admin, scanner, membership)
+- **33 public routes**: All rendering, no broken links, no dead `#` href references
 
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`

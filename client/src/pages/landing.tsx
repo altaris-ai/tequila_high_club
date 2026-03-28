@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { SiApple, SiGoogle } from "react-icons/si";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 import logoImage from "@assets/thc_logo_transparent_v2_1769693160526.png";
 
 export default function LandingPage() {
@@ -78,9 +79,9 @@ export default function LandingPage() {
       >
         <p className="text-xs text-white/60 leading-relaxed">
           By continuing, you agree to our{" "}
-          <span className="text-white/80 underline">Terms of Service</span>
+          <Link href="/terms" className="text-white/80 underline">Terms of Service</Link>
           {" "}and{" "}
-          <span className="text-white/80 underline">Privacy Policy</span>
+          <Link href="/privacy" className="text-white/80 underline">Privacy Policy</Link>
         </p>
       </motion.footer>
     </div>

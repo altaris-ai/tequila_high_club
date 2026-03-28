@@ -220,8 +220,8 @@ export default function DesktopLayout({ children }: DesktopLayoutProps) {
               © 2026 Tequila High Club. All rights reserved.
             </span>
             <div className="flex items-center gap-6 text-sm text-gray-400">
-              <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-              <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+              <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
               <Link href="/contact" className="hover:text-white transition-colors">Contact</Link>
             </div>
           </div>

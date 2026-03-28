@@ -37,6 +37,8 @@ import MasterclassPlayer from "@/pages/masterclass-player";
 import Membership from "@/pages/membership";
 import Settings from "@/pages/settings";
 import Help from "@/pages/help";
+import Terms from "@/pages/terms";
+import Privacy from "@/pages/privacy";
 import BrandDetail from "@/pages/brand-detail";
 import TequilaDetail from "@/pages/tequila-detail";
 import FindStore from "@/pages/find-store";
@@ -80,7 +82,7 @@ import NotFound from "@/pages/not-found";
 const PUBLIC_ROUTES = [
   '/', '/discover', '/brands', '/tequilas', '/brand', '/tequila',
   '/nom-lookup', '/nom', '/masterclass', '/masterclasses', '/club-news', '/about',
-  '/contact', '/podcast', '/events', '/community-guidelines',
+  '/contact', '/podcast', '/events', '/community-guidelines', '/terms', '/privacy',
   '/get-the-app', '/why-get-app', '/explore', '/membership',
   '/checkout/success', '/checkout/cancelled', '/shot-voucher',
   '/user', '/live',
@@ -108,6 +110,8 @@ function Router() {
       <Route path="/membership" component={Membership} />
       <Route path="/settings" component={Settings} />
       <Route path="/help" component={Help} />
+      <Route path="/terms" component={Terms} />
+      <Route path="/privacy" component={Privacy} />
       <Route path="/brands" component={Brands} />
       <Route path="/tequilas" component={Tequilas} />
       <Route path="/nom-lookup" component={NomLookup} />
