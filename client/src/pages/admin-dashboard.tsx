@@ -9,7 +9,7 @@ import {
   Image, Clock, Ticket, Globe, Smartphone, Bell, Shield, FileText,
   Target, Moon, Sun, Command, Keyboard, Sparkles, Film, Play,
   ThumbsUp, MessageCircle, Share2, Timer, Zap, Heart, Bookmark, Flag,
-  Camera, Radio, GraduationCap, AlertTriangle, Video
+  Camera, Radio, GraduationCap, AlertTriangle, Video, UserPlus, Store
 } from "lucide-react";
 import { ActivityFeed } from "@/components/admin/activity-feed";
 import { AnalyticsCharts } from "@/components/admin/analytics-charts";
@@ -67,6 +67,8 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 interface AdminStats {
   totalUsers: number;
   newUsersToday: number;
+  newUsersWeek: number;
+  newUsersMonth: number;
   totalTequilas: number;
   totalBrands: number;
   totalVenues: number;
@@ -78,6 +80,7 @@ interface AdminStats {
   totalAdRevenue: number;
   monthlyAdRevenue: number;
   totalPosts: number;
+  totalComments: number;
   totalEvents: number;
   totalMasterclasses: number;
   totalLiveStreams: number;
@@ -86,6 +89,16 @@ interface AdminStats {
   pendingReports: number;
   totalScans: number;
   totalDistilleries: number;
+  totalSellers: number;
+  pendingSellerApprovals: number;
+  activeSellers: number;
+  liveShoppingRevenue: number;
+  liveShoppingOrders: number;
+  activeSubscriptions: number;
+  totalStories: number;
+  totalNotifications: number;
+  activeBans: number;
+  totalViolations: number;
 }
 
 interface ProfileDashboardStats {
@@ -649,6 +662,153 @@ export default function AdminDashboard() {
     enabled: activeTab === "content",
   });
 
+  const { data: postsData } = useQuery<{ posts: any[]; total: number }>({
+    queryKey: ["/api/admin/posts", currentPage],
+    enabled: activeTab === "moderation" || activeTab === "overview",
+  });
+
+  const { data: reportsData } = useQuery<{ reports: any[]; total: number }>({
+    queryKey: ["/api/admin/reports", "pending"],
+    enabled: activeTab === "moderation",
+  });
+
+  const { data: adminStories } = useQuery<{ stories: any[]; total: number }>({
+    queryKey: ["/api/admin/stories"],
+    enabled: activeTab === "stories",
+  });
+
+  const { data: sellersData } = useQuery<{ sellers: any[]; total: number }>({
+    queryKey: ["/api/admin/sellers"],
+    enabled: activeTab === "overview" || activeTab === "transactions" || activeTab === "live-shopping",
+  });
+
+  const { data: liveStreamsData } = useQuery<{ streams: any[]; total: number }>({
+    queryKey: ["/api/admin/live-streams"],
+    enabled: activeTab === "overview" || activeTab === "transactions" || activeTab === "live-shopping",
+  });
+
+  const { data: subscriptionsData } = useQuery<{ subscriptions: any[]; total: number; activeCount: number; tierBreakdown: any[] }>({
+    queryKey: ["/api/admin/subscriptions"],
+    enabled: activeTab === "payments" || activeTab === "overview",
+  });
+
+  const { data: scansData } = useQuery<{ scans: any[]; total: number }>({
+    queryKey: ["/api/admin/scans"],
+    enabled: activeTab === "analytics",
+  });
+
+  const { data: bansData } = useQuery<any[]>({
+    queryKey: ["/api/admin/bans"],
+    enabled: activeTab === "moderation",
+  });
+
+  const { data: notificationsData } = useQuery<{ notifications: any[]; total: number; unreadCount: number }>({
+    queryKey: ["/api/admin/notifications"],
+    enabled: activeTab === "overview",
+  });
+
+  const deletePostMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/admin/posts/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Post removed" });
+    },
+  });
+
+  const featurePostMutation = useMutation({
+    mutationFn: ({ id, isFeatured }: { id: number; isFeatured: boolean }) =>
+      apiRequest("PATCH", `/api/admin/posts/${id}/feature`, { isFeatured }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/posts"] });
+      toast({ title: "Post updated" });
+    },
+  });
+
+  const resolveReportMutation = useMutation({
+    mutationFn: ({ id, resolution, status }: { id: number; resolution: string; status: string }) =>
+      apiRequest("PATCH", `/api/admin/reports/${id}/resolve`, { resolution, status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Report resolved" });
+    },
+  });
+
+  const deleteStoryMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/admin/stories/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Story removed" });
+    },
+  });
+
+  const updateSellerStatusMutation = useMutation({
+    mutationFn: ({ id, status, adminNotes }: { id: number; status: string; adminNotes?: string }) =>
+      apiRequest("PATCH", `/api/admin/sellers/${id}/status`, { status, adminNotes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/sellers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Seller status updated" });
+    },
+  });
+
+  const endStreamMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("PATCH", `/api/admin/live-streams/${id}/end`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/live-streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Stream ended" });
+    },
+  });
+
+  const banUserMutation = useMutation({
+    mutationFn: (data: { userId: number; banType: string; reason: string; duration: string }) =>
+      apiRequest("POST", "/api/admin/bans", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/bans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "User banned" });
+    },
+  });
+
+  const liftBanMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("PATCH", `/api/admin/bans/${id}/lift`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/bans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Ban lifted" });
+    },
+  });
+
+  const featureTequilaMutation = useMutation({
+    mutationFn: ({ id, isFeatured }: { id: number; isFeatured: boolean }) =>
+      apiRequest("PATCH", `/api/admin/tequilas/${id}/feature`, { isFeatured }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tequilas"] });
+      toast({ title: "Featured status updated" });
+    },
+  });
+
+  const featureBrandMutation = useMutation({
+    mutationFn: ({ id, isFeatured }: { id: number; isFeatured: boolean }) =>
+      apiRequest("PATCH", `/api/admin/brands/${id}/feature`, { isFeatured }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/brands"] });
+      toast({ title: "Featured status updated" });
+    },
+  });
+
+  const featureEventMutation = useMutation({
+    mutationFn: ({ id, isFeatured }: { id: number; isFeatured: boolean }) =>
+      apiRequest("PATCH", `/api/admin/events/${id}/feature`, { isFeatured }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      toast({ title: "Featured status updated" });
+    },
+  });
+
   const createEventMutation = useMutation({
     mutationFn: async (data: typeof defaultEventForm) => {
       return apiRequest("POST", "/api/admin/events", {
@@ -997,6 +1157,7 @@ export default function AdminDashboard() {
           <NavItem id="venues" label="Venues" icon={Building2} />
           <NavItem id="events" label="Events" icon={Calendar} />
           <NavItem id="transactions" label="Transactions" icon={CreditCard} />
+          <NavItem id="live-shopping" label="Live Shopping" icon={Store} />
           <NavItem id="advertising" label="Advertising" icon={Megaphone} />
           <NavItem id="affiliates" label="Affiliates" icon={Target} />
           
@@ -1146,6 +1307,60 @@ export default function AdminDashboard() {
               />
             </div>
 
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard 
+                title="Sellers" 
+                value={`${stats?.activeSellers || 0} active / ${stats?.totalSellers || 0}`} 
+                icon={ShoppingCart} 
+                color="bg-emerald-500" 
+              />
+              <StatCard 
+                title="Pending Approvals" 
+                value={stats?.pendingSellerApprovals || 0} 
+                icon={Clock} 
+                color={`${(stats?.pendingSellerApprovals || 0) > 0 ? 'bg-orange-500' : 'bg-gray-400'}`} 
+              />
+              <StatCard 
+                title="Subscriptions" 
+                value={stats?.activeSubscriptions || 0} 
+                icon={CreditCard} 
+                color="bg-violet-600" 
+              />
+              <StatCard 
+                title="Active Bans" 
+                value={stats?.activeBans || 0} 
+                icon={Shield} 
+                color={`${(stats?.activeBans || 0) > 0 ? 'bg-red-600' : 'bg-gray-400'}`} 
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard 
+                title="New Users Today" 
+                value={stats?.newUsersToday || 0} 
+                icon={UserPlus} 
+                color="bg-sky-500" 
+              />
+              <StatCard 
+                title="New This Week" 
+                value={stats?.newUsersWeek || 0} 
+                icon={TrendingUp} 
+                color="bg-sky-600" 
+              />
+              <StatCard 
+                title="Stories" 
+                value={stats?.totalStories || 0} 
+                icon={Film} 
+                color="bg-fuchsia-500" 
+              />
+              <StatCard 
+                title="Shopping Revenue" 
+                value={formatCurrency(stats?.liveShoppingRevenue || 0)} 
+                icon={DollarSign} 
+                color="bg-emerald-600" 
+              />
+            </div>
+
             <div className="grid grid-cols-3 gap-4">
               <Card className={darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}>
                 <CardHeader>
@@ -1187,6 +1402,10 @@ export default function AdminDashboard() {
                   <div className="flex items-center justify-between">
                     <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Ad Revenue</span>
                     <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.totalAdRevenue || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Shopping Revenue</span>
+                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{formatCurrency(stats?.liveShoppingRevenue || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Pending</span>
@@ -2491,6 +2710,155 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {activeTab === "live-shopping" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Live Shopping</h2>
+                <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>Manage sellers, streams, and orders</p>
+              </div>
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => {
+                queryClient.invalidateQueries({ queryKey: ["/api/admin/sellers"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/admin/live-streams"] });
+              }}>
+                <RefreshCw className="w-4 h-4" /> Refresh
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard title="Total Sellers" value={stats?.totalSellers || 0} icon={Store} color="bg-emerald-500" />
+              <StatCard title="Active Sellers" value={stats?.activeSellers || 0} icon={Check} color="bg-green-500" />
+              <StatCard title="Pending Approval" value={stats?.pendingSellerApprovals || 0} icon={Clock} color={`${(stats?.pendingSellerApprovals || 0) > 0 ? 'bg-orange-500' : 'bg-gray-400'}`} />
+              <StatCard title="Shopping Revenue" value={formatCurrency(stats?.liveShoppingRevenue || 0)} icon={DollarSign} color="bg-emerald-600" />
+            </div>
+
+            <Tabs defaultValue="sellers" className="w-full">
+              <TabsList>
+                <TabsTrigger value="sellers">Sellers</TabsTrigger>
+                <TabsTrigger value="streams">Live Streams</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="sellers" className="mt-4">
+                <Card className={darkMode ? 'bg-gray-800 border-gray-700' : ''}>
+                  <CardHeader>
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Seller Management</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>User</TableHead>
+                          <TableHead>Business Name</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Products</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {!sellersData?.sellers?.length ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className={`text-center py-8 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                              No sellers registered
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          sellersData.sellers.map((seller: any) => (
+                            <TableRow key={seller.id}>
+                              <TableCell className="font-mono text-sm">{seller.id}</TableCell>
+                              <TableCell className="font-medium">@{seller.username || `User ${seller.userId}`}</TableCell>
+                              <TableCell>{seller.businessName || '-'}</TableCell>
+                              <TableCell>
+                                <Badge className={seller.status === 'approved' ? 'bg-green-100 text-green-800' : seller.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}>
+                                  {seller.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{seller.productCount || 0}</TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  {seller.status === 'pending' && (
+                                    <>
+                                      <Button variant="ghost" size="sm" className="text-green-600" onClick={() => updateSellerStatusMutation.mutate({ id: seller.id, status: 'approved' })}>
+                                        <Check className="w-4 h-4" />
+                                      </Button>
+                                      <Button variant="ghost" size="sm" className="text-red-600" onClick={() => updateSellerStatusMutation.mutate({ id: seller.id, status: 'rejected' })}>
+                                        <X className="w-4 h-4" />
+                                      </Button>
+                                    </>
+                                  )}
+                                  {seller.status === 'approved' && (
+                                    <Button variant="ghost" size="sm" className="text-red-600" onClick={() => updateSellerStatusMutation.mutate({ id: seller.id, status: 'suspended' })}>
+                                      <Shield className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="streams" className="mt-4">
+                <Card className={darkMode ? 'bg-gray-800 border-gray-700' : ''}>
+                  <CardHeader>
+                    <CardTitle className={darkMode ? 'text-white' : ''}>Live Streams</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Title</TableHead>
+                          <TableHead>Seller</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Viewers</TableHead>
+                          <TableHead>Created</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {!liveStreamsData?.streams?.length ? (
+                          <TableRow>
+                            <TableCell colSpan={7} className={`text-center py-8 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                              No live streams found
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          liveStreamsData.streams.map((stream: any) => (
+                            <TableRow key={stream.id}>
+                              <TableCell className="font-mono text-sm">{stream.id}</TableCell>
+                              <TableCell className="font-medium">{stream.title || 'Untitled'}</TableCell>
+                              <TableCell>@{stream.username || `User ${stream.sellerId}`}</TableCell>
+                              <TableCell>
+                                <Badge className={stream.status === 'live' ? 'bg-red-100 text-red-800' : stream.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}>
+                                  {stream.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{stream.viewerCount || 0}</TableCell>
+                              <TableCell className="text-sm">{new Date(stream.createdAt).toLocaleDateString()}</TableCell>
+                              <TableCell>
+                                {stream.status === 'live' && (
+                                  <Button variant="ghost" size="sm" className="text-red-600" onClick={() => endStreamMutation.mutate(stream.id)}>
+                                    <X className="w-4 h-4 mr-1" /> End
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+
         {activeTab === "advertising" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -3393,205 +3761,78 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Stories Management Section */}
         {activeTab === "stories" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Stories Management</h2>
-                <p className="text-gray-500">Scheduled stories, interactive stickers, and Add Yours chains</p>
+                <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>View and moderate user stories</p>
               </div>
-              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]">
+              <Button className="gap-2 bg-[#e05841] hover:bg-[#c94a36]" onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/stories"] })}>
                 <RefreshCw className="w-4 h-4" /> Refresh
               </Button>
             </div>
 
-            <div className="grid grid-cols-4 gap-4">
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-500">Active Stories</p>
-                      <p className="text-2xl font-bold">156</p>
-                    </div>
-                    <Film className="w-8 h-8 text-gray-300" />
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-500">Scheduled</p>
-                      <p className="text-2xl font-bold">23</p>
-                    </div>
-                    <Clock className="w-8 h-8 text-gray-300" />
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-500">Poll Responses</p>
-                      <p className="text-2xl font-bold">1.2K</p>
-                    </div>
-                    <BarChart3 className="w-8 h-8 text-gray-300" />
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-500">Add Yours Chains</p>
-                      <p className="text-2xl font-bold">45</p>
-                    </div>
-                    <Sparkles className="w-8 h-8 text-gray-300" />
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-3 gap-4">
+              <StatCard title="Total Stories" value={adminStories?.total || 0} icon={Film} color="bg-fuchsia-500" />
+              <StatCard title="Total Views" value={formatNumber(adminStories?.stories?.reduce((sum: number, s: any) => sum + (s.viewCount || 0), 0) || 0)} icon={Eye} color="bg-blue-500" />
+              <StatCard title="Active Now" value={adminStories?.stories?.filter((s: any) => new Date(s.expiresAt) > new Date()).length || 0} icon={Sparkles} color="bg-green-500" />
             </div>
 
-            <Tabs defaultValue="scheduled" className="w-full">
-              <TabsList className="w-full justify-start">
-                <TabsTrigger value="scheduled">Scheduled Stories</TabsTrigger>
-                <TabsTrigger value="stickers">Interactive Stickers</TabsTrigger>
-                <TabsTrigger value="chains">Add Yours Chains</TabsTrigger>
-                <TabsTrigger value="links">Link Stickers</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="scheduled" className="mt-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Scheduled Story Queue</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>User</TableHead>
-                          <TableHead>Scheduled For</TableHead>
-                          <TableHead>Type</TableHead>
-                          <TableHead>Close Friends</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell className="font-medium">@tequila_lover</TableCell>
-                          <TableCell>Feb 3, 2026 8:00 PM</TableCell>
-                          <TableCell><Badge variant="outline">Video</Badge></TableCell>
-                          <TableCell><Badge className="bg-green-100 text-green-800">Yes</Badge></TableCell>
-                          <TableCell><Badge>Pending</Badge></TableCell>
-                          <TableCell>
-                            <Button variant="ghost" size="sm"><Eye className="w-4 h-4" /></Button>
-                          </TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="stickers" className="mt-4">
-                <div className="grid grid-cols-2 gap-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Poll Analytics</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div className="p-4 bg-gray-50 rounded-lg">
-                          <p className="font-medium">Total Polls Created</p>
-                          <p className="text-2xl font-bold">234</p>
-                        </div>
-                        <div className="p-4 bg-gray-50 rounded-lg">
-                          <p className="font-medium">Total Votes Cast</p>
-                          <p className="text-2xl font-bold">5,678</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Quiz & Slider Stats</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div className="p-4 bg-gray-50 rounded-lg">
-                          <p className="font-medium">Quizzes Attempted</p>
-                          <p className="text-2xl font-bold">1,456</p>
-                        </div>
-                        <div className="p-4 bg-gray-50 rounded-lg">
-                          <p className="font-medium">Slider Responses</p>
-                          <p className="text-2xl font-bold">3,234</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="chains" className="mt-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Trending Add Yours Chains</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Prompt</TableHead>
-                          <TableHead>Creator</TableHead>
-                          <TableHead>Participants</TableHead>
-                          <TableHead>Views</TableHead>
-                          <TableHead>Status</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell className="font-medium">✨ Show your tequila collection</TableCell>
-                          <TableCell>@collector_pro</TableCell>
-                          <TableCell>456</TableCell>
-                          <TableCell>12.3K</TableCell>
-                          <TableCell><Badge className="bg-green-100 text-green-800">Active</Badge></TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="links" className="mt-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Link Sticker Performance</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>URL</TableHead>
-                          <TableHead>Story Owner</TableHead>
-                          <TableHead>Clicks</TableHead>
-                          <TableHead>CTR</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell className="font-medium truncate max-w-xs">tequilahigh.club/event/launch</TableCell>
-                          <TableCell>@thc_official</TableCell>
-                          <TableCell>1,234</TableCell>
-                          <TableCell>8.5%</TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
+            <Card className={darkMode ? 'bg-gray-800 border-gray-700' : ''}>
+              <CardHeader>
+                <CardTitle className={darkMode ? 'text-white' : ''}>All Stories</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>ID</TableHead>
+                      <TableHead>User</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Caption</TableHead>
+                      <TableHead>Views</TableHead>
+                      <TableHead>Expires</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {!adminStories?.stories?.length ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className={`text-center py-8 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                          No stories found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      adminStories.stories.map((story: any) => {
+                        const isExpired = new Date(story.expiresAt) < new Date();
+                        return (
+                          <TableRow key={story.id}>
+                            <TableCell className="font-mono text-sm">{story.id}</TableCell>
+                            <TableCell className="font-medium">@{story.username || 'unknown'}</TableCell>
+                            <TableCell><Badge variant="outline">{story.mediaType}</Badge></TableCell>
+                            <TableCell className="max-w-[200px] truncate">{story.caption || '-'}</TableCell>
+                            <TableCell>{formatNumber(story.viewCount || 0)}</TableCell>
+                            <TableCell className="text-sm">{new Date(story.expiresAt).toLocaleDateString()}</TableCell>
+                            <TableCell>
+                              <Badge className={isExpired ? 'bg-gray-100 text-gray-600' : 'bg-green-100 text-green-800'}>
+                                {isExpired ? 'Expired' : 'Active'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Button variant="ghost" size="sm" className="text-red-600" onClick={() => deleteStoryMutation.mutate(story.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 

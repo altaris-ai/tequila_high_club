@@ -249,7 +249,15 @@ import {
   type InsertUserFollow,
   contentReports,
   affiliates,
-  events
+  events,
+  appSubscriptions,
+  liveShoppingOrders,
+  liveShoppingSellers,
+  liveShoppingProducts,
+  userBans,
+  userWarnings,
+  contentViolations,
+  automatedModerationLogs
 } from "@shared/schema";
 import { db } from "./db";
 import { pool } from "./db";
@@ -568,6 +576,8 @@ export interface IStorage {
   getAdminStats(): Promise<{
     totalUsers: number;
     newUsersToday: number;
+    newUsersWeek: number;
+    newUsersMonth: number;
     totalTequilas: number;
     totalBrands: number;
     totalVenues: number;
@@ -579,6 +589,7 @@ export interface IStorage {
     totalAdRevenue: number;
     monthlyAdRevenue: number;
     totalPosts: number;
+    totalComments: number;
     totalEvents: number;
     totalMasterclasses: number;
     totalLiveStreams: number;
@@ -587,6 +598,16 @@ export interface IStorage {
     pendingReports: number;
     totalScans: number;
     totalDistilleries: number;
+    totalSellers: number;
+    pendingSellerApprovals: number;
+    activeSellers: number;
+    liveShoppingRevenue: number;
+    liveShoppingOrders: number;
+    activeSubscriptions: number;
+    totalStories: number;
+    totalNotifications: number;
+    activeBans: number;
+    totalViolations: number;
   }>;
   getAdminUsers(page: number, limit: number, search?: string, tier?: string): Promise<{ users: User[]; total: number }>;
   getAdminTransactions(page: number, limit: number, status?: string): Promise<{ transactions: ShotGift[]; total: number }>;
@@ -5003,32 +5024,13 @@ export class DatabaseStorage implements IStorage {
   // ADMIN DASHBOARD METHODS
   // ============================================
 
-  async getAdminStats(): Promise<{
-    totalUsers: number;
-    newUsersToday: number;
-    totalTequilas: number;
-    totalBrands: number;
-    totalVenues: number;
-    activeVenues: number;
-    totalTransactions: number;
-    pendingTransactions: number;
-    totalRevenue: number;
-    monthlyRevenue: number;
-    totalAdRevenue: number;
-    monthlyAdRevenue: number;
-    totalPosts: number;
-    totalEvents: number;
-    totalMasterclasses: number;
-    totalLiveStreams: number;
-    activeLiveStreams: number;
-    totalAffiliates: number;
-    pendingReports: number;
-    totalScans: number;
-    totalDistilleries: number;
-  }> {
+  async getAdminStats() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    const ct = sql<number>`count(*)`;
 
     const [
       totalUsersResult,
@@ -5039,6 +5041,7 @@ export class DatabaseStorage implements IStorage {
       totalTransactionsResult,
       pendingTransactionsResult,
       totalPostsResult,
+      totalCommentsResult,
       totalEventsResult,
       totalMasterclassesResult,
       totalLiveStreamsResult,
@@ -5047,41 +5050,61 @@ export class DatabaseStorage implements IStorage {
       pendingReportsResult,
       totalScansResult,
       totalDistilleriesResult,
+      totalSellersResult,
+      pendingSellerApprovalsResult,
+      activeSellersResult,
+      activeSubscriptionsResult,
+      totalStoriesResult,
+      totalNotificationsResult,
+      activeBansResult,
+      totalViolationsResult,
     ] = await Promise.all([
-      db.select({ count: sql<number>`count(*)` }).from(users),
-      db.select({ count: sql<number>`count(*)` }).from(tequilas),
-      db.select({ count: sql<number>`count(*)` }).from(brands),
-      db.select({ count: sql<number>`count(*)` }).from(venues),
-      db.select({ count: sql<number>`count(*)` }).from(venues).where(eq(venues.isActive, true)),
-      db.select({ count: sql<number>`count(*)` }).from(shotGifts),
-      db.select({ count: sql<number>`count(*)` }).from(shotGifts).where(eq(shotGifts.status, 'pending')),
-      db.select({ count: sql<number>`count(*)` }).from(communityPosts),
-      db.select({ count: sql<number>`count(*)` }).from(events),
-      db.select({ count: sql<number>`count(*)` }).from(masterclasses),
-      db.select({ count: sql<number>`count(*)` }).from(liveStreams),
-      db.select({ count: sql<number>`count(*)` }).from(liveStreams).where(eq(liveStreams.status, 'live')),
-      db.select({ count: sql<number>`count(*)` }).from(affiliates),
-      db.select({ count: sql<number>`count(*)` }).from(contentReports).where(eq(contentReports.status, 'pending')),
-      db.select({ count: sql<number>`count(*)` }).from(scanHistory),
-      db.select({ count: sql<number>`count(*)` }).from(distilleries),
+      db.select({ count: ct }).from(users),
+      db.select({ count: ct }).from(tequilas),
+      db.select({ count: ct }).from(brands),
+      db.select({ count: ct }).from(venues),
+      db.select({ count: ct }).from(venues).where(eq(venues.isActive, true)),
+      db.select({ count: ct }).from(shotGifts),
+      db.select({ count: ct }).from(shotGifts).where(eq(shotGifts.status, 'pending')),
+      db.select({ count: ct }).from(communityPosts),
+      db.select({ count: ct }).from(postComments),
+      db.select({ count: ct }).from(events),
+      db.select({ count: ct }).from(masterclasses),
+      db.select({ count: ct }).from(liveStreams),
+      db.select({ count: ct }).from(liveStreams).where(eq(liveStreams.status, 'live')),
+      db.select({ count: ct }).from(affiliates),
+      db.select({ count: ct }).from(contentReports).where(eq(contentReports.status, 'pending')),
+      db.select({ count: ct }).from(scanHistory),
+      db.select({ count: ct }).from(distilleries),
+      db.select({ count: ct }).from(liveShoppingSellers),
+      db.select({ count: ct }).from(liveShoppingSellers).where(eq(liveShoppingSellers.status, 'pending')),
+      db.select({ count: ct }).from(liveShoppingSellers).where(eq(liveShoppingSellers.status, 'approved')),
+      db.select({ count: ct }).from(appSubscriptions).where(eq(appSubscriptions.status, 'active')),
+      db.select({ count: ct }).from(stories),
+      db.select({ count: ct }).from(inAppNotifications),
+      db.select({ count: ct }).from(userBans).where(eq(userBans.isActive, true)),
+      db.select({ count: ct }).from(contentViolations),
     ]);
 
-    const revenueResult = await db.select({
-      total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
-    }).from(shotGifts).where(eq(shotGifts.status, 'redeemed'));
+    const [revenueResult, monthlyRevenueResult, liveShoppingRevenueResult, liveShoppingOrdersResult, newUsersTodayResult, newUsersWeekResult, newUsersMonthResult] = await Promise.all([
+      db.select({ total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)` }).from(shotGifts).where(eq(shotGifts.status, 'redeemed')),
+      db.select({ total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)` }).from(shotGifts).where(and(eq(shotGifts.status, 'redeemed'), gte(shotGifts.createdAt, monthStart))),
+      db.select({ total: sql<string>`COALESCE(SUM(platform_fee), 0)` }).from(liveShoppingOrders).where(eq(liveShoppingOrders.status, 'paid')),
+      db.select({ count: ct }).from(liveShoppingOrders),
+      db.select({ count: ct }).from(scanHistory).where(gte(scanHistory.createdAt, today)),
+      db.select({ count: ct }).from(scanHistory).where(gte(scanHistory.createdAt, weekAgo)),
+      db.select({ count: ct }).from(scanHistory).where(gte(scanHistory.createdAt, monthStart)),
+    ]);
 
-    const monthlyRevenueResult = await db.select({
-      total: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
-    }).from(shotGifts).where(
-      and(
-        eq(shotGifts.status, 'redeemed'),
-        gte(shotGifts.createdAt, monthStart)
-      )
-    );
+    const adRevenueResult = await db.select({
+      total: sql<string>`COALESCE(SUM(spent), 0)`,
+    }).from(adAnalytics);
 
     return {
       totalUsers: totalUsersResult[0]?.count || 0,
-      newUsersToday: 0,
+      newUsersToday: newUsersTodayResult[0]?.count || 0,
+      newUsersWeek: newUsersWeekResult[0]?.count || 0,
+      newUsersMonth: newUsersMonthResult[0]?.count || 0,
       totalTequilas: totalTequilasResult[0]?.count || 0,
       totalBrands: totalBrandsResult[0]?.count || 0,
       totalVenues: totalVenuesResult[0]?.count || 0,
@@ -5090,9 +5113,10 @@ export class DatabaseStorage implements IStorage {
       pendingTransactions: pendingTransactionsResult[0]?.count || 0,
       totalRevenue: parseFloat(revenueResult[0]?.total || '0'),
       monthlyRevenue: parseFloat(monthlyRevenueResult[0]?.total || '0'),
-      totalAdRevenue: 0,
+      totalAdRevenue: parseFloat(adRevenueResult[0]?.total || '0'),
       monthlyAdRevenue: 0,
       totalPosts: totalPostsResult[0]?.count || 0,
+      totalComments: totalCommentsResult[0]?.count || 0,
       totalEvents: totalEventsResult[0]?.count || 0,
       totalMasterclasses: totalMasterclassesResult[0]?.count || 0,
       totalLiveStreams: totalLiveStreamsResult[0]?.count || 0,
@@ -5101,6 +5125,16 @@ export class DatabaseStorage implements IStorage {
       pendingReports: pendingReportsResult[0]?.count || 0,
       totalScans: totalScansResult[0]?.count || 0,
       totalDistilleries: totalDistilleriesResult[0]?.count || 0,
+      totalSellers: totalSellersResult[0]?.count || 0,
+      pendingSellerApprovals: pendingSellerApprovalsResult[0]?.count || 0,
+      activeSellers: activeSellersResult[0]?.count || 0,
+      liveShoppingRevenue: parseFloat(liveShoppingRevenueResult[0]?.total || '0'),
+      liveShoppingOrders: liveShoppingOrdersResult[0]?.count || 0,
+      activeSubscriptions: activeSubscriptionsResult[0]?.count || 0,
+      totalStories: totalStoriesResult[0]?.count || 0,
+      totalNotifications: totalNotificationsResult[0]?.count || 0,
+      activeBans: activeBansResult[0]?.count || 0,
+      totalViolations: totalViolationsResult[0]?.count || 0,
     };
   }
 

@@ -4,8 +4,8 @@ import { authMiddleware, adminMiddleware } from "../middleware/auth.middleware";
 import { db } from "../db";
 import { storage } from "../storage";
 import { getDbUser } from "../routes";
-import { brands, events, distilleries, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, tequilas, users, venues, auditLogs } from "@shared/schema";
-import { eq, desc, gte, and, sql, inArray, count } from "drizzle-orm";
+import { brands, events, distilleries, paymentAuditLog, refundRequests, shotGifts, shotGiftItems, venuePayouts, tequilas, users, venues, auditLogs, communityPosts, postComments, contentReports, stories, storyViews, liveStreams, liveShoppingSellers, liveShoppingProducts, liveShoppingOrders, appSubscriptions, inAppNotifications, userBans, contentViolations, userWarnings, adCampaigns, adPlacements, adSlotBookings, scanHistory } from "@shared/schema";
+import { eq, desc, gte, and, sql, inArray, count, ilike, or, asc } from "drizzle-orm";
 
 export function registerAdminRoutes(app: Express) {
   app.get("/api/admin/security", authMiddleware, adminMiddleware, async (req, res) => {
@@ -1380,6 +1380,622 @@ export function registerAdminRoutes(app: Express) {
       res.json(log[0]);
     } catch (error) {
       res.status(500).json({ error: "Failed to create audit log" });
+    }
+  });
+
+  // ==========================================
+  // COMMUNITY POSTS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/posts", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const search = req.query.search as string;
+      const offset = (page - 1) * limit;
+
+      let query = db.select({
+        id: communityPosts.id,
+        userId: communityPosts.userId,
+        content: communityPosts.content,
+        likes: communityPosts.likes,
+        comments: communityPosts.comments,
+        shares: communityPosts.shares,
+        isFeatured: communityPosts.isFeatured,
+        createdAt: communityPosts.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      }).from(communityPosts)
+        .leftJoin(users, eq(communityPosts.userId, users.id))
+        .orderBy(desc(communityPosts.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      if (search) {
+        query = query.where(ilike(communityPosts.content, `%${search}%`)) as any;
+      }
+
+      const posts = await query;
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(communityPosts);
+      res.json({ posts, total: totalResult?.count || 0 });
+    } catch (error) {
+      console.error("Error fetching admin posts:", error);
+      res.status(500).json({ error: "Failed to fetch posts" });
+    }
+  });
+
+  app.delete("/api/admin/posts/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(communityPosts).where(eq(communityPosts.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete post" });
+    }
+  });
+
+  app.patch("/api/admin/posts/:id/feature", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isFeatured } = req.body;
+      const [updated] = await db.update(communityPosts).set({ isFeatured }).where(eq(communityPosts.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update post" });
+    }
+  });
+
+  // ==========================================
+  // COMMENTS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/comments", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      const comments = await db.select({
+        id: postComments.id,
+        postId: postComments.postId,
+        userId: postComments.userId,
+        content: postComments.content,
+        likes: postComments.likes,
+        createdAt: postComments.createdAt,
+        username: users.username,
+      }).from(postComments)
+        .leftJoin(users, eq(postComments.userId, users.id))
+        .orderBy(desc(postComments.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(postComments);
+      res.json({ comments, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch comments" });
+    }
+  });
+
+  app.delete("/api/admin/comments/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(postComments).where(eq(postComments.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete comment" });
+    }
+  });
+
+  // ==========================================
+  // CONTENT REPORTS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/reports", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const status = req.query.status as string || 'pending';
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      let whereClause: any = undefined;
+      if (status !== 'all') {
+        whereClause = eq(contentReports.status, status);
+      }
+
+      const reports = await db.select().from(contentReports)
+        .where(whereClause)
+        .orderBy(desc(contentReports.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(contentReports).where(whereClause);
+      res.json({ reports, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reports" });
+    }
+  });
+
+  app.patch("/api/admin/reports/:id/resolve", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { resolution, status } = req.body;
+      const userId = (req as any).userId;
+      const [updated] = await db.update(contentReports).set({
+        status: status || 'resolved',
+        resolution,
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+      }).where(eq(contentReports.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to resolve report" });
+    }
+  });
+
+  // ==========================================
+  // STORIES ADMIN
+  // ==========================================
+
+  app.get("/api/admin/stories", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      const storyList = await db.select({
+        id: stories.id,
+        userId: stories.userId,
+        mediaUrl: stories.mediaUrl,
+        mediaType: stories.mediaType,
+        caption: stories.caption,
+        viewCount: stories.viewCount,
+        expiresAt: stories.expiresAt,
+        createdAt: stories.createdAt,
+        username: users.username,
+        avatar: users.avatar,
+      }).from(stories)
+        .leftJoin(users, eq(stories.userId, users.id))
+        .orderBy(desc(stories.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(stories);
+      res.json({ stories: storyList, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch stories" });
+    }
+  });
+
+  app.delete("/api/admin/stories/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(stories).where(eq(stories.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to remove story" });
+    }
+  });
+
+  // ==========================================
+  // LIVE STREAMS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/live-streams", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      let whereClause: any = undefined;
+      if (status && status !== 'all') {
+        whereClause = eq(liveStreams.status, status);
+      }
+
+      const streams = await db.select({
+        id: liveStreams.id,
+        userId: liveStreams.userId,
+        title: liveStreams.title,
+        status: liveStreams.status,
+        viewerCount: liveStreams.viewerCount,
+        requiredTier: liveStreams.requiredTier,
+        createdAt: liveStreams.createdAt,
+        username: users.username,
+      }).from(liveStreams)
+        .leftJoin(users, eq(liveStreams.userId, users.id))
+        .where(whereClause)
+        .orderBy(desc(liveStreams.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(liveStreams).where(whereClause);
+      res.json({ streams, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch live streams" });
+    }
+  });
+
+  app.patch("/api/admin/live-streams/:id/end", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [updated] = await db.update(liveStreams).set({ status: 'ended' }).where(eq(liveStreams.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to end stream" });
+    }
+  });
+
+  // ==========================================
+  // SELLERS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/sellers", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      let whereClause: any = undefined;
+      if (status && status !== 'all') {
+        whereClause = eq(liveShoppingSellers.status, status);
+      }
+
+      const sellers = await db.select({
+        id: liveShoppingSellers.id,
+        userId: liveShoppingSellers.userId,
+        businessName: liveShoppingSellers.businessName,
+        businessType: liveShoppingSellers.businessType,
+        description: liveShoppingSellers.description,
+        status: liveShoppingSellers.status,
+        adminNotes: liveShoppingSellers.adminNotes,
+        stripeConnectOnboarded: liveShoppingSellers.stripeConnectOnboarded,
+        createdAt: liveShoppingSellers.createdAt,
+        username: users.username,
+      }).from(liveShoppingSellers)
+        .leftJoin(users, eq(liveShoppingSellers.userId, users.id))
+        .where(whereClause)
+        .orderBy(desc(liveShoppingSellers.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(liveShoppingSellers).where(whereClause);
+      res.json({ sellers, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sellers" });
+    }
+  });
+
+  app.patch("/api/admin/sellers/:id/status", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status, adminNotes } = req.body;
+      const updateData: any = { status };
+      if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
+      if (status === 'approved') updateData.verifiedAt = new Date();
+
+      const [updated] = await db.update(liveShoppingSellers).set(updateData).where(eq(liveShoppingSellers.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update seller status" });
+    }
+  });
+
+  // ==========================================
+  // LIVE SHOPPING ORDERS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/live-shopping-orders", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      let whereClause: any = undefined;
+      if (status && status !== 'all') {
+        whereClause = eq(liveShoppingOrders.status, status);
+      }
+
+      const orders = await db.select().from(liveShoppingOrders)
+        .where(whereClause)
+        .orderBy(desc(liveShoppingOrders.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(liveShoppingOrders).where(whereClause);
+      const [revenueResult] = await db.select({ total: sql<string>`COALESCE(SUM(platform_fee), 0)` }).from(liveShoppingOrders).where(eq(liveShoppingOrders.status, 'paid'));
+      res.json({ orders, total: totalResult?.count || 0, totalRevenue: parseFloat(revenueResult?.total || '0') });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch live shopping orders" });
+    }
+  });
+
+  // ==========================================
+  // SUBSCRIPTIONS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/subscriptions", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      let whereClause: any = undefined;
+      if (status && status !== 'all') {
+        whereClause = eq(appSubscriptions.status, status);
+      }
+
+      const subs = await db.select({
+        id: appSubscriptions.id,
+        userId: appSubscriptions.userId,
+        platform: appSubscriptions.platform,
+        tier: appSubscriptions.tier,
+        status: appSubscriptions.status,
+        expiresAt: appSubscriptions.expiresAt,
+        createdAt: appSubscriptions.createdAt,
+        username: users.username,
+      }).from(appSubscriptions)
+        .leftJoin(users, eq(appSubscriptions.userId, users.id))
+        .where(whereClause)
+        .orderBy(desc(appSubscriptions.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(appSubscriptions).where(whereClause);
+      const [activeResult] = await db.select({ count: sql<number>`count(*)` }).from(appSubscriptions).where(eq(appSubscriptions.status, 'active'));
+
+      const tierBreakdown = await db.select({
+        tier: appSubscriptions.tier,
+        count: sql<number>`count(*)`,
+      }).from(appSubscriptions)
+        .where(eq(appSubscriptions.status, 'active'))
+        .groupBy(appSubscriptions.tier);
+
+      res.json({ subscriptions: subs, total: totalResult?.count || 0, activeCount: activeResult?.count || 0, tierBreakdown });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subscriptions" });
+    }
+  });
+
+  // ==========================================
+  // NOTIFICATIONS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/notifications", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      const notifs = await db.select({
+        id: inAppNotifications.id,
+        userId: inAppNotifications.userId,
+        type: inAppNotifications.type,
+        title: inAppNotifications.title,
+        body: inAppNotifications.body,
+        isRead: inAppNotifications.isRead,
+        createdAt: inAppNotifications.createdAt,
+        username: users.username,
+      }).from(inAppNotifications)
+        .leftJoin(users, eq(inAppNotifications.userId, users.id))
+        .orderBy(desc(inAppNotifications.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(inAppNotifications);
+      const [unreadResult] = await db.select({ count: sql<number>`count(*)` }).from(inAppNotifications).where(eq(inAppNotifications.isRead, false));
+      res.json({ notifications: notifs, total: totalResult?.count || 0, unreadCount: unreadResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  // ==========================================
+  // USER BANS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/bans", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const bans = await db.select({
+        id: userBans.id,
+        userId: userBans.userId,
+        banType: userBans.banType,
+        reason: userBans.reason,
+        duration: userBans.duration,
+        isActive: userBans.isActive,
+        expiresAt: userBans.expiresAt,
+        createdAt: userBans.createdAt,
+        username: users.username,
+      }).from(userBans)
+        .leftJoin(users, eq(userBans.userId, users.id))
+        .orderBy(desc(userBans.createdAt))
+        .limit(50);
+      res.json(bans);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch bans" });
+    }
+  });
+
+  app.post("/api/admin/bans", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { userId, banType, reason, duration, expiresAt } = req.body;
+      const bannedBy = (req as any).userId;
+      const [ban] = await db.insert(userBans).values({
+        userId,
+        banType: banType || 'full',
+        reason,
+        duration: duration || 'permanent',
+        bannedBy,
+        isActive: true,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      }).returning();
+      res.json(ban);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create ban" });
+    }
+  });
+
+  app.patch("/api/admin/bans/:id/lift", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [updated] = await db.update(userBans).set({ isActive: false }).where(eq(userBans.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to lift ban" });
+    }
+  });
+
+  // ==========================================
+  // SCAN ACTIVITY ADMIN
+  // ==========================================
+
+  app.get("/api/admin/scans", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = (page - 1) * limit;
+
+      const scans = await db.select({
+        id: scanHistory.id,
+        userId: scanHistory.userId,
+        matchedTequilaId: scanHistory.matchedTequilaId,
+        detectedBrand: scanHistory.detectedBrand,
+        detectedType: scanHistory.detectedType,
+        confidence: scanHistory.confidence,
+        createdAt: scanHistory.createdAt,
+        username: users.username,
+      }).from(scanHistory)
+        .leftJoin(users, eq(scanHistory.userId, users.id))
+        .orderBy(desc(scanHistory.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const [totalResult] = await db.select({ count: sql<number>`count(*)` }).from(scanHistory);
+      res.json({ scans, total: totalResult?.count || 0 });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch scans" });
+    }
+  });
+
+  // ==========================================
+  // FEATURED CONTENT CONTROLS
+  // ==========================================
+
+  app.patch("/api/admin/tequilas/:id/feature", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isFeatured } = req.body;
+      const [updated] = await db.update(tequilas).set({ isFeatured }).where(eq(tequilas.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update featured status" });
+    }
+  });
+
+  app.patch("/api/admin/brands/:id/feature", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isFeatured } = req.body;
+      const [updated] = await db.update(brands).set({ isFeatured }).where(eq(brands.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update featured status" });
+    }
+  });
+
+  app.patch("/api/admin/venues/:id/feature", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isFeatured } = req.body;
+      const [updated] = await db.update(venues).set({ isFeatured }).where(eq(venues.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update featured status" });
+    }
+  });
+
+  app.patch("/api/admin/events/:id/feature", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isFeatured } = req.body;
+      const [updated] = await db.update(events).set({ isFeatured }).where(eq(events.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update featured status" });
+    }
+  });
+
+  // ==========================================
+  // USER DETAIL (single user)
+  // ==========================================
+
+  app.get("/api/admin/users/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [user] = await db.select().from(users).where(eq(users.id, id));
+      if (!user) return res.status(404).json({ error: "User not found" });
+
+      const [postsCount] = await db.select({ count: sql<number>`count(*)` }).from(communityPosts).where(eq(communityPosts.userId, id));
+      const [scansCount] = await db.select({ count: sql<number>`count(*)` }).from(scanHistory).where(eq(scanHistory.userId, id));
+      const activeBans = await db.select().from(userBans).where(and(eq(userBans.userId, id), eq(userBans.isActive, true)));
+      const warnings = await db.select().from(userWarnings).where(eq(userWarnings.userId, id));
+
+      res.json({
+        ...user,
+        password: undefined,
+        twoFactorSecret: undefined,
+        backupCodes: undefined,
+        postsCount: postsCount?.count || 0,
+        scansCount: scansCount?.count || 0,
+        activeBans,
+        warnings,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch user detail" });
+    }
+  });
+
+  app.patch("/api/admin/users/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { isAdmin, adminRole, subscriptionTier } = req.body;
+      const updateData: any = {};
+      if (isAdmin !== undefined) updateData.isAdmin = isAdmin;
+      if (adminRole !== undefined) updateData.adminRole = adminRole;
+      if (subscriptionTier !== undefined) updateData.subscriptionTier = subscriptionTier;
+
+      const [updated] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+      res.json({ ...updated, password: undefined });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  // ==========================================
+  // AD CAMPAIGNS ADMIN
+  // ==========================================
+
+  app.get("/api/admin/campaigns", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const campaigns = await db.select().from(adCampaigns)
+        .orderBy(desc(adCampaigns.createdAt))
+        .limit(50);
+      res.json(campaigns);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.patch("/api/admin/campaigns/:id/status", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      const [updated] = await db.update(adCampaigns).set({ status }).where(eq(adCampaigns.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update campaign status" });
     }
   });
 }
