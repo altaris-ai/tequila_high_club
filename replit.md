@@ -62,6 +62,16 @@ This feature integrates live commerce into the Club section, allowing retailers 
 - **Discovery & Analytics**: Provides "Live Now" notifications, replay/VOD library, recommendation engine, featured live placements, and seller analytics (revenue, top products, viewer trends).
 - **Revenue Model**: Based on platform commission per sale, paid featured live placements, and seller subscription tiers.
 
+### API Pagination
+- `/api/tequilas` and `/api/brands` support `limit` (default 100, max 500) and `offset` query params
+- `/api/brands/paginated` provides full server-side pagination with search, sort, and region filters
+- Other list endpoints (venues, events, masterclasses) return full datasets (small enough to not require pagination)
+
+### QA Status
+- **Launch Readiness**: 92/100 — All blockers and majors fixed
+- **Audit Reports**: `QA_BUG_BASH_REPORT.md`, `FINAL_LAUNCH_READINESS_SCORE.md`, `STORAGE_AND_SCAN_AUDIT.md`
+- **8-persona e2e tests**: All passing (visitor, social, commerce, content, events, admin, scanner, membership)
+
 ## External Dependencies
 - **Database Connection**: `@neondatabase/serverless`
 - **ORM & Migrations**: `drizzle-orm`, `drizzle-kit`

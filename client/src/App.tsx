@@ -32,6 +32,7 @@ import Profile from "@/pages/profile";
 import Collection from "@/pages/collection";
 import Wishlist from "@/pages/wishlist";
 import MyMasterclasses from "@/pages/my-masterclasses";
+import Masterclasses from "@/pages/masterclasses";
 import MasterclassPlayer from "@/pages/masterclass-player";
 import Membership from "@/pages/membership";
 import Settings from "@/pages/settings";
@@ -78,7 +79,7 @@ import NotFound from "@/pages/not-found";
 
 const PUBLIC_ROUTES = [
   '/', '/discover', '/brands', '/tequilas', '/brand', '/tequila',
-  '/nom-lookup', '/nom', '/masterclass', '/club-news', '/about',
+  '/nom-lookup', '/nom', '/masterclass', '/masterclasses', '/club-news', '/about',
   '/contact', '/podcast', '/events', '/community-guidelines',
   '/get-the-app', '/why-get-app', '/explore', '/membership',
   '/checkout/success', '/checkout/cancelled', '/shot-voucher',
@@ -101,6 +102,8 @@ function Router() {
       <Route path="/collection" component={Collection} />
       <Route path="/wishlist" component={Wishlist} />
       <Route path="/my-masterclasses" component={MyMasterclasses} />
+      <Route path="/masterclasses" component={Masterclasses} />
+      <Route path="/masterclass" component={Masterclasses} />
       <Route path="/masterclass/:id" component={MasterclassPlayer} />
       <Route path="/membership" component={Membership} />
       <Route path="/settings" component={Settings} />

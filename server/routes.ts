@@ -648,15 +648,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all tequilas
   app.get("/api/tequilas", cacheMiddleware, async (req, res) => {
     try {
-      const tequilas = await storage.getTequilas();
-      res.json(tequilas);
+      const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const tequilaList = await storage.getTequilas();
+      res.json(tequilaList.slice(offset, offset + limit));
     } catch (error) {
       console.error("Error fetching tequilas:", error);
       res.status(500).json({ message: "Failed to fetch tequilas" });
     }
   });
 
-  // Get individual tequila
   app.get("/api/tequilas/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -720,11 +721,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get all brands
   app.get("/api/brands", cacheMiddleware, async (req, res) => {
     try {
-      const brands = await storage.getBrands();
-      res.json(brands);
+      const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const brandList = await storage.getBrands();
+      res.json(brandList.slice(offset, offset + limit));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch brands" });
     }
