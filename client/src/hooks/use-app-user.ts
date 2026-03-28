@@ -24,17 +24,23 @@ export interface AppUser {
 }
 
 export function useAppUser() {
-  const { user: authUser, isLoading: authLoading } = useAuth();
+  const { user: authUser, isLoading: authLoading, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
 
   const { data: appUser, isLoading: profileLoading, error } = useQuery<AppUser>({
     queryKey: ["/api/users/me"],
     queryFn: async () => {
       const res = await fetch("/api/users/me", { credentials: "include" });
-      if (!res.ok) throw new Error("Profile not found");
+      if (res.status === 404) {
+        return null as any;
+      }
+      if (res.status === 401) {
+        return null as any;
+      }
+      if (!res.ok) throw new Error("Failed to load profile");
       return res.json();
     },
-    enabled: !!authUser,
+    enabled: isAuthenticated,
     retry: false,
     staleTime: 1000 * 60 * 2,
   });
@@ -49,11 +55,16 @@ export function useAppUser() {
     },
   });
 
+  const needsProfileSetup = isAuthenticated && !authLoading && !profileLoading && !appUser;
+
   return {
     user: appUser ?? null,
+    authUser: authUser ?? null,
     userId: appUser?.id ?? null,
-    isLoading: authLoading || profileLoading,
+    isLoading: authLoading || (isAuthenticated && profileLoading),
+    isAuthenticated,
     hasProfile: !!appUser,
+    needsProfileSetup,
     error,
     updateProfile,
   };

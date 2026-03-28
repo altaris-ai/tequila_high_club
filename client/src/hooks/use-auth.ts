@@ -23,11 +23,12 @@ async function logout(): Promise<void> {
 
 export function useAuth() {
   const queryClient = useQueryClient();
-  const { data: user, isLoading } = useQuery<User | null>({
+  const { data: user, isLoading, error, isError } = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     queryFn: fetchUser,
     retry: false,
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: true,
   });
 
   const logoutMutation = useMutation({
@@ -37,10 +38,17 @@ export function useAuth() {
     },
   });
 
+  const login = () => {
+    window.location.href = "/api/login";
+  };
+
   return {
-    user,
+    user: user ?? null,
     isLoading,
     isAuthenticated: !!user,
+    isError,
+    error,
+    login,
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,
   };

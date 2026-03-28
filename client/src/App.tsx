@@ -9,7 +9,6 @@ import { PlatformDevToggle } from "@/components/platform-dev-toggle";
 import { RouteGuard } from "@/components/route-guard";
 import OnboardingFlow from "@/components/onboarding-flow";
 import ProfileSetupModal from "@/components/profile-setup-modal";
-import WebAgeGate from "@/components/web-age-gate";
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect } from "react";
 import LandingPage from "@/pages/landing";
@@ -77,6 +76,19 @@ import SellerDashboard from "@/pages/seller-dashboard";
 import MyOrders from "@/pages/my-orders";
 import NotFound from "@/pages/not-found";
 
+const PUBLIC_ROUTES = [
+  '/', '/discover', '/brands', '/tequilas', '/brand', '/tequila',
+  '/nom-lookup', '/nom', '/masterclass', '/club-news', '/about',
+  '/contact', '/podcast', '/events', '/community-guidelines',
+  '/get-the-app', '/why-get-app', '/explore', '/membership',
+  '/checkout/success', '/checkout/cancelled', '/shot-voucher',
+  '/user', '/live',
+];
+
+function isPublicRoute(path: string): boolean {
+  return PUBLIC_ROUTES.some(route => path === route || path.startsWith(route + '/'));
+}
+
 function Router() {
   return (
     <Switch>
@@ -138,13 +150,55 @@ function Router() {
   );
 }
 
+function AuthLoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-black">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-16 h-16 bg-gradient-to-br from-red-500 to-orange-500 rounded-2xl flex items-center justify-center animate-pulse">
+          <span className="text-3xl">🥃</span>
+        </div>
+        <div className="text-white/60 text-sm">Loading...</div>
+      </div>
+    </div>
+  );
+}
+
+function AuthRequiredBanner() {
+  const { login } = useAuth();
+  return (
+    <div className="fixed bottom-20 left-0 right-0 z-40 px-4 pb-2">
+      <div className="max-w-md mx-auto bg-gray-900 border border-gray-700 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
+        <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-orange-500 rounded-xl flex items-center justify-center flex-shrink-0">
+          <span className="text-lg">🥃</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-sm font-medium">Sign in for the full experience</p>
+          <p className="text-gray-400 text-xs">Save favorites, post, earn XP & more</p>
+        </div>
+        <button
+          onClick={login}
+          className="bg-[#e05841] text-white px-4 py-2 rounded-full text-sm font-semibold flex-shrink-0 hover:bg-[#c04a36] transition-colors"
+        >
+          Sign In
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AppContent() {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, login } = useAuth();
   const { isWeb, isApp } = usePlatform();
+  const [location] = useLocation();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
-  const [profileCheckDone, setProfileCheckDone] = useState(false);
-  const [showAgeGate, setShowAgeGate] = useState(false);
+
+  const { data: profileStatus, isLoading: profileStatusLoading } = useQuery<{ hasProfile: boolean; user: any }>({
+    queryKey: ["/api/profile/status"],
+    enabled: isAuthenticated && !isLoading,
+    staleTime: 60000,
+    retry: false,
+  });
 
   useEffect(() => {
     let startX = 0;
@@ -161,53 +215,23 @@ function AppContent() {
     };
   }, []);
 
-  // Check profile status from server (only for app mode)
-  const { data: profileStatus } = useQuery<{ hasProfile: boolean; user: any }>({
-    queryKey: ["/api/profile/status"],
-    enabled: isApp && isAuthenticated && !isLoading,
-    staleTime: 60000,
-  });
-
   useEffect(() => {
-    // Age gate disabled for development - re-enable before going live
-    // if (isWeb) {
-    //   const ageVerified = localStorage.getItem('ageVerified');
-    //   if (!ageVerified) {
-    //     setShowAgeGate(true);
-    //   }
-    //   return;
-    // }
-    
-    // Show onboarding for authenticated users who haven't seen it (app or web)
-    if (isAuthenticated && user) {
-      const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
-      
-      if (!hasSeenOnboarding) {
-        setShowOnboarding(true);
-      } else if (isApp && profileStatus !== undefined && !profileCheckDone) {
-        // Check server-side profile status after onboarding
-        setProfileCheckDone(true);
-        if (!profileStatus.hasProfile) {
-          setShowProfileSetup(true);
-        }
-      }
+    if (!isAuthenticated || !user) return;
+
+    const hasSeenOnboarding = localStorage.getItem('thc_onboarding_complete');
+    if (!hasSeenOnboarding) {
+      setShowOnboarding(true);
+      return;
     }
-    
-    // Prefetch brands and distilleries for instant discover page loading
-    queryClient.prefetchQuery({
-      queryKey: ["/api/brands"],
-      staleTime: 5 * 60 * 1000,
-    });
-    queryClient.prefetchQuery({
-      queryKey: [`/api/distilleries/search?q=${encodeURIComponent("")}`],
-      staleTime: 5 * 60 * 1000,
-    });
-  }, [isAuthenticated, user, profileStatus, profileCheckDone, isWeb, isApp]);
+
+    if (profileStatus !== undefined && !profileStatus.hasProfile && !showProfileSetup) {
+      setShowProfileSetup(true);
+    }
+  }, [isAuthenticated, user, profileStatus]);
 
   const handleOnboardingComplete = () => {
     localStorage.setItem('thc_onboarding_complete', 'true');
     setShowOnboarding(false);
-    // Check if profile setup is needed based on server status
     if (profileStatus && !profileStatus.hasProfile) {
       setShowProfileSetup(true);
     }
@@ -215,50 +239,48 @@ function AppContent() {
 
   const handleProfileSetupComplete = () => {
     setShowProfileSetup(false);
-    // Invalidate profile status cache so it fetches fresh data
     queryClient.invalidateQueries({ queryKey: ["/api/profile/status"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/users/me"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
   };
 
-  const handleAgeVerified = () => {
-    localStorage.setItem('ageVerified', 'true');
-    localStorage.setItem('ageVerifiedDate', new Date().toISOString());
-    setShowAgeGate(false);
-  };
+  queryClient.prefetchQuery({
+    queryKey: ["/api/brands"],
+    staleTime: 5 * 60 * 1000,
+  });
 
-  // Web mode: No auth required, just age gate and open content
-  if (isWeb) {
+  if (isApp) {
+    if (isLoading) {
+      return <AuthLoadingScreen />;
+    }
+
+    if (!isAuthenticated) {
+      return <LandingPage />;
+    }
+
+    if (profileStatusLoading) {
+      return <AuthLoadingScreen />;
+    }
+
     return (
       <>
         <Toaster />
         <PlatformDevToggle />
         <AnimatePresence>
-          {showAgeGate && (
-            <WebAgeGate onVerified={handleAgeVerified} />
+          {showOnboarding && (
+            <OnboardingFlow 
+              onComplete={handleOnboardingComplete}
+              onSkip={handleOnboardingComplete}
+            />
+          )}
+          {showProfileSetup && !showOnboarding && (
+            <ProfileSetupModal
+              authUser={user as any}
+              onComplete={handleProfileSetupComplete}
+              onSkip={handleProfileSetupComplete}
+            />
           )}
         </AnimatePresence>
-        {showOnboarding && (
-          <div className="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center">
-              <h2 className="text-xl font-bold mb-4">Welcome to Tequila High Club! 🥃</h2>
-              <div className="space-y-3 text-sm text-gray-600 text-left">
-                <p>• <strong>Discover</strong> - Browse our database of premium tequilas</p>
-                <p>• <strong>Scan</strong> - Use your camera to identify bottles</p>
-                <p>• <strong>Club</strong> - Connect with fellow tequila enthusiasts</p>
-                <p>• <strong>Rewards</strong> - Earn XP and unlock achievements</p>
-                <p>• <strong>Send a Shot</strong> - Gift drinks to friends at partner venues</p>
-              </div>
-              <button
-                onClick={() => {
-                  localStorage.setItem('thc_onboarding_complete', 'true');
-                  setShowOnboarding(false);
-                }}
-                className="mt-6 bg-[#e05841] text-white px-8 py-3 rounded-full font-medium w-full"
-              >
-                Let's Go!
-              </button>
-            </div>
-          </div>
-        )}
         <RouteGuard>
           <ScrollToTop />
           <Router />
@@ -267,39 +289,21 @@ function AppContent() {
     );
   }
 
-  // App mode: Show loading spinner while checking auth
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-black">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 bg-gradient-to-br from-red-500 to-orange-500 rounded-2xl flex items-center justify-center animate-pulse">
-            <span className="text-3xl">🥃</span>
-          </div>
-          <div className="text-white/60 text-sm">Loading...</div>
-        </div>
-      </div>
-    );
-  }
+  const onProtectedRoute = !isPublicRoute(location);
+  const showSignInBanner = !isAuthenticated && !isLoading;
 
-  // TEMPORARILY DISABLED FOR DEMO - Re-enable before going live
-  // App mode: Show landing page for non-authenticated users
-  // if (!isAuthenticated) {
-  //   return <LandingPage />;
-  // }
-
-  // App mode: Show app directly (demo mode - no login required)
   return (
     <>
       <Toaster />
       <PlatformDevToggle />
       <AnimatePresence>
-        {showOnboarding && (
+        {isAuthenticated && showOnboarding && (
           <OnboardingFlow 
             onComplete={handleOnboardingComplete}
             onSkip={handleOnboardingComplete}
           />
         )}
-        {showProfileSetup && !showOnboarding && (
+        {isAuthenticated && showProfileSetup && !showOnboarding && (
           <ProfileSetupModal
             authUser={user as any}
             onComplete={handleProfileSetupComplete}
@@ -307,10 +311,17 @@ function AppContent() {
           />
         )}
       </AnimatePresence>
-      <RouteGuard>
-        <ScrollToTop />
-        <Router />
-      </RouteGuard>
+      {isLoading && onProtectedRoute ? (
+        <AuthLoadingScreen />
+      ) : (
+        <>
+          <RouteGuard>
+            <ScrollToTop />
+            <Router />
+          </RouteGuard>
+          {showSignInBanner && <AuthRequiredBanner />}
+        </>
+      )}
     </>
   );
 }

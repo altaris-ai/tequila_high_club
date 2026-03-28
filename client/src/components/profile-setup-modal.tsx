@@ -60,8 +60,14 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
       });
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data?.existing) {
+        onComplete();
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/profile/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/me"] });
       toast({
         title: "Profile Created!",
         description: "Welcome to Tequila High Club! You've earned +20 XP",
@@ -69,9 +75,15 @@ export default function ProfileSetupModal({ onComplete, onSkip, authUser }: Prof
       onComplete();
     },
     onError: (error: any) => {
+      const msg = error?.message || "Failed to create profile";
+      if (msg.includes("Username already taken")) {
+        setUsernameStatus("taken");
+        setErrors(prev => ({ ...prev, username: "This username is already taken" }));
+        return;
+      }
       toast({
-        title: "Error",
-        description: error.message || "Failed to create profile",
+        title: "Something went wrong",
+        description: msg,
         variant: "destructive",
       });
     }

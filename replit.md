@@ -25,7 +25,8 @@ Tequila High Club is a mobile-first web application for tequila enthusiasts, off
 ### Backend
 - **Runtime**: Node.js with Express.js (TypeScript, ES modules)
 - **API**: RESTful architecture with centralized error handling. Routes are organized into domain-specific modules.
-- **Authentication**: `isAuthenticated` middleware protects user-mutating API routes; `adminMiddleware` for admin routes.
+- **Authentication**: Replit OIDC (OpenID Connect) via `openid-client` and Passport.js. Sessions stored in PostgreSQL via `connect-pg-simple` (7-day TTL). `isAuthenticated` middleware checks token expiry and auto-refreshes via OIDC refresh_token. `adminMiddleware` for admin routes. Two-tier user model: `auth_users` (Replit identity) and `users` (app profile, linked via `authId`).
+- **Auth Flow**: Anonymous visitors can browse public pages. Protected routes show a "Sign in required" prompt via `RouteGuard`. After OIDC login, first-time users go through OnboardingFlow then ProfileSetupModal for username creation. `useAuth` hook provides auth state, `useAppUser` provides app profile state.
 
 ### Data
 - **Database**: PostgreSQL (Neon serverless compatible)
