@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, Fragment } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Users, Plus, X } from "lucide-react";
+import { Loader2, Users, Plus, X, Megaphone, RefreshCw } from "lucide-react";
 import { useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import ErrorBoundary from "@/components/error-boundary";
@@ -209,8 +209,23 @@ export default function Community() {
               aria-busy={feed.isLoading}
             >
               {feed.isLoading ? (
-                <div role="status" aria-label="Loading posts">
+                <div role="status" aria-label="Loading posts" className="px-4 space-y-3 pt-2">
                   {[...Array(3)].map((_, i) => <PostSkeleton key={i} />)}
+                </div>
+              ) : feed.isError ? (
+                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                  <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center mb-4">
+                    <RefreshCw className="w-6 h-6 text-red-400" />
+                  </div>
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Feed couldn't load</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 max-w-xs">Check your connection and try again.</p>
+                  <motion.button
+                    onClick={() => feed.handleRefresh()}
+                    className="bg-brand-red text-white px-6 py-2.5 rounded-full text-sm font-medium"
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Try Again
+                  </motion.button>
                 </div>
               ) : feed.posts.length > 0 ? (
                 <>

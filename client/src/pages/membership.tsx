@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { hapticFeedback } from "@/lib/haptics";
+import { ShimmerSkeleton } from "@/components/shimmer-skeleton";
 
 type BillingCycle = "monthly" | "annual";
 
 export default function Membership() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
-  const { data: memberStats } = useQuery<{ totalMembers: number }>({
+  const { data: memberStats, isLoading: statsLoading } = useQuery<{ totalMembers: number }>({
     queryKey: ["/api/membership/stats"],
     staleTime: 60000,
   });
@@ -201,13 +202,17 @@ export default function Membership() {
             >
               <Users className="w-4 h-4 text-brand-red" />
               <span className="text-sm font-medium">
-                <motion.span
-                  key={memberCount}
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  {memberCount.toLocaleString()}
-                </motion.span>
+                {statsLoading ? (
+                  <ShimmerSkeleton className="w-16 h-4 inline-block rounded" />
+                ) : (
+                  <motion.span
+                    key={memberCount}
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    {memberCount.toLocaleString()}
+                  </motion.span>
+                )}
                 {" "}members and growing
               </span>
             </motion.div>

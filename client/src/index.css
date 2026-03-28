@@ -271,6 +271,34 @@
   .post-action-btn {
     @apply flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors;
   }
+
+  .page-section {
+    @apply px-4 py-5;
+  }
+
+  .page-section + .page-section {
+    @apply pt-0;
+  }
+
+  .section-gap {
+    @apply mb-6;
+  }
+
+  .menu-item {
+    @apply w-full flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 active:bg-gray-100 dark:active:bg-gray-700 transition-colors;
+  }
+
+  .menu-item-icon {
+    @apply w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0;
+  }
+
+  .menu-item-label {
+    @apply flex-1 text-left font-medium text-foreground text-[15px];
+  }
+
+  .menu-item-chevron {
+    @apply w-4 h-4 text-gray-300 dark:text-gray-600;
+  }
 }
 
 @layer utilities {

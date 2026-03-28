@@ -17,7 +17,7 @@ export function useFeed<T extends { id: number }>() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedType, setFeedType] = useState<'for_you' | 'following'>('for_you');
 
-  const { data, isLoading, refetch } = useQuery<PostsResponse<T>>({
+  const { data, isLoading, isError, refetch } = useQuery<PostsResponse<T>>({
     queryKey: ["/api/feed/personalized", feedType],
     queryFn: async () => {
       const response = await fetch(`/api/feed/personalized?limit=10&offset=0&feedType=${feedType}&userId=${userId || ''}`);
@@ -101,6 +101,7 @@ export function useFeed<T extends { id: number }>() {
   return {
     posts: allPosts,
     isLoading,
+    isError,
     hasMore,
     isFetchingMore,
     isRefreshing,

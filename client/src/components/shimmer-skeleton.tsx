@@ -5,7 +5,7 @@ interface ShimmerSkeletonProps {
   rounded?: 'none' | 'sm' | 'md' | 'lg' | 'full';
 }
 
-export default function ShimmerSkeleton({ className = "", rounded = "md" }: ShimmerSkeletonProps) {
+function ShimmerSkeleton({ className = "", rounded = "md" }: ShimmerSkeletonProps) {
   const roundedClass = {
     none: '',
     sm: 'rounded-sm',
@@ -72,3 +72,6 @@ export function CardSkeleton() {
     </div>
   );
 }
+
+export { ShimmerSkeleton };
+export default ShimmerSkeleton;

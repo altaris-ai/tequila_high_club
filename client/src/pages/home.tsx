@@ -691,28 +691,34 @@ function MobileHome() {
 
   return (
     <MobileLayout>
-      <main className="pb-20 bg-white">
-        <section className="px-4 pt-4 pb-2">
+      <main className="pb-24 bg-white">
+        <section className="px-4 pt-4 pb-3">
           <GamificationHeader userId={userId || 0} />
         </section>
 
         <FeaturedTequilasScroll />
         
-        {isApp && <LiveStreamsSection userTier="free" />}
+        {isApp && (
+          <div className="mt-2">
+            <LiveStreamsSection userTier="free" />
+          </div>
+        )}
         
-        <MasterclassSection />
+        <div className="mt-2">
+          <MasterclassSection />
+        </div>
 
         {recentItems.length > 0 && (
-          <section className="bg-white mt-1 p-4">
+          <section className="px-4 pt-5 pb-2">
             <h3 className="text-lg font-bold text-gray-900 mb-3">Recently Viewed</h3>
-            <div className="flex gap-3 overflow-x-auto pb-2">
+            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
               {recentItems.map(item => (
                 <Link key={item.id} href={`/tequila/${item.id}`}>
                   <div className="flex-shrink-0 w-24 text-center">
-                    <div className="w-20 h-24 mx-auto rounded-lg overflow-hidden bg-gray-100 mb-1">
+                    <div className="w-20 h-24 mx-auto rounded-xl overflow-hidden bg-gray-50 mb-1.5 shadow-sm">
                       <img src={getTequilaImageUrl(item.imageUrl)} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
                     </div>
-                    <p className="text-xs text-gray-700 truncate">{item.name}</p>
+                    <p className="text-xs text-gray-700 font-medium truncate">{item.name}</p>
                     <p className="text-[10px] text-gray-400">{item.type}</p>
                   </div>
                 </Link>
@@ -721,13 +727,19 @@ function MobileHome() {
           </section>
         )}
         
-        {isApp && <ForYouSection />}
+        {isApp && (
+          <div className="mt-2">
+            <ForYouSection />
+          </div>
+        )}
 
         {isApp ? (
-          <CommunitySection />
+          <div className="mt-2">
+            <CommunitySection />
+          </div>
         ) : (
-          <section className="px-4 mb-6">
-            <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-2xl p-6 text-white">
+          <section className="px-4 py-5">
+            <div className="bg-gradient-to-br from-brand-red to-orange-500 rounded-2xl p-6 text-white shadow-lg shadow-red-500/10">
               <div className="flex items-center gap-4 mb-4">
                 <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center">
                   <Smartphone className="w-7 h-7" />
@@ -742,14 +754,14 @@ function MobileHome() {
               </p>
               <div className="flex gap-2">
                 <button 
-                  className="flex-1 bg-black text-white px-4 py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2"
+                  className="flex-1 bg-black text-white px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2"
                   onClick={() => window.open('https://apps.apple.com', '_blank')}
                 >
                   <SiApple className="w-5 h-5" />
                   App Store
                 </button>
                 <button 
-                  className="flex-1 bg-white text-gray-900 px-4 py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2"
+                  className="flex-1 bg-white text-gray-900 px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2"
                   onClick={() => window.open('https://play.google.com', '_blank')}
                 >
                   <SiGoogleplay className="w-5 h-5" />
@@ -760,9 +772,15 @@ function MobileHome() {
           </section>
         )}
 
-        <TopTequilasSection />
+        <div className="mt-2">
+          <TopTequilasSection />
+        </div>
 
-        {isApp && <UpcomingEventsSection />}
+        {isApp && (
+          <div className="mt-2">
+            <UpcomingEventsSection />
+          </div>
+        )}
       </main>
     </MobileLayout>
   );
