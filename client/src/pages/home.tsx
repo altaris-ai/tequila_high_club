@@ -5,7 +5,7 @@ import MasterclassSection from "@/components/masterclass-section";
 import CommunitySection from "@/components/community-section";
 import TopTequilasSection from "@/components/top-tequilas-section";
 import GamificationHeader from "@/components/gamification-header";
-import LiveStreamsSection from "@/components/live-streams-section";
+
 import ForYouSection from "@/components/for-you-section";
 import { Link } from "wouter";
 import { usePlatform } from "@/lib/platform";
@@ -702,12 +702,6 @@ function MobileHome() {
         </section>
 
         <FeaturedTequilasScroll />
-        
-        {isApp && (
-          <div className="mt-2">
-            <LiveStreamsSection userTier="free" />
-          </div>
-        )}
         
         <div className="mt-2">
           <MasterclassSection />
