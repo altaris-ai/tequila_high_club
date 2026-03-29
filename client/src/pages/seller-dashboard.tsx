@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import {
   ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
   Loader2, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign,
   Eye, Calendar, ShoppingBag, X, Copy, Radio, Square, Users,
-  Truck, ExternalLink, CreditCard, TrendingUp, Percent, ShoppingCart
+  Truck, ExternalLink, CreditCard, TrendingUp, Percent, ShoppingCart,
+  Upload, ImageIcon
 } from "lucide-react";
+import { useUpload } from "@/hooks/use-upload";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -241,6 +243,14 @@ function ProductModal({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isEdit = !!product;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(product?.imageUrl || null);
+
+  const { uploadFile, isUploading, progress } = useUpload({
+    onError: (err) => {
+      toast({ title: "Upload Failed", description: err.message, variant: "destructive" });
+    },
+  });
 
   const [form, setForm] = useState({
     name: product?.name || "",
@@ -251,6 +261,21 @@ function ProductModal({
     stock: product?.stock?.toString() || "0",
     category: product?.category || "tequila",
   });
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => setImagePreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+
+    const result = await uploadFile(file);
+    if (result?.objectPath) {
+      const imageUrl = `/objects/${result.objectPath}`;
+      setForm((prev) => ({ ...prev, imageUrl: imageUrl }));
+    }
+  };
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -298,8 +323,52 @@ function ProductModal({
             <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="dark:bg-gray-700 dark:border-gray-600" />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Image URL</label>
-            <Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Product Image</label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageSelect}
+              className="hidden"
+            />
+            {imagePreview ? (
+              <div className="relative">
+                <img src={imagePreview} alt="Product preview" className="w-full h-40 object-cover rounded-lg border border-gray-200 dark:border-gray-600" />
+                <div className="absolute top-2 right-2 flex gap-1">
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-1.5 bg-white/90 dark:bg-gray-800/90 rounded-full shadow"
+                    disabled={isUploading}
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-gray-600 dark:text-gray-300" />
+                  </button>
+                  <button
+                    onClick={() => { setImagePreview(null); setForm((prev) => ({ ...prev, imageUrl: "" })); }}
+                    className="p-1.5 bg-white/90 dark:bg-gray-800/90 rounded-full shadow"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                  </button>
+                </div>
+                {isUploading && (
+                  <div className="absolute inset-0 bg-black/40 rounded-lg flex items-center justify-center">
+                    <div className="flex items-center gap-2 text-white text-sm">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Uploading... {progress}%
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="w-full h-32 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg flex flex-col items-center justify-center gap-2 hover:border-[#e05841] hover:bg-[#e05841]/5 transition-colors"
+              >
+                <Upload className="w-6 h-6 text-gray-400" />
+                <span className="text-sm text-gray-500 dark:text-gray-400">Tap to upload image</span>
+                <span className="text-xs text-gray-400">JPEG, PNG, WebP up to 10MB</span>
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
