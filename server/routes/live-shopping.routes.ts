@@ -45,7 +45,7 @@ const createStreamSchema = z.object({
   description: z.string().max(2000).optional(),
   thumbnailUrl: z.string().optional(),
   category: z.string().optional(),
-  scheduledAt: z.string(),
+  scheduledAt: z.string().optional(),
   requiredTier: z.string().optional(),
 });
 
@@ -310,7 +310,7 @@ export function registerLiveShoppingRoutes(app: Express) {
         thumbnailUrl: parsed.data.thumbnailUrl || null,
         streamKey,
         category: parsed.data.category || "live_shopping",
-        scheduledAt: new Date(parsed.data.scheduledAt),
+        scheduledAt: parsed.data.scheduledAt ? new Date(parsed.data.scheduledAt) : new Date(),
         requiredTier: parsed.data.requiredTier || "free",
         status: "scheduled",
       }).returning();
