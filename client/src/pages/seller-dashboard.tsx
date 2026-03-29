@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import MobileLayout from "@/components/mobile-layout";
 import {
   ArrowLeft, Store, Package, Video, BarChart3, Plus, Trash2, Edit2,
@@ -426,6 +426,7 @@ function StreamModal({
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
 
   const [mode, setMode] = useState<"live" | "schedule">("live");
   const [form, setForm] = useState({
@@ -459,14 +460,18 @@ function StreamModal({
       }
       return stream;
     },
-    onSuccess: () => {
-      toast({
-        title: mode === "live" ? "You're Live!" : "Stream Scheduled",
-        description: mode === "live" ? "Your live stream is now active." : "Your live stream has been scheduled.",
-      });
+    onSuccess: (stream: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
       onClose();
+      if (mode === "live" && stream?.id) {
+        navigate(`/broadcast/${stream.id}`);
+      } else {
+        toast({
+          title: "Stream Scheduled",
+          description: "Your live stream has been scheduled.",
+        });
+      }
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -729,19 +734,27 @@ function StreamCard({
               </Button>
             )}
             {stream.status === "live" && (
-              <Button
-                onClick={onEndStream}
-                disabled={isEnding}
-                variant="outline"
-                className="w-full border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 h-9 text-sm font-semibold gap-2"
-              >
-                {isEnding ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Square className="w-4 h-4" />
-                )}
-                End Stream
-              </Button>
+              <div className="space-y-2">
+                <Link href={`/broadcast/${stream.id}`}>
+                  <Button className="w-full bg-red-600 hover:bg-red-700 text-white h-9 text-sm font-semibold gap-2">
+                    <Video className="w-4 h-4" />
+                    Open Broadcast
+                  </Button>
+                </Link>
+                <Button
+                  onClick={onEndStream}
+                  disabled={isEnding}
+                  variant="outline"
+                  className="w-full border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 h-9 text-sm font-semibold gap-2"
+                >
+                  {isEnding ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Square className="w-4 h-4" />
+                  )}
+                  End Stream
+                </Button>
+              </div>
             )}
           </div>
         )}
@@ -890,6 +903,7 @@ function SellerOrderCard({
 export default function SellerDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const { user: authUser, isLoading: authLoading } = useAuth();
 
   const [showProductModal, setShowProductModal] = useState(false);
@@ -995,11 +1009,14 @@ export default function SellerDashboard() {
   });
 
   const goLiveMutation = useMutation({
-    mutationFn: (id: number) => apiRequest("POST", `/api/live-streams/${id}/start`),
-    onSuccess: () => {
-      toast({ title: "You're Live!", description: "Your stream is now broadcasting." });
+    mutationFn: async (id: number) => {
+      await apiRequest("POST", `/api/live-streams/${id}/start`);
+      return id;
+    },
+    onSuccess: (id: number) => {
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
+      navigate(`/broadcast/${id}`);
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message || "Failed to start stream", variant: "destructive" });
