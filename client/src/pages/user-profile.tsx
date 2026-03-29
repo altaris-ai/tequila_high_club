@@ -133,19 +133,29 @@ export default function UserProfile() {
   });
 
   const handleInvite = async () => {
+    const shareUrl = window.location.origin;
     const shareData = {
       title: "Join Tequila High Club",
       text: "Join me on Tequila High Club - the ultimate tequila community!",
-      url: window.location.origin,
+      url: shareUrl,
     };
     try {
-      if (navigator.share && navigator.canShare?.(shareData)) {
+      if (typeof navigator.share === 'function' && navigator.canShare?.(shareData)) {
         await navigator.share(shareData);
       } else {
-        await navigator.clipboard.writeText(window.location.origin);
+        await navigator.clipboard.writeText(shareUrl);
         toast({ title: "Link copied!", description: "Share it with your friends." });
       }
-    } catch {}
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          toast({ title: "Link copied!", description: "Share it with your friends." });
+        } catch {
+          toast({ title: "Share this link", description: shareUrl, duration: 8000 });
+        }
+      }
+    }
   };
 
   const formatCount = (count: number) => {
@@ -482,6 +492,23 @@ export default function UserProfile() {
               </>
             )}
           </div>
+
+          {isOwnProfile && (
+            <div className="flex gap-2 mt-2">
+              <Link href="/affiliate" className="flex-1">
+                <div className="flex items-center gap-2 px-3 py-2 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
+                  <LinkIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Affiliate Program</span>
+                </div>
+              </Link>
+              <Link href="/seller-dashboard" className="flex-1">
+                <div className="flex items-center gap-2 px-3 py-2 bg-gradient-to-r from-red-50 to-pink-50 dark:from-red-900/20 dark:to-pink-900/20 rounded-lg border border-red-200 dark:border-red-700">
+                  <Play className="w-4 h-4 text-red-600 dark:text-red-400" />
+                  <span className="text-xs font-medium text-red-700 dark:text-red-300">Live Shopping</span>
+                </div>
+              </Link>
+            </div>
+          )}
         </section>
 
         {tasteProfile && (tasteProfile.favoriteTypes?.length > 0 || tasteProfile.preferredFlavors?.length > 0) && (
