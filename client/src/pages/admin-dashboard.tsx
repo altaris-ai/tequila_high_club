@@ -308,7 +308,7 @@ function RevenueTrendChart() {
     queryKey: ["/api/admin/shot-revenue-trend"],
     queryFn: () => fetch("/api/admin/shot-revenue-trend").then(r => r.json()),
   });
-  const days = trendData || [];
+  const days = Array.isArray(trendData) ? trendData : [];
   const maxRevenue = Math.max(...days.map((d: any) => d.revenue || 0), 1);
   if (days.length === 0 || days.every((d: any) => d.revenue === 0)) {
     return (

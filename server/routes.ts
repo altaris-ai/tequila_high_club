@@ -999,6 +999,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/masterclasses/progress", isAuthenticated, async (req, res) => {
+    try {
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
+      const progress = await db.execute(sql`
+        SELECT masterclass_id, progress, completed, updated_at FROM masterclass_progress
+        WHERE user_id = ${dbUser.id}
+      `);
+      res.json(progress.rows);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.get("/api/masterclasses/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -1970,7 +1984,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/user-settings", isAuthenticated, async (req, res) => {
     try {
-      const userId = (req as any).userId;
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "User not found" });
+      const userId = dbUser.id;
       const [settings] = await db.select().from(userAppSettings).where(eq(userAppSettings.userId, userId));
       if (!settings) {
         const [newSettings] = await db.insert(userAppSettings).values({ userId }).returning();
@@ -1984,9 +2000,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/user-settings", isAuthenticated, async (req, res) => {
     try {
-      const userId = (req as any).userId;
-      const updates = req.body;
-      updates.updatedAt = new Date();
+      const dbUser = await getDbUser(req);
+      if (!dbUser) return res.status(401).json({ message: "User not found" });
+      const userId = dbUser.id;
+      const { id, userId: _uid, ...safeUpdates } = req.body;
+      const updates = { ...safeUpdates, updatedAt: new Date() };
       
       const [existing] = await db.select().from(userAppSettings).where(eq(userAppSettings.userId, userId));
       if (!existing) {
@@ -3523,20 +3541,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       `);
 
       res.json({ progress: progressVal, completed: !!completed });
-    } catch (e: any) {
-      res.status(500).json({ error: e.message });
-    }
-  });
-
-  app.get("/api/masterclasses/progress", isAuthenticated, async (req, res) => {
-    try {
-      const dbUser = await getDbUser(req);
-      if (!dbUser) return res.status(401).json({ error: "Authentication required" });
-      const progress = await db.execute(sql`
-        SELECT masterclass_id, progress, completed, updated_at FROM masterclass_progress
-        WHERE user_id = ${dbUser.id}
-      `);
-      res.json(progress.rows);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
