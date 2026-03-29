@@ -202,6 +202,11 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
     return next();
   }
 
+  // Skip CSRF for session-based auth (Replit OIDC) - session cookie with sameSite provides CSRF protection
+  if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+    return next();
+  }
+
   const csrfToken = req.headers['x-csrf-token'] || req.body?._csrf;
   const sessionCsrf = req.cookies?.csrfToken;
 

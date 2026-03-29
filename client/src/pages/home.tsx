@@ -485,6 +485,11 @@ function DesktopHome() {
           </div>
         </section>
 
+        {/* Upcoming Events */}
+        <section className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-8 md:py-12">
+          <UpcomingEventsSection />
+        </section>
+
         {/* Download app - unified FOMO section */}
         <section className="bg-gray-900 py-12 md:py-20">
           <div className="max-w-5xl mx-auto px-4 md:px-6 lg:px-8">
@@ -776,11 +781,9 @@ function MobileHome() {
           <TopTequilasSection />
         </div>
 
-        {isApp && (
-          <div className="mt-2">
-            <UpcomingEventsSection />
-          </div>
-        )}
+        <div className="mt-2">
+          <UpcomingEventsSection />
+        </div>
       </main>
     </MobileLayout>
   );
