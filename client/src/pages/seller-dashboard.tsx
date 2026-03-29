@@ -358,6 +358,7 @@ function StreamModal({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const [mode, setMode] = useState<"live" | "schedule">("live");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -366,14 +367,17 @@ function StreamModal({
     selectedProductIds: [] as number[],
   });
 
-  const scheduleMutation = useMutation({
+  const createStreamMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/live-shopping/streams", {
+      const payload: any = {
         title: form.title,
         description: form.description || undefined,
-        scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : undefined,
         category: form.category,
-      });
+      };
+      if (mode === "schedule" && form.scheduledAt) {
+        payload.scheduledAt = new Date(form.scheduledAt).toISOString();
+      }
+      const res = await apiRequest("POST", "/api/live-shopping/streams", payload);
       const stream = await res.json();
       for (const productId of form.selectedProductIds) {
         await apiRequest("POST", `/api/live-shopping/streams/${stream.id}/products`, {
@@ -381,10 +385,16 @@ function StreamModal({
           displayOrder: form.selectedProductIds.indexOf(productId),
         });
       }
+      if (mode === "live") {
+        await apiRequest("POST", `/api/live-streams/${stream.id}/start`);
+      }
       return stream;
     },
     onSuccess: () => {
-      toast({ title: "Stream Scheduled", description: "Your live stream has been scheduled." });
+      toast({
+        title: mode === "live" ? "You're Live!" : "Stream Scheduled",
+        description: mode === "live" ? "Your live stream is now active." : "Your live stream has been scheduled.",
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
       onClose();
@@ -407,12 +417,39 @@ function StreamModal({
     <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white dark:bg-gray-800 w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-          <h3 className="font-bold text-gray-900 dark:text-white">Schedule Live Stream</h3>
+          <h3 className="font-bold text-gray-900 dark:text-white">
+            {mode === "live" ? "Go Live Now" : "Schedule Live Stream"}
+          </h3>
           <button onClick={onClose} className="p-1">
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>
         <div className="p-4 space-y-4">
+          <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600">
+            <button
+              onClick={() => setMode("live")}
+              className={`flex-1 py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
+                mode === "live"
+                  ? "bg-[#e05841] text-white"
+                  : "bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
+              }`}
+            >
+              <Radio className="w-4 h-4" />
+              Go Live Now
+            </button>
+            <button
+              onClick={() => setMode("schedule")}
+              className={`flex-1 py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
+                mode === "schedule"
+                  ? "bg-[#e05841] text-white"
+                  : "bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
+              }`}
+            >
+              <Calendar className="w-4 h-4" />
+              Schedule
+            </button>
+          </div>
+
           <div>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Stream Title</label>
             <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
@@ -421,10 +458,12 @@ function StreamModal({
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Description</label>
             <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="dark:bg-gray-700 dark:border-gray-600" />
           </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Scheduled Date & Time</label>
-            <Input type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
-          </div>
+          {mode === "schedule" && (
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Scheduled Date & Time</label>
+              <Input type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} className="dark:bg-gray-700 dark:border-gray-600" />
+            </div>
+          )}
           <div>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Category</label>
             <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
@@ -475,12 +514,12 @@ function StreamModal({
           )}
 
           <Button
-            onClick={() => scheduleMutation.mutate()}
-            disabled={!form.title.trim() || scheduleMutation.isPending}
+            onClick={() => createStreamMutation.mutate()}
+            disabled={!form.title.trim() || createStreamMutation.isPending || (mode === "schedule" && !form.scheduledAt)}
             className="w-full bg-[#e05841] hover:bg-[#c94a36]"
           >
-            {scheduleMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            Schedule Stream
+            {createStreamMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            {mode === "live" ? "Go Live Now" : "Schedule Stream"}
           </Button>
         </div>
       </div>
