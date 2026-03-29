@@ -126,6 +126,8 @@ export default function LiveStreamsSection({ userTier = "free", showGoLive = fal
       if (!res.ok) return [];
       return res.json();
     },
+    staleTime: 15000,
+    refetchInterval: 15000,
   });
 
   const { data: shoppingStreams = [] } = useQuery<LiveShoppingStream[]>({
@@ -135,6 +137,8 @@ export default function LiveStreamsSection({ userTier = "free", showGoLive = fal
       if (!res.ok) return [];
       return res.json();
     },
+    staleTime: 15000,
+    refetchInterval: 15000,
   });
 
   const { data: replayStreams = [] } = useQuery<ReplayStream[]>({

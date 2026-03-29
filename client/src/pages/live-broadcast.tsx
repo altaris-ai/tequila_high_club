@@ -136,6 +136,8 @@ export default function LiveBroadcast() {
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       }
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/streams"] });
       toast({ title: "Stream Ended", description: "Your live stream has been stopped." });
       navigate("/seller-dashboard");
     } catch {

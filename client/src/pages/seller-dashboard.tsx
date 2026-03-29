@@ -1029,6 +1029,8 @@ export default function SellerDashboard() {
       toast({ title: "Stream Ended", description: "Your live stream has been stopped." });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/streams"] });
       queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/sellers/me/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-streams"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/live-shopping/streams"] });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message || "Failed to end stream", variant: "destructive" });
