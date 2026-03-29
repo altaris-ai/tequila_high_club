@@ -207,6 +207,8 @@ export default function Gamification() {
     enabled: !!userId,
   });
 
+  const [activeTab, setActiveTab] = useState<'rewards' | 'earn' | 'challenges' | 'leaderboard'>('rewards');
+
   const claimRewardMutation = useMutation({
     mutationFn: async (rewardName: string) => {
       return apiRequest("POST", "/api/gamification/claim-reward", { rewardName, userId });
@@ -257,8 +259,6 @@ export default function Gamification() {
       </MobileLayout>
     );
   }
-
-  const [activeTab, setActiveTab] = useState<'rewards' | 'earn' | 'challenges' | 'leaderboard'>('rewards');
   const currentLevel = stats?.level || 1;
   const progressPercent = stats?.progressPercentage || 0;
   const totalXp = stats?.xp || 0;
